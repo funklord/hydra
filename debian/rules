@@ -10,18 +10,37 @@
 %:
 	dh $@
 
+# The package is built in its own tree (DEB_BUILD_DIR, from `make deb`), so
+# a package build and a plain one never rebuild each other's objects and a
+# second `make deb` compiles nothing. Handed over in the environment rather
+# than on make's command line, where it would reach the Makefile qmake
+# writes as an override. PREFIX in the build as in the install, so the two
+# see one configuration.
+DEB_BUILD_DIR ?= build-deb
+BUILD_ENV = BUILD_DIR=$(DEB_BUILD_DIR) PREFIX=/usr
+
+# Debian's flags are ADDED to hydra's: the Makefile hands dh's CPPFLAGS,
+# CFLAGS, CXXFLAGS and LDFLAGS to qmake with -O filtered out, so hydra.pro's
+# -Os stands. Appended here too, so nothing built from these flags directly
+# goes out at dpkg's -O2.
+export DEB_CFLAGS_MAINT_APPEND = -Os
+export DEB_CXXFLAGS_MAINT_APPEND = -Os
+
 override_dh_auto_build:
-	$(MAKE)
+	$(BUILD_ENV) $(MAKE)
 
 override_dh_auto_install:
-	$(MAKE) install DESTDIR=$(CURDIR)/debian/hydra PREFIX=/usr
+	$(BUILD_ENV) $(MAKE) install DESTDIR=$(CURDIR)/debian/hydra
 
 override_dh_auto_test:
 	# `make test` wants a display and a build tree the packaging keeps no
 	# part of.
 
-# The Android trees are no part of this package, and `clean` would take
-# them too: a deb built after an apk deleted the apk meant for the phone,
-# and the next Android build started from nothing (2026-11-08).
+# For dpkg-buildpackage run directly; `make deb` passes -nc and does not
+# clean. The package's own tree and nothing else: the Android trees are no
+# part of this package -- a deb built after an apk deleted the apk meant for
+# the phone, and the next Android build started from nothing (2026-11-08) --
+# and neither are the plain build and the suites' trees.
 override_dh_auto_clean:
-	$(MAKE) clean ANDROID_BUILD_DIR= ANDROID_BUILD_DIRS=
+	$(MAKE) clean BUILD_DIR=$(DEB_BUILD_DIR) DEB_BUILD_DIR= TESTS_DIR= TEST_BUILD_DIRS= \
+	        ANDROID_BUILD_DIR= ANDROID_BUILD_DIRS=

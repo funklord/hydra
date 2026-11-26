@@ -8283,6 +8283,30 @@ Three things went wrong, and the first is the one worth keeping:
 Verified by extracting the package, confirming every declared dependency is
 satisfied, and running the stripped binary out of the extracted tree. It starts.
 
+**A second `make deb` compiles nothing, and neither does `make` after it**
+(2026-11-26, the debian-packaging rule). Every package used to rebuild the
+whole Qt tree: dpkg-buildpackage cleaned first, and the clean was `make
+clean`. Now `make deb` passes `-nc` after removing
+`debian/debhelper-build-stamp` and `debian/.debhelper` (with the stamp dh
+skips the build; `.debhelper` keeps old debug files for `-dbgsym`), and
+`debian/rules` builds with `BUILD_DIR=build-deb`, handed over in the
+environment so it never reaches the Makefile qmake writes as an override.
+A bare `dpkg-buildpackage` cleans `build-deb/` alone. Measured in a scratch
+clone: `make`, `make deb`, `make deb`, `make`, touch `src/main.cpp`, `make
+deb`, `make` compiled 174, 174, 0, 0, 1, 1.
+
+**And the package carries Debian's flags, added to hydra's.** qmake writes
+a Makefile that reads no `CPPFLAGS`, `CXXFLAGS` or `LDFLAGS`, so the package
+had no `_FORTIFY_SOURCE`, no stack protector and no `-g`: 0 `_chk` imports,
+and a `-dbgsym` whose debug file had no `.debug_info` at all. The Makefile
+now hands the environment's flags to qmake as `QMAKE_*FLAGS+=` with `-O`
+filtered out, so `hydra.pro`'s `-Os` stands, and keeps them in
+`build/flags.source`, cleaning the objects when they change, as
+`qt.source` does for Qt. A `CFLAGS` or `CXXFLAGS` on make's command line is
+refused: it would replace the generated Makefile's whole line. After: 5
+`_chk` imports, the stack protector, relro, and a debug file named by the
+binary's build-id with 22 MB of DWARF; 2,968,344 bytes became 3,160,856.
+
 **`make apk`.** The Android build already worked; what it produced was not a
 package anyone could ship. `aapt2 dump badging` reported `versionCode=''` and
 `versionName=''`, because the manifest carried neither attribute and
@@ -38915,6 +38939,14 @@ would cost the packaging nothing and stop one session's package build
 breaking another's suite. It is a change to the packaging interface
 rather than to a program, and more than one session builds here, so
 **it is the holder's call** rather than something to take in passing.
+
+**Settled 2026-11-26, by the holder's rebuild rule** (claude-guidelines'
+debian-packaging skill, *A second `make deb` compiles nothing*, which the
+holder asked to have done in this tree): `make deb` no longer cleans at
+all (`-nc`), and `override_dh_auto_clean`, which a bare
+`dpkg-buildpackage` still runs, removes the package's own `build-deb/`
+and nothing else -- not `build/`, the suites' trees or the Android ones.
+See *A second `make deb` compiles nothing* under Packaging.
 
 ## The toggle froze once it stopped crashing
 

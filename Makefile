@@ -209,6 +209,30 @@ ifdef SANITIZE
 QMAKE_CONFIG += sanitizer sanitize_address sanitize_undefined
 endif
 
+# What a build hands qmake from the environment, ADDED to what hydra.pro
+# says and never replacing it (the debian-packaging rule). dh puts Debian's
+# CPPFLAGS, CFLAGS, CXXFLAGS and LDFLAGS in the environment, and qmake
+# writes a Makefile that reads none of them, so the package had no
+# _FORTIFY_SOURCE, no stack protector, no relro and no -g -- its -dbgsym
+# held a debug file with no debug information in it. -O is filtered out
+# because hydra.pro owns the level, as said above; a plain build, with all
+# four unset, hands over nothing.
+#
+# From the environment only: a CXXFLAGS on make's command line reaches the
+# Makefile qmake writes as an override and replaces its whole CXXFLAGS --
+# -Os, -fPIC and every -D with it -- so it is refused.
+HANDED_CFLAGS   = $(filter-out -O%,$(CPPFLAGS) $(CFLAGS))
+HANDED_CXXFLAGS = $(filter-out -O%,$(CPPFLAGS) $(CXXFLAGS))
+HANDED_LFLAGS   = $(LDFLAGS)
+ifneq ($(filter command,$(origin CFLAGS) $(origin CXXFLAGS)),)
+$(error CFLAGS or CXXFLAGS on the command line would replace qmake's own; set it in the environment instead)
+endif
+
+# The package build's own tree (debian/rules builds with
+# BUILD_DIR=$(DEB_BUILD_DIR)), so that `make` and `make deb` never rebuild
+# each other's objects for the change of flags. `make clean` removes it.
+DEB_BUILD_DIR ?= build-deb
+
 # Suites that need nothing but a build. Written as an exclusion rather than a
 # list, so a new test_*.cpp is picked up without editing this file -- the same
 # property the live-driver glob has. It used to be the argument for keeping
@@ -400,8 +424,31 @@ $(BUILD_DIR)/qt.source: FORCE
 	fi; \
 	printf '%s\n' "$$want" > '$@'
 
-$(BUILD_DIR)/Makefile: hydra.pro $(SOURCE_LIST)
-	@cd $(BUILD_DIR) && $(QMAKE) $(CURDIR)/hydra.pro CONFIG+="$(QMAKE_CONFIG)"
+$(BUILD_DIR)/Makefile: hydra.pro $(SOURCE_LIST) $(BUILD_DIR)/flags.source
+	@cd $(BUILD_DIR) && $(QMAKE) $(CURDIR)/hydra.pro CONFIG+="$(QMAKE_CONFIG)" \
+	   "QMAKE_CFLAGS+=$$HANDED_CFLAGS" "QMAKE_CXXFLAGS+=$$HANDED_CXXFLAGS" \
+	   "QMAKE_LFLAGS+=$$HANDED_LFLAGS"
+
+# **The flags handed to qmake**, and a clean when they change: rerunning
+# qmake recompiles nothing, since its objects depend on their sources, so
+# a tree built with one set would link objects compiled with another.
+# Written only when it changes, like qt.source beside it. Read from the
+# environment rather than pasted into the shell line, so no quote in a
+# flag can end the string; `make` rather than $(MAKE) for the clean, as
+# qt.source does, so `make -n` does not run it.
+$(BUILD_DIR)/flags.source $(BUILD_DIR)/Makefile: export HANDED_CFLAGS := $(HANDED_CFLAGS)
+$(BUILD_DIR)/flags.source $(BUILD_DIR)/Makefile: export HANDED_CXXFLAGS := $(HANDED_CXXFLAGS)
+$(BUILD_DIR)/flags.source $(BUILD_DIR)/Makefile: export HANDED_LFLAGS := $(HANDED_LFLAGS)
+$(BUILD_DIR)/flags.source: FORCE
+	@want="$$HANDED_CFLAGS|$$HANDED_CXXFLAGS|$$HANDED_LFLAGS"; \
+	if [ -f '$@' ]; then have=$$(cat '$@'); else have='||'; fi; \
+	[ "$$have" = "$$want" ] && [ -f '$@' ] && exit 0; \
+	mkdir -p '$(BUILD_DIR)' || exit 1; \
+	if [ "$$have" != "$$want" ] && [ -f '$(BUILD_DIR)/Makefile' ]; then \
+		echo "build: the flags handed to qmake changed; cleaning $(BUILD_DIR)'s objects"; \
+		make -o Makefile -C '$(BUILD_DIR)' clean >/dev/null || exit 1; \
+	fi; \
+	printf '%s\n' "$$want" > '$@'
 
 # The commit and the date too: qmake writes them into build_stamp.h, which is
 # what --version and About report.
@@ -681,7 +728,18 @@ DEB_DIR      = $(BUILD_DIR)/deb
 # work. packaging/make-deb.sh assembled it by hand and is gone.
 deb: version-check
 	@test -n "$(BUILD_DIR)" || { echo "deb: BUILD_DIR is empty, refusing" >&2; exit 1; }
-	dpkg-buildpackage -b -us -uc
+	@# -nc, so the build is not cleaned first: that clean was `make clean`,
+	@# and every package rebuilt the whole Qt tree. Make decides what is
+	@# stale, in the package's own tree (DEB_BUILD_DIR). The stamp goes
+	@# because with it dh skips the whole build sequence and packages what
+	@# was there; debian/.debhelper because dh_strip collects every build's
+	@# debug file there and only the skipped clean emptied it, so -dbgsym
+	@# would carry the debug files of binaries built before. Not dh_clean,
+	@# which also deletes every *.orig, *.rej and *~ in the tree. `make
+	@# clean deb` is the package from clean.
+	rm -f debian/debhelper-build-stamp
+	rm -rf debian/.debhelper
+	DEB_BUILD_DIR=$(DEB_BUILD_DIR) dpkg-buildpackage -b -us -uc -nc
 	@mkdir -p $(BUILD_DIR)/deb
 	@for f in ../hydra_$(VERSION)_*.deb ../hydra-dbgsym_$(VERSION)_*.deb \
 	          ../hydra_$(VERSION)_*.buildinfo ../hydra_$(VERSION)_*.changes; do \
@@ -1102,7 +1160,7 @@ uninstall:
 # `..`, and not `.` itself. Anything else is refused and said out loud, because
 # a clean that silently skipped what it was asked to remove is its own problem.
 clean:
-	@for d in $(sort $(BUILD_DIR) $(TESTS_DIR) $(TEST_BUILD_DIRS) $(ANDROID_BUILD_DIR) $(ANDROID_BUILD_DIRS)); do \
+	@for d in $(sort $(BUILD_DIR) $(DEB_BUILD_DIR) $(TESTS_DIR) $(TEST_BUILD_DIRS) $(ANDROID_BUILD_DIR) $(ANDROID_BUILD_DIRS)); do \
 	   case "$$d" in \
 	     "" ) echo "refusing to remove an empty path"; continue ;; \
 	     /* ) echo "refusing to remove absolute path: $$d"; continue ;; \
