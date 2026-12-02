@@ -27688,6 +27688,14 @@ Measured there, each against a control:
   screenful that does show the break replaces it rather than a guess of
   "today" standing for ever.
 
+**Not on Android yet, on purpose.** `android_view` shows its native WebView
+whenever the placeholder widget counts as visible, and the host shows that
+widget off screen while it works, so on a phone the site's page would appear
+over the browser. The menu entry is desktop-only until Android has a holder
+that keeps a WebView working and out of sight; the diet there would go
+through `shouldInterceptRequest`, which sees an `Accept` header but no
+resource type.
+
 **Not known until a logged-in page is read**: whether the real Messenger
 still matches the recorded description (the labels, the links, the log), how
 much memory the hidden page saves against an open tab, and whether its own

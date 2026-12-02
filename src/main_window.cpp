@@ -2248,8 +2248,15 @@ QMenuBar *main_window::build_menu_bar() {
 	QAction *dl = tools_menu->addAction("&Downloads…", QKeySequence("Ctrl+J"),
 	                                     this, &main_window::open_downloads);
 	dl->setStatusTip("Show transfers in progress and finished");
+#ifndef Q_OS_ANDROID
+	// **Not on Android yet.** There the native WebView is shown whenever its
+	// placeholder widget counts as visible, and the site app's page is shown
+	// off screen while it works -- so on a phone it would appear over the
+	// browser. A hidden-page holder for Android is that phase's first step
+	// (project.md, *Site apps*).
 	QAction *msgr = tools_menu->addAction("M&essenger…", this, &main_window::open_messenger);
 	msgr->setStatusTip("Your Messenger conversations, without Facebook's page");
+#endif
 	tools_menu->addSeparator();
 
 	QMenu *media_menu = tools_menu->addMenu("&Media");
