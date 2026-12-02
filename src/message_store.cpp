@@ -23,12 +23,15 @@ const char k_key_name[] = "site-app-store";
 QJsonObject stamp_json(const site_time::stamp &s) {
 	if (!s.valid())
 		return {};
-	return { { "at", s.when.toString(Qt::ISODate) }, { "how", int(s.how) } };
+	// In UTC, always: a time written with whatever zone it was made in read
+	// back as a different spelling of the same instant (+00:00 against Z, in
+	// a UTC session), so a store did not write the same bytes twice.
+	return { { "at", s.when.toUTC().toString(Qt::ISODate) }, { "how", int(s.how) } };
 }
 
 site_time::stamp stamp_of(const QJsonObject &o) {
 	site_time::stamp s;
-	s.when = QDateTime::fromString(o.value("at").toString(), Qt::ISODate);
+	s.when = QDateTime::fromString(o.value("at").toString(), Qt::ISODate).toLocalTime();
 	const int how = o.value("how").toInt();
 	if (s.when.isValid() && how >= int(site_time::precision::minute) &&
 	    how <= int(site_time::precision::rough))
@@ -225,16 +228,27 @@ QString message_store::file_path() {
 }
 
 QByteArray message_store::to_json() const {
+	// **Sorted, so equal stores write equal bytes.** QHash promises no order,
+	// and two hashes holding the same keys need not iterate alike; a file
+	// that changes when nothing in it did is a diff nobody can read.
 	QJsonObject sites;
-	for (auto s = m_sites.cbegin(); s != m_sites.cend(); ++s) {
+	QStringList site_ids = m_sites.keys();
+	site_ids.sort();
+	for (const QString &site : std::as_const(site_ids)) {
+		const site_map &convs_of = m_sites[site];
+		QStringList ids = convs_of.keys();
+		ids.sort();
 		QJsonArray convs;
-		for (const conversation &c : s.value()) {
+		for (const QString &id : std::as_const(ids)) {
+			const conversation &c = convs_of[id];
 			QJsonArray lines;
 			for (const site_line &l : c.lines)
 				lines.append(QJsonObject{ { "id", l.id }, { "out", l.outgoing },
 				                          { "from", l.sender }, { "text", l.text },
 				                          { "when", stamp_json(l.when) },
-				                          { "seen", l.first_seen.toString(Qt::ISODate) } });
+				                          { "seen", l.first_seen.isValid()
+				                                      ? l.first_seen.toUTC().toString(Qt::ISODate)
+				                                      : QString() } });
 			convs.append(QJsonObject{ { "id", c.head.id }, { "title", c.head.title },
 			                          { "snippet", c.head.snippet },
 			                          { "last", stamp_json(c.head.last) },
@@ -242,7 +256,7 @@ QByteArray message_store::to_json() const {
 			                          { "read", c.head.read_up_to },
 			                          { "lines", lines } });
 		}
-		sites.insert(s.key(), convs);
+		sites.insert(site, convs);
 	}
 	return QJsonDocument(QJsonObject{ { "version", 1 }, { "sites", sites } })
 	    .toJson(QJsonDocument::Compact);
@@ -273,7 +287,8 @@ bool message_store::from_json(const QByteArray &json) {
 				l.sender     = o.value("from").toString();
 				l.text       = o.value("text").toString();
 				l.when       = stamp_of(o.value("when").toObject());
-				l.first_seen = QDateTime::fromString(o.value("seen").toString(), Qt::ISODate);
+				l.first_seen = QDateTime::fromString(o.value("seen").toString(), Qt::ISODate)
+				                   .toLocalTime();
 				lines << l;
 			}
 			take_lines(s.key(), t.id, lines);

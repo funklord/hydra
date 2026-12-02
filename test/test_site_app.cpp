@@ -192,7 +192,11 @@ int main(int argc, char **argv) {
 		s.mark_read("m", "100", "a");
 
 		message_store back;
-		check(back.from_json(s.to_json()) && back.to_json() == s.to_json(),
+		const bool read_back = back.from_json(s.to_json());
+		if (back.to_json() != s.to_json())
+			std::printf("  --    wrote %s\n  --    read  %s\n", s.to_json().constData(),
+			            back.to_json().constData());
+		check(read_back && back.to_json() == s.to_json(),
 		      "the JSON form reads back to the same store");
 		check(back.lines("m", "100").value(0).when.how == precision::minute &&
 		          back.thread("m", "100").read_up_to == "a",
