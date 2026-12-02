@@ -28074,6 +28074,30 @@ content decides whether a run crashes. `adb` meanwhile reported the app's pid
 now look at the emulator process when a check fails, and if it has exited they
 stop with *the emulator itself exited*, not a list of failures nothing tested.
 
+## The README's picture, `make screenshots`
+
+The holder asked on 2026-11-26 for a picture of the software in its README,
+made by a target from the current build (harmonization.md, *Show it*; inbox
+20261126T2151Z). `make screenshots` builds `test/live/try_readme` and runs it
+under Xvfb, writing `doc/screenshot/hydra.png`: the main window over the Play
+listing's demo set, `android/assets/store/`, with *Tide pools* open.
+
+**How a desktop serves `https://hydra.example/` without DNS, root or a
+committed key.** On Android `HydraWebView` answers for the host from the
+package; here the driver runs a proxy, hands Chromium `--proxy-server` and
+`--ignore-certificate-errors` (one token each, since Qt splits
+`QTWEBENGINE_CHROMIUM_FLAGS` on spaces and `--host-resolver-rules` needs
+them), accepts a CONNECT to that host alone, and speaks TLS inside it with a
+certificate openssl makes for the run. A first version served plain HTTP,
+and the address bar's not-secure triangle was in the picture. Xvfb rather
+than offscreen because the page is GL-drawn. Light is pinned, and the run
+waits out the status bar's *Saving...*, so two runs give the same picture.
+Demo data only, under the test-mode profile every driver gets.
+
+The link sets were regenerated for the new driver with `~/src/fmake/fmake`
+(build of 2026-11-26) in place of the retired account's recorded one; the
+diff was the driver and one reordering.
+
 ## A manual page, because lintian asked for one
 
 `lintian` on the package of 2026-11-13 reported one tag, `no-manual-page` for

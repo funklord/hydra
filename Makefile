@@ -365,7 +365,7 @@ endif
 FAILED_DIR = $(TESTS_DIR)/failed
 
 .PHONY: all run test test-one test-sanitize drivers hull-keepass hull-keepass-image sweep replay deb deb-check version-check android android-build android-aab install uninstall clean veryclean distclean help style style-docs style-source style-tool check hooks jni seam \
-        resources manifest deps desktop man doc policy cli-check
+        resources manifest deps desktop man doc policy cli-check screenshots
 
 # Always delegates, never compares timestamps itself. The first version made
 # the binary a real target depending on the configure output, and `make` after
@@ -692,6 +692,21 @@ hull-keepass:
 
 # Separate from `test` because it is a different order of cost: each driver
 # compiles the whole app and links WebEngine, and they want a real display.
+# **The README's picture**, `doc/screenshot/hydra.png`, from the current
+# build over the store's demo set (harmonization.md, *Show it*). Under Xvfb
+# with the xcb platform rather than offscreen, which draws no page: the web
+# view is GL. The desktop's theme is kept out as for the suites, and the
+# driver pins Light. Bounded by the driver's own waits and by `timeout`,
+# which xvfb-run's trap turns into stopping its server too.
+SCREENSHOT = doc/screenshot/hydra.png
+screenshots:
+	@$(MAKE) --no-print-directory -C test -j$(JOBS) $(TEST_BUILD)/try_readme >/dev/null
+	@mkdir -p $(TEST_TMP)
+	@HYDRA_ROOT=$(CURDIR) HYDRA_SCREENSHOT=$(CURDIR)/$(SCREENSHOT) \
+	 HYDRA_TEST_OUT=$(CURDIR)/$(TEST_TMP)/readme QT_QPA_PLATFORM=xcb \
+	 QT_QPA_PLATFORMTHEME= QTWEBENGINE_CHROMIUM_FLAGS=--mute-audio \
+	 timeout 180 xvfb-run -a -s "-screen 0 1600x1000x24" ./$(TESTS_DIR)/try_readme
+
 drivers:
 	@$(MAKE) --no-print-directory -C test -j$(JOBS) all
 	@echo "live drivers built. Run one: $(HEADLESS) ./$(TESTS_DIR)/try_cookies"

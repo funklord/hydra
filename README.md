@@ -29,6 +29,10 @@ propose a reorganisation of the tree; the browser checks the proposal against
 the tree's rules and shows it as a diff, and nothing moves until you accept.
 The same goes for filter rules it learns from pages you visit.
 
+![Hydra's window: a tree of folders and pages on the left -- Reading, Trip
+planning, Watch later -- with one page selected, and that page, a field guide
+to tide pools, open on the right](doc/screenshot/hydra.png)
+
 ## How it compares
 
 - **Tree Style Tab and Sidebery** (Firefox) show tabs as a tree. That tree lives
