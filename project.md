@@ -28074,6 +28074,19 @@ content decides whether a run crashes. `adb` meanwhile reported the app's pid
 now look at the emulator process when a check fails, and if it has exited they
 stop with *the emulator itself exited*, not a list of failures nothing tested.
 
+## A manual page, because lintian asked for one
+
+`lintian` on the package of 2026-11-13 reported one tag, `no-manual-page` for
+`/usr/bin/hydra` (Debian policy 12.1; inbox 20261124T2114Z). `packaging/hydra.1`
+is written by hand -- `help2man` is not on this machine, and the usage text is
+short -- and `make install` puts it in `share/man/man1`, which `dh_compress`
+gzips in the package. **A hand-written page drifts, so `tool/man_check.py`
+holds it to `--help`** in `make style`: every option and `HYDRA_` variable the
+usage text in `main.cpp` names must be in the page, and the page may name none
+the program does not take. It fails with either side edited (measured with the
+page's variable renamed: both directions reported). The package of 2026-12-02
+is lintian-clean, `-i` and all.
+
 ## A server that accepts and never answers held a request for ever
 
 Qt's `QNetworkAccessManager::transferTimeout()` is 0 by default, so a request

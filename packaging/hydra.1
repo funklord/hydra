@@ -1,0 +1,70 @@
+.\" The options here are held to the --help text in src/main.cpp by
+.\" tool/man_check.py, which `make style` runs.
+.TH HYDRA 1 2026-12-02 "hydra" "User Commands"
+.SH NAME
+hydra \- a web browser that keeps its tabs as a tree
+.SH SYNOPSIS
+.B hydra
+.RI [ FILE | URL ]...
+.br
+.B hydra
+.B \-\-version
+.br
+.B hydra
+.BR \-\-help " | " \-h
+.SH DESCRIPTION
+.B hydra
+is a desktop web browser built on Qt WebEngine. Its tabs and saved links
+live in a tree beside the page rather than in a strip above it, and a
+per\-site policy decides what each site may do: run scripts, use the
+camera, raise notifications, load third\-party content.
+It detects the media a page plays and hands it to an external player,
+saves it through yt\-dlp, and can fill passwords from KeePassXC.
+.PP
+With no argument it opens the personal tab tree in the application's data
+directory, seeded from an example on first run.
+Only one
+.B hydra
+runs per profile: a second invocation hands its addresses to the running
+one and exits.
+.SH OPTIONS
+.TP
+.I FILE
+A tab tree to open instead of the personal one.
+Only the first argument can name one.
+.TP
+.I URL
+An http, https or file address, opened as a page in the tree.
+Several may be given and each opens a tab, in the order given, ending on
+the first.
+.TP
+.B \-\-version
+Print the version, the Qt it runs against, and the copyright holder.
+.TP
+.BR \-\-help ", " \-h
+Print a summary of these options.
+.PP
+Qt's own options are accepted as well and are consumed before any of the
+above is read, so
+.B \-platform
+and
+.B \-style
+work as usual.
+.SH ENVIRONMENT
+.TP
+.B HYDRA_MAX_LIVE_VIEWS
+How many tabs keep a live web view, 1 to 64; the rest are suspended.
+Overrides the setting.
+.SH FILES
+.TP
+.I ~/.config/hydra/hydra.ini
+The settings, holding only what was chosen rather than every default.
+.TP
+.I ~/.local/share/Hydra/
+The personal tab tree, the site policy
+.RI ( policy.ini ),
+filter subscriptions, download history and the web engine's profile.
+.SH SEE ALSO
+.BR yt\-dlp (1),
+.BR keepassxc (1),
+.BR mpv (1)

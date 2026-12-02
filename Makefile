@@ -365,7 +365,7 @@ endif
 FAILED_DIR = $(TESTS_DIR)/failed
 
 .PHONY: all run test test-one test-sanitize drivers hull-keepass hull-keepass-image sweep replay deb deb-check version-check android android-build android-aab install uninstall clean veryclean distclean help style style-docs style-source style-tool check hooks jni seam \
-        resources manifest deps desktop doc policy cli-check
+        resources manifest deps desktop man doc policy cli-check
 
 # Always delegates, never compares timestamps itself. The first version made
 # the binary a real target depending on the configure output, and `make` after
@@ -1121,10 +1121,13 @@ install: all ytdlp
 	    third_party/yt-dlp/yt_dlp/version.py) to $(DESTDIR)$(SHARE)/hydra/yt-dlp"
 	@HYDRA_SKIP_CACHE_UPDATE=$${DESTDIR:+1} \
 	 sh packaging/install-icons.sh $(DESTDIR)$(SHARE)
+	@# Debian policy 12.1: a manual page for every program in bin.
+	@install -Dm644 packaging/hydra.1 $(DESTDIR)$(SHARE)/man/man1/hydra.1
 	@echo "installed $(TARGET) to $(DESTDIR)$(PREFIX)/bin, icons and desktop entry to $(DESTDIR)$(SHARE)"
 
 uninstall:
 	@rm -f $(DESTDIR)$(PREFIX)/bin/$(TARGET)
+	@rm -f $(DESTDIR)$(SHARE)/man/man1/hydra.1
 	@# The yt-dlp copy `install` put there, a directory it created whole.
 	@# Checked first: a SHARE emptied by a typo must not turn this into a
 	@# removal of /hydra or of nothing in particular.
@@ -1243,7 +1246,7 @@ help:
 # what the binary prints is wrong from the moment it drifts, and finding out
 # at packaging time is finding out after every commit in between. It says what
 # it could not check rather than failing when the binary is not built.
-style: style-tool style-source style-docs jni seam resources manifest deps desktop \
+style: style-tool style-source style-docs jni seam resources manifest deps desktop man \
         doc policy version-check cli-check
 
 jni:
@@ -1285,6 +1288,10 @@ deps:
 # tool/desktop_check.py.
 desktop:
 	@python3 tool/desktop_check.py
+
+# The manual page against --help: written by hand, so held to the program.
+man:
+	@python3 tool/man_check.py
 
 # Architecture-section numbers cited from the code, against the document that
 # has them. A number is cited *because* it is a stable anchor, and a renumbered
