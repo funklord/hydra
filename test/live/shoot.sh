@@ -20,8 +20,8 @@ id=$(xwininfo -root -tree 2>/dev/null | grep -m1 '"Hydra"' | awk '{print $1}')
 echo "window $id"
 i=0
 while [ $i -lt "$n" ]; do
-  xwd -id "$id" -silent > "$out/w$(printf %03d $i).xwd" 2>/dev/null
-  i=$((i+1))
-  sleep "$delay"
+	xwd -id "$id" -silent > "$out/w$(printf %03d $i).xwd" 2>/dev/null
+	i=$((i+1))
+	sleep "$delay"
 done
 echo "captured $n"
