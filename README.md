@@ -370,6 +370,12 @@ leftmost toolbar button.
   restart, without `liblz4` Firefox session files go through this project's own
   decoder instead, and without `Qt6DBus` there is no desktop colour scheme and
   no notifications.
+- **`ffmpeg` at run time, optional too**, and the package recommends it. A
+  saved stream goes through it for its container, its tags and its chapters,
+  a video whose sound came separately is combined by it, and an encrypted HLS
+  stream is decrypted by it. Without it the stream is kept as it came, a
+  separate sound is not combined (the video is saved silent, and the browser
+  says so), and an encrypted stream cannot be saved.
 - **X11 / XWayland** on Linux — `main.cpp` forces `QT_QPA_PLATFORM=xcb` there
   unless the environment already set it, matching the X11-only design decision.
   The forcing is guarded to desktop Linux.
