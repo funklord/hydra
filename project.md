@@ -27,7 +27,7 @@ This file is a running log and is long. The fastest orientation is: **What is
 implemented** (the table below), then **What is next**, then the section for
 whatever you are touching.
 
-**Open now (2026-11-19), and where each is written up:**
+**Open now (2026-12-02), and where each is written up:**
 
 - **Questions for the holder.** Whether ordinary downloads -- not through
   yt-dlp -- should get title and source tags too, which costs a full ffmpeg
@@ -38,6 +38,11 @@ whatever you are touching.
   comments itself (*Which formats carry a tracklist*). Whether to embed
   snurra's library instead of handing it streams (*snurra is offered as a
   player*).
+  **The shape of the planned clean-app feature** for noisy sites -- which
+  sites, how they present, and whether Hydra keeps a store of what it read
+  there, which would be the most private data it holds (*Planned: noisy
+  sites as clean apps*, where what one session learned reading them is
+  kept).
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
   wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
   Qt it was made against*, the paragraph after it).
@@ -27586,6 +27591,70 @@ to extract.
 is all supposed to vanish; `test_rotation` the window's toggle -- on, off,
 and off by itself on the load after its own. The Android half is in
 `tool/emulator_checks.py`.
+
+## Planned: noisy sites as clean apps {#clean-apps}
+
+Status:  open
+Decides: clean-apps
+
+**The holder's planned feature (relayed 2026-12-02, inbox 20261202T1929Z):
+re-present noisy sites -- Facebook and other social media -- as clean apps,
+without notifications, spam or slow page loads.** Nothing is built and no
+design is chosen; how it presents, which sites, and whether it keeps a store
+of what it read are the holder's. What follows is what one session learned
+reading Facebook, Messenger, ChatGPT and DeepSeek through a running Hydra over
+DevTools (Runtime.evaluate, the Fetch domain, Page.*, synthetic pointer
+moves), kept because it decides what such a feature can and cannot do. It is
+about how the sites behave, nothing about what was read, and it is that
+session's report rather than a measurement from here.
+
+- **The logged-in browser is what makes it possible.** To the site Hydra is
+  the person, so there is no bot detection or scripted login, and the site's
+  own client decrypts and pages. The official export, Playwright or
+  Selenium, and copying by hand were each slower, incomplete or blocked.
+- **Read what the page renders or what it fetches, per site.** ChatGPT and
+  DeepSeek send clean JSON, so capturing responses is enough: ChatGPT pages a
+  conversation as `/conversations/<id>` then `.../messages?before=<cursor>`,
+  merged by message id and refused unless the oldest page says it has no
+  previous one; DeepSeek's history asks only for changes since its local
+  cache, and dropping `cache_version` at the request stage brings the whole
+  conversation, whose messages are a tree followed from
+  `current_message_id` back through `parent_id`. Facebook's images and
+  Messenger's end-to-end encrypted chats are usable only once the page has
+  decoded them, so there the DOM is the source.
+- **Bound every read by wall clock and by "nothing new for N seconds".**
+  These sites load lazily and stall without saying so; Messenger after a
+  reload showed its last 15 messages and "Loading..." above them for over
+  six minutes. Save after every round and resume from the store.
+- **Messenger** keeps a dozen or so messages in a virtualised list, each with
+  `data-message-id`: merge by id in page order and scroll the descendant of
+  `[role="log"]` that overflows. Times are relative to the day read ("Mon
+  2:01 PM", "Yesterday", a bare time for today) and must be made absolute
+  when first seen; a message's own time is in its hover tooltip or in an
+  aria-label two levels above it, out of reach of `closest()`. The sender is
+  best read from the bubble's side; scrolling can skip messages that "Go to
+  replied message" reveals; emoji are images whose alt text is the
+  character; a PIN or restore prompt needs the person, and a reader stops
+  rather than clicks.
+- **Facebook's photo viewer**: its image server refuses the page's own
+  `fetch()` (CORS), so the bytes are taken at the Fetch domain's response
+  stage and released unchanged; older images come from memory or as `data:`
+  URIs and need `Page.getResourceContent`, which fails quietly without
+  `Page.enable`. A stale image lingers after moving on, so track sources and
+  byte hashes already used. The visible date is split into obfuscated spans;
+  the real one is the tooltip of the date link (`__tn__=%2CO`), with a
+  U+202F before AM/PM, shown only by hovering -- park the pointer elsewhere
+  first, and retry for several seconds after navigating.
+
+**What it implies for the feature, as the reporting session read it**: JSON
+sites are easy to re-present -- capture, merge, render. DOM-only sites need a
+persistent local store of what has been rendered, keyed by the site's own ids,
+with times made absolute when first seen, or every view pays the slow reload
+and the relative-time ambiguity again; and hover-only data is harvested once,
+slowly, and stored. Hydra already has the pieces on its side of the seam -- a request
+interceptor, script run in the page and a reader view -- but a store of
+somebody's private messages is the most sensitive thing this browser would
+keep, which is one more reason the shape is the holder's to choose.
 
 ## Deferred: after a menu closes, the browser's controls leave the accessibility tree
 
