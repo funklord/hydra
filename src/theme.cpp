@@ -31,6 +31,18 @@ namespace theme {
 
 namespace {
 
+// Whether this process has told Qt the scheme (`apply`, Qt 6.8 and later).
+//
+// **Once it has, Qt's hint is this program's own answer read back.** On a
+// platform theme that honours the request -- GNOME's, Plasma's --
+// `colorScheme()` then reports what `apply` set rather than the desktop, so
+// `detect_system` asked first would follow itself: a desktop that changed
+// after a Dark was applied would never be seen. qtkit records the hazard
+// from reading this file, and skips the hint once it has set it; so does
+// this. Not measured here: this machine's TDE session reports `Unknown`
+// whatever is set, which is why the portal and kdeglobals are asked at all.
+bool g_hint_is_ours = false;
+
 // The dark palette, written out rather than derived.
 //
 // Qt 6.8 can be *told* the scheme and will darken its own widgets, but the
@@ -166,7 +178,7 @@ Qt::ColorScheme decide(Qt::ColorScheme qt_hint, int portal, const QPalette &curr
 }
 
 Qt::ColorScheme detect_system() {
-	const Qt::ColorScheme hint = QGuiApplication::styleHints()
+	const Qt::ColorScheme hint = (QGuiApplication::styleHints() && !g_hint_is_ours)
 	                                 ? QGuiApplication::styleHints()->colorScheme()
 	                                 : Qt::ColorScheme::Unknown;
 	// The portal first, then what the desktop wrote down. -1 is "the portal did
@@ -212,6 +224,7 @@ void apply(choice c) {
 	// palette, so setting one without the other gives a dark window with light
 	// menus in it.
 	QGuiApplication::styleHints()->setColorScheme(want);
+	g_hint_is_ours = true;
 #endif
 
 	if (want == Qt::ColorScheme::Dark) {
