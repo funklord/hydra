@@ -341,11 +341,16 @@ int main(int argc, char **argv) {
 		check(player_launcher::arguments("ffplay", QString(), v, a)
 		        == QStringList({"-autoexit", v}),
 		      "ffplay, which cannot, gets the picture alone");
-		check(player_launcher::arguments("snurra", QString(), v, a) == QStringList({ v }) &&
-		          !player_launcher::takes_audio_beside("snurra") &&
+		check(player_launcher::arguments("snurra", QString(), v, a)
+		          == QStringList({"--audio-file=" + a, v}) &&
+		          player_launcher::takes_audio_beside("snurra") &&
 		          !player_launcher::controlled_from_terminal("snurra"),
-		      "snurra gets the url alone, nothing its parser would refuse, and its "
-		      "own window");
+		      "snurra takes the sound as --audio-file, and has its own window");
+		check(player_launcher::arguments("snurra", QString(), v, QString(), "/tmp/c.txt")
+		          == QStringList({"--chapters-file=/tmp/c.txt", v}) &&
+		          player_launcher::takes_chapters("snurra"),
+		      "and a set's tracklist as --chapters-file, with nothing else its "
+		      "parser would refuse");
 		check(player_launcher::arguments("mpv", QString(), v, QString())
 		        == QStringList({"--force-window=yes", v}),
 		      "and nothing is added when there is no sound to add");

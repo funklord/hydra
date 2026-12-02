@@ -234,7 +234,8 @@ QStringList player_launcher::command_line(const QStringList &terminal,
 }
 
 bool player_launcher::takes_audio_beside(const QString &id) {
-	return id == "mpv" || id == "vlc" || id == "mplayer" || id == "mplayer2";
+	return id == "mpv" || id == "vlc" || id == "mplayer" || id == "mplayer2" ||
+	       id == "snurra";
 }
 
 QStringList player_launcher::arguments(const QString &id, const QString &custom,
@@ -276,9 +277,14 @@ QStringList player_launcher::arguments(const QString &id, const QString &custom,
 	} else if (id == "smplayer") {
 		args << target;
 	} else if (id == "snurra") {
-		// The URL alone. Its parser is QCommandLineParser, which stops on an
-		// option it does not know, so none of mplayer's -cache or
-		// -audiofile; a stream whose sound comes apart is muxed first.
+		// Its parser is QCommandLineParser, which stops on an option it does
+		// not know, so only what snurra names: no -cache. The sound beside
+		// the picture and a set's tracklist are mpv's spelling, taken by
+		// snurra since be4761b and 720a6cf (2026-11-20).
+		if (pair)
+			args << "--audio-file=" + audio;
+		if (!chapters_file.isEmpty())
+			args << "--chapters-file=" + chapters_file;
 		args << target;
 	} else {   // mplayer / mplayer2
 		args << "-cache" << "8192";

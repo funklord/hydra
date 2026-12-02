@@ -134,7 +134,9 @@ public:
 	                              const QString &target, const QString &audio,
 	                              const QString &chapters_file = QString());
 	// Whether that player can be given a set's tracklist as chapters.
-	static bool takes_chapters(const QString &id) { return id == "mpv"; }
+	static bool takes_chapters(const QString &id) {
+		return id == "mpv" || id == "snurra";
+	}
 	// Whether that player can play `audio` beside the picture.
 	static bool takes_audio_beside(const QString &id);
 

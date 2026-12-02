@@ -42039,10 +42039,14 @@ link. As an external player, yes: it speaks mplayer's command line and hands a
 URL with a scheme to FFmpeg as it is, so it takes Hydra's local-proxy address,
 which carries the headers a CDN checks, as mplayer does.
 
-It gets the URL alone. Its parser is `QCommandLineParser`, which stops on an option
-it does not know, so none of mplayer's `-cache` or `-audiofile`; it has no way to
-take a separate sound, so a stream whose sound comes apart is muxed first, and an
-HLS or DASH stream is assembled for it, as for mplayer, since whether its FFmpeg
+Its parser is `QCommandLineParser`, which stops on an option it does not know, so
+it gets none of mplayer's `-cache`. **It takes a separate sound and a tracklist
+since snurra `be4761b` and `720a6cf`** (hydra inbox 20261120T1625Z), in mpv's
+spelling, so it is given both as mpv is: `--audio-file=` for a picture-only
+stream's sound, which until then it played silent with the button saying so,
+and `--chapters-file=` for a set's tracklist. Measured against snurra's build
+of 2026-11-24: both accepted, where `--bogus` is refused as an unknown option.
+An HLS or DASH stream is assembled for it, as for mplayer, since whether its FFmpeg
 plays a manifest through the proxy is unmeasured. It opens its own window and is
 not run in a terminal. Offered when `snurra` is on PATH, greyed otherwise.
 `test_settings` checks its arguments. snurra's own binary, handed a proxy-shaped
