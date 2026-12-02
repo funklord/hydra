@@ -28551,13 +28551,10 @@ carried along as amendments to a list item.
    option rather than a new one, in its own commit, so disagreeing costs one
    revert.
 
-10. **CI skips one check for want of an icon theme.** `test_theme`'s
-   system-icon-directory assertion has nothing to look at in the
-   `debian:trixie` container and says so rather than failing. Installing
-   `hicolor-icon-theme` would make it run; that is one word in a dependency
-   list which is deliberately "every direct dependency named", and an icon
-   theme is a test dependency rather than a build one. Left for whoever owns
-   that list.
+10. ~~**CI skips one check for want of an icon theme.**~~ Closed 2026-12-02:
+   CI installs `hicolor-icon-theme` beside `ffmpeg`, both named in its list
+   as test inputs rather than build ones, so `test_theme`'s
+   system-icon-directory assertion has something to look at there.
 
 11. ~~**A node's url means two things at once.**~~ Closed, and this entry had gone on
    saying otherwise: `track_node_url` makes an unlocked tab's address follow the page
