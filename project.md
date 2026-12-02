@@ -28280,6 +28280,17 @@ carried along as amendments to a list item.
    name, and with a manifest confirmed an `hls` or `dash` pick that does not end
    as one is refused. `HYDRA_NO_SEND=1 test_live_model` prints what is offered.
 
+   **Considered and not built, 2026-12-02: Hydra adding rule 3's extension
+   fallback itself**, wrapped round every model reply, since the model writes it
+   only about two times in three. Measured first with `test_replay`, whose
+   corpus index was rebuilt from the run logs: it rescued **0 of the 5**
+   recorded kisskh replies. Four are refused by a static rule before they run
+   (a content type searched for in the address) and the fifth returns a wrong
+   pick, which a fallback must not override; and an address that does name
+   `.m3u8` is one the probe confirms, where `script_for_manifest` already
+   writes the script. So it would add code to the gate's input and change no
+   measured outcome. What would change one is the model's misreading of the
+   note, which is the prompt's, not the gate's.
    **Real pages found what the suites could not.** The captures died with 139
    on exit three times in six: `qtwebengine_factory` deleted its cookie jar before
    the profile, and a cookie the engine dropped in between reached the handler
