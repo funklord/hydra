@@ -87,6 +87,9 @@ public:
 	bool can_go_forward() const override;
 	void set_script_bridge(QObject *object, const QString &name) override;
 	void remove_script(const QString &name) override;
+	void set_resource_diet(int kinds) override;
+	int  resource_diet() const override;
+	void set_background_active(bool on) override;
 	void run_probe(const QString &source,
 	               std::function<void(const QString &)> done) override;
 	void run_page_probe(const QString &source,
@@ -114,6 +117,10 @@ private:
 	QElapsedTimer m_handed_out;   // a link just given to another app
 	QWebEnginePage *m_page = nullptr;
 	view_settings   m_settings;
+	// This view's resource diet (web_view_backend::set_resource_diet), a
+	// page-level interceptor so no other view is affected. Created on first
+	// use; owned by this object.
+	class diet_interceptor *m_diet = nullptr;
 	bool            m_local_document = false;   // see local_document_runs_no_scripts
 	// A surface was picked and the engine's permission question has not come yet.
 	// Shared because the picker's answer may outlive this object.

@@ -390,6 +390,30 @@ public:
 	// and the caller is no worse off than before this existed.
 	virtual void remove_script(const QString &name) { Q_UNUSED(name) }
 
+	// **What this view alone refuses to load** (site apps, project.md
+	// *Site apps*). A page a site app reads is never shown, so its images,
+	// fonts and media are weight with no reader -- on a social site most of
+	// what it loads. A bit set of the kinds below; 0 loads everything, as
+	// every other view does. The page's own document is never refused.
+	// The request filter still runs first and still decides everything
+	// else. Not pure: a backend that cannot refuse by kind loads everything,
+	// which costs memory and changes nothing a person sees.
+	enum diet_kind {
+		diet_images = 1,   // pictures and favicons
+		diet_fonts  = 2,
+		diet_media  = 4,   // audio and video
+	};
+	virtual void set_resource_diet(int kinds) { Q_UNUSED(kinds) }
+	virtual int  resource_diet() const { return 0; }
+
+	// **A page nobody looks at that must still work.** An unshown view's
+	// page reports itself hidden, and the engine then throttles its timers
+	// and stops its frames -- right for a background tab, wrong for a page
+	// a site app reads, which has to go on paging and decrypting. On, the
+	// page counts as visible while its widget stays hidden. Not pure: the
+	// default leaves the page as the platform has it.
+	virtual void set_background_active(bool on) { Q_UNUSED(on) }
+
 	// Run `source` once, now, in the current page's top frame and in an
 	// isolated world, and hand back what its last expression evaluated to as
 	// text. For a question asked at a moment -- the Annoyed button's "is an ad

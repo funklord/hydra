@@ -31,6 +31,8 @@
 #include <QWebEngineNewWindowRequest>
 #include <QWebEngineSettings>
 #include <QWebEngineScript>
+#include <QWebEngineUrlRequestInterceptor>
+#include <atomic>
 #include <QTimer>
 #include <QWebEngineFrame>
 #include <QWebEngineScriptCollection>
@@ -1467,4 +1469,63 @@ void qtwebengine_view::set_proxy_authenticator(proxy_authenticator fn) {
 
 void qtwebengine_view::set_certificate_chooser(certificate_chooser fn) {
 	m_certificate_chooser = std::move(fn);
+}
+
+// **The resource diet, per page.** A page's interceptor "is called after any
+// interceptors on the profile" (Qt's QWebEnginePage::setUrlRequestInterceptor
+// documentation) -- after the request filter -- so everything the filter
+// refuses stays refused, and this only refuses more, for this page.
+// The kinds are read on whichever thread the engine calls from, hence atomic.
+class diet_interceptor : public QWebEngineUrlRequestInterceptor {
+public:
+	using QWebEngineUrlRequestInterceptor::QWebEngineUrlRequestInterceptor;
+	std::atomic<int> kinds{ 0 };
+	std::atomic<int> refused{ 0 };
+
+	void interceptRequest(QWebEngineUrlRequestInfo &info) override {
+		const int k = kinds.load();
+		if (!k)
+			return;
+		bool refuse = false;
+		switch (info.resourceType()) {
+			case QWebEngineUrlRequestInfo::ResourceTypeImage:
+			case QWebEngineUrlRequestInfo::ResourceTypeFavicon:
+				refuse = k & web_view_backend::diet_images;
+				break;
+			case QWebEngineUrlRequestInfo::ResourceTypeFontResource:
+				refuse = k & web_view_backend::diet_fonts;
+				break;
+			case QWebEngineUrlRequestInfo::ResourceTypeMedia:
+				refuse = k & web_view_backend::diet_media;
+				break;
+			default:
+				break;
+		}
+		if (refuse) {
+			info.block(true);
+			refused.fetch_add(1);
+		}
+	}
+};
+
+void qtwebengine_view::set_resource_diet(int kinds) {
+	if (!m_diet) {
+		if (!kinds)
+			return;
+		m_diet = new diet_interceptor(this);
+		m_page->setUrlRequestInterceptor(m_diet);
+	}
+	m_diet->kinds.store(kinds);
+}
+
+int qtwebengine_view::resource_diet() const {
+	return m_diet ? m_diet->kinds.load() : 0;
+}
+
+void qtwebengine_view::set_background_active(bool on) {
+	// QWebEnginePage's `visible` is the Page Lifecycle API's notion, separate
+	// from the widget's: set, the renderer runs as for a shown tab.
+	m_page->setVisible(on);
+	if (on)
+		m_page->setLifecycleState(QWebEnginePage::LifecycleState::Active);
 }
