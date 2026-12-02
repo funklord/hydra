@@ -9948,6 +9948,20 @@ void main_window::open_messenger() {
 			m_status->showMessage(QStringLiteral("Messenger: conversations not kept. ") + why,
 			                         8000);
 	});
+	// **Kept as it is read, not only on close**: a crash otherwise loses a
+	// whole session of reading, and reading Messenger back is the slow part.
+	// At most once a minute, and only while the window is open.
+	auto *autosave = new QTimer(w);
+	autosave->setSingleShot(true);
+	autosave->setInterval(60000);
+	connect(autosave, &QTimer::timeout, this, [this] {
+		if (m_messages)
+			m_messages->save_to_disk();
+	});
+	connect(m_messages, &message_store::lines_changed, autosave, [autosave] {
+		if (!autosave->isActive())
+			autosave->start();
+	});
 	m_messenger_window = w;
 	w->show();
 }

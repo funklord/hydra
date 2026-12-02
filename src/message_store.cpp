@@ -218,6 +218,7 @@ void message_store::forget_all() {
 	m_sites.clear();
 	QFile::remove(file_path());
 	credential_store::clear_named(k_key_name);
+	m_key.clear();
 	for (const QString &s : sites)
 		emit threads_changed(s);
 }
@@ -314,15 +315,9 @@ bool message_store::load_from_disk(QString *why) {
 	QFile f(file_path());
 	if (!f.exists())
 		return true;   // nothing kept yet is not a failure
-	QByteArray key;
-	if (!credential_store::load_named(k_key_name, &key)) {
-		if (why)
-			*why = credential_store::available()
-			         ? QStringLiteral("The key to what was kept is not in the keyring.")
-			         : credential_store::unavailable_reason();
+	if (!key(why, false))
 		return false;
-	}
-	if (!f.open(QIODevice::ReadOnly) || !open_sealed(f.readAll(), key)) {
+	if (!f.open(QIODevice::ReadOnly) || !open_sealed(f.readAll(), m_key)) {
 		if (why)
 			*why = QStringLiteral("What was kept could not be opened.");
 		return false;
@@ -336,20 +331,9 @@ bool message_store::save_to_disk(QString *why) {
 			*why = QStringLiteral("Built without libsodium, so nothing is kept between runs.");
 		return false;
 	}
-	QByteArray key;
-	if (!credential_store::load_named(k_key_name, &key)) {
-		key = box_crypto::random_bytes(box_crypto::secret_key_size());
-		if (!credential_store::save_named(k_key_name,
-		                                  QStringLiteral("Hydra \u2014 site apps' store key"),
-		                                  key)) {
-			if (why)
-				*why = credential_store::available()
-				         ? QStringLiteral("The keyring would not keep the store's key.")
-				         : credential_store::unavailable_reason();
-			return false;
-		}
-	}
-	const QByteArray blob = sealed(key);
+	if (!key(why, true))
+		return false;
+	const QByteArray blob = sealed(m_key);
 	if (blob.isEmpty())
 		return false;
 	QDir().mkpath(QFileInfo(file_path()).absolutePath());
@@ -360,5 +344,33 @@ bool message_store::save_to_disk(QString *why) {
 		return false;
 	}
 	QFile::setPermissions(file_path(), QFile::ReadOwner | QFile::WriteOwner);
+	return true;
+}
+
+bool message_store::key(QString *why, bool create) {
+	if (!m_key.isEmpty())
+		return true;
+	QByteArray k;
+	if (credential_store::load_named(k_key_name, &k) && k.size() == box_crypto::secret_key_size()) {
+		m_key = k;
+		return true;
+	}
+	if (!create) {
+		if (why)
+			*why = credential_store::available()
+			         ? QStringLiteral("The key to what was kept is not in the keyring.")
+			         : credential_store::unavailable_reason();
+		return false;
+	}
+	k = box_crypto::random_bytes(box_crypto::secret_key_size());
+	if (!credential_store::save_named(k_key_name,
+	                                  QStringLiteral("Hydra \u2014 site apps' store key"), k)) {
+		if (why)
+			*why = credential_store::available()
+			         ? QStringLiteral("The keyring would not keep the store's key.")
+			         : credential_store::unavailable_reason();
+		return false;
+	}
+	m_key = k;
 	return true;
 }

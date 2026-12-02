@@ -6,11 +6,14 @@
 // clock for today, "Yesterday", a weekday for this week, a full date with the
 // narrow no-break space Facebook puts before PM, and the feed's "3h".
 #include "box_crypto.h"
+#include "credential_store.h"
 #include "message_store.h"
 #include "site_time.h"
 
 #include <QCoreApplication>
+#include <QFile>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <cstdio>
 
 static int g_pass = 0, g_fail = 0;
@@ -220,6 +223,32 @@ int main(int argc, char **argv) {
 		} else {
 			std::printf("--   skipped: built without libsodium\n");
 		}
+	}
+
+	section("kept on disk, the key in the keyring");
+	if (!credential_store::available() || !box_crypto::available() ||
+	    qgetenv("HYDRA_SECRET_KIND").isEmpty()) {
+		// Never against the person's own keyring item: only under the suite's
+		// own kind, which `make test` sets.
+		std::printf("--   skipped: no Secret Service, no libsodium, or no "
+		            "HYDRA_SECRET_KIND to keep it apart\n");
+	} else {
+		QStandardPaths::setTestModeEnabled(true);
+		message_store s;
+		s.take_lines("m", "100", { line("a", "kept", "Mon 2:01 PM") });
+		QString why;
+		check(s.save_to_disk(&why), QString("written (%1)").arg(why));
+		QFile f(message_store::file_path());
+		check(f.open(QIODevice::ReadOnly) && !f.readAll().contains("kept"),
+		      "and nothing of it readable in the file");
+		message_store back;
+		check(back.load_from_disk(&why) && back.lines("m", "100").value(0).text == "kept",
+		      QString("a fresh store reads it back with the keyring's key (%1)").arg(why));
+		back.forget_all();
+		QByteArray left;
+		check(!QFile::exists(message_store::file_path()) &&
+		          !credential_store::load_named("site-app-store", &left),
+		      "forgetting takes the file and the key");
 	}
 
 	section("what a page sends is bounded");

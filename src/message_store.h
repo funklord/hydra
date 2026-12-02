@@ -110,4 +110,8 @@ private:
 	QHash<QString, site_map> m_sites;
 
 	void reindex(conversation &c);
+	// The store's key, once the keyring has given it: a save every minute
+	// must not be a bus call every minute. Dropped by forget_all().
+	QByteArray m_key;
+	bool key(QString *why, bool create);
 };
