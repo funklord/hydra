@@ -122,7 +122,49 @@ int main(int argc, char **argv) {
 		          .arg(p.probe_timeout()));
 	}
 
-	section("the probe asked the endpoint what it has");
+	// **A request the server accepts and never answers ends.** Qt's transfer
+	// timeout is 0 by default, so before the bound this waited for ever --
+	// measured by the claude-guidelines session on 2026-11-23, and the reason
+	// the reorganizer's dialog could sit on "thinking" past any patience.
+	section("a generate request to a silent server fails, and says why");
+	{
+		ollama_provider p;
+		p.set_endpoint(QUrl(hole));
+		p.set_reply_timeout(700);
+		QString failure;
+		bool answered = false;
+		QObject::connect(&p, &ai_provider::failed,
+		                 [&](const QString &e) { failure = e; });
+		QObject::connect(&p, &ai_provider::finished,
+		                 [&](const QString &) { answered = true; });
+		QElapsedTimer t; t.start();
+		p.send("system", "user");
+		QEventLoop loop;
+		QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+		QObject::connect(&p, &ai_provider::failed, &loop, &QEventLoop::quit);
+		loop.exec();
+		const qint64 took = t.elapsed();
+		check(!failure.isEmpty() && !answered,
+		      QString("it failed (%1)").arg(failure));
+		check(took >= 600 && took < 3000,
+		      QString("at the bound, not before and not for ever (%1 ms)").arg(took));
+		check(failure.contains("sent nothing"),
+		      "and the sentence names the stall, not \"Operation canceled\"");
+
+		// A caller's cancel is not a stall, and must not read as one.
+		failure.clear();
+		p.set_reply_timeout(60000);
+		p.send("system", "user");
+		QTimer::singleShot(100, &p, &ollama_provider::cancel);
+		QEventLoop loop2;
+		QTimer::singleShot(3000, &loop2, &QEventLoop::quit);
+		QObject::connect(&p, &ai_provider::failed, &loop2, &QEventLoop::quit);
+		loop2.exec();
+		check(!failure.contains("sent nothing"),
+		      QString("a cancel is not reported as a stall (%1)").arg(failure));
+	}
+
+
 	{
 		// The stub is the fixture, so say what it saw: a suite whose server
 		// was never asked anything would pass every check above by having

@@ -27991,6 +27991,38 @@ content decides whether a run crashes. `adb` meanwhile reported the app's pid
 now look at the emulator process when a check fails, and if it has exited they
 stop with *the emulator itself exited*, not a list of failures nothing tested.
 
+## A server that accepts and never answers held a request for ever
+
+Qt's `QNetworkAccessManager::transferTimeout()` is 0 by default, so a request
+to a server that accepts the connection and then says nothing never finishes.
+Measured by the claude-guidelines session on Qt 6.8.2 (2026-11-23), first met
+in bbq-predictor, and its list of requests here with no bound named seven.
+
+The timeout is **inactivity**, restarted by every byte, so it is safe on a
+long download. Now bounded:
+
+- **Both AI backends**, `ai_provider::set_reply_timeout`: ten minutes for
+  Claude, twenty for Ollama, which loads its model from disk on the first
+  request and runs on a share of the CPU. Both ask for the whole reply at
+  once, so before the first byte the bound is the whole thinking time, and
+  it has to be generous. A stall says *sent nothing for N minutes*, not
+  Qt's *Operation canceled*, and a caller's own cancel is told apart by a
+  property on the reply. `test_probe` measures it against the in-process
+  silent server, and fails with the bound removed (5148 ms, no `failed()`).
+- **A download**, 60 s, saying *The server sent nothing for 60 seconds.*
+- **HLS and DASH assembly**, 30 s: a stalled segment is retried by the
+  retry already there, and a stalled live poll ends the capture with what
+  is on disk.
+- **Fetching a `.torrent`**, 30 s.
+
+**The local proxy is deliberately not bounded this way.** It caps its read
+buffer (`k_reply_buffer`) so a player that pauses applies back-pressure
+upstream -- and a paused player is exactly what would look like a stall to an
+inactivity timer: Qt would abort the upstream under a person who pressed
+pause. A stalled upstream there is bounded by the player instead, which
+gives up and closes its connection, and the proxy already aborts the
+upstream when its client goes.
+
 ## What is next (in order)
 
 Rewritten after a session that closed most of what used to be on it. What is

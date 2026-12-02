@@ -78,9 +78,30 @@ public:
 	// applies to every backend.
 	virtual void set_load(int percent) { Q_UNUSED(percent) }
 
+	// **How long a request may go without a byte before it fails.** Qt bounds
+	// nothing by default, so a server that accepted the request and then went
+	// quiet left it open for ever, and with it the dialog waiting on the
+	// answer. Both backends ask for the whole reply at once, so before the
+	// first byte this is the whole thinking time and has to allow for a large
+	// model on a busy CPU; once bytes move, every one restarts it.
+	void set_reply_timeout(int ms) { m_reply_timeout = qMax(100, ms); }
+	int  reply_timeout() const { return m_reply_timeout; }
+
 signals:
 	void finished(const QString &reply);
 	void failed(const QString &error);
+
+protected:
+	// The sentence for a request the bound ended rather than a caller.
+	QString timed_out() const {
+		const int s = m_reply_timeout / 1000;
+		return QString("%1 sent nothing for %2.").arg(name(),
+		         s >= 120 ? QString("%1 minutes").arg(s / 60)
+		         : s > 1  ? QString("%1 seconds").arg(s)
+		                  : QString("a second"));
+	}
+
+	int m_reply_timeout = 10 * 60 * 1000;
 };
 
 // The sentence above a Send button, saying where what is about to leave is

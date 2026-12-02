@@ -541,6 +541,9 @@ void torrent_download_source::fetch_torrent_file(const download_request &req) {
 	QNetworkRequest get(req.url);
 	for (auto it = req.headers.cbegin(); it != req.headers.cend(); ++it)
 		get.setRawHeader(it.key().toUtf8(), it.value().toUtf8());
+	// A server that accepts and never answers would otherwise leave the
+	// download waiting for its .torrent for ever: Qt sets no bound.
+	get.setTransferTimeout(30000);
 	download_route::shared().apply(m_net);
 	QNetworkReply *reply = m_net->get(get);
 	const download_request copy = req;

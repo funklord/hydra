@@ -56,10 +56,18 @@ void claude_provider::send(const QString &system_prompt, const QString &user_pro
 	req.setRawHeader("x-api-key", m_api_key.toUtf8());
 	req.setRawHeader("anthropic-version", k_api_version);
 
+	req.setTransferTimeout(m_reply_timeout);
 	m_reply = m_net->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
 	QNetworkReply *reply = m_reply;
 	connect(reply, &QNetworkReply::finished, this, [this, reply] {
 		reply->deleteLater();
+		// Cancelled is a caller's choice; otherwise a cancelled operation is
+		// the transfer timeout, and says so rather than "Operation canceled".
+		if (reply->error() == QNetworkReply::OperationCanceledError &&
+		    !reply->property("hydra_cancelled").toBool()) {
+			emit failed(timed_out());
+			return;
+		}
 		const QByteArray raw = reply->readAll();
 		const QJsonObject o = QJsonDocument::fromJson(raw).object();
 
@@ -96,6 +104,8 @@ void claude_provider::send(const QString &system_prompt, const QString &user_pro
 }
 
 void claude_provider::cancel() {
-	if (m_reply && m_reply->isRunning())
+	if (m_reply && m_reply->isRunning()) {
+		m_reply->setProperty("hydra_cancelled", true);
 		m_reply->abort();
+	}
 }

@@ -56,6 +56,12 @@ QNetworkReply *hls_assembler::get(const QUrl &url, const QByteArray &range) {
 		req.setRawHeader("Cookie", jar.toUtf8());
 	if (!range.isEmpty())
 		req.setRawHeader("Range", range);
+	// **A server that goes quiet fails the request rather than holding the
+	// assembly.** Qt's default is no bound at all, so a stalled segment left
+	// the capture waiting for ever; a failed segment is retried, a failed
+	// poll ends a live capture with what is on disk. Inactivity, not total
+	// time: every byte restarts it.
+	req.setTransferTimeout(30000);
 	download_route::shared().apply(m_net);
 	return m_net->get(req);
 }

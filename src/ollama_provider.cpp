@@ -14,6 +14,10 @@
 
 ollama_provider::ollama_provider(QObject *parent) : ai_provider(parent) {
 	m_net = new QNetworkAccessManager(this);
+	// Longer than an external service's: a local model loads from disk on
+	// the first request and runs on whatever share of the CPU it was given,
+	// and a 14B proposal here took a minute or two at full load.
+	m_reply_timeout = 20 * 60 * 1000;
 }
 
 bool ollama_provider::endpoint_is_local(const QUrl &url) {
@@ -143,10 +147,18 @@ void ollama_provider::send(const QString &system_prompt, const QString &user_pro
 	QNetworkRequest req(m_endpoint.resolved(QUrl("/api/generate")));
 	req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
+	req.setTransferTimeout(m_reply_timeout);
 	m_reply = m_net->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
 	QNetworkReply *reply = m_reply;
 	connect(reply, &QNetworkReply::finished, this, [this, reply] {
 		reply->deleteLater();
+		// Cancelled is a caller's choice; otherwise a cancelled operation is
+		// the transfer timeout, and says so rather than "Operation canceled".
+		if (reply->error() == QNetworkReply::OperationCanceledError &&
+		    !reply->property("hydra_cancelled").toBool()) {
+			emit failed(timed_out());
+			return;
+		}
 		if (reply->error() != QNetworkReply::NoError) {
 			// **Ollama's own reason, where it gave one.** A 500 said only
 			// "Internal Server Error" while the body said why -- on
@@ -169,8 +181,10 @@ void ollama_provider::send(const QString &system_prompt, const QString &user_pro
 }
 
 void ollama_provider::cancel() {
-	if (m_reply && m_reply->isRunning())
+	if (m_reply && m_reply->isRunning()) {
+		m_reply->setProperty("hydra_cancelled", true);
 		m_reply->abort();
+	}
 }
 
 // **Below full, a share of the cores, and at the bottom, no resident model.**

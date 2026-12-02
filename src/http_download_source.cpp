@@ -9,6 +9,10 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 
+namespace {
+const int k_stall_ms = 60000;
+}  // namespace
+
 http_download_source::http_download_source(QObject *parent)
   : download_source(parent) {
 	m_net = new QNetworkAccessManager(this);
@@ -186,6 +190,13 @@ void http_download_source::issue(transfer *t) {
 		net_req.setRawHeader("Range",
 		                      QByteArray("bytes=") + QByteArray::number(from) + "-");
 
+	// **A server that stops sending is a failure, not a wait.** Qt sets no
+	// transfer timeout by default, so a stalled socket left the download at
+	// its last percentage for ever. The bound is inactivity, restarted by
+	// every byte, so a slow or long download is unaffected; nothing here
+	// limits the read buffer, so a full buffer cannot be what goes quiet.
+	net_req.setTransferTimeout(k_stall_ms);
+
 	t->range_checked = false;
 	t->code          = 0;
 	download_route::shared().apply(m_net);
@@ -288,9 +299,14 @@ void http_download_source::wire(transfer *t) {
 		} else if (reply->error() != QNetworkReply::NoError) {
 			// The route's sentence where it is the reason: Qt's says only
 			// that a proxy failed, about a proxy nobody here has heard of.
+			// Not cancelled, so a cancelled operation is the stall bound.
 			QString why;
-			teardown(t, false, download_route::shared().ready(&why)
-			                     ? reply->errorString() : why);
+			if (download_route::shared().ready(&why))
+				why = reply->error() == QNetworkReply::OperationCanceledError
+				        ? QString("The server sent nothing for %1 seconds.")
+				              .arg(k_stall_ms / 1000)
+				        : reply->errorString();
+			teardown(t, false, why);
 		} else if (t->chunk > 0 && t->code == 206 && t->whole > 0 && t->file &&
 		           t->file->flush() && t->file->size() < t->whole) {
 			// **The next range**, unless this one brought nothing: a server
