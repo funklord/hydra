@@ -140,6 +140,7 @@ OBJSETS_SOURCES = \
 	test/live/try_settings_ui.cpp \
 	test/live/try_share.cpp \
 	test/live/try_site_app.cpp \
+	test/live/try_site_live.cpp \
 	test/live/try_store_view.cpp \
 	test/live/try_subframe.cpp \
 	test/live/try_tabswitch.cpp \
@@ -626,6 +627,7 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -667,7 +669,6 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/moc/moc_http_download_source.o \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -813,8 +814,8 @@ OBJS_test_site_app = \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/message_store.o \
 	$(BUILD_DIR)/moc/moc_message_store.o \
-	$(BUILD_DIR)/app/site_time.o \
-	$(BUILD_DIR)/app/credential_store.o
+	$(BUILD_DIR)/app/credential_store.o \
+	$(BUILD_DIR)/app/site_time.o
 
 OBJS_test_sponsor = \
 	$(BUILD_DIR)/app/sponsor_skip.o \
@@ -971,6 +972,7 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -1068,7 +1070,6 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -1166,6 +1167,7 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -1263,7 +1265,6 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -1382,6 +1383,7 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -1448,7 +1450,6 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -1550,6 +1551,7 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -1622,7 +1624,6 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -1699,6 +1700,7 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -1790,7 +1792,6 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -1874,6 +1875,7 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -1965,7 +1967,6 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -2060,6 +2061,7 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -2157,7 +2159,6 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -2271,6 +2272,7 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -2341,7 +2343,6 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -2415,6 +2416,7 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -2508,7 +2510,6 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -2593,6 +2594,7 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -2686,7 +2688,6 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -2760,6 +2761,7 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -2857,7 +2859,6 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -2973,6 +2974,7 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -3042,7 +3044,6 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -3118,6 +3119,7 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -3209,7 +3211,6 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -3285,6 +3286,7 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -3382,7 +3384,6 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -3462,6 +3463,7 @@ OBJS_try_evolve_confirm = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -3558,7 +3560,6 @@ OBJS_try_evolve_confirm = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -3650,6 +3651,7 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -3736,7 +3738,6 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/empty_state.o \
@@ -3810,6 +3811,7 @@ OBJS_try_files = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -3907,7 +3909,6 @@ OBJS_try_files = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -3999,6 +4000,7 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -4096,7 +4098,6 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -4201,6 +4202,7 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -4277,7 +4279,6 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -4382,6 +4383,7 @@ OBJS_try_forget = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -4453,7 +4455,6 @@ OBJS_try_forget = \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -4524,6 +4525,7 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -4621,7 +4623,6 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -4699,6 +4700,7 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -4796,7 +4798,6 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -4912,6 +4913,7 @@ OBJS_try_import = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -4981,7 +4983,6 @@ OBJS_try_import = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -5051,6 +5052,7 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -5146,7 +5148,6 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -5269,6 +5270,7 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -5338,7 +5340,6 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -5456,6 +5457,7 @@ OBJS_try_look = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
@@ -5515,7 +5517,6 @@ OBJS_try_look = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -5586,6 +5587,7 @@ OBJS_try_media = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -5678,7 +5680,6 @@ OBJS_try_media = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -5757,6 +5758,7 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -5853,7 +5855,6 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -5945,6 +5946,7 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -6039,7 +6041,6 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -6126,6 +6127,7 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -6216,7 +6218,6 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -6326,6 +6327,7 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -6398,7 +6400,6 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -6469,6 +6470,7 @@ OBJS_try_notify = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -6566,7 +6568,6 @@ OBJS_try_notify = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -6678,6 +6679,7 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -6750,7 +6752,6 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -6838,6 +6839,7 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -6935,7 +6937,6 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -7075,6 +7076,7 @@ OBJS_try_phone = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
@@ -7127,7 +7129,6 @@ OBJS_try_phone = \
 	$(BUILD_DIR)/moc/moc_cosmetic_filters.o \
 	$(BUILD_DIR)/moc/moc_http_download_source.o \
 	$(BUILD_DIR)/app/keepass_protocol.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/moc/moc_downloads_dialog.o \
@@ -7252,6 +7253,7 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -7349,7 +7351,6 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -7434,6 +7435,7 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -7524,7 +7526,6 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -7629,6 +7630,7 @@ OBJS_try_route = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -7705,7 +7707,6 @@ OBJS_try_route = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -7775,6 +7776,7 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -7872,7 +7874,6 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -7952,6 +7953,7 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -8049,7 +8051,6 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -8141,6 +8142,7 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -8234,7 +8236,6 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -8383,6 +8384,7 @@ OBJS_try_share = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -8459,7 +8461,6 @@ OBJS_try_share = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -8510,6 +8511,34 @@ OBJS_try_site_app = \
 	$(BUILD_DIR)/moc/moc_qtwebengine_view.o \
 	$(BUILD_DIR)/moc/moc_web_view_backend.o \
 	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/app/box_crypto.o \
+	$(BUILD_DIR)/app/credential_store.o
+
+OBJS_try_site_live = \
+	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/app/messenger_app.o \
+	$(BUILD_DIR)/app/policy_engine.o \
+	$(BUILD_DIR)/app/site_app.o \
+	$(BUILD_DIR)/app/request_filter.o \
+	$(BUILD_DIR)/app/qtwebengine_factory.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
+	$(BUILD_DIR)/moc/moc_messenger_app.o \
+	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/moc/moc_site_app.o \
+	$(BUILD_DIR)/app/qtwebengine_view.o \
+	$(BUILD_DIR)/app/network_rules.o \
+	$(BUILD_DIR)/app/qtwebengine_interceptor.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_interceptor.o \
+	$(BUILD_DIR)/app/filter_list.o \
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/site_rules.o \
+	$(BUILD_DIR)/app/scheme_rules.o \
+	$(BUILD_DIR)/app/webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_view.o \
+	$(BUILD_DIR)/moc/moc_web_view_backend.o \
+	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/app/site_time.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/credential_store.o
 
@@ -8565,6 +8594,7 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -8659,7 +8689,6 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -8737,6 +8766,7 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -8832,7 +8862,6 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -8944,6 +8973,7 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -9016,7 +9046,6 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -9092,6 +9121,7 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -9182,7 +9212,6 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -9267,6 +9296,7 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -9357,7 +9387,6 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -9443,6 +9472,7 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -9534,7 +9564,6 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -9610,6 +9639,7 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -9707,7 +9737,6 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -9787,6 +9816,7 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -9884,7 +9914,6 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \
@@ -9965,6 +9994,7 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/app/media_lookup.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -10057,7 +10087,6 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/moc/moc_extractor_signals.o \
-	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/stream_probe.o \

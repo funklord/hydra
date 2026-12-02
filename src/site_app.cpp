@@ -54,7 +54,11 @@ void site_app_host::start() {
 	m_holder->setAttribute(Qt::WA_DontShowOnScreen);
 	// The size the page lays out at: tall, so a virtualised list renders a
 	// long stretch at once and fewer scrolls are needed to read it.
-	m_holder->resize(900, 2400);
+	// 1400 wide, a desktop width: the width the live run read the real
+	// Messenger at (try_site_live, 2026-12-03). 900 was tried first and read
+	// no lines -- but because no conversation was open, not because of the
+	// width, which was never tried narrower with one open.
+	m_holder->resize(1400, 2400);
 	m_view = m_factory->create_view(m_holder);
 	m_view->widget()->resize(m_holder->size());
 	m_view->set_resource_diet(m_app->diet());

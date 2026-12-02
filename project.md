@@ -27696,12 +27696,34 @@ that keeps a WebView working and out of sight; the diet there would go
 through `shouldInterceptRequest`, which sees an `Accept` header but no
 resource type.
 
-**Not known until a logged-in page is read**: whether the real Messenger
-still matches the recorded description (the labels, the links, the log), how
-much memory the hidden page saves against an open tab, and whether its own
-loading keeps going on frames it does not get while asleep. Those are measured
-there, with the holder's account, and the holder has not yet been asked to
-lend it.
+### Against the real Messenger, read-only (2026-12-03) {#site-app-live}
+
+The holder lent their profile read-only. `try_site_live` ran on a copy of it
+(removed afterwards), printing only counts and the shapes of labels with every
+letter and digit replaced, and refusing to run without `HYDRA_LIVE_OK=1`.
+
+- **The conversation list is read whole**: 31 conversations, every one with a
+  name and a time, the unread flag read (none were).
+- **Messenger opens no conversation by itself.** `/messages/t/` shows the list
+  and an empty pane, so starting the site app sends no Seen receipt. Reading a
+  conversation needs one opened; the holder allowed one with nothing unread.
+- **Lines read: 13 at first, 54 after three scrolls back, every one with a
+  minute-precise time and a sender.** Six `[data-message-id]` were in the DOM
+  at a time, so the list is virtualised as recorded and the merge is what
+  makes it whole. The labels carry a full date where the recorded description
+  had a bare clock -- "<Month> <d>, <yyyy>, <h:mm> PM by <name>: ..." with
+  U+202F before PM -- and `site_time` read them all.
+- **The diet saves little memory**: the engine's processes held 1328 MiB with
+  a plain view of Messenger shown and 1176 MiB with the site app asleep, 11%
+  less. Facebook's script is the weight, not its pictures; what the site app
+  saves beyond that is the frames and the layout of what nobody sees, which
+  RSS does not show.
+- **A probe of a sleeping page answers late**, and the driver's first probe
+  helper wrote a late answer into a finished stack frame (an abort, "malloc():
+  unaligned tcache chunk"); answers are now held in shared ownership.
+
+Still open there: sending, and whether the memory can be cut further -- the
+next lever is the page itself, not what it loads.
 
 ### The store, and why it is fuzznet's model and not its library {#site-app-store}
 

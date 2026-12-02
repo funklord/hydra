@@ -1,0 +1,347 @@
+// Messenger's capture against the real page, read-only, on a COPY of a
+// logged-in profile (project.md, *Site apps*: the measurement the fixture
+// cannot make). The holder lent their profile for this on 2026-12-02,
+// read-only.
+//
+//   HYDRA_LIVE_OK=1 ./try_site_live
+//
+// **What it does to the account: nothing it writes.** It loads Messenger's
+// page, as opening Messenger in a browser does, reads what the page shows and
+// scrolls the open conversation back. It never sends, never clicks anything on
+// the page, never opens a conversation the page did not open itself.
+//
+// **What it prints: shapes and counts, never content.** No name, no message
+// text, no conversation id reaches the output: a label is printed as its
+// shape (letters as `a`/`A`, digits as `9`) and cut at the first colon, which
+// is where Messenger's labels start quoting the message.
+//
+// It refuses to run without HYDRA_LIVE_OK=1, so nobody runs it against an
+// account by accident, and it needs the profile copy laid down first -- where
+// live_paths.cpp's test mode looks for this driver's profile:
+//   ~/.qttest/share/try_site_live/QtWebEngine/hydra
+#include "message_store.h"
+#include "messenger_app.h"
+#include "policy_engine.h"
+#include "qtwebengine_factory.h"
+#include "request_filter.h"
+#include "site_app.h"
+#include "web_view_backend.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QEventLoop>
+#include <QFile>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QTimer>
+#include <QWidget>
+#include <cstdio>
+#include <functional>
+#include <memory>
+#include <unistd.h>
+
+static void spin(int ms) {
+	QEventLoop l;
+	QTimer::singleShot(ms, &l, &QEventLoop::quit);
+	l.exec();
+}
+static bool wait_for(const std::function<bool()> &done, int ms) {
+	for (int waited = 0; waited < ms; waited += 250) {
+		if (done())
+			return true;
+		spin(250);
+	}
+	return done();
+}
+
+// Resident memory of this process's descendants -- the engine's processes --
+// in MiB, read from /proc.
+static double engine_rss_mib() {
+	QHash<int, int> parent;
+	QHash<int, qint64> rss;
+	for (const QString &d : QDir("/proc").entryList(QDir::Dirs)) {
+		bool num = false;
+		const int pid = d.toInt(&num);
+		if (!num)
+			continue;
+		QFile st(QStringLiteral("/proc/%1/status").arg(pid));
+		if (!st.open(QIODevice::ReadOnly))
+			continue;
+		for (const QByteArray &line : st.readAll().split('\n')) {
+			if (line.startsWith("PPid:"))
+				parent.insert(pid, line.mid(5).trimmed().toInt());
+			else if (line.startsWith("VmRSS:"))
+				rss.insert(pid, line.mid(6).trimmed().split(' ').value(0).toLongLong());
+		}
+	}
+	const int me = int(::getpid());
+	qint64 kib = 0;
+	for (auto it = parent.cbegin(); it != parent.cend(); ++it) {
+		int p = it.value(), hops = 0;
+		while (p > 1 && p != me && hops++ < 16)
+			p = parent.value(p, 0);
+		if (p == me)
+			kib += rss.value(it.key());
+	}
+	return kib / 1024.0;
+}
+
+// A label as its shape: no letter or digit of it survives, and nothing after
+// the first colon, where Messenger quotes the message.
+static QString shape(QString s) {
+	const int colon = s.indexOf(QLatin1Char(':'), s.indexOf(QLatin1String("by ")));
+	if (colon > 0)
+		s = s.left(colon + 1) + QStringLiteral(" ...");
+	QString out;
+	for (const QChar c : std::as_const(s))
+		out += c.isDigit() ? QLatin1Char('9') : c.isUpper() ? QLatin1Char('A')
+		     : c.isLetter() ? QLatin1Char('a') : c;
+	return out.left(120);
+}
+
+// **The answer is held in shared ownership, not on this frame.** A sleeping
+// page answers slowly; the first version waited 8 s, returned, and the late
+// answer then wrote into the finished frame -- the run aborted with "malloc():
+// unaligned tcache chunk" and the probes' outputs came out one place late.
+static QString probe(web_view_backend *v, const char *js) {
+	struct answer { QString text; bool done = false; };
+	auto a = std::make_shared<answer>();
+	v->run_probe(QString::fromUtf8(js), [a](const QString &r) { a->text = r; a->done = true; });
+	if (!wait_for([a] { return a->done; }, 30000))
+		return QStringLiteral("(no answer in 30 s)");
+	return a->text;
+}
+
+int main(int argc, char **argv) {
+	std::setvbuf(stdout, nullptr, _IONBF, 0);
+	if (qgetenv("HYDRA_LIVE_OK") != "1") {
+		std::printf("refusing: set HYDRA_LIVE_OK=1 -- this reads a real account\n");
+		return 2;
+	}
+	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+	QApplication app(argc, argv);
+	const QString profile = QDir(QStandardPaths::writableLocation(
+	                           QStandardPaths::AppDataLocation)).filePath("QtWebEngine/hydra");
+	if (!QFile::exists(profile + "/Cookies")) {
+		std::printf("no profile copy at %s\n", qPrintable(profile));
+		return 2;
+	}
+
+	policy_engine       policy;
+	request_filter      filter(&policy);
+	qtwebengine_factory factory(&filter);
+	message_store       store;
+	messenger_app       messenger(&store);
+	const double base_mib = engine_rss_mib();
+	std::printf("engine processes before any page: %.0f MiB\n", base_mib);
+
+	// --- A plain view of the same page, shown off screen: the comparison ---
+	{
+		QWidget holder;
+		holder.setAttribute(Qt::WA_DontShowOnScreen);
+		holder.resize(1400, 2400);
+		web_view_backend *plain = factory.create_view(&holder);
+		plain->widget()->resize(holder.size());
+		holder.show();
+		plain->load(messenger.start_url());
+		spin(45000);
+		std::printf("plain view, 45 s after loading:     %.0f MiB\n", engine_rss_mib());
+	}
+	spin(8000);
+	std::printf("after the plain view is gone:        %.0f MiB\n", engine_rss_mib());
+
+	// --- The site app: diet, and asleep between tasks ---
+	site_app_host host(&factory, &messenger);
+	host.start();
+	const bool on_site = wait_for([&] {
+		return host.current() == site_app_host::state::reading ||
+		       host.current() == site_app_host::state::needs_you;
+	}, 60000);
+	std::printf("\nsite app state: %s (%s)\n",
+	            !on_site ? "did not settle"
+	            : host.current() == site_app_host::state::reading ? "reading" : "needs you",
+	            messenger_app::thread_of(host.page_url()).isEmpty()
+	              ? "no conversation open" : "a conversation open");
+	if (host.current() != site_app_host::state::reading) {
+		host.stop();
+		return 1;
+	}
+	spin(30000);
+	std::printf("site app, awake then asleep:         %.0f MiB (awake now: %s)\n",
+	            engine_rss_mib(), host.awake() ? "yes" : "no");
+
+	// --- What the page looks like, as counts ---
+	// Woken first: asleep, a probe waits on a throttled page.
+	host.command("scan");
+	spin(2000);
+	web_view_backend *v = host.view();
+	std::printf("\nthe page's shape:\n%s\n", qPrintable(probe(v, R"JS(
+	  (function () {
+	    var q = function (s) { return document.querySelectorAll(s).length; };
+	    var labels = Array.prototype.slice.call(document.querySelectorAll('[aria-label]'))
+	                   .map(function (e) { return e.getAttribute('aria-label'); });
+	    return [
+	      '  [role=log]               ' + q('[role="log"]'),
+	      '  [data-message-id]        ' + q('[data-message-id]'),
+	      '  a[href*="/t/"]           ' + q('a[href*="/t/"]'),
+	      '  [role=row]               ' + q('[role="row"]'),
+	      '  [role=grid]              ' + q('[role="grid"]'),
+	      '  labels saying "sent"     ' + labels.filter(function (l) { return /sent/i.test(l); }).length,
+	      '  labels "Message sent"    ' + labels.filter(function (l) { return /message sent/i.test(l); }).length,
+	      '  dialogs                  ' + q('[role="dialog"]')
+	    ].join('\n');
+	  })()
+	)JS")));
+	// The dialog and the main region, as shapes: what is in front of the
+	// conversation, and whether the conversation is there at all.
+	std::printf("dialog and main, as shapes:\n%s\n", qPrintable(probe(v, R"JS(
+	  (function () {
+	    var shape = function (t) {
+	      return (t || '').replace(/\s+/g, ' ').trim().slice(0, 80)
+	        .replace(/[A-Z]/g, 'A').replace(/[a-z]/g, 'a').replace(/[0-9]/g, '9')
+	        .replace(/[^\x00-\x7f]/g, '*');
+	    };
+	    var out = [];
+	    var ds = document.querySelectorAll('[role="dialog"]');
+	    for (var i = 0; i < ds.length; ++i) {
+	      var d = ds[i];
+	      out.push('  dialog: label "' + shape(d.getAttribute('aria-label')) + '", ' +
+	               d.querySelectorAll('input').length + ' inputs (' +
+	               Array.prototype.map.call(d.querySelectorAll('input'), function (x) {
+	                 return x.type + '/' + (x.inputMode || '-'); }).join(',') + '), ' +
+	               d.querySelectorAll('[role="button"], button').length + ' buttons, ' +
+	               'visible ' + (d.getBoundingClientRect().width > 0) +
+	               ', text "' + shape(d.textContent).slice(0, 60) + '"');
+	    }
+	    var m = document.querySelector('[role="main"]');
+	    out.push('  [role=main]: ' + (m ? m.getBoundingClientRect().width + 'px wide, ' +
+	             m.querySelectorAll('*').length + ' elements, ' +
+	             m.querySelectorAll('[role="row"]').length + ' rows, ' +
+	             m.querySelectorAll('[role="gridcell"]').length + ' gridcells, ' +
+	             m.querySelectorAll('[aria-label]').length + ' labelled, ' +
+	             m.querySelectorAll('[dir="auto"]').length + ' dir=auto'
+	             : 'none'));
+	    out.push('  window ' + innerWidth + 'x' + innerHeight);
+	    return out.join('\n');
+	  })()
+	)JS")));
+	const QString labels = probe(v, R"JS(
+	  (function () {
+	    var out = [], seen = {};
+	    var all = document.querySelectorAll('[aria-label]');
+	    for (var i = 0; i < all.length && out.length < 6; ++i) {
+	      var l = all[i].getAttribute('aria-label');
+	      if (!/sent|message/i.test(l)) continue;
+	      var key = l.replace(/[^:]*$/, '').slice(0, 40);
+	      if (seen[key]) continue;
+	      seen[key] = 1;
+	      out.push(l);
+	    }
+	    return JSON.stringify(out);
+	  })()
+	)JS");
+	std::printf("label shapes (content removed):\n");
+	for (const QString &l : QString(labels).remove(QRegularExpression("^\\[|\\]$"))
+	                          .split(QStringLiteral("\",\""), Qt::SkipEmptyParts))
+		std::printf("  %s\n", qPrintable(shape(QString(l).remove(QLatin1Char('"')))));
+
+	// --- What the capture made of it ---
+	const QList<site_thread> threads = store.threads("messenger");
+	int timed = 0, titled = 0, unread = 0;
+	for (const site_thread &t : threads) {
+		timed  += t.last.valid();
+		titled += !t.title.isEmpty();
+		unread += t.unread;
+	}
+	std::printf("\nconversations read: %d (%d with a name, %d with a time, %d unread)\n",
+	            int(threads.size()), titled, timed, unread);
+
+	// **One conversation, opened only because the holder said so** (2026-12-03),
+	// and only one with nothing unread, so the other side sees no new Seen.
+	// Messenger opened none by itself.
+	QString open = messenger_app::thread_of(host.page_url());
+	if (open.isEmpty()) {
+		for (const site_thread &t : threads)
+			if (!t.unread) {
+				open = t.id;
+				break;
+			}
+		if (!open.isEmpty()) {
+			host.command("open", { { "thread", open } });
+			wait_for([&] { return !store.lines("messenger", open).isEmpty(); }, 30000);
+			spin(5000);
+			std::printf("\nopened the newest conversation with nothing unread; now %s\n",
+			            messenger_app::thread_of(host.page_url()) == open
+			              ? "on its address" : "NOT on its address");
+			host.command("scan");
+			spin(2000);
+			std::printf("its shape:\n%s\n", qPrintable(probe(v, R"JS(
+			  (function () {
+			    var q = function (s) { return document.querySelectorAll(s).length; };
+			    var m = document.querySelector('[role="main"]');
+			    return [
+			      '  [role=log]            ' + q('[role="log"]'),
+			      '  [data-message-id]     ' + q('[data-message-id]'),
+			      '  [role=row] in main    ' + (m ? m.querySelectorAll('[role="row"]').length : -1),
+			      '  [role=gridcell] main  ' + (m ? m.querySelectorAll('[role="gridcell"]').length : -1),
+			      '  elements in main      ' + (m ? m.querySelectorAll('*').length : -1),
+			      '  labels in main        ' + (m ? m.querySelectorAll('[aria-label]').length : -1),
+			      '  dir=auto in main      ' + (m ? m.querySelectorAll('[dir="auto"]').length : -1),
+			      '  h2/h3/h4 in main      ' + (m ? m.querySelectorAll('h2,h3,h4').length : -1),
+			      '  [role=heading] main   ' + (m ? m.querySelectorAll('[role="heading"]').length : -1),
+			      '  scrollers in main     ' + (m ? Array.prototype.filter.call(m.querySelectorAll('*'),
+			          function (e) { return e.scrollHeight > e.clientHeight + 20; }).length : -1)
+			    ].join('\n');
+			  })()
+			)JS")));
+			const QString shapes = probe(v, R"JS(
+			  (function () {
+			    var m = document.querySelector('[role="main"]') || document;
+			    var out = [], seen = {};
+			    var all = m.querySelectorAll('[aria-label]');
+			    for (var i = 0; i < all.length && out.length < 12; ++i) {
+			      var l = all[i].getAttribute('aria-label').slice(0, 60);
+			      var k = l.replace(/[A-Za-z]/g, 'a').replace(/[0-9]/g, '9').replace(/[^\x00-\x7f]/g, '*');
+			      if (seen[k]) continue;
+			      seen[k] = 1;
+			      out.push(k);
+			    }
+			    return out.join('\n  ');
+			  })()
+			)JS");
+			std::printf("label shapes in main (letters as a, digits as 9):\n  %s\n",
+			            qPrintable(shapes));
+		}
+	}
+	auto summarise = [&](const char *when) {
+		const QList<site_line> lines = store.lines("messenger", open);
+		int minute = 0, day = 0, rough = 0, none = 0, out = 0, named = 0;
+		for (const site_line &l : lines) {
+			switch (l.when.how) {
+				case site_time::precision::minute: ++minute; break;
+				case site_time::precision::day:    ++day; break;
+				case site_time::precision::rough:  ++rough; break;
+				default:                           ++none; break;
+			}
+			out   += l.outgoing;
+			named += !l.sender.isEmpty();
+		}
+		std::printf("lines %s: %d (times: %d minute, %d day, %d rough, %d none; "
+		            "%d outgoing; %d with a sender)\n", when, int(lines.size()),
+		            minute, day, rough, none, out, named);
+	};
+	if (open.isEmpty()) {
+		std::printf("no conversation open, so no lines\n");
+	} else {
+		summarise("in the open conversation");
+		for (int i = 0; i < 3; ++i) {
+			host.command("older");
+			spin(6000);
+		}
+		summarise("after three scrolls back");
+	}
+	std::printf("records the bridge dropped: see the counts above; app state %d\n",
+	            int(host.current()));
+	host.stop();
+	return 0;
+}
