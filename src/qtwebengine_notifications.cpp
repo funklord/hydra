@@ -135,13 +135,13 @@ void qtwebengine_notifications::present(
 	// nested initialiser made the whole call read as three levels deep to
 	// anything counting braces -- the style gate among them.
 	QVariantMap hints;
-	hints.insert(QStringLiteral("desktop-entry"), QStringLiteral("hydra"));
+	hints.insert(QStringLiteral("desktop-entry"), QStringLiteral("se.vibes.hydra"));
 
 	QDBusMessage call = QDBusMessage::createMethodCall(
 	  k_service, k_path, k_iface, QStringLiteral("Notify"));
 	call << QStringLiteral("Hydra")     // app_name
 	     << uint(0)                     // replaces_id: each is its own
-	     << QStringLiteral("hydra")     // app_icon, by name
+	     << QStringLiteral("se.vibes.hydra")  // app_icon, by name
 	     << held->title()
 	     << held->message()
 	     // "default" is the freedesktop convention for "the body was clicked",

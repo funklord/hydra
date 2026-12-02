@@ -29,14 +29,28 @@ set -e
 share="${1:-$HOME/.local/share}"
 here="$(dirname "$0")/.."
 
-for size in 16 24 32 48 64 128 256; do
+# **Installed under the reverse-DNS id, `se.vibes.hydra`**, which the
+# freedesktop specification recommends and AppStream and D-Bus activation
+# require (holder, 2026-11-24). The files in `icon/` keep the project's name:
+# they are the repository's, and only the installed names are the desktop's.
+id=se.vibes.hydra
+for size in 16 22 24 32 48 64 128 256; do
 	dir="$share/icons/hicolor/${size}x${size}/apps"
 	mkdir -p "$dir"
-	cp "$here/icon/hydra-$size.png" "$dir/hydra.png"
+	cp "$here/icon/hydra-$size.png" "$dir/$id.png"
 done
 
 mkdir -p "$share/applications"
-cp "$here/packaging/hydra.desktop" "$share/applications/hydra.desktop"
+cp "$here/packaging/$id.desktop" "$share/applications/$id.desktop"
+
+# **The names before the rename (2026-12-02), removed by name**, so a
+# reinstall does not leave a second Hydra on the menu. A launcher pinned to
+# the old entry breaks once and has to be pinned again, and a default-browser
+# setting naming `hydra.desktop` has to be made again.
+rm -f "$share/applications/hydra.desktop"
+for size in 16 24 32 48 64 128 256; do
+	rm -f "$share/icons/hicolor/${size}x${size}/apps/hydra.png"
+done
 
 # Skipped when staging into a package. Refreshing a cache while building a .deb
 # would touch the *build* host, and on the installing machine dpkg's own

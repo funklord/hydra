@@ -1133,8 +1133,14 @@ uninstall:
 	   if [ -d "$$d" ]; then rm -rf -- "$$d" && echo "removed $$d"; fi ;; \
 	 *) echo "uninstall: SHARE ($(SHARE)) does not end in /share, leaving yt-dlp" ;; \
 	 esac
-	@rm -f $(DESTDIR)$(SHARE)/applications/hydra.desktop
-	@rm -f $(DESTDIR)$(SHARE)/icons/hicolor/*/apps/hydra.png
+	@# By name: the reverse-DNS id and the one before it (renamed
+	@# 2026-12-02), never a glob over the icon directories.
+	@for id in se.vibes.hydra hydra; do \
+	   rm -f $(DESTDIR)$(SHARE)/applications/$$id.desktop; \
+	   for size in 16 22 24 32 48 64 128 256; do \
+	     rm -f $(DESTDIR)$(SHARE)/icons/hicolor/$${size}x$${size}/apps/$$id.png; \
+	   done; \
+	 done
 	@# **The caches, because removing the file is not removing the entry.**
 	@# `install` refreshes them and this did not, so an uninstall left
 	@# `mimeinfo.cache` still naming a desktop file that was gone -- measured:

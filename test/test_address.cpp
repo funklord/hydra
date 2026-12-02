@@ -382,7 +382,7 @@ int main(int argc, char **argv) {
 	{
 		section("what the desktop entry promises the system");
 		// **The entry is a set of claims about this program, in a file the
-		// program never reads.** `packaging/hydra.desktop` registers Hydra
+		// program never reads.** `packaging/se.vibes.hydra.desktop` registers Hydra
 		// for `x-scheme-handler/http` and `https`, and once it is the default
 		// browser every clicked link of those kinds arrives as `argv[1]` --
 		// which is what the section above is about. A scheme claimed there
@@ -394,9 +394,9 @@ int main(int argc, char **argv) {
 		// handler to the entry without teaching the browser about it fails
 		// here rather than on somebody's desktop.
 		QString entry;
-		for (const char *guess : { "packaging/hydra.desktop",
-		                            "../packaging/hydra.desktop",
-		                            "../../packaging/hydra.desktop" }) {
+		for (const char *guess : { "packaging/se.vibes.hydra.desktop",
+		                            "../packaging/se.vibes.hydra.desktop",
+		                            "../../packaging/se.vibes.hydra.desktop" }) {
 			QFile f(QString::fromLatin1(guess));
 			if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
 				entry = QString::fromUtf8(f.readAll());

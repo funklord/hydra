@@ -16059,6 +16059,20 @@ and `kbuildsycoca6` on this machine are Plasma's; running one would rebuild a
 cache this desktop does not read, and would have looked exactly like a rebuild
 that did not help.
 
+**The entry and its icons are installed as `se.vibes.hydra` since 2026-12-02**
+(inbox 20261124T2112Z; the holder asked for the standards-compliant id, and
+the freedesktop specification recommends reverse-DNS, which AppStream and
+D-Bus activation require). The id names `packaging/se.vibes.hydra.desktop`, its
+`Icon=`, the hicolor files, `setDesktopFileName` and the notification's
+`desktop-entry` hint and icon; the binary, `Exec=` and `StartupWMClass=` stay
+`hydra`, which is what Qt puts in WM_CLASS. `install-icons.sh` removes the old
+names by name, so a reinstall leaves one Hydra on the menu, and `uninstall`
+removes both. **A launcher pinned to the old entry, and a default-browser
+setting naming `hydra.desktop`, have to be made again once.** A 22 px PNG
+joined the set at the same time, from `build_icons.py` (the rest regenerate
+byte for byte): TDE scales the PNG it finds, and 22 is its panel's size.
+`tool/desktop_check.py` reads the id from the script's `id=` line.
+
 ## Nothing could hand this browser a page, and that is what blocked the rest
 
 The Android manifest had one intent filter, `MAIN`/`LAUNCHER`. So hydra could

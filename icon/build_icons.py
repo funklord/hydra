@@ -95,6 +95,9 @@ BACKGROUND = "#4B2E83"
 # drawing. Measured by looking at it, not by taste.
 TOUCH = {
     16: dict(colour=1.18, contrast=1.08, sharp=None),
+    # 22 is a panel's size, and TDE scales whichever PNG it finds rather
+    # than taking 24 as close enough; between 16's hand and 24's.
+    22: dict(colour=1.22, contrast=1.10, sharp=(0.4, 60)),
     24: dict(colour=1.28, contrast=1.14, sharp=(0.5, 80)),
     32: dict(colour=1.40, contrast=1.20, sharp=(0.7, 140)),
 }
@@ -215,7 +218,7 @@ def build_android(master):
 
 def main():
     master = Image.open(MASTER).convert("RGBA")
-    for n in (16, 24, 32, 48, 64, 128, 256, 512):
+    for n in (16, 22, 24, 32, 48, 64, 128, 256, 512):
         im = master.resize((n, n), Image.LANCZOS)
         # Retouched where the shrink is violent enough to need it, left alone
         # where the drawing still has room to speak for itself.

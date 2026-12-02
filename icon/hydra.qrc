@@ -20,6 +20,7 @@
        reason.) -->
   <qresource prefix="/icon">
     <file>hydra-16.png</file>
+    <file>hydra-22.png</file>
     <file>hydra-24.png</file>
     <file>hydra-32.png</file>
     <file>hydra-48.png</file>

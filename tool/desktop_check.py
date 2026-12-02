@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DESKTOP = ROOT / "packaging" / "hydra.desktop"
+DESKTOP = ROOT / "packaging" / "se.vibes.hydra.desktop"
 INSTALL = ROOT / "packaging" / "install-icons.sh"
 MAIN = ROOT / "src" / "main.cpp"
 
@@ -59,8 +59,16 @@ def make_var(text, name):
 
 def installed_icon_name(text):
 	"""The basename install-icons.sh copies each size to, without .png."""
-	m = re.search(r'cp\s+"[^"]*"\s+"\$dir/([\w.-]+)\.png"', text)
-	return m.group(1) if m else None
+	m = re.search(r'cp\s+"[^"]*"\s+"\$dir/(\$?[\w.-]+)\.png"', text)
+	if not m:
+		return None
+	name = m.group(1)
+	if name.startswith("$"):
+		# A shell variable, as `id=se.vibes.hydra`: resolved from its one
+		# assignment, or reported unread rather than guessed.
+		v = re.search(r"^%s=(\S+)$" % re.escape(name[1:]), text, re.M)
+		return v.group(1) if v else None
+	return name
 
 
 def icon_sizes(text):
@@ -92,11 +100,11 @@ def compare(desktop, target, icon_name, desktop_name):
 
 
 def control():
-	good = {"Exec": "hydra %U", "Icon": "hydra", "StartupWMClass": "hydra"}
-	if compare(good, "hydra", "hydra", "hydra"):
+	good = {"Exec": "hydra %U", "Icon": DESKTOP.stem, "StartupWMClass": "hydra"}
+	if compare(good, "hydra", DESKTOP.stem, DESKTOP.stem):
 		return "an entry that agrees was reported as disagreeing"
 	bad = dict(good, Icon="hydra-icon")
-	seen = {k for k, _ in compare(bad, "hydra2", "hydra", "other")}
+	seen = {k for k, _ in compare(bad, "hydra2", DESKTOP.stem, "other")}
 	want = {"Exec", "Icon", "StartupWMClass", "setDesktopFileName"}
 	if seen != want:
 		return "a real mismatch was not reported: missed %r" % (want - seen,)
@@ -160,14 +168,14 @@ def main():
 		       "spec half was not checked here.", file=sys.stderr)
 
 	for key, why in problems:
-		print("packaging/hydra.desktop: %s %s" % (key, why), file=sys.stderr)
+		print("packaging/%s: %s %s" % (DESKTOP.name, key, why), file=sys.stderr)
 	if problems:
 		print("desktop-check: %d problem(s)" % len(problems), file=sys.stderr)
 		return 1
 
-	print("desktop-check: Exec, Icon, StartupWMClass and setDesktopFileName "
-	       "all name %r, %d icon size(s) present%s"
-	       % (target, len(sizes),
+	print("desktop-check: Exec and StartupWMClass name %r, Icon and "
+	       "setDesktopFileName %r, %d icon size(s) present%s"
+	       % (target, DESKTOP.stem, len(sizes),
 	          ", desktop-file-validate clean" if validator else ""))
 	return 0
 
