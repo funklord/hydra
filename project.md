@@ -12839,6 +12839,18 @@ Local: 33 suites, 0 failures, and the same assertion counts as before the
 guards — `test_state` 48, `test_theme` 44, `test_tree` 37 — so nothing was
 removed for a normal user.
 
+**CI was red from 2026-11-20 to 2026-12-02 for two reasons, both the
+container's** (found 2026-12-02 by reading the failed job, not the badge).
+`test_assembly` failed 19 checks because Debian's container had no `ffmpeg`,
+which its fixtures are made with: CI installs it now. `test_route`'s tunnel
+half failed because the container refuses `unshare -Urn`, and the script's own
+skips are all past that point: the suite now asks `unshare -Urn true` first and
+says `skipped:` when it is refused, measured with a stand-in `unshare` that
+exits 1. Locally the tunnel half also failed once, at load 24 during a full
+build, with yt-dlp asking nobody; it passed in the full suite and twice alone
+after, and the check now prints yt-dlp's own error, so the next failure says
+why.
+
 ## One field with two meanings, found by the lens the last bug suggested
 
 `working-practice.md` says to derive the next lens from the last bug rather

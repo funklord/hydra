@@ -84,6 +84,11 @@ jobs:
       # satisfied. The same list is in README.md and in debian/control's
       # Build-Depends; the latter two were missing three packages between them
       # until somebody wrote the list down and compared it.
+      #
+      # `ffmpeg` is the one that is not a build input: it is what a saved
+      # download's tags, chapters and DASH mux are run through, and
+      # test_assembly makes its fixtures with it. Absent, 19 of its checks
+      # failed on every run from 2026-11-20 to 2026-12-02.
       - name: Install Qt and the optional dependencies
         run: |
           apt-get update
@@ -92,7 +97,7 @@ jobs:
             qt6-base-dev qt6-base-dev-tools qt6-declarative-dev \
             qt6-webchannel-dev qt6-webengine-dev libgl1-mesa-dev \
             libsodium-dev libsecret-1-dev liblz4-dev \
-            libtorrent-rasterbar-dev
+            libtorrent-rasterbar-dev ffmpeg
 
       # `third_party/yt-dlp` is a runtime tool rather than a build input, so it
       # is not fetched and the build does not need it. What that costs is one

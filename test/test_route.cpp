@@ -427,15 +427,17 @@ static void through_tunnel() {
 	ytdlp_resolver lookup;
 	if (lookup.available()) {
 		bool done = false;
+		QString why;   // yt-dlp's own words, for a failure that asked nobody
 		QObject::connect(&lookup, &ytdlp_resolver::resolved, &lookup,
 		                 [&done](const resolved_media &) { done = true; });
 		QObject::connect(&lookup, &ytdlp_resolver::failed, &lookup,
-		                 [&done](const QString &) { done = true; });
+		                 [&done, &why](const QString &e) { done = true; why = e; });
 		lookup.resolve(QUrl(far_end + "/looked-up.mp4"));
 		wait_for([&done] { return done; }, 40000);
 		check(who_asked("/looked-up.mp4") == QStringList{ tunnel_address },
-		      QString("yt-dlp asks by the tunnel too (%1)")
-		        .arg(who_asked("/looked-up.mp4").join(',')));
+		      QString("yt-dlp asks by the tunnel too (%1)%2")
+		        .arg(who_asked("/looked-up.mp4").join(','),
+		             why.isEmpty() ? QString() : " -- " + why.left(300)));
 	} else {
 		std::printf("--   skipped: no yt-dlp here\n");
 	}
@@ -489,6 +491,19 @@ int main(int argc, char **argv) {
 		torrents();
 
 		// The suite again, in its namespaces. Its lines are its own result.
+		//
+		// **Unless no namespace can be made here, which is a skip, said.** A
+		// container -- CI's Debian one -- refuses `unshare -Urn` outright, and
+		// the script's own skips (no `wg`, no wireguard device) are all past
+		// the point where it is already running inside one. So that was a
+		// failure on every CI run from 2026-11-20 on, of a check this machine
+		// passes.
+		if (QProcess::execute("unshare", { "-Urn", "true" }) != 0) {
+			std::printf("skipped: the tunnel half -- unshare -Urn is refused "
+			            "here, so no namespace can be made\n");
+			std::printf("%d passed, %d failed\n", g_pass, g_fail);
+			return g_fail ? 1 : 0;
+		}
 		QProcess tunnel;
 		tunnel.setProcessChannelMode(QProcess::ForwardedChannels);
 		const QString script = QString::fromUtf8(HYDRA_SRC_DIR "/../test/route_tunnel.sh");
