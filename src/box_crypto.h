@@ -37,4 +37,13 @@ bool open(const QByteArray &cipher, const QByteArray &nonce,
 // Random bytes, used for the association id key.
 QByteArray random_bytes(int n);
 
+// **One key, both directions**: crypto_secretbox, for data this program seals
+// for itself -- the site apps' store (project.md, *Site apps*), whose key lives
+// in the Secret Service. `seal_with_key` returns a fresh nonce followed by the
+// ciphertext; `open_with_key` takes the same and fails on any change to it.
+// Both fail on a key that is not secret_key_size() bytes.
+int secret_key_size();
+QByteArray seal_with_key(const QByteArray &plain, const QByteArray &key);
+bool open_with_key(const QByteArray &sealed, const QByteArray &key, QByteArray *plain);
+
 }  // namespace box_crypto

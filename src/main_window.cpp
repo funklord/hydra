@@ -58,6 +58,10 @@
 #include "ytdlp_resolver.h"
 #include "ytdlp_updater.h"
 #include "mse_tap.h"
+#include "message_store.h"
+#include "messenger_app.h"
+#include "messenger_window.h"
+#include "site_app.h"
 #include "capture_source.h"
 #include "extractor_signals.h"
 #include "extractor_dialog.h"
@@ -373,6 +377,9 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// The sec 11.6 tap: what a page is actually feeding its <video>, for the sites
 	// where watching request URLs finds nothing.
 	m_mse = new mse_tap(this);
+	m_messages  = new message_store(this);
+	m_messenger = new messenger_app(m_messages, QUrl(QStringLiteral("https://www.facebook.com/")),
+	                                this);
 	connect(m_mse, &mse_tap::site_updated, this, [this](const QString &host) {
 		refresh_media_affordance(host);
 	});
@@ -2241,6 +2248,8 @@ QMenuBar *main_window::build_menu_bar() {
 	QAction *dl = tools_menu->addAction("&Downloads…", QKeySequence("Ctrl+J"),
 	                                     this, &main_window::open_downloads);
 	dl->setStatusTip("Show transfers in progress and finished");
+	QAction *msgr = tools_menu->addAction("M&essenger…", this, &main_window::open_messenger);
+	msgr->setStatusTip("Your Messenger conversations, without Facebook's page");
 	tools_menu->addSeparator();
 
 	QMenu *media_menu = tools_menu->addMenu("&Media");
@@ -7181,6 +7190,10 @@ void main_window::forget_shell_caches() {
 	// had been told to forget.
 	if (m_factory)
 		m_factory->forget_cookies();
+	// What the site apps read is a browsing record too, and the most private
+	// one this browser keeps.
+	if (m_messages)
+		m_messages->forget_all();
 
 	// **The allowance goes with the record of it, or the two disagree.**
 	// `m_antiadblock_fixed` is only the note that a host has been dealt with;
@@ -9896,3 +9909,38 @@ void main_window::open_readings() {
 	dlg.exec();
 }
 
+
+// **Messenger, natively** (project.md, *Site apps*). The hidden page is
+// started when the window opens and stopped when it closes: a page Facebook's
+// size held for a window nobody has open is the memory the holder asked to be
+// rid of. What was read stays in the store until a clear.
+void main_window::open_messenger() {
+	if (m_messenger_window) {
+		m_messenger_window->show();
+		m_messenger_window->raise();
+		m_messenger_window->activateWindow();
+		return;
+	}
+	// What earlier sessions kept, before the page starts adding to it. A
+	// keyring that cannot answer leaves the store to this session and says so.
+	QString why;
+	if (!m_messages->load_from_disk(&why))
+		m_status->showMessage(QStringLiteral("Messenger: earlier conversations not "
+		                                        "loaded. ") + why, 8000);
+	if (!m_messenger_host)
+		m_messenger_host = new site_app_host(m_factory, m_messenger, this);
+	m_messenger_host->start();
+	auto *w = new messenger_window(m_messenger_host, m_messenger, m_messages, this);
+	w->setAttribute(Qt::WA_DeleteOnClose);
+	connect(w, &messenger_window::open_in_tab, this, [this](const QUrl &url) { open_url(url); });
+	connect(w, &QObject::destroyed, this, [this] {
+		if (m_messenger_host)
+			m_messenger_host->stop();
+		QString why;
+		if (m_messages && !m_messages->save_to_disk(&why))
+			m_status->showMessage(QStringLiteral("Messenger: conversations not kept. ") + why,
+			                         8000);
+	});
+	m_messenger_window = w;
+	w->show();
+}

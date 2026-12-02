@@ -84,7 +84,43 @@ bool open(const QByteArray &cipher, const QByteArray &nonce,
 	return true;
 }
 
+int secret_key_size() { return crypto_secretbox_KEYBYTES; }
+
+QByteArray seal_with_key(const QByteArray &plain, const QByteArray &key) {
+	if (!ensure_init() || key.size() != crypto_secretbox_KEYBYTES)
+		return {};
+	const QByteArray nonce = random_bytes(crypto_secretbox_NONCEBYTES);
+	QByteArray out = nonce;
+	out.resize(nonce.size() + plain.size() + crypto_secretbox_MACBYTES);
+	if (crypto_secretbox_easy(reinterpret_cast<unsigned char *>(out.data()) + nonce.size(),
+	                          reinterpret_cast<const unsigned char *>(plain.constData()),
+	                          static_cast<unsigned long long>(plain.size()),
+	                          reinterpret_cast<const unsigned char *>(nonce.constData()),
+	                          reinterpret_cast<const unsigned char *>(key.constData())) != 0)
+		return {};
+	return out;
+}
+
+bool open_with_key(const QByteArray &sealed, const QByteArray &key, QByteArray *plain) {
+	const int head = crypto_secretbox_NONCEBYTES + crypto_secretbox_MACBYTES;
+	if (!ensure_init() || key.size() != crypto_secretbox_KEYBYTES || sealed.size() < head)
+		return false;
+	QByteArray out(sealed.size() - head, Qt::Uninitialized);
+	if (crypto_secretbox_open_easy(
+	      reinterpret_cast<unsigned char *>(out.data()),
+	      reinterpret_cast<const unsigned char *>(sealed.constData()) + crypto_secretbox_NONCEBYTES,
+	      static_cast<unsigned long long>(sealed.size() - crypto_secretbox_NONCEBYTES),
+	      reinterpret_cast<const unsigned char *>(sealed.constData()),
+	      reinterpret_cast<const unsigned char *>(key.constData())) != 0)
+		return false;
+	*plain = out;
+	return true;
+}
+
 #else   // built without libsodium
+int secret_key_size() { return 32; }
+QByteArray seal_with_key(const QByteArray &, const QByteArray &) { return {}; }
+bool open_with_key(const QByteArray &, const QByteArray &, QByteArray *) { return false; }
 
 bool available() { return false; }
 bool keypair(QByteArray *, QByteArray *) { return false; }

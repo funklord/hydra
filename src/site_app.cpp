@@ -1,0 +1,150 @@
+#include "site_app.h"
+
+#include "web_view_backend.h"
+#include "web_view_factory.h"
+
+#include <QJsonDocument>
+#include <QJsonParseError>
+#include <QTimer>
+#include <QWidget>
+
+void site_app_bridge::post(const QString &json) {
+	if (json.size() > k_record_max) {
+		++m_dropped;
+		return;
+	}
+	QJsonParseError err;
+	const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8(), &err);
+	if (err.error != QJsonParseError::NoError || !doc.isObject() ||
+	    !doc.object().value(QStringLiteral("kind")).isString()) {
+		++m_dropped;
+		return;
+	}
+	emit record(doc.object());
+}
+
+site_app_host::site_app_host(web_view_factory *factory, site_app *app, QObject *parent)
+  : QObject(parent), m_factory(factory), m_app(app),
+    m_bridge(new site_app_bridge(this)) {
+	connect(m_bridge, &site_app_bridge::record, this, [this](const QJsonObject &r) {
+		// A record from a page that has left the site is not this site's.
+		if (m_view && m_app->owns(m_view->url()))
+			m_app->take(r, QDateTime::currentDateTime());
+	});
+}
+
+site_app_host::~site_app_host() { stop(); }
+
+QUrl site_app_host::page_url() const { return m_view ? m_view->url() : QUrl(); }
+
+void site_app_host::set_state(state s) {
+	if (s == m_state)
+		return;
+	m_state = s;
+	emit state_changed(s);
+}
+
+void site_app_host::start() {
+	if (m_view)
+		return;
+	// **A widget that is never shown holds the view.** The engine needs a
+	// widget to own its page; this one has no parent window and is never
+	// shown, so nothing is laid out on screen or composited for anybody.
+	m_holder = new QWidget;
+	m_holder->setAttribute(Qt::WA_DontShowOnScreen);
+	// The size the page lays out at: tall, so a virtualised list renders a
+	// long stretch at once and fewer scrolls are needed to read it.
+	m_holder->resize(900, 2400);
+	m_view = m_factory->create_view(m_holder);
+	m_view->widget()->resize(m_holder->size());
+	m_view->set_resource_diet(m_app->diet());
+	m_view->set_background_active(true);
+	m_view->set_script_bridge(m_bridge, QString::fromLatin1(site_app_bridge::bridge_name()));
+	m_view->inject_script(QStringLiteral("site-app-") + m_app->id(), m_app->capture_source());
+	m_idle = new QTimer(m_holder);
+	m_idle->setSingleShot(true);
+	m_idle->setInterval(k_idle_ms);
+	connect(m_idle, &QTimer::timeout, this, &site_app_host::sleep);
+
+	connect(m_view, &web_view_backend::url_changed, this, [this](const QUrl &u) {
+		if (!u.isEmpty() && !m_app->owns(u))
+			set_state(state::needs_you);
+	});
+	connect(m_view, &web_view_backend::load_finished, this, [this](bool ok) {
+		if (!m_view)
+			return;
+		if (!m_app->owns(m_view->url()))
+			set_state(state::needs_you);
+		else if (ok)
+			set_state(state::reading);
+		else if (m_state == state::loading)
+			set_state(state::failed);
+	});
+	// **A dead renderer is restarted once**: an unattended page has nobody to
+	// press reload, and the kiosk's watchdog is the same answer to the same
+	// problem. A second death in a row is reported rather than looped.
+	connect(m_view, &web_view_backend::render_process_gone, this, [this] {
+		if (++m_restarts > 1) {
+			set_state(state::failed);
+			return;
+		}
+		set_state(state::loading);
+		m_view->load(m_app->start_url());
+	});
+	connect(m_view, &web_view_backend::load_finished, this, [this](bool ok) {
+		if (ok)
+			m_restarts = 0;
+	});
+
+	set_state(state::loading);
+	wake();
+	m_view->load(m_app->start_url());
+}
+
+// **Shown, and still never on screen.** A page in a widget that was never
+// shown gets no frames -- measured: one animation frame in a second, with the
+// page marked visible -- and scroll events, IntersectionObserver and
+// requestAnimationFrame all ride frames, so a virtualised list scrolled to its
+// top never loaded anything older. WA_DontShowOnScreen keeps the window off
+// the screen and off the taskbar while Qt counts it as shown.
+void site_app_host::wake() {
+	if (!m_holder || !m_view)
+		return;
+	m_view->set_background_active(true);
+	m_holder->show();
+	m_idle->start();
+}
+
+void site_app_host::sleep() {
+	// Not while the first load is still going: a page that has not finished
+	// loading may be waiting on a frame to go on.
+	if (!m_holder || !m_view || m_state == state::loading) {
+		if (m_idle)
+			m_idle->start();
+		return;
+	}
+	m_holder->hide();
+	m_view->set_background_active(false);
+}
+
+bool site_app_host::awake() const { return m_holder && m_holder->isVisible(); }
+
+void site_app_host::stop() {
+	if (m_view)
+		m_view->set_script_bridge(nullptr, QString::fromLatin1(site_app_bridge::bridge_name()));
+	m_view = nullptr;
+	m_idle = nullptr;  // a child of the holder
+	delete m_holder;   // the view and its page go with it
+	set_state(state::stopped);
+}
+
+void site_app_host::command(const QString &name, const QJsonObject &args) {
+	if (!m_view || !m_app->owns(m_view->url()))
+		return;
+	wake();
+	QJsonObject call{ { QStringLiteral("name"), name }, { QStringLiteral("args"), args } };
+	const QString json = QString::fromUtf8(QJsonDocument(call).toJson(QJsonDocument::Compact));
+	m_view->run_probe(QStringLiteral("window.__hydraSiteApp ? window.__hydraSiteApp.command(%1) : 'absent'")
+	                    .arg(json),
+	                  [](const QString &) {});
+}

@@ -1,0 +1,349 @@
+#include "message_store.h"
+
+#include "box_crypto.h"
+#include "credential_store.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+#include <QStandardPaths>
+
+#include <algorithm>
+
+namespace {
+
+QString capped(const QString &s, int max) { return s.left(max); }
+
+const char k_key_name[] = "site-app-store";
+
+QJsonObject stamp_json(const site_time::stamp &s) {
+	if (!s.valid())
+		return {};
+	return { { "at", s.when.toString(Qt::ISODate) }, { "how", int(s.how) } };
+}
+
+site_time::stamp stamp_of(const QJsonObject &o) {
+	site_time::stamp s;
+	s.when = QDateTime::fromString(o.value("at").toString(), Qt::ISODate);
+	const int how = o.value("how").toInt();
+	if (s.when.isValid() && how >= int(site_time::precision::minute) &&
+	    how <= int(site_time::precision::rough))
+		s.how = site_time::precision(how);
+	return s;
+}
+
+}  // namespace
+
+message_store::message_store(QObject *parent) : QObject(parent) {}
+
+void message_store::reindex(conversation &c) {
+	c.index.clear();
+	for (int i = 0; i < c.lines.size(); ++i)
+		c.index.insert(c.lines.at(i).id, i);
+}
+
+void message_store::take_threads(const QString &site, const QList<site_thread> &threads) {
+	if (site.isEmpty())
+		return;
+	site_map &convs = m_sites[site.left(k_field_max)];
+	bool changed = false;
+	for (const site_thread &t : threads) {
+		const QString id = capped(t.id, k_field_max);
+		if (id.isEmpty())
+			continue;
+		if (!convs.contains(id) && convs.size() >= k_threads_max)
+			continue;
+		site_thread &h = convs[id].head;
+		const site_thread before = h;
+		h.id = id;
+		if (!t.title.isEmpty())
+			h.title = capped(t.title, k_field_max);
+		if (!t.snippet.isEmpty())
+			h.snippet = capped(t.snippet, k_field_max);
+		// The list's time is the newest activity, which does move: a later
+		// reading with a later time is news, not a worse reading of the same.
+		if (t.last.valid() && (!h.last.valid() || t.last.when > h.last.when))
+			h.last = t.last;
+		else
+			h.last = site_time::better(h.last, t.last);
+		h.unread = t.unread;
+		changed = changed || h.title != before.title || h.snippet != before.snippet ||
+		          h.last.when != before.last.when || h.unread != before.unread;
+	}
+	if (changed)
+		emit threads_changed(site);
+}
+
+int message_store::take_lines(const QString &site, const QString &thread,
+                              const QList<site_line> &batch) {
+	const QString sid = site.left(k_field_max), tid = thread.left(k_field_max);
+	if (sid.isEmpty() || tid.isEmpty())
+		return 0;
+	site_map &convs = m_sites[sid];
+	if (!convs.contains(tid) && convs.size() >= k_threads_max)
+		return 0;
+	conversation &c = convs[tid];
+	if (c.head.id.isEmpty())
+		c.head.id = tid;
+
+	int added = 0;
+	bool edited = false;
+	const auto clean = [](const site_line &in) {
+		site_line l = in;
+		l.id     = capped(l.id, k_field_max);
+		l.sender = capped(l.sender, k_field_max);
+		l.text   = capped(l.text, k_text_max);
+		return l;
+	};
+	const auto insert_at = [&](int pos, const site_line &l) {
+		if (c.lines.size() >= k_lines_max)
+			return false;
+		c.lines.insert(pos, l);
+		reindex(c);
+		++added;
+		return true;
+	};
+
+	// **Merged by id, in the order the site showed them.** A new line goes
+	// after the known line above it in this screenful; new lines above the
+	// first known one go just before it. A screenful sharing no line with
+	// what is known -- a long scroll back -- is placed by time.
+	int after = -1;              // position of the last line placed
+	QList<site_line> waiting;    // new, above any known line in this batch
+	for (const site_line &raw : batch) {
+		const site_line l = clean(raw);
+		if (l.id.isEmpty())
+			continue;
+		const auto known = c.index.constFind(l.id);
+		if (known != c.index.constEnd()) {
+			int at = known.value();
+			site_line &have = c.lines[at];
+			if (!l.text.isEmpty() && l.text != have.text) {
+				have.text = l.text;     // an edit, or emoji resolved late
+				edited = true;
+			}
+			if (have.sender.isEmpty() && !l.sender.isEmpty())
+				have.sender = l.sender;
+			have.when = site_time::better(have.when, l.when);
+			for (const site_line &w : std::as_const(waiting))
+				if (insert_at(at, w))
+					++at;
+			waiting.clear();
+			after = at;
+		} else if (after >= 0) {
+			if (insert_at(after + 1, l))
+				++after;
+		} else {
+			waiting << l;
+		}
+	}
+	// **A screenful sharing nothing goes in as one block, in its own order**,
+	// placed by its best-known time. Placing each line by its own time
+	// reordered a single screenful: a line whose day break had scrolled out
+	// carries only a rough time (messenger_app), which can sort after the
+	// lines below it. The site's order within a screenful is the one thing
+	// known for certain.
+	if (!waiting.isEmpty()) {
+		site_time::stamp anchor;
+		for (const site_line &w : std::as_const(waiting))
+			if (w.when.valid() && w.when.how != site_time::precision::rough) {
+				anchor = w.when;
+				break;
+			}
+		int pos = c.lines.size();
+		if (anchor.valid())
+			for (int i = 0; i < c.lines.size(); ++i) {
+				const site_time::stamp &t = c.lines.at(i).when;
+				if (t.valid() && t.how != site_time::precision::rough && t.when > anchor.when) {
+					pos = i;
+					break;
+				}
+			}
+		for (const site_line &w : std::as_const(waiting))
+			if (insert_at(pos, w))
+				++pos;
+	}
+	if (added || edited)
+		emit lines_changed(sid, tid);
+	return added;
+}
+
+void message_store::mark_read(const QString &site, const QString &thread,
+                              const QString &line_id) {
+	auto s = m_sites.find(site);
+	if (s == m_sites.end())
+		return;
+	auto c = s->find(thread);
+	if (c == s->end() || !c->index.contains(line_id))
+		return;
+	c->head.read_up_to = line_id;
+	c->head.unread = false;
+	emit threads_changed(site);
+}
+
+QList<site_thread> message_store::threads(const QString &site) const {
+	QList<site_thread> out;
+	for (const conversation &c : m_sites.value(site))
+		out << c.head;
+	std::stable_sort(out.begin(), out.end(), [](const site_thread &a, const site_thread &b) {
+		if (a.last.valid() != b.last.valid())
+			return a.last.valid();
+		return a.last.when > b.last.when;
+	});
+	return out;
+}
+
+QList<site_line> message_store::lines(const QString &site, const QString &thread) const {
+	return m_sites.value(site).value(thread).lines;
+}
+
+site_thread message_store::thread(const QString &site, const QString &id) const {
+	return m_sites.value(site).value(id).head;
+}
+
+void message_store::forget_site(const QString &site) {
+	if (m_sites.remove(site))
+		emit threads_changed(site);
+}
+
+void message_store::forget_all() {
+	const QStringList sites = m_sites.keys();
+	m_sites.clear();
+	QFile::remove(file_path());
+	credential_store::clear_named(k_key_name);
+	for (const QString &s : sites)
+		emit threads_changed(s);
+}
+
+QString message_store::file_path() {
+	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	    .filePath(QStringLiteral("site-apps.sealed"));
+}
+
+QByteArray message_store::to_json() const {
+	QJsonObject sites;
+	for (auto s = m_sites.cbegin(); s != m_sites.cend(); ++s) {
+		QJsonArray convs;
+		for (const conversation &c : s.value()) {
+			QJsonArray lines;
+			for (const site_line &l : c.lines)
+				lines.append(QJsonObject{ { "id", l.id }, { "out", l.outgoing },
+				                          { "from", l.sender }, { "text", l.text },
+				                          { "when", stamp_json(l.when) },
+				                          { "seen", l.first_seen.toString(Qt::ISODate) } });
+			convs.append(QJsonObject{ { "id", c.head.id }, { "title", c.head.title },
+			                          { "snippet", c.head.snippet },
+			                          { "last", stamp_json(c.head.last) },
+			                          { "unread", c.head.unread },
+			                          { "read", c.head.read_up_to },
+			                          { "lines", lines } });
+		}
+		sites.insert(s.key(), convs);
+	}
+	return QJsonDocument(QJsonObject{ { "version", 1 }, { "sites", sites } })
+	    .toJson(QJsonDocument::Compact);
+}
+
+bool message_store::from_json(const QByteArray &json) {
+	const QJsonObject root = QJsonDocument::fromJson(json).object();
+	if (root.value("version").toInt() != 1)
+		return false;
+	const QJsonObject sites = root.value("sites").toObject();
+	for (auto s = sites.begin(); s != sites.end(); ++s) {
+		QList<site_thread> heads;
+		for (const QJsonValue &cv : s.value().toArray()) {
+			const QJsonObject c = cv.toObject();
+			site_thread t;
+			t.id      = c.value("id").toString();
+			t.title   = c.value("title").toString();
+			t.snippet = c.value("snippet").toString();
+			t.last    = stamp_of(c.value("last").toObject());
+			t.unread  = c.value("unread").toBool();
+			heads << t;
+			QList<site_line> lines;
+			for (const QJsonValue &lv : c.value("lines").toArray()) {
+				const QJsonObject o = lv.toObject();
+				site_line l;
+				l.id         = o.value("id").toString();
+				l.outgoing   = o.value("out").toBool();
+				l.sender     = o.value("from").toString();
+				l.text       = o.value("text").toString();
+				l.when       = stamp_of(o.value("when").toObject());
+				l.first_seen = QDateTime::fromString(o.value("seen").toString(), Qt::ISODate);
+				lines << l;
+			}
+			take_lines(s.key(), t.id, lines);
+			const QString read = c.value("read").toString();
+			if (!read.isEmpty())
+				mark_read(s.key(), t.id, read);
+		}
+		take_threads(s.key(), heads);
+	}
+	return true;
+}
+
+QByteArray message_store::sealed(const QByteArray &key) const {
+	return box_crypto::seal_with_key(to_json(), key);
+}
+
+bool message_store::open_sealed(const QByteArray &blob, const QByteArray &key) {
+	QByteArray json;
+	return box_crypto::open_with_key(blob, key, &json) && from_json(json);
+}
+
+bool message_store::load_from_disk(QString *why) {
+	QFile f(file_path());
+	if (!f.exists())
+		return true;   // nothing kept yet is not a failure
+	QByteArray key;
+	if (!credential_store::load_named(k_key_name, &key)) {
+		if (why)
+			*why = credential_store::available()
+			         ? QStringLiteral("The key to what was kept is not in the keyring.")
+			         : credential_store::unavailable_reason();
+		return false;
+	}
+	if (!f.open(QIODevice::ReadOnly) || !open_sealed(f.readAll(), key)) {
+		if (why)
+			*why = QStringLiteral("What was kept could not be opened.");
+		return false;
+	}
+	return true;
+}
+
+bool message_store::save_to_disk(QString *why) {
+	if (!box_crypto::available()) {
+		if (why)
+			*why = QStringLiteral("Built without libsodium, so nothing is kept between runs.");
+		return false;
+	}
+	QByteArray key;
+	if (!credential_store::load_named(k_key_name, &key)) {
+		key = box_crypto::random_bytes(box_crypto::secret_key_size());
+		if (!credential_store::save_named(k_key_name,
+		                                  QStringLiteral("Hydra \u2014 site apps' store key"),
+		                                  key)) {
+			if (why)
+				*why = credential_store::available()
+				         ? QStringLiteral("The keyring would not keep the store's key.")
+				         : credential_store::unavailable_reason();
+			return false;
+		}
+	}
+	const QByteArray blob = sealed(key);
+	if (blob.isEmpty())
+		return false;
+	QDir().mkpath(QFileInfo(file_path()).absolutePath());
+	QSaveFile out(file_path());
+	if (!out.open(QIODevice::WriteOnly) || out.write(blob) != blob.size() || !out.commit()) {
+		if (why)
+			*why = QStringLiteral("The store could not be written: ") + out.errorString();
+		return false;
+	}
+	QFile::setPermissions(file_path(), QFile::ReadOwner | QFile::WriteOwner);
+	return true;
+}

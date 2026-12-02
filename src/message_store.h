@@ -1,0 +1,113 @@
+#pragma once
+
+#include "site_time.h"
+
+#include <QDateTime>
+#include <QHash>
+#include <QList>
+#include <QObject>
+#include <QString>
+
+// What a site app has read: conversations and their lines, kept in the
+// order the site showed them, with every time made absolute when first seen.
+//
+// **The shape is fuzznet's message model, not its library** (holder,
+// 2026-12-02: "maybe use the fuzznet message store data model"). A line is
+// fuzznet's line -- an id, a direction, a time, a text -- a conversation is its
+// contact, and the read position is its own record; so a later bridge between
+// the two is a mapping, not a translation. The journal itself is not linked:
+// it signs every record with a device key and keeps records for ever by its
+// holder's decision, while this holds another site's data, which Clear
+// browsing data must be able to remove, and a text there is capped at two
+// 512-byte parts where a Messenger message is not. project.md, *Site apps*,
+// has the comparison.
+//
+// **Everything here came from a page**, so every field is length-capped and
+// every collection bounded: a hostile or broken page posting in a loop must
+// not grow this without limit.
+
+struct site_line {
+	QString id;          // the site's own, e.g. Messenger's data-message-id
+	bool    outgoing = false;
+	QString sender;      // as shown; empty when the site did not say
+	QString text;        // emoji as their characters
+	site_time::stamp when;
+	QDateTime first_seen;   // when this browser first read it
+};
+
+struct site_thread {
+	QString id;          // the site's conversation id, e.g. /t/<id>/
+	QString title;
+	QString snippet;     // the last line as the site's list shows it
+	site_time::stamp last;
+	bool    unread = false;
+	QString read_up_to;  // a line id: fuzznet's read position
+};
+
+class message_store : public QObject {
+	Q_OBJECT
+public:
+	explicit message_store(QObject *parent = nullptr);
+
+	// The conversation list as the site shows it, newest activity first.
+	// Merged by id: a thread already known keeps its id and any time better
+	// than the one now printed (site_time::better).
+	void take_threads(const QString &site, const QList<site_thread> &threads);
+
+	// One screenful of a conversation, in the order the site shows it. Merged
+	// by id into what is already known: a line seen before keeps its place and
+	// its best time, an edited text replaces the old one, and a new line goes
+	// where it sat between its neighbours. Returns how many lines were new.
+	int take_lines(const QString &site, const QString &thread,
+	               const QList<site_line> &lines);
+
+	void mark_read(const QString &site, const QString &thread, const QString &line_id);
+
+	QList<site_thread> threads(const QString &site) const;
+	QList<site_line>   lines(const QString &site, const QString &thread) const;
+	site_thread        thread(const QString &site, const QString &id) const;
+
+	// Clear browsing data's half: everything kept for a site.
+	void forget_site(const QString &site);
+	// Everything, the file on disk and its key included.
+	void forget_all();
+
+	// **Kept on disk sealed, with the key in the Secret Service**, as the
+	// KeePassXC pairing is: what Messenger decrypted for this browser is the
+	// most private thing it holds, and a key in a file beside it would be
+	// obfuscation (credential_store.h). With no Secret Service, or a build
+	// without libsodium, nothing is written and `why` says so -- the store
+	// lives for the session, as the pairing does. Loading merges into what
+	// is in memory. Both are called at moments a person chose -- opening and
+	// closing a site app's window -- since the keyring can prompt.
+	bool load_from_disk(QString *why = nullptr);
+	bool save_to_disk(QString *why = nullptr);
+
+	// The JSON form, and the same sealed under `key`; pure, for a suite.
+	QByteArray to_json() const;
+	bool       from_json(const QByteArray &json);
+	QByteArray sealed(const QByteArray &key) const;
+	bool       open_sealed(const QByteArray &blob, const QByteArray &key);
+	static QString file_path();
+
+	// Bounds, public so a suite can say what it tested.
+	static constexpr int k_text_max    = 20000;
+	static constexpr int k_field_max   = 300;
+	static constexpr int k_threads_max = 5000;
+	static constexpr int k_lines_max   = 100000;   // per conversation
+
+signals:
+	void threads_changed(const QString &site);
+	void lines_changed(const QString &site, const QString &thread);
+
+private:
+	struct conversation {
+		site_thread       head;
+		QList<site_line>  lines;
+		QHash<QString, int> index;   // line id -> position in `lines`
+	};
+	using site_map = QHash<QString, conversation>;
+	QHash<QString, site_map> m_sites;
+
+	void reindex(conversation &c);
+};

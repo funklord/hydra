@@ -1,0 +1,86 @@
+<!doctype html>
+<!--
+  A stand-in for Messenger's page, shaped after what the session that read the
+  real one recorded (project.md, *Site apps*): conversations as links to
+  /messages/t/<id>/, a [role="log"] whose scrolling child holds the lines, each
+  line under [data-message-id] with its time in an aria-label two levels up,
+  day breaks between them, emoji as images with their character as alt, and a
+  virtualised list that keeps fifteen lines in the DOM and loads older ones
+  when scrolled to the top. Avatars, a web font and an autoplaying video are
+  here so the resource diet has something to refuse.
+
+  The real page's shape is not this one's: this tests the mechanism against a
+  recorded description, and a logged-in run is what tests the description.
+-->
+<html><head><meta charset="utf-8"><title>Messenger fixture</title>
+<style>
+@font-face { font-family: fixture; src: url(/font/fixture.woff2); }
+body { font-family: fixture, sans-serif; margin: 0; display: flex; }
+nav { width: 260px; }
+nav a { display: block; padding: 6px; color: inherit; text-decoration: none; }
+nav a span { display: block; }
+main { flex: 1; }
+.scroll { height: 200px; overflow-y: auto; }
+.bubble { width: 40%; margin: 4px; padding: 4px; }
+.right { margin-left: auto; }
+</style></head>
+<body>
+<nav role="navigation">
+  <a href="/messages/t/100/"><img src="/avatar/ana.png" alt=""><span>Ana Lind</span><span>You: see you then &#xB7; 3h</span></a>
+  <a href="/messages/t/200/"><img src="/avatar/ben.png" alt=""><span>Ben Ek</span><span>Did you get it? &#xB7; Mon</span><span aria-label="Unread message"></span></a>
+</nav>
+<main role="main">
+  <video src="/media/clip.mp4" autoplay muted></video>
+  <div role="log"><div class="scroll" id="scroll"></div></div>
+</main>
+<script>
+(function () {
+  var m = /\/messages\/t\/([^\/]+)/.exec(location.pathname);
+  if (!m) return;
+  var thread = m[1];
+  // The conversation: day breaks and lines, oldest first.
+  var items = [];
+  var who = thread === '100' ? 'Ana Lind' : 'Ben Ek';
+  var groups = [['Sep 1, 2025', '9:15 AM'], ['Mon 2:01 PM', '2:01 PM'],
+                ['Yesterday', '11:30 PM'], ['7:02 AM', '7:02 AM']];
+  var n = 0;
+  var count = thread === '100' ? 10 : 2;
+  groups.forEach(function (g) {
+    items.push({ brk: g[0] });
+    for (var i = 0; i < count; ++i, ++n) {
+      var out = n % 2 === 1;
+      var text = 'line ' + n;
+      if (n === 33 && thread === '100') text = 'hello <img src="/emoji/1f600.png" alt="&#x1F600;"> again';
+      items.push({ id: 'mid.' + thread + '.' + n, out: out, text: text, time: g[1] });
+    }
+  });
+  var box = document.getElementById('scroll');
+  var shown = 15, start = Math.max(0, items.length - shown), busy = false;
+  var plain = function (html) { var d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
+  var render = function () {
+    var html = '';
+    items.slice(start, start + shown).forEach(function (it) {
+      if (it.brk) { html += '<div role="row"><h4>' + it.brk + '</h4></div>'; return; }
+      var label = 'Enter, Message sent ' + it.time + ' by ' + (it.out ? 'You' : who) +
+                  ': ' + plain(it.text);
+      html += '<div role="row"><div aria-label="' + label.replace(/"/g, '&quot;') + '">' +
+              '<div class="bubble ' + (it.out ? 'right' : 'left') + '" data-message-id="' + it.id + '">' +
+              '<span>' + it.text + '</span></div></div></div>';
+    });
+    box.innerHTML = html;
+  };
+  render();
+  box.scrollTop = box.scrollHeight;
+  box.addEventListener('scroll', function () {
+    if (box.scrollTop > 0 || busy || start === 0) return;
+    busy = true;
+    setTimeout(function () {
+      start = Math.max(0, start - 12);
+      render();
+      box.scrollTop = 40;
+      busy = false;
+    }, 300);
+  });
+})();
+</script>
+</body></html>

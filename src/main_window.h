@@ -63,6 +63,10 @@ class media_dialog;
 class torrent_download_source;
 class ytdlp_resolver;
 class mse_tap;
+class message_store;
+class messenger_app;
+class messenger_window;
+class site_app_host;
 class stream_assembly;
 class capture_source;
 class engine_download_source;
@@ -262,6 +266,7 @@ private slots:
 	void start_download(const QUrl &url, const QMap<QString, QString> &headers = {},
 	                    const QString &file_name = QString(), bool vouched = false);
 	void open_downloads();
+	void open_messenger();
 	// Look the current page up with yt-dlp, unless a good answer for it is
 	// already cached (`media_lookups`). `forced` is Refresh: the cached one is
 	// dropped first, and a reason it cannot run is said rather than skipped.
@@ -841,6 +846,12 @@ public:
 	QString m_media_bound;   // the tab and address it is showing
 	void bind_media_ui();
 	mse_tap            *m_mse            = nullptr;
+	// Site apps (project.md, *Site apps*): what they read, and Messenger's
+	// hidden page, which exists only while its window is open.
+	message_store      *m_messages       = nullptr;
+	messenger_app      *m_messenger      = nullptr;
+	site_app_host      *m_messenger_host = nullptr;
+	QPointer<messenger_window> m_messenger_window;
 	bool                m_said_local_scripts = false;
 	// HLS assembly, held here because it outlives the dialog that starts it.
 	stream_assembly    *m_assembly       = nullptr;

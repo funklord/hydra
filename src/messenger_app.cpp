@@ -1,0 +1,320 @@
+#include "messenger_app.h"
+
+#include "message_store.h"
+#include "web_view_backend.h"
+
+#include <QJsonArray>
+#include <QRegularExpression>
+#include <QTimeZone>
+
+namespace {
+
+// The capture script. Isolated world: it sees the DOM and not the page's
+// scripts, so the page cannot wrap or watch it. It reads and posts; the only
+// things it ever does to the page are the two a person does -- follow a
+// conversation's link and scroll -- and only when the browser asks.
+const char k_capture[] = R"JS(
+(function () {
+  if (window.__hydraSiteApp) return;
+  var bridge = null, queue = [], last = {}, timer = 0;
+
+  var send = function (rec) {
+    var s = JSON.stringify(rec);
+    var key = rec.kind + ':' + (rec.thread || '');
+    if (last[key] === s) return;          // unchanged: say nothing
+    last[key] = s;
+    queue.push(s);
+    if (queue.length > 32) queue.shift(); // bounded while the bridge is away
+    flush();
+  };
+  var flush = function () {
+    if (!bridge) return;
+    while (queue.length) bridge.post(queue.shift());
+  };
+
+  var thread_of = function (href) {
+    var m = /\/(?:messages\/)?t\/([^\/?#]+)/.exec(href || '');
+    return m ? decodeURIComponent(m[1]) : '';
+  };
+  // Text with emoji put back: they are images whose alt is the character.
+  var text_of = function (el) {
+    var c = el.cloneNode(true);
+    var imgs = c.querySelectorAll('img[alt]');
+    for (var i = 0; i < imgs.length; ++i)
+      imgs[i].replaceWith(document.createTextNode(imgs[i].getAttribute('alt')));
+    return (c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20000);
+  };
+  var clock = /^(\d{1,2}:\d{2}\s*([ap]m)?|\d+\s*[mhdwy]|just now|yesterday.*|today.*|(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b.*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d.*)$/i;
+
+  var threads = function () {
+    var seen = {}, items = [];
+    var links = document.querySelectorAll('a[href*="/t/"]');
+    for (var i = 0; i < links.length && items.length < 500; ++i) {
+      var a = links[i], id = thread_of(a.getAttribute('href'));
+      if (!id || seen[id]) continue;
+      seen[id] = 1;
+      var parts = (a.innerText || a.textContent || '').split('\n')
+                    .map(function (s) { return s.trim(); })
+                    .filter(function (s) { return s && s !== '·'; });
+      var title = parts.shift() || '';
+      var time = '', snippet = '';
+      var rest = parts.join(' · ').split('·')
+                   .map(function (s) { return s.trim(); }).filter(Boolean);
+      if (rest.length && clock.test(rest[rest.length - 1])) time = rest.pop();
+      snippet = rest.join(' · ');
+      var unread = /unread/i.test(a.getAttribute('aria-label') || '') ||
+                   !!a.querySelector('[aria-label*="nread"]');
+      items.push({ id: id, title: title.slice(0, 300), snippet: snippet.slice(0, 300),
+                   time: time.slice(0, 60), unread: unread });
+    }
+    if (items.length) send({ kind: 'threads', items: items });
+  };
+
+  // The label carrying a line's own time sits a level or two above the
+  // message element, in a subtree that holds no other message.
+  var label_of = function (el) {
+    var up = el;
+    for (var depth = 0; depth < 5 && up; ++depth, up = up.parentElement) {
+      if (up.querySelectorAll('[data-message-id]').length > 1) break;
+      var own = up.getAttribute && up.getAttribute('aria-label');
+      if (own && /sent/i.test(own)) return own;
+      var found = up.querySelectorAll('[aria-label]');
+      for (var i = 0; i < found.length; ++i) {
+        var l = found[i].getAttribute('aria-label');
+        if (/message sent|sent (at|on)/i.test(l)) return l;
+      }
+    }
+    return '';
+  };
+
+  var lines = function () {
+    var thread = thread_of(location.pathname);
+    if (!thread) return;
+    var log = document.querySelector('[role="log"]');
+    if (!log) return;
+    var box = log.getBoundingClientRect();
+    var middle = box.left + box.width / 2;
+    var nodes = log.querySelectorAll('[data-message-id], [role="row"], [role="heading"], h2, h3, h4');
+    var brk = '', items = [];
+    for (var i = 0; i < nodes.length && items.length < 400; ++i) {
+      var n = nodes[i];
+      var id = n.getAttribute('data-message-id');
+      if (!id) {
+        // A day break: short, holds no message, inside no message.
+        if (n.querySelector('[data-message-id]') || n.closest('[data-message-id]')) continue;
+        var t = (n.textContent || '').trim();
+        if (t.length && t.length < 60 && clock.test(t)) brk = t;
+        continue;
+      }
+      if (n.parentElement && n.parentElement.closest('[data-message-id]')) continue;
+      var r = n.getBoundingClientRect();
+      items.push({ id: id.slice(0, 300), text: text_of(n),
+                   side: (r.left + r.width / 2) > middle ? 'right' : 'left',
+                   label: label_of(n).slice(0, 600), brk: brk.slice(0, 60) });
+    }
+    if (items.length) send({ kind: 'lines', thread: thread, items: items });
+  };
+
+  // A PIN or restore prompt wants the person; it is reported, never touched.
+  var prompt = function () {
+    var d = document.querySelector('[role="dialog"]');
+    var asks = d && d.querySelector('input[type="password"], input[inputmode="numeric"]');
+    send({ kind: 'prompt', open: !!asks,
+           text: asks ? (d.textContent || '').trim().slice(0, 300) : '' });
+  };
+
+  var scan = function () {
+    timer = 0;
+    try { threads(); lines(); prompt(); } catch (e) {}
+  };
+  var soon = function () { if (!timer) timer = setTimeout(scan, 400); };
+
+  var scroller = function () {
+    var log = document.querySelector('[role="log"]');
+    if (!log) return null;
+    var all = [log].concat(Array.prototype.slice.call(log.querySelectorAll('*')));
+    for (var i = 0; i < all.length; ++i)
+      if (all[i].scrollHeight > all[i].clientHeight + 20) return all[i];
+    return null;
+  };
+
+  window.__hydraSiteApp = {
+    command: function (call) {
+      var a = (call && call.args) || {};
+      switch (call && call.name) {
+        case 'open': {
+          var id = String(a.thread || '');
+          if (!id) return 'no thread';
+          var links = document.querySelectorAll('a[href*="/t/"]');
+          for (var i = 0; i < links.length; ++i)
+            if (thread_of(links[i].getAttribute('href')) === id) {
+              links[i].click();
+              return 'clicked';
+            }
+          location.assign('/messages/t/' + encodeURIComponent(id) + '/');
+          return 'navigated';
+        }
+        case 'older': {
+          var s = scroller();
+          if (!s) return 'no scroller';
+          s.scrollTop = 0;
+          return 'scrolled';
+        }
+        case 'newest': {
+          var s2 = scroller();
+          if (!s2) return 'no scroller';
+          s2.scrollTop = s2.scrollHeight;
+          return 'scrolled';
+        }
+        case 'scan':
+          last = {};
+          scan();
+          return 'scanned';
+      }
+      return 'unknown';
+    }
+  };
+
+  // Injected at document creation, before there is a root element: the
+  // document itself is the node to watch.
+  new MutationObserver(soon).observe(document,
+    { subtree: true, childList: true, characterData: true });
+  var start = function () {
+    if (!window.hydraChannel) return setTimeout(start, 50);
+    window.hydraChannel(function (objs) {
+      bridge = objs.hydraSiteApp;
+      flush();
+      soon();
+    });
+  };
+  start();
+})();
+)JS";
+
+QString field(const QJsonObject &o, const char *key, int max = 300) {
+	return o.value(QLatin1String(key)).toString().left(max);
+}
+
+}  // namespace
+
+messenger_app::messenger_app(message_store *store, const QUrl &base, QObject *parent)
+  : site_app(store, parent), m_base(base) {}
+
+QUrl messenger_app::start_url() const {
+	return m_base.resolved(QUrl(QStringLiteral("/messages/t/")));
+}
+
+bool messenger_app::owns(const QUrl &url) const {
+	const QString host = url.host().toLower(), base = m_base.host().toLower();
+	QString domain = base;
+	if (domain.startsWith(QLatin1String("www.")))
+		domain = domain.mid(4);
+	const bool ours = host == base || host == domain ||
+	                  host.endsWith(QLatin1Char('.') + domain) ||
+	                  // messenger.com is the same conversations, where facebook.com is
+	                  (domain == QLatin1String("facebook.com") &&
+	                   (host == QLatin1String("messenger.com") ||
+	                    host.endsWith(QLatin1String(".messenger.com"))));
+	if (!ours)
+		return false;
+	// A login or a checkpoint is the site asking for the person.
+	const QString path = url.path();
+	return !path.startsWith(QLatin1String("/login")) &&
+	       !path.startsWith(QLatin1String("/checkpoint"));
+}
+
+QString messenger_app::capture_source() const { return QString::fromUtf8(k_capture); }
+
+int messenger_app::diet() const {
+	// Text is all that is read. Avatars, stickers' artwork, photos and the
+	// call sounds are the bulk of what the page fetches; emoji survive as
+	// their alt text, which the image is not needed for.
+	return web_view_backend::diet_images | web_view_backend::diet_fonts |
+	       web_view_backend::diet_media;
+}
+
+messenger_app::label_reading messenger_app::read_label(const QString &label) {
+	label_reading out;
+	QString s = label;
+	for (QChar &c : s)
+		if (c == QChar(0x202F) || c == QChar(0x00A0))
+			c = QLatin1Char(' ');
+	static const QRegularExpression re(
+	  QStringLiteral("(?:^|[,.]\\s*)Message sent (?:at |on )?(.+?) by (.+?):"),
+	  QRegularExpression::CaseInsensitiveOption);
+	const auto m = re.match(s);
+	if (!m.hasMatch())
+		return out;
+	out.when   = m.captured(1).trimmed();
+	out.sender = m.captured(2).trimmed();
+	return out;
+}
+
+QString messenger_app::thread_of(const QUrl &url) {
+	static const QRegularExpression re(QStringLiteral("/(?:messages/)?t/([^/?#]+)"));
+	const auto m = re.match(url.path());
+	return m.hasMatch() ? m.captured(1) : QString();
+}
+
+void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
+	const QString kind = record.value(QLatin1String("kind")).toString();
+	if (kind == QLatin1String("threads")) {
+		QList<site_thread> threads;
+		for (const QJsonValue &v : record.value(QLatin1String("items")).toArray()) {
+			const QJsonObject o = v.toObject();
+			site_thread t;
+			t.id      = field(o, "id");
+			t.title   = field(o, "title");
+			t.snippet = field(o, "snippet");
+			t.last    = site_time::resolve(field(o, "time", 60), read_at);
+			t.unread  = o.value(QLatin1String("unread")).toBool();
+			if (!t.id.isEmpty())
+				threads << t;
+		}
+		store()->take_threads(id(), threads);
+	} else if (kind == QLatin1String("lines")) {
+		const QString thread = field(record, "thread");
+		QList<site_line> lines;
+		for (const QJsonValue &v : record.value(QLatin1String("items")).toArray()) {
+			const QJsonObject o = v.toObject();
+			site_line l;
+			l.id   = field(o, "id");
+			l.text = field(o, "text", message_store::k_text_max);
+			const label_reading r = read_label(field(o, "label", 600));
+			l.sender   = r.sender;
+			l.outgoing = field(o, "side") == QLatin1String("right") ||
+			             r.sender.compare(QLatin1String("You"), Qt::CaseInsensitive) == 0;
+			// **The line's own clock on the day break's date.** The label
+			// says "7:36 AM"; the break above it says which day that was.
+			// A line with no label of its own gets the break's day only.
+			const site_time::stamp brk = site_time::resolve(field(o, "brk", 60), read_at);
+			const site_time::stamp own = site_time::resolve(r.when, read_at);
+			static const QRegularExpression bare(QStringLiteral("^\\d{1,2}:\\d{2}"));
+			if (own.valid() && own.how == site_time::precision::minute &&
+			    bare.match(r.when).hasMatch() && brk.valid()) {
+				l.when.when = QDateTime(brk.when.date(), own.when.time(), read_at.timeZone());
+				l.when.how  = site_time::precision::minute;
+			} else if (own.valid() && bare.match(r.when).hasMatch()) {
+				// **A clock with its day break scrolled out of the list.** The
+				// virtualised list keeps a dozen lines, so the break above a
+				// line is often not in the DOM; "11:30 PM" alone would then be
+				// read as today, at minute precision, and never corrected.
+				// Kept as rough instead, so a later screenful that shows the
+				// break replaces it (site_time::better).
+				l.when     = own;
+				l.when.how = site_time::precision::rough;
+			} else if (own.valid()) {
+				l.when = own;
+			} else if (brk.valid()) {
+				l.when.when = QDateTime(brk.when.date(), QTime(0, 0), read_at.timeZone());
+				l.when.how  = site_time::precision::day;
+			}
+			l.first_seen = read_at;
+			if (!l.id.isEmpty())
+				lines << l;
+		}
+		store()->take_lines(id(), thread, lines);
+	} else if (kind == QLatin1String("prompt")) {
+		emit prompt(record.value(QLatin1String("open")).toBool(), field(record, "text"));
+	}
+}

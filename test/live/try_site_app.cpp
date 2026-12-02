@@ -1,0 +1,342 @@
+// A site app end to end, through the real engine, against a local fixture.
+//
+// The hidden page loads test/fixture/site_app/messenger.html -- a stand-in
+// shaped after what was recorded about Messenger's page -- with the capture
+// script and the resource diet; the store fills from what the script posts.
+// Checked: conversations and lines arrive, screenfuls merge as the list is
+// scrolled back, times end on the right days, emoji come back as characters,
+// and the page never asked for the images, font or video it names -- with a
+// plain view of the same page as the control that does ask for them.
+//
+// What this cannot check is that the real Messenger still looks like this.
+// That needs a logged-in page (project.md, *Site apps*).
+#include "message_store.h"
+#include "messenger_window.h"
+#include "messenger_app.h"
+#include "policy_engine.h"
+#include "qtwebengine_factory.h"
+#include "request_filter.h"
+#include "site_app.h"
+#include "web_view_backend.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QEventLoop>
+#include <QFile>
+#include <QListWidget>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QMutex>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTimer>
+#include <QWidget>
+#include <cstdio>
+#include <functional>
+
+#ifndef HYDRA_SRC_DIR
+#define HYDRA_SRC_DIR "../src"
+#endif
+
+static int g_pass = 0, g_fail = 0;
+static void check(bool ok, const QString &w) {
+	if (ok) { ++g_pass; std::printf("  ok    %s\n", qPrintable(w)); }
+	else    { ++g_fail; std::printf("  FAIL  %s\n", qPrintable(w)); }
+}
+static void section(const char *n) { std::printf("\n== %s ==\n", n); }
+static void spin(int ms) {
+	QEventLoop l;
+	QTimer::singleShot(ms, &l, &QEventLoop::quit);
+	l.exec();
+}
+static bool wait_for(const std::function<bool()> &done, int ms) {
+	for (int waited = 0; waited < ms; waited += 100) {
+		if (done())
+			return true;
+		spin(100);
+	}
+	return done();
+}
+
+// Serves the fixture for every /messages/ path and answers 404 to anything
+// else, writing down every path it was asked for.
+class fixture_site : public QTcpServer {
+public:
+	QByteArray  page;
+	QStringList asked;
+
+protected:
+	void incomingConnection(qintptr fd) override {
+		auto *s = new QTcpSocket(this);
+		s->setSocketDescriptor(fd);
+		connect(s, &QTcpSocket::readyRead, s, [this, s] {
+			const QByteArray head = s->readAll();
+			const QByteArray path = head.split(' ').value(1);
+			asked << QString::fromUtf8(path);
+			if (path.startsWith("/messages/"))
+				s->write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+				         "Content-Length: " + QByteArray::number(page.size()) +
+				         "\r\nConnection: close\r\n\r\n" + page);
+			else
+				s->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n"
+				         "Connection: close\r\n\r\n");
+			s->disconnectFromHost();
+		});
+		connect(s, &QTcpSocket::disconnected, s, &QObject::deleteLater);
+	}
+};
+
+static int count_asked(const fixture_site &site, const char *prefix) {
+	int n = 0;
+	for (const QString &p : site.asked)
+		if (p.startsWith(QLatin1String(prefix)))
+			++n;
+	return n;
+}
+
+int main(int argc, char **argv) {
+	std::setvbuf(stdout, nullptr, _IONBF, 0);
+	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+	QApplication app(argc, argv);
+
+	section("what a Messenger aria-label says, read without a page");
+	{
+		const auto r = messenger_app::read_label(
+		  "Enter, Message sent 7:36 AM by You: hello there");
+		check(r.when == "7:36 AM" && r.sender == "You",
+		      QString("time and sender out of the label (%1 / %2)").arg(r.when, r.sender));
+		const auto in = messenger_app::read_label("Message sent Mon 2:01 PM by Ana Lind: hi: you");
+		check(in.when == "Mon 2:01 PM" && in.sender == "Ana Lind",
+		      QString("an incoming one, with a colon in the text (%1 / %2)").arg(in.when, in.sender));
+		check(messenger_app::read_label("Like, 3 reactions").when.isEmpty(),
+		      "a label that is not a line's says nothing");
+		check(messenger_app::thread_of(QUrl("https://www.facebook.com/messages/t/123456/")) == "123456" &&
+		          messenger_app::thread_of(QUrl("https://www.messenger.com/t/abc")) == "abc" &&
+		          messenger_app::thread_of(QUrl("https://www.facebook.com/messages/")).isEmpty(),
+		      "the conversation id out of both sites' addresses");
+		message_store s;
+		messenger_app fb(&s);
+		check(fb.owns(QUrl("https://www.facebook.com/messages/t/1/")) &&
+		          fb.owns(QUrl("https://www.messenger.com/t/1/")) &&
+		          !fb.owns(QUrl("https://www.facebook.com/login/?next=x")) &&
+		          !fb.owns(QUrl("https://www.facebook.com/checkpoint/1")) &&
+		          !fb.owns(QUrl("https://evil.example/messages/t/1/")),
+		      "the site is facebook.com and messenger.com, less its login and checkpoint");
+	}
+
+	fixture_site site;
+	QFile f(QString::fromUtf8(HYDRA_SRC_DIR "/../test/fixture/site_app/messenger.html"));
+	if (!f.open(QIODevice::ReadOnly) || !site.listen(QHostAddress::LocalHost, 0)) {
+		std::printf("no fixture or no port\n");
+		return 1;
+	}
+	site.page = f.readAll();
+	const QUrl base(QStringLiteral("http://127.0.0.1:%1/").arg(site.serverPort()));
+
+	policy_engine       policy;
+	request_filter      filter(&policy);
+	qtwebengine_factory factory(&filter);
+	message_store       store;
+	messenger_app       messenger(&store, base);
+	site_app_host       host(&factory, &messenger);
+
+	section("the hidden page reads the conversation list");
+	host.start();
+	check(wait_for([&] { return host.current() == site_app_host::state::reading; }, 20000),
+	      "the page loads and is read");
+	const bool both = wait_for([&] { return store.threads("messenger").size() == 2; }, 10000);
+	check(both, QString("both conversations arrive (%1)").arg(store.threads("messenger").size()));
+	const site_thread ana = store.thread("messenger", "100");
+	const site_thread ben = store.thread("messenger", "200");
+	check(ana.title == "Ana Lind" && ana.snippet.startsWith("You: see you then"),
+	      QString("with their names and last lines (%1 / %2)").arg(ana.title, ana.snippet));
+	check(ana.last.valid() && ana.last.how == site_time::precision::rough,
+	      "\"3h\" is a time, counted back");
+	check(ben.unread && !ana.unread, "and the unread one says so");
+
+	{
+		// **Does an unshown page get frames?** Scroll events, IntersectionObserver
+		// and rAF all ride them, and a virtualised list loads older lines on
+		// those; a page that gets none can be scrolled and never answer.
+		QString frames;
+		host.view()->run_page_probe(
+		  "(function(){window.__f=0;(function t(){window.__f++;requestAnimationFrame(t);})();return 'armed';})()",
+		  [](const QString &) {});
+		spin(1000);
+		host.view()->run_page_probe("String(window.__f)", [&frames](const QString &r) { frames = r; });
+		wait_for([&] { return !frames.isEmpty(); }, 3000);
+		check(frames.toInt() > 10,
+		      QString("the hidden page gets animation frames (%1 in a second)").arg(frames));
+	}
+
+	section("opening a conversation, and reading it back to its start");
+	host.command("open", { { "thread", "100" } });
+	const bool opened = wait_for([&] { return !store.lines("messenger", "100").isEmpty(); }, 15000);
+	check(opened, QString("the open conversation's lines arrive (%1)")
+	                  .arg(store.lines("messenger", "100").size()));
+	const int first_screen = int(store.lines("messenger", "100").size());
+	// Scrolled back screenful by screenful until nothing new comes.
+	int before = -1;
+	for (int round = 0; round < 10 && before != int(store.lines("messenger", "100").size()); ++round) {
+		before = int(store.lines("messenger", "100").size());
+		// Asked directly, so a refusal is printed rather than read as "nothing
+		// older": a scroller the script could not find looks exactly like a
+		// conversation read to its start.
+		QString said;
+		host.view()->run_probe(
+		  "window.__hydraSiteApp ? window.__hydraSiteApp.command({name:'older'}) : 'absent'",
+		  [&said](const QString &r) { said = r; });
+		wait_for([&] { return !said.isEmpty(); }, 3000);
+		if (round == 0)
+			std::printf("  --    older: %s\n", qPrintable(said));
+		spin(1200);
+	}
+	const QList<site_line> lines = store.lines("messenger", "100");
+	check(first_screen < 40 && lines.size() == 40,
+	      QString("a virtualised list read whole: %1 at first, %2 after scrolling back")
+	          .arg(first_screen).arg(lines.size()));
+	bool in_order = true;
+	for (int i = 0; i < lines.size(); ++i)
+		if (lines.at(i).id != QString("mid.100.%1").arg(i))
+			in_order = false;
+	if (!in_order) {
+		QStringList ids;
+		for (const site_line &l : lines)
+			ids << l.id.mid(8);
+		std::printf("  --    order held: %s\n", qPrintable(ids.join(',')));
+	}
+	check(lines.size() == 40 && in_order, "in the order the site shows them, each once");
+	bool sides = true;
+	for (int i = 0; i < lines.size(); ++i)
+		if (lines.at(i).outgoing != (i % 2 == 1))
+			sides = false;
+	check(lines.size() == 40 && sides, "who sent each, from the side of the bubble and the label");
+	check(lines.value(1).sender == "You" && lines.value(0).sender == "Ana Lind",
+	      "and by name where the label gives one");
+
+	const QDateTime now = QDateTime::currentDateTime();
+	const auto day_of = [&](const char *brk) {
+		return site_time::resolve(QString::fromUtf8(brk), now).when.date();
+	};
+	const struct { int line; const char *brk; const char *clock; } days[] = {
+		{ 0, "Sep 1, 2025", "09:15" }, { 15, "Mon 2:01 PM", "14:01" },
+		{ 26, "Yesterday", "23:30" },  { 39, "7:02 AM", "07:02" },
+	};
+	for (const auto &d : days) {
+		const site_line l = lines.value(d.line);
+		check(l.when.how == site_time::precision::minute &&
+		          l.when.when.date() == day_of(d.brk) &&
+		          l.when.when.time().toString("HH:mm") == QLatin1String(d.clock),
+		      QString("line %1 is on %2's day at %3 (%4)")
+		          .arg(d.line).arg(QString::fromUtf8(d.brk), QString::fromUtf8(d.clock),
+		                           l.when.when.toString(Qt::ISODate)));
+	}
+	check(lines.value(33).text.contains(QString::fromUcs4(U"\U0001F600")),
+	      QString("an emoji comes back as its character (%1)").arg(lines.value(33).text));
+
+	section("asleep between tasks: no frames, still reading");
+	{
+		check(wait_for([&] { return !host.awake(); }, site_app_host::k_idle_ms + 4000),
+		      "the page goes back to sleep once it has nothing to do");
+		QString frames;
+		host.view()->run_page_probe("String(window.__f)", [&frames](const QString &r) { frames = r; });
+		wait_for([&] { return !frames.isEmpty(); }, 3000);
+		const int before_sleep = frames.toInt();
+		spin(2000);
+		frames.clear();
+		host.view()->run_page_probe("String(window.__f)", [&frames](const QString &r) { frames = r; });
+		wait_for([&] { return !frames.isEmpty(); }, 3000);
+		check(frames.toInt() - before_sleep <= 4,
+		      QString("asleep, it draws next to nothing (%1 frames in two seconds)")
+		          .arg(frames.toInt() - before_sleep));
+		// A message arriving while it sleeps, as a page's own script adds one.
+		host.view()->run_page_probe(
+		  "(function(){var b=document.getElementById('scroll');"
+		  "var r=document.createElement('div');r.setAttribute('role','row');"
+		  "r.innerHTML='<div aria-label=\"Message sent 7:40 AM by Ana Lind: late\">"
+		  "<div class=\"bubble left\" data-message-id=\"mid.100.40\"><span>late</span></div></div>';"
+		  "b.appendChild(r);return 'added';})()",
+		  [](const QString &) {});
+		const bool late = wait_for([&] { return store.lines("messenger", "100").size() == 41; }, 8000);
+		check(late, QString("a message that arrives while it sleeps is still read (%1 lines)")
+		                .arg(store.lines("messenger", "100").size()));
+		check(!host.awake(), "without waking it");
+	}
+
+	section("the native window draws what was read");
+	{
+		messenger_window w(&host, &messenger, &store);
+		w.resize(900, 640);
+		w.show();
+		spin(300);
+		QListWidget *threads = w.findChild<QListWidget *>();
+		QListWidget *msgs = nullptr;
+		for (QListWidget *l : w.findChildren<QListWidget *>())
+			if (l->accessibleName() == "Messages")
+				msgs = l;
+		check(threads && threads->count() == 2 &&
+		          threads->item(0)->text().startsWith("Ana Lind"),
+		      QString("both conversations listed, newest activity first (%1)")
+		          .arg(threads ? threads->item(0)->text().section('\n', 0, 0) : QString()));
+		for (int i = 0; threads && i < threads->count(); ++i)
+			if (threads->item(i)->text().startsWith("Ana Lind"))
+				threads->setCurrentRow(i);
+		spin(300);
+		int dated = 0, said = 0;
+		for (int i = 0; msgs && i < msgs->count(); ++i) {
+			if (msgs->item(i)->flags() == Qt::NoItemFlags)
+				++dated;
+			else
+				++said;
+		}
+		check(said == 41 && dated == 4,
+		      QString("the conversation, 41 lines under 4 day headings (%1 / %2)")
+		          .arg(said).arg(dated));
+		QSignalSpy asked(&w, &messenger_window::open_in_tab);
+		for (QPushButton *b : w.findChildren<QPushButton *>())
+			if (b->text().contains("Tab"))
+				b->click();
+		check(asked.count() == 1 &&
+		          asked.at(0).at(0).toUrl().path() == QLatin1String("/messages/t/100/"),
+		      QString("Open in a Tab asks for that conversation's page (%1)")
+		          .arg(asked.isEmpty() ? QString() : asked.at(0).at(0).toUrl().toString()));
+		const QString shot = QString::fromLocal8Bit(qgetenv("HYDRA_SHOTS"));
+		if (!shot.isEmpty())
+			w.grab().save(shot + "/messenger-window.png");
+	}
+
+	section("the diet: nothing nobody sees is fetched");
+	check(count_asked(site, "/messages/") >= 2, "the pages themselves were fetched");
+	const int images = count_asked(site, "/avatar/") + count_asked(site, "/emoji/");
+	const int fonts  = count_asked(site, "/font/");
+	const int media  = count_asked(site, "/media/");
+	check(images == 0 && fonts == 0 && media == 0,
+	      QString("no image, font or video requested by the hidden page (%1, %2, %3)")
+	          .arg(images).arg(fonts).arg(media));
+	// The control: the same page in a plain view asks for all three, so the
+	// zeros above are the diet and not a page that asks for nothing.
+	site.asked.clear();
+	QWidget holder;
+	holder.setAttribute(Qt::WA_DontShowOnScreen);
+	web_view_backend *plain = factory.create_view(&holder);
+	plain->set_background_active(true);
+	plain->load(base.resolved(QUrl("/messages/t/100/")));
+	wait_for([&] { return count_asked(site, "/avatar/") > 0; }, 10000);
+	spin(1500);
+	check(count_asked(site, "/avatar/") > 0 && count_asked(site, "/font/") > 0,
+	      QString("a plain view of the same page does fetch them (%1 images, %2 fonts, "
+	              "%3 media)")
+	          .arg(count_asked(site, "/avatar/") + count_asked(site, "/emoji/"))
+	          .arg(count_asked(site, "/font/")).arg(count_asked(site, "/media/")));
+
+	section("a page that leaves the site wants the person");
+	host.command("scan");
+	if (web_view_backend *v = host.view())
+		v->load(base.resolved(QUrl("/login/?next=%2Fmessages")));
+	check(wait_for([&] { return host.current() == site_app_host::state::needs_you; }, 10000),
+	      "a login page is reported, not read");
+
+	host.stop();
+	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
+	return g_fail ? 1 : 0;
+}

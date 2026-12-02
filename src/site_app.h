@@ -1,0 +1,129 @@
+#pragma once
+
+#include <QDateTime>
+#include <QJsonObject>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+#include <QUrl>
+
+class message_store;
+class web_view_backend;
+class web_view_factory;
+class QWidget;
+
+// A noisy site re-presented natively (project.md, *Site apps*).
+//
+// **One general mechanism, one subclass per site** (holder, 2026-12-02). A
+// site app says where its site lives, what its hidden page may skip loading,
+// and how to read the page: a capture script that runs in the page's isolated
+// world and posts records, and the C++ that turns a record into the store's
+// lines and threads. Everything a person sees is drawn from the store by a
+// native view; the page itself is never shown.
+//
+// Records arrive as JSON from a page and are claims: a subclass validates
+// every field it reads, and the store caps what it keeps.
+class site_app : public QObject {
+	Q_OBJECT
+public:
+	explicit site_app(message_store *store, QObject *parent = nullptr)
+	  : QObject(parent), m_store(store) {}
+
+	// Short and stable: the store's key for this site, a script name.
+	virtual QString id() const = 0;
+	virtual QString title() const = 0;
+	// Where the hidden page starts.
+	virtual QUrl start_url() const = 0;
+	// Whether an address is still this site; anything else is a page that
+	// wants a person -- a login, a checkpoint -- and is not read.
+	virtual bool owns(const QUrl &url) const = 0;
+	// The isolated-world script that reads the page and posts records
+	// through `site_app_bridge::bridge_name()`.
+	virtual QString capture_source() const = 0;
+	// What the hidden page need not load (web_view_backend::diet_kind).
+	virtual int diet() const { return 0; }
+	// One record from the page, read at `read_at`.
+	virtual void take(const QJsonObject &record, const QDateTime &read_at) = 0;
+
+	message_store *store() const { return m_store; }
+
+private:
+	message_store *m_store;
+};
+
+// The one object the capture script can reach.
+class site_app_bridge : public QObject {
+	Q_OBJECT
+public:
+	explicit site_app_bridge(QObject *parent = nullptr) : QObject(parent) {}
+	static const char *bridge_name() { return "hydraSiteApp"; }
+	static constexpr int k_record_max = 1 << 20;   // one post, in characters
+
+	// A record as JSON text. Anything not a JSON object with a string `kind`,
+	// or longer than k_record_max, is dropped and counted.
+	Q_INVOKABLE void post(const QString &json);
+	int dropped() const { return m_dropped; }
+
+signals:
+	void record(const QJsonObject &record);
+
+private:
+	int m_dropped = 0;
+};
+
+// Keeps a site app's hidden page and feeds it to the app.
+class site_app_host : public QObject {
+	Q_OBJECT
+public:
+	enum class state {
+		stopped,
+		loading,     // the page is on its way
+		reading,     // on the site, the capture script running
+		needs_you,   // the page left the site: a login, a checkpoint
+		failed,      // the renderer died twice in a row, or nothing loads
+	};
+
+	site_app_host(web_view_factory *factory, site_app *app, QObject *parent = nullptr);
+	~site_app_host() override;
+
+	void start();
+	void stop();
+	state current() const { return m_state; }
+	QUrl  page_url() const;
+	site_app *app() const { return m_app; }
+
+	// Ask the capture script to do something: open a conversation, load
+	// older lines. `args` is handed over as JSON; the script ignores what it
+	// does not know. Nothing happens while the page is not on the site.
+	void command(const QString &name, const QJsonObject &args = {});
+
+	// For a suite: the view, to inspect what it loaded.
+	web_view_backend *view() const { return m_view; }
+	// Whether the page is drawing frames right now (see wake()).
+	bool awake() const;
+	static constexpr int k_idle_ms = 5000;
+
+signals:
+	void state_changed(site_app_host::state s);
+
+private:
+	void set_state(state s);
+	// **Frames only while working.** A shown page draws, and drawing a
+	// Facebook-sized page all the time is the cost the holder asked to be
+	// rid of; a hidden one gets no frames, and scrolling -- which a
+	// virtualised list loads on -- rides frames. So the page is shown (off
+	// screen) while it loads or does what it was asked, and hidden again
+	// after k_idle_ms. Asleep it still runs its script, its network and the
+	// capture script's observer: a message arriving is still read.
+	void wake();
+	void sleep();
+	class QTimer *m_idle = nullptr;
+
+	web_view_factory *m_factory;
+	site_app         *m_app;
+	site_app_bridge  *m_bridge;
+	QPointer<QWidget> m_holder;     // the view's parent, kept off screen
+	web_view_backend *m_view = nullptr;
+	state m_state = state::stopped;
+	int   m_restarts = 0;
+};

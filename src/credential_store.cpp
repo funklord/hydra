@@ -164,6 +164,54 @@ bool has_pairing() {
 	return load(&id, &key);
 }
 
+namespace {
+QByteArray named_kind(const char *what) {
+	const QByteArray env = qgetenv("HYDRA_SECRET_KIND");
+	return (env.isEmpty() ? QByteArray() : env + '-') + QByteArray(what);
+}
+}  // namespace
+
+bool save_named(const char *what, const QString &label, const QByteArray &secret) {
+	if (secret.isEmpty() || !available())
+		return false;
+	GError *err = nullptr;
+	const gboolean ok = secret_password_store_sync(
+	    schema(), SECRET_COLLECTION_DEFAULT, label.toUtf8().constData(),
+	    secret.toBase64().constData(), nullptr, &err, "application", kApplication,
+	    "kind", named_kind(what).constData(), nullptr);
+	if (err)
+		g_error_free(err);
+	return ok == TRUE;
+}
+
+bool load_named(const char *what, QByteArray *secret) {
+	if (!available())
+		return false;
+	GError *err = nullptr;
+	gchar *value = secret_password_lookup_sync(
+	    schema(), nullptr, &err, "application", kApplication, "kind",
+	    named_kind(what).constData(), nullptr);
+	if (err)
+		g_error_free(err);
+	if (!value)
+		return false;
+	*secret = QByteArray::fromBase64(QByteArray(value));
+	secret_password_free(value);
+	return !secret->isEmpty();
+}
+
+bool clear_named(const char *what) {
+	if (!available())
+		return false;
+	GError *err = nullptr;
+	const gboolean ok = secret_password_clear_sync(
+	    schema(), nullptr, &err, "application", kApplication, "kind",
+	    named_kind(what).constData(), nullptr);
+	if (err)
+		g_error_free(err);
+	return ok == TRUE;
+}
+
 #else   // built without libsecret
 
 QString unavailable_reason() {
@@ -177,6 +225,9 @@ bool save(const QString &, const QString &) { return false; }
 bool load(QString *, QString *) { return false; }
 bool clear() { return false; }
 bool has_pairing() { return false; }
+bool save_named(const char *, const QString &, const QByteArray &) { return false; }
+bool load_named(const char *, QByteArray *) { return false; }
+bool clear_named(const char *) { return false; }
 
 #endif  // HYDRA_HAVE_SECRET
 

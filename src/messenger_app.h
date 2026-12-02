@@ -1,0 +1,63 @@
+#pragma once
+
+#include "site_app.h"
+
+// Messenger, read from its own page (project.md, *Site apps*; the holder's
+// first, 2026-12-02).
+//
+// **The DOM is the only source.** Messenger's chats are end-to-end encrypted,
+// so nothing useful crosses the network; the page decrypts and renders, and
+// the capture script reads what it rendered. What it relies on, from the
+// session that read Messenger through this browser:
+//
+//   - each message carries `data-message-id`, and the list is virtualised --
+//     a dozen or so in the DOM at once -- so screenfuls are merged by id
+//     (message_store::take_lines);
+//   - the scroll container is the descendant of `[role="log"]` that
+//     overflows; scrolling it to the top loads older lines;
+//   - a line's own time is only in an aria-label two levels above the
+//     message element, of the form "Message sent 7:36 AM by You: ...";
+//     between lines the page prints a day break ("Mon 2:01 PM", "Yesterday");
+//   - who sent it is best read from the side the bubble sits on;
+//   - emoji are images whose alt text is the character;
+//   - a PIN or restore prompt needs the person: the script reads, never
+//     clicks one.
+//
+// Conversations are the page's links to `/messages/t/<id>/` (or `/t/<id>/`
+// on messenger.com), which is the one shape that has not moved.
+class messenger_app : public site_app {
+	Q_OBJECT
+public:
+	// `base` is facebook.com in use; a suite points it at a local fixture.
+	explicit messenger_app(message_store *store,
+	                       const QUrl &base = QUrl(QStringLiteral("https://www.facebook.com/")),
+	                       QObject *parent = nullptr);
+
+	QString id() const override { return QStringLiteral("messenger"); }
+	QString title() const override { return QStringLiteral("Messenger"); }
+	QUrl start_url() const override;
+	bool owns(const QUrl &url) const override;
+	QString capture_source() const override;
+	int diet() const override;
+	void take(const QJsonObject &record, const QDateTime &read_at) override;
+
+	// The time and the sender out of a message's aria-label, e.g.
+	// "Enter, Message sent 7:36 AM by You: hello" -> "7:36 AM", "You". Empty
+	// fields when the label does not say.
+	struct label_reading {
+		QString when;
+		QString sender;
+	};
+	static label_reading read_label(const QString &label);
+
+	// The conversation id in a Messenger address, or empty.
+	static QString thread_of(const QUrl &url);
+
+signals:
+	// The page put up a prompt only the person can answer -- a PIN, a
+	// restore -- or took it down. Never answered from here.
+	void prompt(bool open, const QString &text);
+
+private:
+	QUrl m_base;
+};

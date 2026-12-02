@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QString>
 
 // Where the KeePassXC pairing is kept between runs (architecture doc sec 13.1,
@@ -43,6 +44,14 @@ bool clear();
 
 // Whether anything is stored, without unpacking it.
 bool has_pairing();
+
+// **Another secret of this program's, by name**: the site apps' store key
+// (project.md, *Site apps*) is the second thing that has to be encrypted at
+// rest, for the reason above. `what` is a short fixed word; under a suite's
+// HYDRA_SECRET_KIND it is kept apart from anything a person stored.
+bool save_named(const char *what, const QString &label, const QByteArray &secret);
+bool load_named(const char *what, QByteArray *secret);
+bool clear_named(const char *what);
 
 // The stored form, split out so the encoding is testable with no keyring and no
 // libsecret. Both fields are base64 in the blob, which is what makes a single

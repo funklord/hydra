@@ -38,11 +38,11 @@ whatever you are touching.
   comments itself (*Which formats carry a tracklist*). Whether to embed
   snurra's library instead of handing it streams (*snurra is offered as a
   player*).
-  **The shape of the planned clean-app feature** for noisy sites -- which
-  sites, how they present, and whether Hydra keeps a store of what it read
-  there, which would be the most private data it holds (*Planned: noisy
-  sites as clean apps*, where what one session learned reading them is
-  kept).
+- **Site apps need a logged-in page to be checked against the real site.**
+  Messenger's capture is built and tested against a fixture shaped after a
+  recorded description of its page (*Site apps*); running it read-only on the
+  holder's own logged-in profile is the measurement still to make, and it is
+  the holder's account to lend.
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
   wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
   Qt it was made against*, the paragraph after it).
@@ -1503,6 +1503,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | Session import | `session_import.{h,cpp}`, `session_mirror.{h,cpp}` | another browser's open tabs, read and then followed |
 | Settings file | `settings_bundle.{h,cpp}` | everything on the settings pages plus site exceptions and accepted rules, in one INI you can read and carry |
 | Scheme rules | `scheme_rules.{h,cpp}` | which urls the engine renders itself and which are somebody else's to open |
+| Site apps | `site_app.{h,cpp}`, `messenger_app.{h,cpp}`, `messenger_window.{h,cpp}`, `message_store.{h,cpp}`, `site_time.{h,cpp}` | noisy sites read by a hidden page and drawn natively, Messenger first; see *Site apps* |
 | Android backend | `android_view.{h,cpp}`, `android_downloads.{h,cpp}`, `android_intents.{h,cpp}`, `android_dialogs.{h,cpp}`, `bridge_invoker.{h,cpp}` | System WebView behind the same seam, plus the platform's downloads, external links and phone-sized dialogs |
 
 Persistence: `policy.ini`, `state/<id>.blob`, and the tree file all sit next to
@@ -27604,16 +27605,170 @@ is all supposed to vanish; `test_rotation` the window's toggle -- on, off,
 and off by itself on the load after its own. The Android half is in
 `tool/emulator_checks.py`.
 
-## Planned: noisy sites as clean apps {#clean-apps}
+## Site apps: noisy sites as clean native views {#clean-apps}
 
-Status:  open
+Status:  settled 2026-12-02
 Decides: clean-apps
 
-**The holder's planned feature (relayed 2026-12-02, inbox 20261202T1929Z):
-re-present noisy sites -- Facebook and other social media -- as clean apps,
-without notifications, spam or slow page loads.** Nothing is built and no
-design is chosen; how it presents, which sites, and whether it keeps a store
-of what it read are the holder's. What follows is what one session learned
+**The holder's direction, 2026-12-02**: alternatives to Facebook and the like
+that can be browsed without the garbage and the ads, with most things in Qt
+rather than the site's very heavy JavaScript -- web pages for the hard parts, a
+native GUI for what is watched most, the feed and Messenger. Then, answering
+three questions: **Messenger first; a general mechanism rather than one site;
+and "maybe" fuzznet's message store data model for keeping what was read.**
+Facebook loading is very slow and eats memory, so whatever can be not loaded
+or not rendered should not be.
+
+### The design {#site-app-design}
+
+- **A hidden page is the data source.** A site app keeps one logged-in page of
+  the site loaded and never shown, made by the ordinary view factory so it
+  shares the profile, its cookies and the request filter. To the site it is
+  the person, so there is no bot check and no scripted login, and the site's
+  own client does the paging and -- for Messenger's end-to-end encrypted
+  chats -- the decrypting. Calling the site's private API from Qt instead was
+  rejected: it changes without notice, and from the site's side it is a bot.
+- **A capture script reads it and hands records to Qt.** For a DOM-only site
+  (Messenger) it lives in the isolated world, which sees the DOM and not the
+  page's scripts, so the page cannot tamper with it; a site read from its own
+  network responses (the feed) needs the media tap's two-script shape, a
+  main-world hook and an isolated relay. Records cross one QWebChannel object
+  and are claims, length-capped and bounded on arrival.
+- **Qt draws what is used daily**; everything else opens as a real tab.
+- **The page is put on a diet**: it loads no images, fonts or media unless a
+  view asks for them, which is most of a social page's weight and none of its
+  text. The site's JavaScript still runs -- Messenger decrypts nowhere else --
+  so what is saved is the rendering, the layout of what nobody sees, the ads
+  and the autoplay, not the script.
+- **Times are made absolute when first read** (`site_time`), because the
+  sites print "Yesterday" and "Mon 2:01 PM", and a stored time never moves
+  when it is read again.
+
+### Built, and what the fixture runs measured (2026-12-02) {#site-app-built}
+
+Tools > Messenger opens a native window: conversations on the left, the open
+one on the right under day headings, "Load Older" and "Open in a Tab". It is
+read-only -- sending goes back through the page, which is the only thing that
+can encrypt for Messenger, and that is not tried until a real page has been.
+The hidden page is started when the window opens and stopped when it closes,
+and what was read is kept sealed between runs.
+
+`site_app` (the general mechanism), `site_app_host` (the hidden page),
+`messenger_app` (the capture script and the reading of its records),
+`message_store`, `site_time`, `messenger_window`. `test_site_app` holds the
+data half offline; `try_site_app` drives the real engine against
+`test/fixture/site_app/messenger.html`, a page shaped after what was recorded
+about Messenger's DOM.
+
+Measured there, each against a control:
+
+- **The diet:** the hidden page fetched no image, font or video (0, 0, 0)
+  where a plain view of the same page fetched 3, 1 and 1.
+- **An unshown page gets no frames, and a virtualised list needs them.** With
+  the page marked visible and its widget never shown, one animation frame in
+  a second, and scrolling to the top loaded nothing older: scroll events,
+  IntersectionObserver and requestAnimationFrame all ride frames. Shown with
+  `WA_DontShowOnScreen` -- counted as shown by Qt, never on the screen -- 62
+  frames a second, and the list was read whole, 14 lines at first and 40
+  after scrolling back.
+- **So it is awake only while working.** Drawing a page that size all the
+  time is the cost the holder asked to be rid of, so the host shows it while
+  it loads or carries out a command and hides it 5 s later. Asleep: 0 frames
+  in two seconds, and a message added to the page meanwhile still reached the
+  store, because the network, the page's script and the capture script's
+  observer need no frames.
+- **A screenful's own order is the only certain thing about it.** Placing
+  each line of a screenful that shares nothing with what is stored by its own
+  time reordered the first screenful: a line whose day break has scrolled out
+  of the virtualised list carries only a rough time, which sorted after the
+  lines below it. Such a screenful now goes in as one block in the site's
+  order (`test_site_app` holds the case).
+- **A line's day comes from the break above it**, its minute from its own
+  label; without a break in view its clock alone is kept as rough, so a later
+  screenful that does show the break replaces it rather than a guess of
+  "today" standing for ever.
+
+**Not known until a logged-in page is read**: whether the real Messenger
+still matches the recorded description (the labels, the links, the log), how
+much memory the hidden page saves against an open tab, and whether its own
+loading keeps going on frames it does not get while asleep. Those are measured
+there, with the holder's account, and the holder has not yet been asked to
+lend it.
+
+### The store, and why it is fuzznet's model and not its library {#site-app-store}
+
+`message_store` keeps fuzznet's shape -- a conversation is its contact, a line
+is its line (an id, a direction, a time, a text), the read position its read
+record -- so a later bridge is a mapping rather than a translation. Linking
+fuzznet's journal itself was weighed and not taken, for four reasons measured
+against its `messages/line.h`: every record is signed with a device key, which
+means nothing for another site's data; records are kept for ever by its
+holder's decision, while Clear browsing data must remove all of this; a line's
+text is at most two 512-byte parts and a Messenger message is not; and it
+would bring fuzznet and its five submodules into this tree for a data model.
+Kept on disk, the store is sealed, with its key in the Secret Service as the
+KeePassXC pairing's is (`credential_store.h` says why a key in a file of ours
+would be obfuscation).
+
+### Can the feed be fuller and more predictable? (researched 2026-12-02) {#site-app-feed}
+
+The holder asked whether the feed can be made predictable -- important things
+not missed, unimportant ones never first -- by fetching more than Facebook's
+blend. Researched from public sources on 2026-12-02, not yet measured from a
+logged-in page; each claim below says how well it is sourced.
+
+**Partly.** Facebook itself has less-ranked views, and a hidden page can read
+them; what no setting removes is the ads, and no setting turns suggested posts
+off for good.
+
+- **The Feeds tab** (2022, with All, Friends, Groups, Pages and Favorites
+  filters) shows no "Suggested for you" but does carry ads; 2022 coverage
+  calls it chronological, and nothing from 2025-26 confirms or denies that.
+  Its URLs are unverified: `?sk=h_chr` is in old guides only, the `?filter=`
+  forms in none, and an older parameter (`sk=nf_all`) was shut down -- so
+  the hidden page has to find the view by trying, not by a constant.
+  https://about.fb.com/news/2022/07/home-and-feeds-on-facebook/
+- **The Friends tab** came back on 2025-03-27 (US and Canada first): friends'
+  content only, no recommendations. No documented URL.
+  https://about.fb.com/news/2025/03/bringing-magic-of-friends-back-to-facebook/
+- **Favorites**, up to 30 people and Pages (no groups), rank higher and are a
+  filter of their own -- the natural "never miss these" list. 2021 source.
+- **Groups** sort by "New posts" in reverse chronological order (Meta's
+  transparency page), `?sorting_setting=CHRONOLOGICAL` per a 2023 gist, and
+  the sort reportedly falls back to "Most relevant" on each visit.
+- **The Netherlands** has had a persistent non-profiled chronological feed
+  since 2026-01-01, after Bits of Freedom won in court and on appeal
+  (2026-03-11); elsewhere the EU option is reportedly not prominent and
+  resets.
+  https://www.bitsoffreedom.nl/en/pers/meta-implements-and-appeals-court-orders/
+- **Ads are found in the page, not by a setting.** No public source names a
+  stable field marking a story sponsored in the GraphQL responses; the
+  extensions that hide them read the DOM (an `/ads/about` link, the
+  `l.facebook.com/l.php` call to action, the "Sponsored" label rebuilt from
+  obfuscated spans), and their logs show Facebook changing that obfuscation
+  in December 2025, August 2026 and September 2026.
+  https://github.com/bcyang/FBFeeder
+- **Walking many sources one by one is a real account risk.** Meta rate-limits
+  and detects "patterns typical of automated activity"; Which? triggered a
+  temporary block at two or three actions a minute on one feature.
+  https://about.fb.com/news/2021/04/how-we-combat-scraping/
+
+**So the plan for the feed app**, when it follows Messenger: load the Feeds
+view (Friends or All) in the hidden page and keep what it lists, newest first,
+deduplicated against what was already shown; read the page's own GraphQL
+responses for the stories and classify them by fields recorded from real
+captures, with a fixture corpus so a schema change fails a suite rather than
+a person's feed; cross-check with the DOM signals, and treat a disagreement
+as unknown rather than clean; rank locally -- Favorites and people the person
+marks first, groups by their newest posts, suggested and sponsored never
+above a followed source; and never crawl sources at more than a human's pace.
+The parts that need a logged-in page -- which URL gives the recency view
+today, and which response fields mark a story -- are measured there, not
+guessed here.
+
+### What one session learned reading these sites
+
+What follows is what one session learned
 reading Facebook, Messenger, ChatGPT and DeepSeek through a running Hydra over
 DevTools (Runtime.evaluate, the Fetch domain, Page.*, synthetic pointer
 moves), kept because it decides what such a feature can and cannot do. It is
