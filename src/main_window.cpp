@@ -9385,6 +9385,8 @@ void main_window::open_settings() {
 		m_messenger_window->set_notify(settings_store::messenger_notify());
 		m_messenger_window->set_sending(settings_store::messenger_sending());
 	}
+	if (m_feed_window)
+		m_feed_window->set_acting(settings_store::feed_acting());
 }
 
 void main_window::open_downloads() {
@@ -10014,6 +10016,7 @@ void main_window::open_feed() {
 			m_feed_host->stop();
 	});
 	w->images()->set_user_agent(m_factory->user_agent());
+	w->set_acting(settings_store::feed_acting());
 	// **A local model of its own, or none** (#feed-judge): the routine model,
 	// asked in the background; one that is not on this machine is refused
 	// by the judge itself, whatever the AI setting says for other jobs.

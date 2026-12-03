@@ -51,6 +51,13 @@ public:
 	// The model the person's own words are read by; only a local one is
 	// used (feed_judge).
 	void set_ai(ai_provider *ai);
+	// Whether a story may be liked or commented on from here
+	// (#site-app-feed-act). Off by default and until tried.
+	void set_acting(bool on) { m_acting = on; }
+	// Like a story, or comment on it, through the hidden page; one at a
+	// time. False when off or one is already on its way.
+	bool act(const QString &story_link, const QString &what, const QString &text = QString());
+	QString act_status() const { return m_act_status; }
 	feed_judge *judge() const { return m_judge; }
 	// One-by-one ids kept past this are let go, oldest stories' first.
 	static constexpr int k_ids_max = 5000;
@@ -97,4 +104,7 @@ private:
 	QPushButton *m_filters = nullptr;
 	feed_filter  m_filter;
 	feed_judge  *m_judge = nullptr;
+	bool         m_acting = false;
+	QString      m_act_nonce;
+	QString      m_act_status;
 };

@@ -110,6 +110,9 @@ public:
 signals:
 	// A source's page is being read; the window follows the page.
 	void source_changed(const QString &source);
+	// A like or a comment the window asked for (#site-app-feed-act): `ok`
+	// when the page's own request for it went and was not refused.
+	void acted(const QString &nonce, const QString &what, bool ok, const QString &why);
 
 private:
 	QUrl m_base;

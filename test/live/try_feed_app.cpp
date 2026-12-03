@@ -27,6 +27,7 @@
 #include <QBuffer>
 #include <QDateTime>
 #include <QEventLoop>
+#include <QHash>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -85,6 +86,7 @@ public:
 	QStringList asked;
 	int answers = 0;
 	int pictures = 0;
+	QHash<QString, int> mutations;   // what a story page sent: react, comment
 	qint64 now = QDateTime::currentSecsSinceEpoch();
 
 protected:
@@ -119,6 +121,23 @@ protected:
 				       "body:'fb_api_req_friendly_name=CometNewsFeedPaginationQuery'})"
 				       ".then(function(r){return r.text();}).then(function(){busy=false;},"
 				       "function(){busy=false;});});})();</script></body></html>";
+			} else if (url.path().startsWith("/p/")) {
+				// A story's own page, as the real one is for this purpose: a
+				// Like button and a comment box in [role=main], each sending
+				// its own request when used -- the comment box counting only
+				// input events, as an editor keeping its own state does.
+				body = "<!doctype html><html><body><div role=\"main\">"
+				       "<p>the story</p><div role=\"button\" aria-label=\"Like\" id=\"like\">Like</div>"
+				       "<div role=\"textbox\" contenteditable=\"true\" aria-label=\"Write a comment\" id=\"c\"></div>"
+				       "</div><script>"
+				       "var tell=function(m){fetch('/api/graphql/?m='+m,{method:'POST',"
+				       "body:'fb_api_req_friendly_name='+(m==='react'?'CometUFIFeedbackReactMutation':'useCometUFICreateCommentMutation')});};"
+				       "var like=document.getElementById('like');like.addEventListener('click',function(){"
+				       "like.setAttribute('aria-label','Remove Like');tell('react');});"
+				       "var c=document.getElementById('c'),typed='';c.addEventListener('input',function(){typed=c.innerText.trim();});"
+				       "c.addEventListener('keydown',function(e){if(e.key==='Enter'&&typed){e.preventDefault();"
+				       "tell('comment');c.textContent='';typed='';}});"
+				       "</script></body></html>";
 			} else if (url.path().startsWith("/img/")) {
 				// A picture of one colour, the colour its name says, so a
 				// drawn card can be checked for it.
@@ -129,6 +148,10 @@ protected:
 				buf.open(QIODevice::WriteOnly);
 				img.save(&buf, "PNG");
 				type = "image/png";
+			} else if (url.path() == "/api/graphql/" && QUrlQuery(url).hasQueryItem("m")) {
+				++mutations[QUrlQuery(url).queryItemValue("m")];
+				body = R"({"data":{}})";
+				type = "application/json";
 			} else if (url.path() == "/api/graphql/") {
 				++answers;
 				const QString src = QUrlQuery(url).queryItemValue("f");
@@ -422,6 +445,32 @@ int main(int argc, char **argv) {
 					also = stories->item(i)->data(feed_cards::why_role).toString();
 			check(count_of(stories, "Gu ·") == 0 && also == "Also posted by Gu.",
 			      QString("the same link again is folded into the first, which names who (%1)").arg(also));
+		}
+
+		// **A like and a comment, against the stand-in only** (holder,
+		// 2026-12-03: built, not sent yet). Nothing here reaches Facebook.
+		section("liking and commenting, against the stand-in, only when turned on");
+		{
+			const QString story = QStringLiteral("http://127.0.0.1:%1/p/act-1").arg(site.serverPort());
+			check(!w.act(story, "like"), "off, as it is by default: nothing is asked of the page");
+			w.set_acting(true);
+			const bool refused = w.act(QStringLiteral("https://www.facebook.com/p/x"), "like") &&
+			                     wait_for([&] { return w.act_status().startsWith("Not done"); }, 10000);
+			check(refused, QString("a story on another site is refused by the page (%1)").arg(w.act_status()));
+			check(w.act(story, "like") && !w.act(story, "like"),
+			      "one at a time: a second while the first is on its way is not asked");
+			const bool liked = wait_for([&] { return w.act_status() == "Liked."; }, 40000);
+			check(liked && site.mutations.value("react") == 1,
+			      QString("Liked once the page's own request went (%1, %2 sent)")
+			        .arg(w.act_status()).arg(site.mutations.value("react")));
+			const bool back = wait_for([&] { return moved.last().at(0).toString() == "favorites" &&
+			                                         host.page_url().path() == "/"; }, 20000);
+			check(back, "and the page goes back to the feed it was on");
+			const bool said = w.act(story, "comment", "Nice one") &&
+			                  wait_for([&] { return w.act_status() == "Commented."; }, 40000);
+			check(said && site.mutations.value("comment") == 1,
+			      QString("a comment typed into the page's own box and sent by it (%1)").arg(w.act_status()));
+			w.set_acting(false);
 		}
 
 		sources->setCurrentRow(1);

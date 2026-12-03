@@ -9,6 +9,8 @@
 
 #include <QAction>
 #include <QHBoxLayout>
+#include <QInputDialog>
+#include <QRandomGenerator>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QJsonObject>
@@ -92,6 +94,17 @@ feed_window::feed_window(site_app_host *host, feed_app *app, message_store *stor
 	m_filter.learner = feed_learner::from_json(m_store->aux(m_app->id(), QStringLiteral("learned")));
 	m_judge = new feed_judge(this);
 	m_judge->from_json(m_store->aux(m_app->id(), QStringLiteral("judged")));
+	connect(m_app, &feed_app::acted, this,
+	        [this](const QString &nonce, const QString &what, bool ok, const QString &why) {
+		if (nonce.isEmpty() || nonce != m_act_nonce)
+			return;
+		m_act_nonce.clear();
+		m_act_status = ok ? (what == QLatin1String("like") ? QStringLiteral("Liked.") : QStringLiteral("Commented."))
+		                  : QStringLiteral("Not done: %1.").arg(why);
+		if (ok && !why.isEmpty())
+			m_act_status = QStringLiteral("Already liked.");
+		m_note->setText(m_act_status);
+	});
 	connect(m_judge, &feed_judge::judged, this, [this] {
 		m_store->set_aux(m_app->id(), QStringLiteral("judged"), m_judge->to_json());
 		refresh_sources();
@@ -415,6 +428,20 @@ void feed_window::story_menu(const QPoint &at) {
 		unmute(m_filter.rules.places, to, QStringLiteral("Unmute %1"));
 		menu.addSeparator();
 	}
+	const QString link = item->data(k_link_role).toString();
+	if (m_acting && !link.isEmpty() && !left_out) {
+		QAction *like = menu.addAction(QStringLiteral("L&ike"), this, [this, link] { act(link, QStringLiteral("like")); });
+		QAction *say = menu.addAction(QStringLiteral("&Comment…"), this, [this, link] {
+			bool ok = false;
+			const QString text = QInputDialog::getMultiLineText(this, QStringLiteral("Comment"),
+			                                                    QStringLiteral("Your comment:"), QString(), &ok);
+			if (ok && !text.trimmed().isEmpty())
+				act(link, QStringLiteral("comment"), text.trimmed());
+		});
+		like->setEnabled(m_act_nonce.isEmpty());
+		say->setEnabled(m_act_nonce.isEmpty());
+		menu.addSeparator();
+	}
 	menu.addAction(QStringLiteral("Show &Less Like This"), this, [this, id] { teach(id, true); });
 	menu.addAction(QStringLiteral("Show &More Like This"), this, [this, id] { teach(id, false); });
 	if (!left_out) {
@@ -441,6 +468,29 @@ void feed_window::story_menu(const QPoint &at) {
 		mute(m_filter.rules.sites, domain);
 	}
 	menu.exec(m_stories->viewport()->mapToGlobal(at));
+}
+
+bool feed_window::act(const QString &story_link, const QString &what, const QString &text) {
+	if (!m_acting || !m_act_nonce.isEmpty() || story_link.isEmpty())
+		return false;
+	m_act_nonce = QString::number(QRandomGenerator::global()->generate64(), 36);
+	m_act_status = what == QLatin1String("like") ? QStringLiteral("Liking…") : QStringLiteral("Commenting…");
+	m_note->setText(m_act_status);
+	m_host->command(QStringLiteral("act"),
+	                QJsonObject{ { QStringLiteral("url"), story_link }, { QStringLiteral("what"), what },
+	                             { QStringLiteral("text"), text.left(8000) },
+	                             { QStringLiteral("nonce"), m_act_nonce } });
+	// The page says within its own twenty seconds; this is the backstop
+	// for a page that went away meanwhile.
+	const QString nonce = m_act_nonce;
+	QTimer::singleShot(45000, this, [this, nonce] {
+		if (m_act_nonce == nonce) {
+			m_act_nonce.clear();
+			m_act_status = QStringLiteral("No answer from Facebook. Look in a tab before trying again.");
+			m_note->setText(m_act_status);
+		}
+	});
+	return true;
 }
 
 void feed_window::edit_filters() {

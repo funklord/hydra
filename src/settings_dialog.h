@@ -323,6 +323,7 @@ private:
 	QCheckBox    *m_messenger_wait = nullptr;
 	QCheckBox    *m_messenger_notify = nullptr;
 	QCheckBox    *m_messenger_send = nullptr;
+	QCheckBox    *m_feed_act = nullptr;
 	QLineEdit    *m_claude_key   = nullptr;
 	QLabel       *m_ai_status    = nullptr;
 };
@@ -441,5 +442,8 @@ void set_messenger_notify(bool on);
 // Whether the Messenger window may send (project.md, #site-app-send).
 bool messenger_sending();
 void set_messenger_sending(bool on);
+// Whether the feed window may like and comment (project.md, #site-app-feed-act).
+bool feed_acting();
+void set_feed_acting(bool on);
 
 }  // namespace settings_store

@@ -357,6 +357,18 @@ void set_messenger_sending(bool on) {
 	s.sync();
 }
 
+bool feed_acting() {
+	QSettings s = open_settings();
+	// Off by default and until tried, as Messenger's replies are.
+	return s.value("siteApps/feedActing", false).toBool();
+}
+
+void set_feed_acting(bool on) {
+	QSettings s = open_settings();
+	store_choice(s, "siteApps/feedActing", on, false);
+	s.sync();
+}
+
 bool autofill_https_only() {
 	QSettings s = open_settings();
 	return s.value("autofill/httpsOnly",
@@ -2608,6 +2620,16 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	  "one, so check the conversation in a tab the first few times.",
 	  m_messenger_send, page));
 
+	m_feed_act = new QCheckBox(page);
+	m_feed_act->setObjectName("feed_acting");
+	v->addWidget(settings_row(
+	  "Like and comment from the Facebook Feed window (not yet tried)",
+	  "Adds Like and Comment to a story's right-click menu. The hidden page "
+	  "goes to the story, presses Facebook's own Like or writes in its own "
+	  "comment box, and the window says it is done only once Facebook's page "
+	  "has sent it. Tried against a stand-in and not yet against Facebook.",
+	  m_feed_act, page));
+
 	m_ask_delete = new QCheckBox(page);
 	m_ask_delete->setObjectName("ask_before_delete");
 	v->addWidget(settings_row(
@@ -3393,6 +3415,8 @@ void settings_dialog::load() {
 		m_messenger_notify->setChecked(settings_store::messenger_notify());
 	if (m_messenger_send)
 		m_messenger_send->setChecked(settings_store::messenger_sending());
+	if (m_feed_act)
+		m_feed_act->setChecked(settings_store::feed_acting());
 
 	if (m_routine_ai) {
 		m_routine_ai->setCurrentIndex(
@@ -3545,6 +3569,8 @@ void settings_dialog::apply() {
 		settings_store::set_messenger_notify(m_messenger_notify->isChecked());
 	if (m_messenger_send)
 		settings_store::set_messenger_sending(m_messenger_send->isChecked());
+	if (m_feed_act)
+		settings_store::set_feed_acting(m_feed_act->isChecked());
 	if (m_policy) {
 		// Exceptions the user removed. Every feature is set back to unset, which
 		// is what "falls through to the defaults" means in the policy model --

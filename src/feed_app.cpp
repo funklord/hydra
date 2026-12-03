@@ -26,23 +26,50 @@ const char k_hook[] = R"JS(
     } catch (e) {}
   };
   var graphql = function (u) { return String(u || '').indexOf('/api/graphql') !== -1; };
+  // A reaction or a comment the page sent, by the name it gave the request:
+  // what says a like or a comment went (#site-app-feed-act). Its name and
+  // whether the answer carried errors -- not the answer.
+  var name_of = function (b) {
+    try {
+      var s = typeof b === 'string' ? b : (b instanceof URLSearchParams) ? b.toString()
+            : (b instanceof FormData) ? new URLSearchParams(b).toString() : '';
+      var m = /(?:^|&)fb_api_req_friendly_name=([^&]*)/.exec(s);
+      return m ? decodeURIComponent(m[1]) : '';
+    } catch (e) { return ''; }
+  };
+  var acted = function (name, text) {
+    if (!/(React|CreateComment|CommentCreate)\w*Mutation/.test(name)) return;
+    try {
+      document.dispatchEvent(new CustomEvent('hydra-feed-acted', { detail: {
+        name: String(name).slice(0, 120), ok: !/"errors"\s*:/.test(String(text).slice(0, 20000)) } }));
+    } catch (e) {}
+  };
   var X = XMLHttpRequest.prototype, open = X.open, send = X.send;
   X.open = function (m, u) { this.__hydra_u = u; return open.apply(this, arguments); };
-  X.send = function () {
+  X.send = function (b) {
     var x = this;
-    if (graphql(x.__hydra_u))
+    if (graphql(x.__hydra_u)) {
+      var n = name_of(b);
       x.addEventListener('load', function () {
-        try { if (x.responseText.indexOf('"Story"') !== -1) post(x.responseText); } catch (e) {}
+        try {
+          acted(n, x.responseText);
+          if (x.responseText.indexOf('"Story"') !== -1) post(x.responseText);
+        } catch (e) {}
       });
+    }
     return send.apply(this, arguments);
   };
   var F = window.fetch;
-  window.fetch = function (i) {
+  window.fetch = function (i, init) {
     var u = typeof i === 'string' ? i : (i && i.url) || '';
+    var n = graphql(u) ? name_of(init && init.body) : '';
     var p = F.apply(this, arguments);
     if (graphql(u))
       p.then(function (r) {
-        r.clone().text().then(function (t) { if (t.indexOf('"Story"') !== -1) post(t); });
+        r.clone().text().then(function (t) {
+          acted(n, t);
+          if (t.indexOf('"Story"') !== -1) post(t);
+        });
       }).catch(function () {});
     return p;
   };
@@ -91,6 +118,72 @@ const char k_capture[] = R"JS(
   document.addEventListener('DOMContentLoaded', inline);
   setTimeout(inline, 4000);
 
+  // **A like or a comment, on the story's own page** (#site-app-feed-act),
+  // and only when the browser asks -- which it does only with the setting
+  // on. The ask survives the move to the story's page in sessionStorage;
+  // what says it went is the page's own request for it, caught by the hook,
+  // not the press. Then back to where the feed was.
+  var pending_key = '__hydra_feed_act';
+  var norm = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
+  var pending = function () {
+    try { return JSON.parse(sessionStorage.getItem(pending_key) || 'null'); } catch (e) { return null; }
+  };
+  var finish = function (p, ok, why) {
+    try { sessionStorage.removeItem(pending_key); } catch (e) {}
+    send({ kind: 'acted', nonce: String(p.nonce || '').slice(0, 64), what: p.what, ok: ok, why: why || '' });
+    if (p.from) setTimeout(function () { location.assign('/?filter=' + p.from + '&sk=h_chr'); }, 1500);
+  };
+  document.addEventListener('hydra-feed-acted', function (e) {
+    var p = pending();
+    var d = e && e.detail;
+    if (!p || !p.pressed || !d) return;
+    finish(p, !!d.ok, d.ok ? '' : 'the site said no');
+  }, true);
+  var press = function (p, tries) {
+    var main = document.querySelector('[role="main"]') || document;
+    if (p.what === 'like') {
+      var b = main.querySelector('[aria-label="Like"][role="button"], [aria-label="Remove Like"][role="button"]');
+      if (!b) return tries > 0 ? setTimeout(function () { press(p, tries - 1); }, 1000) : finish(p, false, 'no Like button');
+      if (b.getAttribute('aria-label') === 'Remove Like' || b.getAttribute('aria-pressed') === 'true')
+        return finish(p, true, 'already liked');
+      p.pressed = true;
+      sessionStorage.setItem(pending_key, JSON.stringify(p));
+      b.click();
+    } else if (p.what === 'comment') {
+      var boxes = main.querySelectorAll('[role="textbox"][contenteditable="true"]');
+      var box = null;
+      for (var i = 0; i < boxes.length && !box; ++i)
+        if (/comment/i.test(boxes[i].getAttribute('aria-label') || '')) box = boxes[i];
+      if (!box) return tries > 0 ? setTimeout(function () { press(p, tries - 1); }, 1000) : finish(p, false, 'no comment box');
+      if (norm(box.textContent)) return finish(p, false, 'the box already holds text');
+      box.focus();
+      var parts = String(p.text).split('\n');
+      for (var j = 0; j < parts.length; ++j) {
+        if (j) document.execCommand('insertLineBreak');
+        if (parts[j]) document.execCommand('insertText', false, parts[j]);
+      }
+      if (norm(box.innerText || box.textContent) !== norm(p.text)) {
+        document.execCommand('selectAll');
+        document.execCommand('delete');
+        return finish(p, false, 'the text did not take');
+      }
+      p.pressed = true;
+      sessionStorage.setItem(pending_key, JSON.stringify(p));
+      var key = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+      box.dispatchEvent(new KeyboardEvent('keydown', key));
+      box.dispatchEvent(new KeyboardEvent('keyup', key));
+    }
+    // No answer from the page in twenty seconds: said, not assumed.
+    setTimeout(function () { var q = pending(); if (q && q.nonce === p.nonce) finish(q, false, 'no answer from the site'); }, 20000);
+  };
+  var resume = function () {
+    var p = pending();
+    if (!p || p.pressed) return;
+    if (location.pathname + location.search !== p.at) return;
+    press(p, 15);
+  };
+  document.addEventListener('DOMContentLoaded', function () { setTimeout(resume, 1500); });
+
   window.__hydraSiteApp = {
     command: function (call) {
       var a = (call && call.args) || {};
@@ -109,6 +202,25 @@ const char k_capture[] = R"JS(
         case 'scan':
           inline();
           return 'scanned';
+        case 'act': {
+          var what = String(a.what || '');
+          var no = function (why) {
+            send({ kind: 'acted', nonce: String(a.nonce || '').slice(0, 64), what: what, ok: false, why: why });
+            return why;
+          };
+          var u;
+          try { u = new URL(String(a.url || ''), location.href); } catch (e) { return no('not an address'); }
+          // Only this site's own story pages: the ask names a page to go to.
+          if (u.origin !== location.origin) return no('not a story on this site');
+          if (what !== 'like' && what !== 'comment') return no('not something it does');
+          if (what === 'comment' && !norm(a.text)) return no('nothing to say');
+          var p = { what: what, text: String(a.text || '').slice(0, 8000), nonce: String(a.nonce || ''),
+                    at: u.pathname + u.search, from: source() === 'home' ? '' : source() };
+          sessionStorage.setItem(pending_key, JSON.stringify(p));
+          if (location.pathname + location.search === p.at) { press(p, 15); return 'pressing'; }
+          location.assign(p.at);
+          return 'going';
+        }
       }
       return 'unknown';
     }
@@ -476,6 +588,13 @@ void feed_app::take(const QJsonObject &record, const QDateTime &read_at) {
 	if (kind == QLatin1String("source")) {
 		if (sources().contains(source))
 			emit source_changed(source);
+		return;
+	}
+	if (kind == QLatin1String("acted")) {
+		emit acted(record.value(QLatin1String("nonce")).toString().left(64),
+		           record.value(QLatin1String("what")).toString().left(20),
+		           record.value(QLatin1String("ok")).toBool(),
+		           record.value(QLatin1String("why")).toString().left(100));
 		return;
 	}
 	// Home is ranked and carries ads in among the rest; it is never kept.

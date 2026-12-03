@@ -27968,6 +27968,42 @@ once, a picture from another server never asked for, the card's pixels
 the pictures' colours, and a click on each part doing what it shows.
 **Control:** a card that does not draw its pictures fails the pixel check.
 
+### Liking and commenting from the feed window, built and off until tried (2026-12-03) {#site-app-feed-act}
+
+Status:  settled 2026-12-03
+Decides: feed-act
+
+**The holder: implement, don't send yet** (2026-12-03), as for Messenger's
+replies (#site-app-send), whose shape this follows. Settings → Tabs, *Like
+and comment from the Facebook Feed window (not yet tried)*,
+`siteApps/feedActing`, stored only when chosen; off, the menu has no Like or
+Comment and the page is asked nothing.
+
+- **On the story's own page.** The feed's markup is obfuscated, its stories
+  virtualised; a story's page has one main post. The capture script's `act`
+  command takes the story's address -- **only on this site's own origin**,
+  refused otherwise with a reason -- keeps the ask in `sessionStorage` across
+  the move, and on arrival presses the page's own `Like` button in
+  `[role=main]` (already liked is said, not undone) or types into its own
+  comment box with `execCommand` as Messenger's reply does, reading it back
+  first, and sends with Enter.
+- **Done is the page's own request, not the press.** The page hook now also
+  notes a GraphQL request whose name says it is a reaction or a comment
+  (`...React...Mutation`, `...CreateComment...Mutation`), with only its name
+  and whether its answer carried `errors`; the window says *Liked.* or
+  *Commented.* on that, *Not done: …* otherwise, and the page says so
+  itself after twenty seconds without one. Then it goes back to the feed it
+  was on. One at a time.
+
+Tested in `try_feed_app` against a stand-in story page whose Like and
+comment box each send their own request: off, nothing asked; another site's
+story refused; one like, one comment, each confirmed by its request, and the
+page back on Favorites. **Control:** with the hook not reporting the page's
+request, the like is still pressed and the window does not claim it.
+Untried on Facebook: the labels `Like` / `Remove Like`, a comment box whose
+label holds "comment", and the mutation names, all from the page as it was
+described, not measured.
+
 ### Filtering the feed, and saying why (2026-12-03) {#feed-filter}
 
 Status:  settled 2026-12-03
