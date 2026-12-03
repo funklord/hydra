@@ -2,6 +2,9 @@
 
 #include "site_app.h"
 
+#include <QHash>
+#include <QImage>
+
 // Messenger, read from its own page (project.md, *Site apps*; the holder's
 // first, 2026-12-02).
 //
@@ -69,7 +72,18 @@ signals:
 	// conversation's box and the send pressed, otherwise `why` not. Whether
 	// it went is the line arriving, which the window waits for.
 	void sent(const QString &nonce, bool ok, const QString &why);
+	// A photo of a message arrived (#messenger-photos).
+	void photo(const QString &thread, const QString &line);
+
+public:
+	// A message's photos as the page decrypted them, scaled: in memory only,
+	// the newest k_photos_max messages' worth.
+	QList<QImage> photos(const QString &thread, const QString &line) const {
+		return m_photos.value(thread + QLatin1Char('|') + line);
+	}
+	static constexpr int k_photos_max = 300;
 
 private:
 	QUrl m_base;
+	QHash<QString, QList<QImage>> m_photos;
 };

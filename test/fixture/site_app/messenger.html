@@ -42,6 +42,20 @@ main { flex: 1; }
   var thread = m[1];
   // The conversation: day breaks and lines, oldest first.
   var items = [];
+  var photo_url = '';
+  var photo = function () {
+    if (photo_url) return photo_url;
+    var c = document.createElement('canvas');
+    c.width = 200; c.height = 150;
+    var g = c.getContext('2d');
+    g.fillStyle = '#ff0000';
+    g.fillRect(0, 0, 200, 150);
+    var b = atob(c.toDataURL('image/png').split(',')[1]);
+    var bytes = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; ++i) bytes[i] = b.charCodeAt(i);
+    photo_url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+    return photo_url;
+  };
   var who = thread === '100' ? 'Ana Lind' : 'Ben Ek';
   var groups = [['Sep 1, 2025', '9:15 AM'], ['Mon 2:01 PM', '2:01 PM'],
                 ['Yesterday', '11:30 PM'], ['7:02 AM', '7:02 AM']];
@@ -53,6 +67,9 @@ main { flex: 1; }
       var out = n % 2 === 1;
       var text = 'line ' + n;
       if (n === 33 && thread === '100') text = 'hello <img src="/emoji/1f600.png" alt="&#x1F600;"> again';
+      // A photo, as an encrypted chat shows one: decrypted by the page into
+      // a blob: address of its own.
+      if (n === 37 && thread === '100') text = '<img src="' + photo() + '" width="200" height="150" alt="">';
       items.push({ id: 'mid.' + thread + '.' + n, out: out, text: text, time: g[1] });
     }
   });

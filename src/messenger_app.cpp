@@ -3,6 +3,7 @@
 #include "message_store.h"
 #include "web_view_backend.h"
 
+#include <QImage>
 #include <QJsonArray>
 #include <QRegularExpression>
 #include <QTimeZone>
@@ -127,11 +128,44 @@ const char k_capture[] = R"JS(
       }
       if (n.parentElement && n.parentElement.closest('[data-message-id]')) continue;
       var r = n.getBoundingClientRect();
+      photos(thread, id.slice(0, 300), n);
       items.push({ id: id.slice(0, 300), text: text_of(n),
                    side: (r.left + r.width / 2) > middle ? 'right' : 'left',
                    label: label_of(n).slice(0, 600), brk: brk.slice(0, 60) });
     }
     if (items.length) send({ kind: 'lines', thread: thread, items: items });
+  };
+
+  // **A message's photos** (#messenger-photos). In an encrypted chat the page
+  // decrypts each into a blob: address and draws it -- measured 2026-12-03,
+  // 3 of 78 pictures in a conversation, the rest emoji, avatars and
+  // reactions from Facebook's servers. A blob is this page's own, so its
+  // pixels can be copied through a canvas without fetching anything; each
+  // photo is sent once, scaled to 480 pixels at most, as a JPEG of its own
+  // record, so a screenful's lines are never held up by its pictures.
+  var sent_photos = {};
+  var photos = function (thread, id, node) {
+    var imgs = node.querySelectorAll('img');
+    var n = 0;
+    for (var i = 0; i < imgs.length && n < 4; ++i) {
+      var img = imgs[i];
+      var src = img.currentSrc || img.src || '';
+      if (src.indexOf('blob:') !== 0 || !img.complete || img.naturalWidth < 64) continue;
+      var key = id + '#' + n;
+      ++n;
+      if (sent_photos[key]) continue;
+      try {
+        var scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var data = c.toDataURL('image/jpeg', 0.8);
+        if (data.length > 600000) continue;
+        sent_photos[key] = 1;
+        send({ kind: 'photo', thread: thread, id: id, n: n - 1, data: data });
+      } catch (e) {}
+    }
   };
 
   // A PIN or restore prompt wants the person; it is reported, never touched.
@@ -386,6 +420,27 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 				lines << l;
 		}
 		store()->take_lines(id(), thread, lines);
+	} else if (kind == QLatin1String("photo")) {
+		const QString line = field(record, "id");
+		const int n = record.value(QLatin1String("n")).toInt();
+		const QString data = record.value(QLatin1String("data")).toString();
+		static const QString prefix = QStringLiteral("data:image/jpeg;base64,");
+		if (line.isEmpty() || n < 0 || n > 3 || !data.startsWith(prefix))
+			return;
+		QImage image;
+		if (!image.loadFromData(QByteArray::fromBase64(data.mid(prefix.size()).toLatin1()), "JPEG") ||
+		    image.width() > 480 || image.height() > 480)
+			return;
+		// In memory only: the store is sealed and saved whole, and photos
+		// would make it large; read again, they come again.
+		const QString key = field(record, "thread") + QLatin1Char('|') + line;
+		if (!m_photos.contains(key) && m_photos.size() >= k_photos_max)
+			m_photos.erase(m_photos.begin());
+		QList<QImage> &list = m_photos[key];
+		while (list.size() <= n)
+			list << QImage();
+		list[n] = image;
+		emit photo(field(record, "thread"), line);
 	} else if (kind == QLatin1String("sent")) {
 		emit sent(field(record, "nonce", 64), record.value(QLatin1String("ok")).toBool(),
 		          field(record, "why", 100));

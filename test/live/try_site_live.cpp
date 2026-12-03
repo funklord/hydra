@@ -28,6 +28,7 @@
 #include "web_view_backend.h"
 
 #include <QApplication>
+#include <QImage>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -382,6 +383,47 @@ int main(int argc, char **argv) {
 			)JS");
 			std::printf("label shapes in main (letters as a, digits as 9):\n  %s\n",
 			            qPrintable(shapes));
+			// **How a photo sits in a message** (2026-12-03): pictures under
+			// the message elements, by the kind of address only -- an
+			// encrypted chat's are decrypted by the page itself -- their
+			// drawn sizes, and whether the diet left them unloaded.
+			for (int back = 0; back < 3; ++back) {
+				host.command("older");
+				spin(4000);
+			}
+			spin(3000);
+			{
+				int with = 0, count = 0, largest = 0;
+				for (const site_line &l : store.lines("messenger", open)) {
+					const QList<QImage> p = messenger.photos(open, l.id);
+					with += !p.isEmpty();
+					for (const QImage &i : p) {
+						count += !i.isNull();
+						largest = qMax(largest, qMax(i.width(), i.height()));
+					}
+				}
+				std::printf("photos copied out: %d, in %d messages, largest side %d px\n", count, with, largest);
+			}
+			std::printf("pictures in messages:\n%s\n", qPrintable(probe(v, R"JS(
+			  (function () {
+			    var kinds = {}, loaded = 0, big = 0, n = 0, alts = {};
+			    var imgs = document.querySelectorAll('[data-message-id] img, [role="row"] img');
+			    for (var i = 0; i < imgs.length; ++i) {
+			      var src = imgs[i].currentSrc || imgs[i].src || '';
+			      var kind = src.split(':')[0] + (src.indexOf('fbcdn') !== -1 ? ' fbcdn' : '');
+			      kinds[kind] = (kinds[kind] || 0) + 1;
+			      ++n;
+			      if (imgs[i].naturalWidth > 0) ++loaded;
+			      if (imgs[i].getBoundingClientRect().width >= 100) ++big;
+			      // Every letter, any script, and every emoji masked: shapes only.
+			      var alt = (imgs[i].getAttribute('alt') || '').replace(/\p{L}+/gu, 'a').replace(/[0-9]/g, '9')
+			                  .replace(/[^\x00-\x7f]+/g, '*').slice(0, 20);
+			      alts[alt] = (alts[alt] || 0) + 1;
+			    }
+			    return '  ' + n + ' pictures, ' + big + ' drawn 100 px or wider, ' + loaded + ' loaded\n  by address: ' +
+			      JSON.stringify(kinds) + '\n  alt shapes: ' + JSON.stringify(alts);
+			  })()
+			)JS")));
 		}
 	}
 	auto summarise = [&](const char *when) {

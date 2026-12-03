@@ -57,6 +57,7 @@ public:
 	// How long a sent message is waited for in the log, and the longest
 	// sent from here.
 	static constexpr int k_send_wait_ms = 20000;
+	static constexpr int k_photo_h = 160;   // a message's photos, drawn this tall
 	static constexpr int k_send_max = 5000;
 
 signals:

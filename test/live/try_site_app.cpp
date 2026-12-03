@@ -23,6 +23,7 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QImage>
 #include <QJsonObject>
 #include <QLabel>
 #include <QListWidget>
@@ -430,6 +431,24 @@ int main(int argc, char **argv) {
 		check(said == 41 && dated == 4,
 		      QString("the conversation, 41 lines under 4 day headings (%1 / %2)")
 		          .arg(said).arg(dated));
+		// **A photo, as the page decrypted it** (#messenger-photos): copied
+		// out through a canvas, shown beside its message, nothing fetched.
+		{
+			const bool got = wait_for([&] { return !messenger.photos("100", "mid.100.37").isEmpty(); }, 15000);
+			const QList<QImage> pics = messenger.photos("100", "mid.100.37");
+			const QColor c = pics.isEmpty() ? QColor() : QColor(pics.first().pixel(100, 75));
+			check(got && pics.first().width() == 200 && c.red() > 230 && c.green() < 30,
+			      QString("the message's photo arrives as the page drew it (%1 photos, %2)")
+			        .arg(pics.size()).arg(c.name()));
+			spin(300);
+			bool drawn = false;
+			for (int i = 0; msgs && i < msgs->count(); ++i)
+				if (!msgs->item(i)->icon().isNull() && msgs->item(i)->text().contains("[photo]"))
+					drawn = true;
+			check(drawn, "and the window shows it with the message, said as a photo");
+			check(count_asked(site, "/emoji/") + count_asked(site, "/avatar/") == 0,
+			      "with no picture fetched for it");
+		}
 		QSignalSpy asked(&w, &messenger_window::open_in_tab);
 		for (QPushButton *b : w.findChildren<QPushButton *>())
 			if (b->text().contains("Tab"))

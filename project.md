@@ -28290,9 +28290,35 @@ chosen on a marker that saw nothing**, and may have opened an unread one;
 it cannot be told now which it was. `try_site_live` now opens a conversation
 only when some conversation reads as unread, which shows the marker works,
 and the live runs keep the rule: none with anything unread is opened.
-How a photo sits in a message (an encrypted chat's are decrypted by the
-page) is still unmeasured; with the marker working it can be, on a
-conversation with nothing unread.
+### A message's photos, as the page decrypted them (2026-12-03) {#messenger-photos}
+
+Status:  settled 2026-12-03
+Decides: messenger-photos
+
+Measured with the marker working, on the newest conversation with nothing
+unread (3 unread left closed): of 78 pictures under its messages, 74 were
+emoji, avatars and reactions from Facebook's servers, 1 another https one,
+and **3 were `blob:` addresses -- the photos, decrypted by the page itself**
+in this end-to-end encrypted chat, drawn large and loaded although the diet
+refuses images, a blob being no fetch.
+
+So the capture copies a message's blob photo out through a canvas -- the
+page's own pixels, nothing fetched, and a blob is this page's, so the canvas
+is not tainted -- scaled to 480 pixels at most, as a JPEG in a record of its
+own, once per photo (four a message at most), so a screenful's lines never
+wait on its pictures. `messenger_app` keeps them **in memory only**, the
+newest 300 messages' worth: the store is sealed and written whole, and a
+photo would make it large; read again, they come again. The window draws a
+message's photos side by side beside it, and a message that is only a photo
+says "[photo]". The site apps' pages carry no fingerprint noise
+(#fingerprint-noise is applied by `apply_policy`, which never sees them),
+so the pixels are the photo's.
+
+Live, the same conversation: 3 photos copied out, in 3 messages, the largest
+side 480. `try_site_app`'s stand-in shows a photo through a blob address as
+an encrypted chat does: it arrives red as drawn, the window shows it with
+the message, nothing fetched; with the copying step removed, both checks
+fail.
 
 ### A notification for a new message, when chosen (2026-12-03) {#site-app-notify}
 

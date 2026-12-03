@@ -5,7 +5,9 @@
 
 #include <QEvent>
 #include <QKeyEvent>
+#include <QIcon>
 #include <QPlainTextEdit>
+#include <QPainter>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QTimer>
@@ -78,6 +80,7 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	m_lines->setWordWrap(true);
 	m_lines->setSelectionMode(QAbstractItemView::NoSelection);
 	m_lines->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+	m_lines->setIconSize(QSize(4 * k_photo_h, k_photo_h));
 	rv->addWidget(m_lines, 1);
 	m_note = new QLabel(QStringLiteral("Read-only here: reply with Open in a Tab."), right);
 	m_note->setEnabled(false);
@@ -113,6 +116,10 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	});
 	connect(m_send, &QPushButton::clicked, this, &messenger_window::send_now);
 	connect(m_app, &messenger_app::sent, this, &messenger_window::sending_answered);
+	connect(m_app, &messenger_app::photo, this, [this](const QString &thread, const QString &) {
+		if (thread == m_thread)
+			refresh_lines();
+	});
 	split->addWidget(m_threads);
 	split->addWidget(right);
 	split->setStretchFactor(1, 1);
@@ -430,6 +437,32 @@ void messenger_window::refresh_lines() {
 		auto *item = new QListWidgetItem(who + l.text + (time.isEmpty() ? QString()
 		                                                             : QStringLiteral("\n") + time),
 		                                 m_lines);
+		// A message's photos, as the page decrypted them (#messenger-photos):
+		// drawn side by side beside its words.
+		const QList<QImage> pics = m_app->photos(m_thread, l.id);
+		QList<QImage> shown;
+		for (const QImage &p : pics)
+			if (!p.isNull())
+				shown << p.scaledToHeight(qMin(p.height(), k_photo_h), Qt::SmoothTransformation);
+		if (!shown.isEmpty()) {
+			int w = 0;
+			for (const QImage &p : shown)
+				w += p.width() + 4;
+			QPixmap strip(w, k_photo_h);
+			strip.fill(Qt::transparent);
+			QPainter paint(&strip);
+			int x = 0;
+			for (const QImage &p : shown) {
+				paint.drawImage(x, 0, p);
+				x += p.width() + 4;
+			}
+			paint.end();
+			item->setIcon(QIcon(strip));
+			if (l.text.trimmed().isEmpty())
+				item->setText(item->text().isEmpty() ? QStringLiteral("[photo]")
+				                                     : who + QStringLiteral("[photo]") +
+				                                         (time.isEmpty() ? QString() : QStringLiteral("\n") + time));
+		}
 		item->setTextAlignment(l.outgoing ? Qt::AlignRight : Qt::AlignLeft);
 		if (l.outgoing)
 			item->setBackground(mine);
