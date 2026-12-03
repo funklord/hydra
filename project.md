@@ -27814,6 +27814,13 @@ received them:
 | `/?filter=friends&sk=h_chr` | 25 of 27 | 3.2 h | 13 |
 | `/?filter=favorites&sk=h_chr` | 49 of 49 | 41 h | none |
 
+Two more, measured the same way on 2026-12-03 for the feed app's sources
+(skeletons kept outside the corpus, so its counts did not move):
+`/?filter=groups&sk=h_chr` gave 51 stories, 49 of 50 pairs newest first,
+**no ads**, every one posted in a group; `/?filter=pages&sk=h_chr` gave 40,
+**9 ads**, marked by `sponsored_data` and without a time as the others' are,
+and the 31 others newest first. Both are Groups and Pages in the window.
+
 So **the recency views exist and work today**, the research's unverified
 URLs included: Home is ranked and reaches two days back; the `sk=h_chr` views
 are newest-first. Favorites is newest-first, carries no ads, and reaches back

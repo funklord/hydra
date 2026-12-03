@@ -59,7 +59,7 @@ const char k_capture[] = R"JS(
   var source = function () {
     var q = new URLSearchParams(location.search);
     var f = q.get('filter') || '';
-    if (q.get('sk') === 'h_chr' && /^(favorites|friends|all)$/.test(f)) return f;
+    if (q.get('sk') === 'h_chr' && /^(favorites|friends|groups|pages|all)$/.test(f)) return f;
     return q.get('sk') === 'h_chr' ? 'all' : 'home';
   };
   var flush = function () {
@@ -100,7 +100,7 @@ const char k_capture[] = R"JS(
           return 'scrolled';
         case 'source': {
           var f = String(a.source || '');
-          if (!/^(favorites|friends|all)$/.test(f)) return 'no source';
+          if (!/^(favorites|friends|groups|pages|all)$/.test(f)) return 'no source';
           // Already there: said again, for a window that has just opened.
           if (f === source()) { send({ kind: 'source', source: f }); return 'here'; }
           location.assign('/?filter=' + f + '&sk=h_chr');
@@ -343,7 +343,11 @@ feed_app::feed_app(message_store *store, const QUrl &base, QObject *parent)
   : site_app(store, parent), m_base(base) {}
 
 QStringList feed_app::sources() {
-	return { QStringLiteral("favorites"), QStringLiteral("friends"), QStringLiteral("all") };
+	// Groups and Pages measured read-only 2026-12-03 (#site-app-feed-live):
+	// both newest first, Groups with no ads, Pages with its ads marked as
+	// the others' are.
+	return { QStringLiteral("favorites"), QStringLiteral("friends"), QStringLiteral("groups"),
+	         QStringLiteral("pages"), QStringLiteral("all") };
 }
 
 QString feed_app::source_title(const QString &source) {
@@ -351,6 +355,10 @@ QString feed_app::source_title(const QString &source) {
 		return QStringLiteral("Favorites");
 	if (source == QLatin1String("friends"))
 		return QStringLiteral("Friends");
+	if (source == QLatin1String("groups"))
+		return QStringLiteral("Groups");
+	if (source == QLatin1String("pages"))
+		return QStringLiteral("Pages");
 	if (source == QLatin1String("all"))
 		return QStringLiteral("Everything");
 	return source;

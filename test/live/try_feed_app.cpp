@@ -260,9 +260,9 @@ int main(int argc, char **argv) {
 		QListWidget *sources = nullptr, *stories = nullptr;
 		for (QListWidget *l : w.findChildren<QListWidget *>())
 			(l->accessibleName() == "Sources" ? sources : stories) = l;
-		check(sources && sources->count() == 4 && sources->currentRow() == 0 &&
+		check(sources && sources->count() == 6 && sources->currentRow() == 0 &&
 		          sources->item(0)->text().startsWith("Favorites"),
-		      QString("Favorites, Friends, Everything, Favorites chosen (%1)")
+		      QString("Favorites, Friends, Groups, Pages, Everything and Filtered, Favorites chosen (%1)")
 		        .arg(sources ? sources->item(0)->text() : QString()));
 		check(stories && stories->count() >= 3 &&
 		          stories->item(0)->text().startsWith("Author favorites-0") &&
@@ -379,19 +379,20 @@ int main(int argc, char **argv) {
 				return n;
 			};
 			const int before = stories->count();
-			check(count_of(stories, "Ed ·") == 2 && sources->count() == 4 &&
-			        sources->item(3)->text() == "Filtered",
+			const int last = sources->count() - 1;
+			check(count_of(stories, "Ed ·") == 2 && sources->count() == 6 &&
+			        sources->item(last)->text() == "Filtered",
 			      QString("Ed's two stories shown, and a Filtered list, empty (%1)")
-			        .arg(sources->count() > 3 ? sources->item(3)->text() : QString()));
+			        .arg(sources->item(last)->text()));
 			feed_rules r = w.filter().rules;
 			r.people = QStringList{ "ed" };
 			w.set_rules(r);
 			check(count_of(stories, "Ed ·") == 0 && stories->count() == before - 2 &&
-			        sources->item(3)->text() == "Filtered (2)",
-			      QString("muted, both leave the list for Filtered (%1)").arg(sources->item(3)->text()));
+			        sources->item(last)->text() == "Filtered (2)",
+			      QString("muted, both leave the list for Filtered (%1)").arg(sources->item(last)->text()));
 			check(feed_rules::from_json(store.aux("feed", "filter")).people == QStringList{ "ed" },
 			      "and the rule is kept with the store");
-			sources->setCurrentRow(3);
+			sources->setCurrentRow(last);
 			spin(200);
 			const QString why = stories->count() ? stories->item(0)->data(feed_cards::why_role).toString()
 			                                      : QString();

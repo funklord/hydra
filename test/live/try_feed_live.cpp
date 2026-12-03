@@ -322,7 +322,12 @@ int main(int argc, char **argv) {
 		std::printf("no profile copy at %s\n", qPrintable(profile));
 		return 2;
 	}
-	const QString corpus = QString::fromUtf8(HYDRA_SRC_DIR "/../evidence/feed");
+	// HYDRA_FEED_CORPUS puts the skeletons somewhere else: a run measuring
+	// addresses beyond the corpus's five must not change the corpus the
+	// suites count (test_site_app holds its totals).
+	const QString corpus = qEnvironmentVariableIsEmpty("HYDRA_FEED_CORPUS")
+	                         ? QString::fromUtf8(HYDRA_SRC_DIR "/../evidence/feed")
+	                         : QString::fromLocal8Bit(qgetenv("HYDRA_FEED_CORPUS"));
 	QDir().mkpath(corpus);
 
 	policy_engine       policy;
@@ -337,7 +342,11 @@ int main(int argc, char **argv) {
 		{ "all",       "https://www.facebook.com/?filter=all&sk=h_chr" },
 		{ "friends",   "https://www.facebook.com/?filter=friends&sk=h_chr" },
 		{ "favorites", "https://www.facebook.com/?filter=favorites&sk=h_chr" },
+		// Measured 2026-12-03 for the feed app's sources; only when named.
+		{ "groups",    "https://www.facebook.com/?filter=groups&sk=h_chr" },
+		{ "pages",     "https://www.facebook.com/?filter=pages&sk=h_chr" },
 	};
+
 	// **One view for every address.** The first run built and destroyed a view
 	// per address and crashed (SIGSEGV) moving to the second.
 	QWidget holder;
@@ -353,7 +362,10 @@ int main(int argc, char **argv) {
 	// view reused across addresses crashed (SIGSEGV) loading the third.
 	const QByteArray only = qgetenv("HYDRA_FEED_PAGE");
 	for (const auto &pg : pages) {
-		if (!only.isEmpty() && only != pg.tag)
+		// HYDRA_FEED_PAGE names one address; unset, the first five, which
+		// are the corpus's.
+		if (only.isEmpty() ? (qstrcmp(pg.tag, "groups") == 0 || qstrcmp(pg.tag, "pages") == 0)
+		                   : only != pg.tag)
 			continue;
 		tally t;
 		bridge.current = &t;
