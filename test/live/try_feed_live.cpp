@@ -19,6 +19,7 @@
 //
 // Refuses without HYDRA_LIVE_OK=1, and needs the profile copy at
 //   ~/.qttest/share/try_feed_live/QtWebEngine/hydra
+#include "feed_app.h"
 #include "policy_engine.h"
 #include "qtwebengine_factory.h"
 #include "request_filter.h"
@@ -278,6 +279,10 @@ public:
 	QString  page;
 	QString  corpus;
 	int      kept = 0;
+	// HYDRA_FEED_STORY: a story with comments, found in what was read, whose
+	// own page is then loaded to see how its comments arrive. Never printed.
+	bool     want_story = false;
+	QUrl     story;
 
 	Q_INVOKABLE void take(const QString &name, const QString &url, const QString &text) {
 		Q_UNUSED(url)
@@ -287,6 +292,16 @@ public:
 		t.responses++;
 		t.bytes += text.size();
 		t.names[name.isEmpty() ? QStringLiteral("(unnamed)") : name]++;
+		if (want_story && story.isEmpty())
+			for (const feed_story &s : feed_app::stories_in(text))
+				// A plain post: a video's page keeps its comments behind a click
+				// (measured 2026-12-03, the first try).
+				if (!s.sponsored && s.comments >= 5 && s.video_play.isEmpty() && s.kind.isEmpty() &&
+				    QUrl(s.link).host().endsWith(QLatin1String("facebook.com")) &&
+				    (s.link.contains(QLatin1String("/posts/")) || s.link.contains(QLatin1String("permalink")))) {
+					story = QUrl(s.link);
+					break;
+				}
 		QJsonArray skeletons;
 		// GraphQL answers stream as several JSON documents, one per line.
 		for (const QString &line : text.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
@@ -361,6 +376,7 @@ int main(int argc, char **argv) {
 	// HYDRA_FEED_PAGE names one address to read, in a process of its own: a
 	// view reused across addresses crashed (SIGSEGV) loading the third.
 	const QByteArray only = qgetenv("HYDRA_FEED_PAGE");
+	bridge.want_story = qgetenv("HYDRA_FEED_STORY") == "1";
 	for (const auto &pg : pages) {
 		// HYDRA_FEED_PAGE names one address; unset, the first five, which
 		// are the corpus's.
@@ -452,6 +468,34 @@ int main(int argc, char **argv) {
 		for (auto it = t.sponsor_null.cbegin(); it != t.sponsor_null.cend(); ++it)
 			std::printf("  ad-ish key null %s x%d\n", qPrintable(it.key().right(100)), it.value());
 		bridge.current = nullptr;
+	}
+	// **A story's own page, for how its comments arrive.** Loaded and
+	// scrolled, nothing clicked -- "View more comments" is a click, so only
+	// what the page brings by itself is seen. Its answers are kept as
+	// skeletons like the rest; the address is never printed.
+	if (bridge.want_story) {
+		if (bridge.story.isEmpty()) {
+			std::printf("\n== story: none with five comments in what was read ==\n");
+		} else {
+			tally t;
+			bridge.current = &t;
+			bridge.page = QStringLiteral("story");
+			bridge.kept = 0;
+			bridge.want_story = false;
+			v->load(bridge.story);
+			spin(20000);
+			for (int i = 0; i < 4; ++i) {
+				probe(v, QStringLiteral("window.scrollBy(0, innerHeight * 2); 'ok'"));
+				spin(5000);
+			}
+			std::printf("\n== story: landed on a %s page, %d responses (%lld KiB) ==\n",
+			            v->url().path().contains(QLatin1String("/posts/")) ? "posts"
+			            : v->url().path().contains(QLatin1String("permalink")) ? "permalink" : "other",
+			            t.responses, (long long)(t.bytes / 1024));
+			for (auto it = t.names.cbegin(); it != t.names.cend(); ++it)
+				std::printf("    query %-50s x%d\n", qPrintable(it.key()), it.value());
+			bridge.current = nullptr;
+		}
 	}
 	v->set_script_bridge(nullptr, QStringLiteral("hydraFeed"));
 	return 0;

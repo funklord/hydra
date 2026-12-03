@@ -37,7 +37,14 @@ whatever you are touching.
   as Ogg for exact MPlayer chapter jumps, with hydra writing the chapter
   comments itself (*Which formats carry a tracklist*). Whether to embed
   snurra's library instead of handing it streams (*snurra is offered as a
-  player*).
+  player*). Whether a read-only live run may **click** a story's "View
+  comments" -- a click that writes nothing to the account, which the
+  read-only rule for live runs ("nothing clicked") still forbids -- since
+  neither a post's page nor a video's brings its comments by itself, and
+  reading them natively waits on that measurement (best guess: yes, the
+  click only; *The feed's stories, whole*, #site-app-feed-whole). Messenger
+  replies and the feed's own write actions stay untried until you try them
+  (#site-app-send).
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
   wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
   Qt it was made against*, the paragraph after it).
@@ -27940,6 +27947,17 @@ a picture opens the story's pictures large, one at a time; on a video's still,
 hands the file to the person's own player as Watch does; on a link, opens it
 in a tab. Likes and comments stay on the real page (#site-app-send has the
 reasoning for writing; the feed does not write).
+
+**A story's comments are not read yet, and why.** `try_feed_live` with
+`HYDRA_FEED_STORY=1` (2026-12-03, read-only, profile copy removed) loaded a
+story with comments from Favorites' own answers, scrolled, clicked nothing:
+a video's page (`FBUnifiedVideoContainerQuery`) and then a post's
+(`/posts/`) both arrived with no comment text or author anywhere in their
+answers or inline data -- only the counts. So the comments come behind the
+"View comments" click, which the read-only rule for live runs forbids; the
+question is the holder's (the open list at the top). Until then the card's
+count and the page's one picked comment are what is shown, and Open in a
+Tab is how the rest is read.
 
 Tested: `test_site_app` reads a synthetic whole story part by part (a
 script address is no picture; counts not said stay unsaid) and the corpus
