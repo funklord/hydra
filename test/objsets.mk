@@ -102,6 +102,7 @@ OBJSETS_SOURCES = \
 	test/live/try_encrypted.cpp \
 	test/live/try_evolve_confirm.cpp \
 	test/live/try_extract.cpp \
+	test/live/try_feed_live.cpp \
 	test/live/try_files.cpp \
 	test/live/try_filter_cost.cpp \
 	test/live/try_filters.cpp \
@@ -3764,6 +3765,25 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o
+
+OBJS_try_feed_live = \
+	$(BUILD_DIR)/app/policy_engine.o \
+	$(BUILD_DIR)/app/request_filter.o \
+	$(BUILD_DIR)/app/qtwebengine_factory.o \
+	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/app/qtwebengine_view.o \
+	$(BUILD_DIR)/app/network_rules.o \
+	$(BUILD_DIR)/app/qtwebengine_interceptor.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_interceptor.o \
+	$(BUILD_DIR)/app/filter_list.o \
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/site_rules.o \
+	$(BUILD_DIR)/app/scheme_rules.o \
+	$(BUILD_DIR)/app/webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_view.o \
+	$(BUILD_DIR)/moc/moc_web_view_backend.o \
+	$(BUILD_DIR)/app/policy.o
 
 OBJS_try_files = \
 	$(BUILD_DIR)/app/main_window.o \

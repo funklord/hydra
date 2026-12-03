@@ -27796,6 +27796,53 @@ The parts that need a logged-in page -- which URL gives the recency view
 today, and which response fields mark a story -- are measured there, not
 guessed here.
 
+### The feed, measured read-only (2026-12-03) {#site-app-feed-live}
+
+The holder lent their profile read-only again. `try_feed_live` loaded five
+addresses on a copy of it (removed afterwards), scrolled each six screens,
+and caught the page's own GraphQL responses with a main-world hook, keeping
+only key paths, upper-case markers, `__typename` counts and creation times;
+it refuses without `HYDRA_LIVE_OK=1`. Skeletons of the responses -- every
+string a shape, every number zeroed but times -- are the fixture corpus, in
+`evidence/feed/` (122 files, 36 MB, gitignored, checked to hold no string but
+shapes, markers, type names and Facebook's query names).
+
+Story times (`data.node.creation_time`) per address, in the order the page
+received them:
+
+| address | newest-first | oldest | ads (`sponsored_data` set) |
+|---|---|---|---|
+| `/` (Home) | 12 of 21 | 51 h | yes |
+| `/?sk=h_chr` | 24 of 25 | 0.3 h | yes |
+| `/?filter=all&sk=h_chr` | 25 of 25 | 0.1 h | 13 |
+| `/?filter=friends&sk=h_chr` | 25 of 27 | 3.2 h | 13 |
+| `/?filter=favorites&sk=h_chr` | 49 of 49 | 41 h | none |
+
+So **the recency views exist and work today**, the research's unverified
+URLs included: Home is ranked and reaches two days back; the `sk=h_chr` views
+are newest-first. Favorites is newest-first, carries no ads, and reaches back
+furthest in the same scrolling, which makes it the "never miss these" source
+the research expected.
+
+**An ad is marked in the data, plainly**: a story's
+`comet_sections.feedback.story.story_ufi_container.story.sponsored_data` is
+set on ad stories and null on every other, and agrees one for one with
+`pso_tad_rens.ad_id`. The page's own label is the obfuscated one -- one
+readable "Sponsored" text node on Home -- so the network marker is the one
+to read, with the DOM as a cross-check, as the research recommended.
+
+The query that pages the feed is `CometNewsFeedPaginationQuery`; the first
+screen comes inline with the HTML (`script[type="application/json"]`).
+Stories are `__typename` `Story`, 83 to 136 per address in six screens.
+
+**So the feed app**: read Favorites and Friends (`?filter=...&sk=h_chr`),
+merge newest first by `creation_time`, drop what carries `sponsored_data`, and
+rank Favorites above the rest -- all from the page's own responses, which a
+main-world hook reads as the media tap's does. Open: the driver crashed
+(SIGSEGV) at teardown or on its third address in one process, after its
+results were printed; not chased in a capture tool, but a site app reusing
+one view across addresses must be watched for the same.
+
 ### What one session learned reading these sites
 
 What follows is what one session learned
