@@ -53,7 +53,8 @@ const char k_hook[] = R"JS(
       x.addEventListener('load', function () {
         try {
           acted(n, x.responseText);
-          if (x.responseText.indexOf('"Story"') !== -1) post(x.responseText);
+          if (x.responseText.indexOf('"Story"') !== -1 || x.responseText.indexOf('"Comment"') !== -1)
+            post(x.responseText);
         } catch (e) {}
       });
     }
@@ -68,7 +69,7 @@ const char k_hook[] = R"JS(
       p.then(function (r) {
         r.clone().text().then(function (t) {
           acted(n, t);
-          if (t.indexOf('"Story"') !== -1) post(t);
+          if (t.indexOf('"Story"') !== -1 || t.indexOf('"Comment"') !== -1) post(t);
         });
       }).catch(function () {});
     return p;
@@ -98,10 +99,21 @@ const char k_capture[] = R"JS(
     if (queue.length > 16) queue.shift();   // bounded while the bridge is away
     flush();
   };
+  // A story whose comments the window asked for, while its page is the one
+  // open: its answers are tagged with it (#site-app-feed-comments).
+  var comments_key = '__hydra_feed_comments';
+  var reading = function () {
+    try {
+      var c = JSON.parse(sessionStorage.getItem(comments_key) || 'null');
+      return c && c.at === location.pathname + location.search ? c : null;
+    } catch (e) { return null; }
+  };
   document.addEventListener('hydra-feed', function (e) {
     var d = e && e.detail;
-    if (d && typeof d.text === 'string')
-      send({ kind: 'graphql', source: source(), text: d.text });
+    if (!d || typeof d.text !== 'string') return;
+    var c = reading();
+    if (c) send({ kind: 'graphql', source: 'story', story: c.story, text: d.text });
+    else send({ kind: 'graphql', source: source(), text: d.text });
   }, true);
   // The first screen comes with the HTML, not from a query.
   var read = [];
@@ -110,6 +122,15 @@ const char k_capture[] = R"JS(
     for (var i = 0; i < s.length; ++i) {
       if (read.indexOf(s[i]) !== -1) continue;
       var t = s[i].textContent || '';
+      // On a story's page the window asked about, its first comments come
+      // with the HTML too (measured 2026-12-03: twenty in the page, no
+      // query, nothing pressed), and are read the same way.
+      var c = reading();
+      if (c && t.indexOf('"Comment"') !== -1) {
+        read.push(s[i]);
+        send({ kind: 'graphql', source: 'story', story: c.story, text: t.slice(0, 8000000) });
+        continue;
+      }
       if (t.indexOf('"Story"') === -1 || t.indexOf('creation_time') === -1) continue;
       read.push(s[i]);
       send({ kind: 'graphql', source: source(), text: t.slice(0, 8000000) });
@@ -184,6 +205,31 @@ const char k_capture[] = R"JS(
   };
   document.addEventListener('DOMContentLoaded', function () { setTimeout(resume, 1500); });
 
+  // **The one click the holder allowed for reading** (2026-12-03): what
+  // shows a story's comments -- "N comments", "View more comments", "View
+  // all comments", "Most relevant" -- matched by its words, each pressed
+  // once; nothing else on the page.
+  var comment_words = /^(view (more|all|previous|\d+ (more|previous)) (comments?|replies)|\d[\d,.]*\s*(k\s*)?comments?|all comments)$/i;
+  var show_comments = function (c, tries) {
+    var els = document.querySelectorAll('[role="button"], [role="link"], span');
+    for (var i = 0; i < els.length; ++i) {
+      var t = (els[i].innerText || '').trim();
+      if (t.length > 40 || !comment_words.test(t)) continue;
+      var b = els[i].closest('[role="button"], [role="link"]') || els[i];
+      if (b.__hydraPressed) continue;
+      b.__hydraPressed = 1;
+      b.click();
+      send({ kind: 'comments_asked', story: c.story, pressed: true });
+      return;
+    }
+    if (tries > 0) return setTimeout(function () { show_comments(c, tries - 1); }, 1000);
+    send({ kind: 'comments_asked', story: c.story, pressed: false });
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(function () { var c = reading(); if (c) { inline(); show_comments(c, 10); } }, 1500);
+    setTimeout(function () { if (reading()) inline(); }, 8000);
+  });
+
   window.__hydraSiteApp = {
     command: function (call) {
       var a = (call && call.args) || {};
@@ -194,6 +240,7 @@ const char k_capture[] = R"JS(
         case 'source': {
           var f = String(a.source || '');
           if (!/^(favorites|friends|groups|pages|all)$/.test(f)) return 'no source';
+          try { sessionStorage.removeItem(comments_key); } catch (e) {}
           // Already there: said again, for a window that has just opened.
           if (f === source()) { send({ kind: 'source', source: f }); return 'here'; }
           location.assign('/?filter=' + f + '&sk=h_chr');
@@ -202,6 +249,24 @@ const char k_capture[] = R"JS(
         case 'scan':
           inline();
           return 'scanned';
+        case 'comments': {
+          var cu;
+          try { cu = new URL(String(a.url || ''), location.href); } catch (e) { return 'not an address'; }
+          if (cu.origin !== location.origin) {
+            send({ kind: 'comments_asked', story: String(a.story || ''), pressed: false });
+            return 'not a story on this site';
+          }
+          var c = { story: String(a.story || '').slice(0, 300), at: cu.pathname + cu.search,
+                    from: source() === 'home' ? '' : source() };
+          sessionStorage.setItem(comments_key, JSON.stringify(c));
+          if (location.pathname + location.search === c.at) {
+            inline();
+            show_comments(c, 3);
+            return 'pressing';
+          }
+          location.assign(c.at);
+          return 'going';
+        }
         case 'act': {
           var what = String(a.what || '');
           var no = function (why) {
@@ -430,6 +495,35 @@ feed_story story_of(const QJsonValue &node) {
 	return s;
 }
 
+void comment_edges(const QJsonValue &v, QList<feed_comment> &out, int depth = 0) {
+	if (depth > 96 || out.size() >= 1000)
+		return;
+	if (v.isObject()) {
+		const QJsonObject o = v.toObject();
+		const QJsonValue node = o.value(QLatin1String("node"));
+		if (node.isObject() &&
+		    node.toObject().value(QLatin1String("__typename")).toString() == QLatin1String("Comment")) {
+			feed_comment c;
+			c.id = text_at(node, { "id" }).left(300);
+			c.author = text_at(node, { "author.name" }).left(300);
+			c.text = text_at(node, { "body.text" }).left(message_store::k_text_max);
+			c.created = qint64(at(node, "created_time").toDouble());
+			c.depth = qBound(0, at(node, "depth").toInt(), 8);
+			c.replies = qMax(0, at(node, "feedback.replies_fields.total_count").toInt());
+			if (!c.id.isEmpty() && c.created > 0)
+				out << c;
+			// A reply may sit inside its comment's own answer.
+			comment_edges(node, out, depth + 1);
+			return;
+		}
+		for (auto it = o.begin(); it != o.end(); ++it)
+			comment_edges(it.value(), out, depth + 1);
+	} else if (v.isArray()) {
+		for (const QJsonValue &x : v.toArray())
+			comment_edges(x, out, depth + 1);
+	}
+}
+
 void edges(const QJsonValue &v, QList<feed_story> &out, int depth = 0) {
 	if (depth > 96 || out.size() >= 500)
 		return;
@@ -522,6 +616,23 @@ QList<feed_story> feed_app::stories_in(const QString &raw) {
 	return out;
 }
 
+QList<feed_comment> feed_app::comments_in(const QString &raw) {
+	QList<feed_comment> out;
+	QString text = raw;
+	if (text.startsWith(QLatin1String("for (;;);")))
+		text = text.mid(9);
+	const QStringList docs = text.contains(QLatin1Char('\n'))
+	                           ? text.split(QLatin1Char('\n'), Qt::SkipEmptyParts)
+	                           : QStringList{ text };
+	for (const QString &d : docs) {
+		QJsonParseError err;
+		const QJsonDocument doc = QJsonDocument::fromJson(d.toUtf8(), &err);
+		if (err.error == QJsonParseError::NoError)
+			comment_edges(doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array()), out);
+	}
+	return out;
+}
+
 // **The words only**, since the rest went to `extra` (2026-12-03): a store
 // from before keeps its "[a photo]" and its address in the text, and is
 // drawn as it was.
@@ -595,6 +706,34 @@ void feed_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		           record.value(QLatin1String("what")).toString().left(20),
 		           record.value(QLatin1String("ok")).toBool(),
 		           record.value(QLatin1String("why")).toString().left(100));
+		return;
+	}
+	if (kind == QLatin1String("comments_asked")) {
+		emit comments_asked(record.value(QLatin1String("story")).toString().left(300),
+		                    record.value(QLatin1String("pressed")).toBool());
+		return;
+	}
+	// **A story's comments**, from its own page while the window asked for
+	// them: kept as a conversation of their own, oldest first.
+	const QString story = record.value(QLatin1String("story")).toString().left(300);
+	if (kind == QLatin1String("graphql") && !story.isEmpty()) {
+		QList<site_line> said;
+		for (const feed_comment &c : comments_in(record.value(QLatin1String("text")).toString())) {
+			site_line l;
+			l.id = c.id;
+			l.sender = c.author;
+			l.text = c.text;
+			l.when.when = QDateTime::fromSecsSinceEpoch(c.created, read_at.timeZone());
+			l.when.how = site_time::precision::minute;
+			l.first_seen = read_at;
+			if (c.depth > 0 || c.replies > 0)
+				l.extra = QJsonObject{ { QStringLiteral("depth"), c.depth }, { QStringLiteral("replies"), c.replies } };
+			said << l;
+		}
+		if (!said.isEmpty()) {
+			store()->take_lines(id(), comments_of(story), said);
+			store()->keep_newest(id(), comments_of(story), k_comments_keep);
+		}
 		return;
 	}
 	// Home is ranked and carries ads in among the rest; it is never kept.

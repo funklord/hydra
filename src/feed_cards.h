@@ -84,7 +84,7 @@ private:
 
 // What a click at `pos` in a card means.
 struct hit {
-	enum kind { none, picture, video, link } what = none;
+	enum kind { none, picture, video, link, comments } what = none;
 	int index = 0;   // which picture
 };
 hit hit_test(const layout &l, const QPoint &pos);

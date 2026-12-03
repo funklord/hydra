@@ -286,6 +286,8 @@ hit hit_test(const layout &l, const QPoint &pos) {
 		h.what = hit::video;
 	else if (l.link.contains(pos))
 		h.what = hit::link;
+	else if (l.footer.contains(pos))
+		h.what = hit::comments;
 	return h;
 }
 

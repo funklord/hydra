@@ -27,6 +27,7 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QDateTime>
+#include <QDialog>
 #include <QEventLoop>
 #include <QHash>
 #include <QImage>
@@ -89,6 +90,7 @@ public:
 	int answers = 0;
 	int pictures = 0;
 	QHash<QString, int> mutations;   // what a story page sent: react, comment
+	int comment_pages = 0;           // comment answers asked for
 	qint64 now = QDateTime::currentSecsSinceEpoch();
 
 protected:
@@ -131,7 +133,17 @@ protected:
 				body = "<!doctype html><html><body><div role=\"main\">"
 				       "<p>the story</p><div role=\"button\" aria-label=\"Like\" id=\"like\">Like</div>"
 				       "<div role=\"textbox\" contenteditable=\"true\" aria-label=\"Write a comment\" id=\"c\"></div>"
+				       "<div role=\"button\" id=\"show\">4 comments</div>"
 				       "</div><script>"
+				       // Comments behind a click, as on Facebook: the first
+				       // press asks for two, and a "View more comments" then
+				       // appears for the next two.
+				       "var page=0,show=document.getElementById('show');show.addEventListener('click',function(){"
+				       "page++;fetch('/api/graphql/?c='+page,{method:'POST',body:'fb_api_req_friendly_name=CommentListComponentsRootQuery'})"
+				       ".then(function(r){return r.text();}).then(function(){"
+				       "if(page===1){var m=document.createElement('div');m.setAttribute('role','button');"
+				       "m.textContent='View more comments';m.addEventListener('click',function(){show.click();});"
+				       "show.parentNode.appendChild(m);}});});"
 				       "var tell=function(m){fetch('/api/graphql/?m='+m,{method:'POST',"
 				       "body:'fb_api_req_friendly_name='+(m==='react'?'CometUFIFeedbackReactMutation':'useCometUFICreateCommentMutation')});};"
 				       "var like=document.getElementById('like');like.addEventListener('click',function(){"
@@ -150,6 +162,18 @@ protected:
 				buf.open(QIODevice::WriteOnly);
 				img.save(&buf, "PNG");
 				type = "image/png";
+			} else if (url.path() == "/api/graphql/" && QUrlQuery(url).hasQueryItem("c")) {
+				const int n = QUrlQuery(url).queryItemValue("c").toInt();
+				++comment_pages;
+				QStringList edges;
+				for (int i = 0; i < 2; ++i)
+					edges << QString(R"({"cursor":null,"node":{"__typename":"Comment","id":"cm-%1-%2",)"
+					                 R"("created_time":%3,"depth":0,"author":{"name":"Commenter %1-%2"},)"
+					                 R"("body":{"text":"comment %1-%2"}}})")
+					           .arg(n).arg(i).arg(now - 600 + n * 60 + i);
+				body = QString(R"({"data":{"node":{"comment_rendering_instance_for_feed_location":)"
+				               R"({"comments":{"edges":[%1]}}}}})").arg(edges.join(',')).toUtf8();
+				type = "application/json";
 			} else if (url.path() == "/api/graphql/" && QUrlQuery(url).hasQueryItem("m")) {
 				++mutations[QUrlQuery(url).queryItemValue("m")];
 				body = R"({"data":{}})";
@@ -468,6 +492,33 @@ int main(int argc, char **argv) {
 					e->setPlainText("Ann\n  Bo  \n\nAnn");
 			check(d.rules().people == QStringList({ "Ann", "Bo" }),
 			      "a list edited there: one per line, trimmed, blanks and repeats dropped");
+		}
+
+		// **A story's comments**, behind the click the holder allowed:
+		// asked for, read from the page's answer, more on request, and the
+		// page back on the feed when the pane closes.
+		section("a story's comments, read in a pane of their own");
+		{
+			const QString story = QStringLiteral("http://127.0.0.1:%1/p/talk-1").arg(site.serverPort());
+			QDialog *pane = w.open_comments("talk-1", story, "Ed");
+			QListWidget *list = pane ? pane->findChild<QListWidget *>("comments") : nullptr;
+			const bool first = wait_for([&] { return list && list->count() == 2; }, 30000);
+			check(first && site.comment_pages == 1 && list->item(0)->text().startsWith("Commenter 1-0"),
+			      QString("the page goes to the story, shows its comments, and the pane lists them (%1)")
+			        .arg(list ? list->count() : -1));
+			for (QPushButton *b : pane->findChildren<QPushButton *>())
+				if (b->text().contains("More"))
+					b->click();
+			const bool more = wait_for([&] { return list->count() == 4; }, 20000);
+			check(more && site.comment_pages == 2, QString("Load More presses View more comments once (%1, %2 asked)")
+			                                         .arg(list->count()).arg(site.comment_pages));
+			check(store.lines("feed", "favorites").size() > 0 &&
+			        store.lines("feed", feed_app::comments_of("talk-1")).size() == 4,
+			      "kept as the story's own, the sources untouched");
+			pane->close();
+			const bool back = wait_for([&] { return moved.last().at(0).toString() == "favorites" &&
+			                                         host.page_url().path() == "/"; }, 20000);
+			check(back, "closed, the page goes back to the feed");
 		}
 
 		// **A like and a comment, against the stand-in only** (holder,

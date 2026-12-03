@@ -8,6 +8,7 @@
 #include "remote_images.h"
 
 #include <QAction>
+#include <QDialog>
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QRandomGenerator>
@@ -448,6 +449,11 @@ void feed_window::story_menu(const QPoint &at) {
 		say->setEnabled(m_act_nonce.isEmpty());
 		menu.addSeparator();
 	}
+	if (!link.isEmpty()) {
+		menu.addAction(QStringLiteral("Read C&omments"), this, [this, id, link, author] {
+			open_comments(id, link, author);
+		});
+	}
 	menu.addAction(QStringLiteral("Show &Less Like This"), this, [this, id] { teach(id, true); });
 	menu.addAction(QStringLiteral("Show &More Like This"), this, [this, id] { teach(id, false); });
 	if (!left_out) {
@@ -474,6 +480,83 @@ void feed_window::story_menu(const QPoint &at) {
 		mute(m_filter.rules.sites, domain);
 	}
 	menu.exec(m_stories->viewport()->mapToGlobal(at));
+}
+
+QDialog *feed_window::open_comments(const QString &story_id, const QString &story_link,
+                                    const QString &title) {
+	if (story_id.isEmpty() || story_link.isEmpty())
+		return nullptr;
+	auto *pane = new QDialog(this);
+	pane->setAttribute(Qt::WA_DeleteOnClose);
+	pane->setWindowTitle(title.isEmpty() ? QStringLiteral("Comments")
+	                                     : QStringLiteral("Comments on %1's story").arg(title));
+	pane->resize(560, 640);
+	auto *v = new QVBoxLayout(pane);
+	auto *state = new QLabel(QStringLiteral("Asking Facebook's page for the comments…"), pane);
+	state->setWordWrap(true);
+	v->addWidget(state);
+	auto *list = new QListWidget(pane);
+	list->setObjectName(QStringLiteral("comments"));
+	list->setAccessibleName(QStringLiteral("Comments"));
+	list->setWordWrap(true);
+	list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+	list->setSelectionMode(QAbstractItemView::NoSelection);
+	v->addWidget(list, 1);
+	auto *row = new QHBoxLayout;
+	auto *more = new QPushButton(QStringLiteral("Load &More Comments"), pane);
+	auto *tab = new QPushButton(QStringLiteral("Open in a &Tab"), pane);
+	row->addWidget(more);
+	row->addStretch(1);
+	row->addWidget(tab);
+	v->addLayout(row);
+
+	const QString thread = feed_app::comments_of(story_id);
+	auto fill = [this, list, thread] {
+		list->clear();
+		const QLocale here;
+		for (const site_line &l : m_store->lines(m_app->id(), thread)) {
+			const int depth = l.extra.value(QLatin1String("depth")).toInt();
+			const int replies = l.extra.value(QLatin1String("replies")).toInt();
+			QString text = (l.sender.isEmpty() ? QStringLiteral("Someone") : l.sender) +
+			               QStringLiteral(" · ") + when_text(l.when.when) + QLatin1Char('\n') + l.text;
+			if (replies > 0)
+				text += QStringLiteral("\n(%1 %2 on Facebook)")
+				          .arg(replies).arg(replies == 1 ? QStringLiteral("reply") : QStringLiteral("replies"));
+			auto *item = new QListWidgetItem(QString(depth * 4, QLatin1Char(' ')) + text, list);
+			item->setToolTip(here.toString(l.when.when, QLocale::LongFormat));
+		}
+	};
+	fill();
+	connect(m_store, &message_store::lines_changed, pane,
+	        [this, fill, thread, state, list](const QString &site, const QString &t) {
+		if (site != m_app->id() || t != thread)
+			return;
+		fill();
+		state->setText(QStringLiteral("%1 comments read.").arg(list->count()));
+	});
+	connect(m_app, &feed_app::comments_asked, pane, [state, story_id, list](const QString &s, bool pressed) {
+		if (s != story_id)
+			return;
+		if (!pressed)
+			state->setText(list->count()
+			                 ? QStringLiteral("%1 comments read; Facebook keeps the rest on its own page "
+			                                  "(Open in a Tab).").arg(list->count())
+			                 : QStringLiteral("Facebook's page showed no comments to read."));
+	});
+	const QJsonObject ask{ { QStringLiteral("url"), story_link }, { QStringLiteral("story"), story_id } };
+	connect(more, &QPushButton::clicked, pane, [this, ask, state] {
+		state->setText(QStringLiteral("Asking for more…"));
+		m_host->command(QStringLiteral("comments"), ask);
+	});
+	connect(tab, &QPushButton::clicked, pane, [this, story_link] { emit open_in_tab(QUrl(story_link)); });
+	// Closed, the page goes back to the feed it was reading.
+	connect(pane, &QObject::destroyed, this, [this] {
+		if (!m_source.isEmpty() && m_source != QLatin1String(k_filtered))
+			m_host->command(QStringLiteral("source"), QJsonObject{ { QStringLiteral("source"), m_source } });
+	});
+	m_host->command(QStringLiteral("comments"), ask);
+	pane->show();
+	return pane;
 }
 
 bool feed_window::act(const QString &story_link, const QString &what, const QString &text) {
@@ -547,6 +630,10 @@ bool feed_window::eventFilter(QObject *watched, QEvent *e) {
 				emit open_in_tab(page.isEmpty() ? QUrl(index.data(k_link_role).toString()) : page);
 			return true;
 		}
+		case feed_cards::hit::comments:
+			open_comments(index.data(k_id_role).toString(), index.data(k_link_role).toString(),
+			              index.data(feed_cards::author_role).toString());
+			return true;
 		case feed_cards::hit::link:
 			emit open_in_tab(QUrl(x.value(QLatin1String("link")).toObject()
 			                        .value(QLatin1String("url")).toString()));

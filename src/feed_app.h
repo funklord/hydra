@@ -61,6 +61,18 @@ struct feed_story {
 	QString top_comment; // "author: words", where the page sent one
 };
 
+// A story's comment, as its own page's answer carries it after its "View
+// comments" (CommentListComponentsRootQuery, measured 2026-12-03): an edge
+// whose node is a `Comment` -- `id`, `author.name`, `body.text`,
+// `created_time`, `depth` (0 a comment, 1 a reply),
+// `feedback.replies_fields.total_count`.
+struct feed_comment {
+	QString id, author, text;
+	qint64  created = 0;
+	int     depth = 0;
+	int     replies = 0;
+};
+
 class feed_app : public site_app {
 	Q_OBJECT
 public:
@@ -99,6 +111,11 @@ public:
 	// What one story becomes in the store: its words, and the rest as the
 	// line's `extra` -- pictures, video, link, counts, group.
 	static QString line_text(const feed_story &s);
+	// Every comment edge in one answer; pure, for a suite.
+	static QList<feed_comment> comments_in(const QString &text);
+	// Where a story's comments are kept: a conversation of their own.
+	static QString comments_of(const QString &story_id) { return QStringLiteral("comments:") + story_id; }
+	static constexpr int k_comments_keep = 500;
 	static QJsonObject extra_of(const feed_story &s);
 	static constexpr int k_pictures_max = 12;
 
@@ -113,6 +130,8 @@ signals:
 	// A like or a comment the window asked for (#site-app-feed-act): `ok`
 	// when the page's own request for it went and was not refused.
 	void acted(const QString &nonce, const QString &what, bool ok, const QString &why);
+	// The page pressed what shows a story's comments, or found nothing to.
+	void comments_asked(const QString &story_id, bool pressed);
 
 private:
 	QUrl m_base;

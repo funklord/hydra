@@ -37,12 +37,7 @@ whatever you are touching.
   as Ogg for exact MPlayer chapter jumps, with hydra writing the chapter
   comments itself (*Which formats carry a tracklist*). Whether to embed
   snurra's library instead of handing it streams (*snurra is offered as a
-  player*). Whether a read-only live run may **click** a story's "View
-  comments" -- a click that writes nothing to the account, which the
-  read-only rule for live runs ("nothing clicked") still forbids -- since
-  neither a post's page nor a video's brings its comments by itself, and
-  reading them natively waits on that measurement (best guess: yes, the
-  click only; *The feed's stories, whole*, #site-app-feed-whole). Messenger
+  player*). Messenger
   replies and the feed's own write actions stay untried until you try them
   (#site-app-send).
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
@@ -27948,7 +27943,49 @@ hands the file to the person's own player as Watch does; on a link, opens it
 in a tab. Likes and comments stay on the real page (#site-app-send has the
 reasoning for writing; the feed does not write).
 
-**A story's comments are not read yet, and why.** `try_feed_live` with
+### A story's comments, read (2026-12-03) {#site-app-feed-comments}
+
+Status:  settled 2026-12-03
+Decides: feed-comments
+
+**The holder allowed the "View comments" click** in read-only runs, and
+asked that earlier unread messages stay unread (2026-12-03; the second is
+#site-app-unread). Measured with it, read-only, profile copy removed:
+
+- **A post's page brings its first comments with the HTML**, in its inline
+  data, nothing pressed: 3 of a story's 3, and 10 of another's 91, every one
+  with an author and a time and 8 of the 10 with words (the two others a
+  sticker or a picture). The earlier finding that comments need a click was
+  the capture tool's: it relayed only inline data holding a story.
+- **When the page asks for more, the answer is
+  `CommentListComponentsRootQuery`**: edges whose node is a `Comment` --
+  `id`, `author.name`, `body.text`, `created_time`, `depth` (1 a reply),
+  `feedback.replies_fields.total_count`, with `page_info.has_next_page`.
+- **No "View more comments" was on either page**, even after eight scrolls;
+  the buttons were "Most relevant", "Reply"s and "View 1 reply". The rest is
+  behind the sort menu's "All comments", whose items the script could not
+  reach (the menu opened; no item answered). Not chased further.
+
+So, built: Read Comments on a card's menu, or a click on its counts, opens a
+pane; the hidden page goes to the story's own page (this site's origin only),
+its inline data and its comment answers are read with the story's id and
+kept as a conversation of their own (`comments:<id>`, newest 500), replies
+indented, the reply counts said. Load More presses what shows more comments
+-- "View more comments", "N comments", "View all comments", matched by its
+words, each once; "Most relevant" deliberately not -- and when there is
+nothing to press the pane says how many were read and that the rest are on
+Facebook's own page, behind Open in a Tab. Closing the pane sends the page
+back to the feed it was on.
+
+Tested: `test_site_app` reads a synthetic answer shaped as the measured one
+and keeps it apart from the sources; `try_feed_app` against a stand-in
+whose comments are behind a click: two read, Load More presses once for two
+more, the sources untouched, the page back on Favorites (49 checks); with
+the hook not passing comment answers on, three checks fail. Live, through
+the app's own path (`try_feed_app_live`, `HYDRA_FEED_COMMENTS=1`): the
+counts above.
+
+Before that, the first try: **A story's comments are not read yet, and why.** `try_feed_live` with
 `HYDRA_FEED_STORY=1` (2026-12-03, read-only, profile copy removed) loaded a
 story with comments from Favorites' own answers, scrolled, clicked nothing:
 a video's page (`FBUnifiedVideoContainerQuery`) and then a post's

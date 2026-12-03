@@ -6,6 +6,7 @@
 #include <QDateTime>
 #include <QWidget>
 
+class QDialog;
 class QLabel;
 class QListWidget;
 class QPushButton;
@@ -58,6 +59,10 @@ public:
 	// time. False when off or one is already on its way.
 	bool act(const QString &story_link, const QString &what, const QString &text = QString());
 	QString act_status() const { return m_act_status; }
+	// A story's comments, in a pane of their own (#site-app-feed-comments):
+	// the hidden page goes to the story and shows them, and they are read
+	// from its answers as they come. Returns the pane, owned by the window.
+	QDialog *open_comments(const QString &story_id, const QString &story_link, const QString &title);
 	feed_judge *judge() const { return m_judge; }
 	// One-by-one ids kept past this are let go, oldest stories' first.
 	static constexpr int k_ids_max = 5000;

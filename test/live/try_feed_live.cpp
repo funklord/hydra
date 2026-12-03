@@ -296,7 +296,7 @@ public:
 			for (const feed_story &s : feed_app::stories_in(text))
 				// A plain post: a video's page keeps its comments behind a click
 				// (measured 2026-12-03, the first try).
-				if (!s.sponsored && s.comments >= 5 && s.video_play.isEmpty() && s.kind.isEmpty() &&
+				if (!s.sponsored && s.comments >= 30 && s.video_play.isEmpty() && s.kind.isEmpty() &&
 				    QUrl(s.link).host().endsWith(QLatin1String("facebook.com")) &&
 				    (s.link.contains(QLatin1String("/posts/")) || s.link.contains(QLatin1String("permalink")))) {
 					story = QUrl(s.link);
@@ -484,10 +484,87 @@ int main(int argc, char **argv) {
 			bridge.want_story = false;
 			v->load(bridge.story);
 			spin(20000);
-			for (int i = 0; i < 4; ++i) {
+			// **The one click allowed** (holder, 2026-12-03): what shows a
+			// story's comments -- "View more comments", "N comments", "View
+			// all comments" -- and nothing else: no reaction, no reply, no
+			// "See more" on a post. At most three, each named by its words'
+			// shape only.
+			// HYDRA_FEED_NOCLICK=1: nothing pressed, for what comes by itself.
+			const int clicks = qgetenv("HYDRA_FEED_NOCLICK") == "1" ? 0 : 3;
+			for (int i = 0; i < clicks; ++i) {
+				const QString clicked = probe(v, QStringLiteral(R"JS(
+				  (function () {
+				    var re = /^(view (more|all|previous|\d+ (more|previous)) (comments?|replies)|\d[\d,.]*\s*(k\s*)?comments?|most relevant|all comments)$/i;
+				    var els = document.querySelectorAll('[role="button"], [role="link"], span');
+				    for (var i = 0; i < els.length; ++i) {
+				      var t = (els[i].innerText || '').trim();
+				      if (t.length > 40 || !re.test(t)) continue;
+				      var b = els[i].closest('[role="button"], [role="link"]') || els[i];
+				      if (b.__hydraClicked) continue;
+				      b.__hydraClicked = 1;
+				      b.click();
+				      return t.replace(/[0-9]/g, '9');
+				    }
+				    return 'nothing to click';
+				  })()
+				)JS"));
+				std::printf("  click %d: %s\n", i + 1, qPrintable(clicked));
+				spin(6000);
 				probe(v, QStringLiteral("window.scrollBy(0, innerHeight * 2); 'ok'"));
-				spin(5000);
+				spin(3000);
+				if (clicked == QLatin1String("nothing to click"))
+					break;
 			}
+			// HYDRA_FEED_ALLCOMMENTS=1: the sort menu ("Most relevant"), then
+			// its "All comments" -- the two presses that show the rest.
+			if (qgetenv("HYDRA_FEED_ALLCOMMENTS") == "1") {
+				std::printf("  sort: %s\n", qPrintable(probe(v, QStringLiteral(R"JS(
+				  (function () {
+				    var els = document.querySelectorAll('[role="button"]');
+				    for (var i = 0; i < els.length; ++i)
+				      if (/^most relevant$/i.test((els[i].innerText || '').trim())) { els[i].click(); return 'opened'; }
+				    return 'no sort button';
+				  })()
+				)JS"))));
+				spin(3000);
+				std::printf("  menu: %s\n", qPrintable(probe(v, QStringLiteral(R"JS(
+				  (function () {
+				    var items = document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"]');
+				    var shapes = [];
+				    for (var i = 0; i < items.length; ++i) {
+				      var t = (items[i].innerText || '').trim().split('
+')[0];
+				      shapes.push(t.replace(/[0-9]+/g, '9'));
+				      if (/^all comments$/i.test(t)) { items[i].click(); return 'chose All comments of ' + shapes.length; }
+				    }
+				    return 'menu items: ' + shapes.join(' | ');
+				  })()
+				)JS"))));
+				spin(6000);
+			}
+			for (int i = 0; i < 8 && clicks == 0; ++i) {
+				probe(v, QStringLiteral("window.scrollBy(0, innerHeight * 2); 'ok'"));
+				spin(4000);
+			}
+			std::printf("%s\n", qPrintable(probe(v, QStringLiteral(R"JS(
+			  (function () {
+			    var q = function (s) { return document.querySelectorAll(s).length; };
+			    // The words of what could be pressed for comments, as shapes.
+			    var words = {};
+			    var els = document.querySelectorAll('[role="button"], [role="link"]');
+			    for (var i = 0; i < els.length; ++i) {
+			      var t = (els[i].innerText || '').trim();
+			      if (t.length < 40 && /comment|repl|relevant/i.test(t))
+			        words[t.replace(/[0-9]+/g, '9').replace(/\b[A-Z][a-z]+\b/g, 'Name')] = 1;
+			    }
+			    var lab = document.querySelector('[role="article"][aria-label^="Comment by"]');
+			    return '  buttons: ' + Object.keys(words).join(' | ') +
+			      '\n  a label: ' + (lab ? lab.getAttribute('aria-label').replace(/[^\s]/g, 'a').slice(0, 60) : '-') +
+			      '\n  DOM: [role=article] ' + q('[role="article"]') +
+			      ', [aria-label^="Comment by"] ' + q('[aria-label^="Comment by"]') +
+			      ', [role=article][aria-label*="omment"] ' + q('[role="article"][aria-label*="omment"]');
+			  })()
+			)JS"))));
 			std::printf("\n== story: landed on a %s page, %d responses (%lld KiB) ==\n",
 			            v->url().path().contains(QLatin1String("/posts/")) ? "posts"
 			            : v->url().path().contains(QLatin1String("permalink")) ? "permalink" : "other",

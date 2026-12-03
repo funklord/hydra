@@ -429,6 +429,35 @@ int main(int argc, char **argv) {
 		keep.take_lines("feed", "all", { huge });
 		check(keep.lines("feed", "all").last().extra.isEmpty(), "past the bound, the extra is dropped whole");
 
+		// **A story's comments** (#site-app-feed-comments), shaped as the
+		// measured CommentListComponentsRootQuery answer: edges whose node
+		// is a Comment, a reply nested as depth 1.
+		{
+			const QString answer = QStringLiteral(
+			  R"({"data":{"node":{"comment_rendering_instance_for_feed_location":{"comments":{)"
+			  R"("page_info":{"has_next_page":true},"total_count":3,"edges":[)"
+			  R"({"cursor":null,"node":{"__typename":"Comment","id":"c1","created_time":%1,"depth":0,)"
+			  R"("author":{"name":"Fi"},"body":{"text":"Lovely"},"feedback":{"replies_fields":{"total_count":2}}}},)"
+			  R"({"cursor":null,"node":{"__typename":"Comment","id":"c2","created_time":%2,"depth":1,)"
+			  R"("author":{"name":"Gu"},"body":{"text":"Agreed"}}},)"
+			  R"({"cursor":null,"node":{"__typename":"Comment","id":"","created_time":%2,)"
+			  R"("author":{"name":"Hu"},"body":{"text":"no id"}}}]}}}}})")
+			  .arg(t0 + 60).arg(t0 + 120);
+			const QList<feed_comment> got = feed_app::comments_in(answer);
+			check(got.size() == 2 && got[0].author == "Fi" && got[0].text == "Lovely" && got[0].replies == 2 &&
+			        got[1].depth == 1 && got[1].created == t0 + 120,
+			      QString("comments read with author, words, time, depth and replies; one with no id left out (%1)")
+			        .arg(got.size()));
+			message_store cs;
+			feed_app cf(&cs);
+			cf.take(QJsonObject{ { "kind", "graphql" }, { "source", "story" }, { "story", "9" }, { "text", answer } },
+			        QDateTime::fromSecsSinceEpoch(t0 + 600));
+			const QList<site_line> kept = cs.lines("feed", feed_app::comments_of("9"));
+			check(kept.size() == 2 && kept[1].extra.value("depth").toInt() == 1 &&
+			        cs.lines("feed", "all").isEmpty() && cs.lines("feed", "story").isEmpty(),
+			      "kept as the story's own conversation, and nowhere among the sources");
+		}
+
 		// Into the store: ads left out, Home never kept, oldest first.
 		message_store st;
 		feed_app feed(&st);
