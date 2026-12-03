@@ -9376,6 +9376,9 @@ void main_window::open_settings() {
 	update_status();
 	// And whether a delete asks first, which the tree holds.
 	m_tree->set_ask_before_delete(settings_store::ask_before_delete());
+	// And whether Messenger's page may go in the background.
+	if (m_messenger_window)
+		m_messenger_window->set_let_wait(settings_store::messenger_let_wait());
 }
 
 void main_window::open_downloads() {
@@ -9946,6 +9949,7 @@ void main_window::open_messenger() {
 	});
 	keep_site_store_with(w, QStringLiteral("Messenger"));
 	m_messenger_window = w;
+	w->set_let_wait(settings_store::messenger_let_wait());
 	w->show();
 }
 

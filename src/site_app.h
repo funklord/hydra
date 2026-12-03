@@ -127,6 +127,23 @@ public:
 	bool awake() const;
 	static constexpr int k_idle_ms = 5000;
 
+	// **While nobody is looking, the page may go and be looked at now and
+	// then** (project.md, #site-app-away). Away, an asleep page is thrown
+	// away after `discard_after_ms` -- in place of the app's own delay --
+	// and every `check_every_ms` it is loaded again, read, and thrown away
+	// `look_for_ms` after it falls asleep. So what arrives meanwhile shows
+	// up at the next look, late by at most `check_every_ms`, and the page
+	// costs nothing between looks. An empty plan is a person back: the
+	// looks stop, and a page thrown away is loaded again at once.
+	struct away_plan {
+		int discard_after_ms = 0;
+		int check_every_ms   = 0;
+		int look_for_ms      = 0;
+		bool away() const { return discard_after_ms > 0; }
+	};
+	void set_away(const away_plan &plan);
+	bool checking() const { return m_checking; }
+
 signals:
 	void state_changed(site_app_host::state s);
 
@@ -142,8 +159,13 @@ private:
 	void wake();
 	void sleep();
 	void discard();
+	void look();
+	int discard_delay() const;
 	class QTimer *m_idle = nullptr;
 	class QTimer *m_discard = nullptr;
+	class QTimer *m_check = nullptr;
+	away_plan m_away;
+	bool m_checking = false;    // loaded by look(), not by a person
 	bool m_discarded = false;   // by discard(), not by a crash
 	// Commands asked for while the page loads -- its first load, or coming
 	// back from a discard -- run once it has; a bound keeps a stuck load

@@ -320,6 +320,7 @@ private:
 	QSpinBox     *m_live_views   = nullptr;
 	QCheckBox    *m_preload_bg   = nullptr;
 	QCheckBox    *m_ask_delete   = nullptr;
+	QCheckBox    *m_messenger_wait = nullptr;
 	QLineEdit    *m_claude_key   = nullptr;
 	QLabel       *m_ai_status    = nullptr;
 };
@@ -427,5 +428,9 @@ void set_preload_background_tabs(bool on);
 // delete is undoable.
 bool ask_before_delete();
 void set_ask_before_delete(bool on);
+// Whether Messenger's page may go while its window is in the background
+// (messenger_app::k_away).
+bool messenger_let_wait();
+void set_messenger_let_wait(bool on);
 
 }  // namespace settings_store

@@ -78,6 +78,9 @@ void site_app_host::start() {
 	m_discard = new QTimer(m_holder);
 	m_discard->setSingleShot(true);
 	connect(m_discard, &QTimer::timeout, this, &site_app_host::discard);
+	m_check = new QTimer(m_holder);
+	m_check->setSingleShot(true);
+	connect(m_check, &QTimer::timeout, this, &site_app_host::look);
 
 	connect(m_view, &web_view_backend::url_changed, this, [this](const QUrl &u) {
 		if (!u.isEmpty() && !m_app->owns(u))
@@ -133,6 +136,7 @@ void site_app_host::wake() {
 	if (!m_holder || !m_view)
 		return;
 	m_discard->stop();
+	m_check->stop();
 	// Coming back from a discard is a load like the first: the engine
 	// loads the address again when the page is made active below.
 	if (m_discarded) {
@@ -154,15 +158,55 @@ void site_app_host::sleep() {
 	}
 	m_holder->hide();
 	m_view->set_background_active(false);
-	if (m_app->discard_after_ms() > 0)
-		m_discard->start(m_app->discard_after_ms());
+	if (discard_delay() > 0)
+		m_discard->start(discard_delay());
+}
+
+// A look is short; away, the plan's delay; otherwise the app's own.
+int site_app_host::discard_delay() const {
+	if (m_checking)
+		return m_away.look_for_ms;
+	if (m_away.away())
+		return m_away.discard_after_ms;
+	return m_app->discard_after_ms();
 }
 
 void site_app_host::discard() {
 	if (!m_view || awake() || m_state != state::reading)
 		return;
 	m_discarded = true;
+	m_checking = false;
 	m_view->set_discarded(true);
+	if (m_away.away() && m_away.check_every_ms > 0)
+		m_check->start(m_away.check_every_ms);
+}
+
+void site_app_host::look() {
+	if (!m_view || !m_discarded)
+		return;
+	m_checking = true;
+	wake();
+}
+
+void site_app_host::set_away(const away_plan &plan) {
+	m_away = plan;
+	if (!m_view)
+		return;
+	if (!plan.away()) {
+		m_checking = false;
+		m_check->stop();
+		if (m_discarded) {
+			wake();
+			return;
+		}
+	}
+	// Asleep already: the new delay starts now; awake, sleep() starts it.
+	if (!awake() && !m_discarded) {
+		if (discard_delay() > 0)
+			m_discard->start(discard_delay());
+		else
+			m_discard->stop();
+	}
 }
 
 bool site_app_host::awake() const { return m_holder && m_holder->isVisible(); }
@@ -173,8 +217,11 @@ void site_app_host::stop() {
 	m_view = nullptr;
 	m_idle = nullptr;  // children of the holder
 	m_discard = nullptr;
+	m_check = nullptr;
 	m_pending.clear();
 	m_discarded = false;
+	m_checking = false;
+	m_away = {};
 	delete m_holder;   // the view and its page go with it
 	set_state(state::stopped);
 }

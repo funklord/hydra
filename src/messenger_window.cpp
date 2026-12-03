@@ -3,6 +3,7 @@
 #include "message_store.h"
 #include "messenger_app.h"
 
+#include <QEvent>
 #include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QJsonObject>
@@ -109,6 +110,26 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	show_state(m_host->current());
 	refresh_threads();
 	refresh_lines();
+}
+
+void messenger_window::set_let_wait(bool on, const site_app_host::away_plan &plan) {
+	m_let_wait = on;
+	m_away_plan = plan;
+	apply_away();
+}
+
+// **In the background is not active.** A window behind another, minimised or
+// on another desktop is one nobody is reading; coming back to it is
+// activating it, and that brings the page back if it went.
+void messenger_window::changeEvent(QEvent *e) {
+	if (e->type() == QEvent::ActivationChange)
+		apply_away();
+	QWidget::changeEvent(e);
+}
+
+void messenger_window::apply_away() {
+	const bool away = m_let_wait && !isActiveWindow();
+	m_host->set_away(away ? m_away_plan : site_app_host::away_plan{});
 }
 
 void messenger_window::show_state(site_app_host::state s) {

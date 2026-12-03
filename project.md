@@ -38,14 +38,6 @@ whatever you are touching.
   comments itself (*Which formats carry a tracklist*). Whether to embed
   snurra's library instead of handing it streams (*snurra is offered as a
   player*).
-- **Whether Messenger may trade immediacy for memory.** Its live page costs
-  0.94 GB while its window is open, and only a live page reads a message as
-  it arrives (*What a site app's page costs*, #site-app-memory). Possible:
-  discard it once the window has been in the background for ten minutes and
-  reload it every five to check, so a message shows up to five minutes late
-  and the page costs nothing between checks. Best guess: yes, behind a
-  setting defaulting off -- the holder's call, as it changes when a message
-  is seen.
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
   wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
   Qt it was made against*, the paragraph after it).
@@ -27932,9 +27924,10 @@ nothing. What works is not having the page.
 `LifecycleState::Discarded`), and the next command loads it again; commands
 asked for meanwhile wait for the load (`site_app_host`, at most eight).
 Measured as built: 1764 MiB awake, **436 after a minute idle**, Load More
-answered in 3.9 s. Rejected: discarding Messenger, whose live page is what
-reads a message arriving -- it keeps its page while its window is open and
-stops it when the window closes, as before. A discard ends the renderer and
+answered in 3.9 s. Not by default for Messenger, whose live page is what
+reads a message arriving: it keeps its page while its window is open and
+stops it when the window closes, unless the person chooses to let messages
+wait (#site-app-away). A discard ends the renderer and
 the engine reports that as a renderer death; the host ignores the one it
 asked for, or its crash restart reloads the page (`try_feed_app` caught it).
 
@@ -27942,6 +27935,45 @@ Measured and not taken: `malloc_trim` after a stop gives back 20 MiB of
 this process; blocking the `fbsbx.com` frame would save 46 MiB and risks
 the page. Not a leak: Messenger's renderer outlives its stopped page by up
 to 30 s and then goes.
+
+### Letting Messenger's messages wait, when chosen (2026-12-03) {#site-app-away}
+
+Status:  settled 2026-12-03
+Decides: messenger-away
+
+**Decided by the holder: a setting, off by default** (2026-12-03, answering
+the open question on whether Messenger may trade immediacy for memory).
+Settings → Tabs → Memory, *Let Messenger messages wait in the background*,
+stored as `siteApps/messengerLetWait` only when chosen. Off, nothing changed:
+the live page reads a message as it arrives and costs 0.94 GB while the
+window is open. On, once the Messenger window has been **inactive** for ten
+minutes -- behind another window, minimised, on another desktop -- its page
+is thrown away, and every five minutes it is loaded again, read, and thrown
+away fifteen seconds after the look falls asleep: a message shows up at most
+five minutes late, and the page costs nothing between looks (about 25 s of a
+page in every 300). Activating the window loads the page at once.
+
+The mechanism is general, in `site_app_host::set_away`: a plan of three
+delays, given by the window and taken back when the person returns, over
+the discard the feed already used (#site-app-memory). The numbers are
+Messenger's (`messenger_app::k_away`). Not built: a notification for what a
+look finds -- the window marks what is new as before.
+
+`try_site_app` checks the cycle against the fixture, with a look reading a
+conversation that arrived while the page was gone, and turning the setting
+off bringing the page back and stopping the looks; breaking either the
+looks or the return fails it. **It runs those checks in a child process**,
+because of a fault that is Qt WebEngine's under the offscreen platform: a
+page holding a `<video>` or `<audio>` takes the process down in the
+in-process GPU thread when it is torn down. A bare `QWebEngineView`, no
+hydra code, with either element dies with 139 within seconds, while a plain
+page discards and revives cleanly (control, 2026-12-03, Qt 6.8.2). The
+fixture's video, which the diet keeps from loading, lives until a discard or
+the end of the run tears it down -- so the discard crashed at once, and the
+driver had been exiting 139 after its tally before this change (the sweep
+reads that as CRASH). Under xcb, where the GPU has its own process as it
+does for a person, the same checks pass beside the video. The same fault as
+the offscreen YouTube exit crash recorded earlier, most likely.
 
 ### What one session learned reading these sites
 

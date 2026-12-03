@@ -317,6 +317,19 @@ void set_ask_before_delete(bool on) {
 	s.sync();
 }
 
+bool messenger_let_wait() {
+	QSettings s = open_settings();
+	// **Off by default** (holder, 2026-12-03): on, a message can show up five
+	// minutes late, and when a message is seen is the person's to trade.
+	return s.value("siteApps/messengerLetWait", false).toBool();
+}
+
+void set_messenger_let_wait(bool on) {
+	QSettings s = open_settings();
+	store_choice(s, "siteApps/messengerLetWait", on, false);
+	s.sync();
+}
+
 bool autofill_https_only() {
 	QSettings s = open_settings();
 	return s.value("autofill/httpsOnly",
@@ -2533,6 +2546,17 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	  "never costs you a page you were reading.",
 	  m_preload_bg, page));
 
+	m_messenger_wait = new QCheckBox(page);
+	m_messenger_wait->setObjectName("messenger_let_wait");
+	v->addWidget(settings_row(
+	  "Let Messenger messages wait in the background",
+	  "Tools → Messenger keeps Facebook's own page running behind its window, "
+	  "and that page costs nearly a gigabyte. On, once the window has been in "
+	  "the background for ten minutes the page is let go, and loaded again "
+	  "every five minutes to look for new messages — so a message can show "
+	  "up to five minutes late. Coming back to the window loads it at once.",
+	  m_messenger_wait, page));
+
 	m_ask_delete = new QCheckBox(page);
 	m_ask_delete->setObjectName("ask_before_delete");
 	v->addWidget(settings_row(
@@ -3312,6 +3336,8 @@ void settings_dialog::load() {
 		m_preload_bg->setChecked(settings_store::preload_background_tabs());
 	if (m_ask_delete)
 		m_ask_delete->setChecked(settings_store::ask_before_delete());
+	if (m_messenger_wait)
+		m_messenger_wait->setChecked(settings_store::messenger_let_wait());
 
 	if (m_routine_ai) {
 		m_routine_ai->setCurrentIndex(
@@ -3458,6 +3484,8 @@ void settings_dialog::apply() {
 		settings_store::set_preload_background_tabs(m_preload_bg->isChecked());
 	if (m_ask_delete)
 		settings_store::set_ask_before_delete(m_ask_delete->isChecked());
+	if (m_messenger_wait)
+		settings_store::set_messenger_let_wait(m_messenger_wait->isChecked());
 	if (m_policy) {
 		// Exceptions the user removed. Every feature is set back to unset, which
 		// is what "falls through to the defaults" means in the policy model --

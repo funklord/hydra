@@ -27,6 +27,7 @@
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QMutex>
+#include <QProcess>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
@@ -74,7 +75,10 @@ protected:
 			const QByteArray path = head.split(' ').value(1);
 			asked << QString::fromUtf8(path);
 			if (path.startsWith("/messages/"))
+				// no-store, as Facebook's own pages say: a page loaded
+				// again is fetched again, not taken from the cache.
 				s->write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+				         "Cache-Control: no-store\r\n"
 				         "Content-Length: " + QByteArray::number(page.size()) +
 				         "\r\nConnection: close\r\n\r\n" + page);
 			else
@@ -98,9 +102,11 @@ int main(int argc, char **argv) {
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 	QApplication app(argc, argv);
+	// The away checks, run by this binary in a child of its own (below).
+	const bool away_only = argc > 1 && qstrcmp(argv[1], "--away") == 0;
 
-	section("what a Messenger aria-label says, read without a page");
-	{
+	if (!away_only) {
+		section("what a Messenger aria-label says, read without a page");
 		const auto r = messenger_app::read_label(
 		  "Enter, Message sent 7:36 AM by You: hello there");
 		check(r.when == "7:36 AM" && r.sender == "You",
@@ -139,6 +145,84 @@ int main(int argc, char **argv) {
 	message_store       store;
 	messenger_app       messenger(&store, base);
 	site_app_host       host(&factory, &messenger);
+
+	if (away_only) {
+		section("away, the page goes and is looked at now and then");
+		site.page.replace("<video src=\"/media/clip.mp4\" autoplay muted></video>", "");
+		message_store kept;
+		messenger_app away_app(&kept, base);
+		site_app_host away_host(&factory, &away_app);
+		// The plan in seconds: gone two seconds after it sleeps, a look
+		// every three, let go again a second and a half after a look sleeps.
+		const site_app_host::away_plan quick{ 2000, 3000, 1500 };
+		int loads = 0;
+		away_host.start();
+		QObject::connect(away_host.view(), &web_view_backend::load_finished, [&loads](bool) { ++loads; });
+		QObject::connect(&away_host, &site_app_host::state_changed, [&away_host](site_app_host::state st) {
+			// No view once stopped: stop() says so last.
+			std::printf("  --    state %d, discarded %d, checking %d\n", int(st),
+			            away_host.view() ? int(away_host.view()->discarded()) : -1,
+			            int(away_host.checking()));
+		});
+		check(wait_for([&] { return kept.threads("messenger").size() == 2; }, 20000),
+		      "the page loads and its list is read");
+		messenger_window w(&away_host, &away_app, &kept);
+		w.set_let_wait(false, quick);
+		check(wait_for([&] { return !away_host.awake(); }, site_app_host::k_idle_ms + 4000), "asleep");
+		loads = 0;
+		spin(3000);
+		check(!away_host.view()->discarded(), "not chosen, the page stays however long nobody looks");
+		w.set_let_wait(true, quick);   // the window was never activated: in the background
+		const bool gone = wait_for([&] { return away_host.view()->discarded(); }, 5000);
+		check(gone && loads == 0, QString("chosen, a page in the background goes (%1 loads)").arg(loads));
+		// A conversation that arrives while it is gone, seen at the next look.
+		site.page.replace("</a>\n</nav>", "</a>\n  <a href=\"/messages/t/300/\"><span>Cai Berg</span>"
+		                                  "<span>Hello? &#xB7; now</span></a>\n</nav>");
+		const bool seen = wait_for([&] { return kept.threads("messenger").size() == 3; }, 10000);
+		check(seen && loads == 1, QString("a look loads it once and reads what arrived (%1 conversations, "
+		                                  "%2 loads)").arg(kept.threads("messenger").size()).arg(loads));
+		const bool again = wait_for([&] { return away_host.view()->discarded() && !away_host.checking(); },
+		                            site_app_host::k_idle_ms + 1500 + 4000);
+		check(again, "and it goes again soon after the look");
+		const int before = loads;
+		w.set_let_wait(false, quick);
+		const bool back = wait_for([&] { return away_host.current() == site_app_host::state::reading &&
+		                                        !away_host.view()->discarded(); }, 10000);
+		check(back && loads == before + 1, QString("turned off, a page that went comes back at once (%1 loads)")
+		                                     .arg(loads - before));
+		spin(4000);
+		check(!away_host.view()->discarded() && loads == before + 1, "and no more looks are taken");
+		away_host.stop();
+		std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
+		return g_fail ? 1 : 0;
+	}
+	{
+		// **In a process of its own, with no media on its page.** Under the
+		// offscreen platform Qt WebEngine dies with SIGSEGV in its
+		// in-process GPU thread when a page holding a <video> or <audio> is
+		// torn down -- a bare QWebEngineView, no hydra code, does it within
+		// seconds (control, 2026-12-03, Qt 6.8.2; project.md, #site-app-away).
+		// The diet keeps this fixture's video from loading and the page
+		// lives until something tears it down: the discard did at once, and
+		// the end of the run does -- this driver exited 139 after its tally
+		// before the away checks existed. Under xcb, with the GPU in a process of its own as a
+		// person has it, the away checks pass beside the video. So they run
+		// in a child with the video taken out, bounded, and count here.
+		section("away, in a process of its own");
+		QProcess child;
+		child.setProcessChannelMode(QProcess::ForwardedChannels);
+		child.start(QCoreApplication::applicationFilePath(), { QStringLiteral("--away") });
+		const bool ended = child.waitForFinished(120000);
+		if (!ended) {
+			child.kill();
+			child.waitForFinished(5000);
+		}
+		check(ended && child.exitStatus() == QProcess::NormalExit && child.exitCode() == 0,
+		      QString("the away checks pass (%1, exit %2)")
+		        .arg(ended ? (child.exitStatus() == QProcess::NormalExit ? "ended" : "crashed")
+		                   : "killed after two minutes")
+		        .arg(child.exitCode()));
+	}
 
 	section("the hidden page reads the conversation list");
 	host.start();

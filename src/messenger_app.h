@@ -53,6 +53,14 @@ public:
 	// The conversation id in a Messenger address, or empty.
 	static QString thread_of(const QUrl &url);
 
+	// **Letting messages wait, when the person has chosen to** (holder,
+	// 2026-12-03: a setting, off by default; project.md, #site-app-away).
+	// The live page is 0.94 GB and is what reads a message as it arrives.
+	// Chosen, a window ten minutes in the background lets it go, loads it
+	// every five minutes to look, and lets it go again fifteen seconds after
+	// the look has read the list: a message shows up to five minutes late.
+	static constexpr site_app_host::away_plan k_away{ 10 * 60000, 5 * 60000, 15000 };
+
 signals:
 	// The page put up a prompt only the person can answer -- a PIN, a
 	// restore -- or took it down. Never answered from here.
