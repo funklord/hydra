@@ -27717,8 +27717,9 @@ letter and digit replaced, and refusing to run without `HYDRA_LIVE_OK=1`.
   helper wrote a late answer into a finished stack frame (an abort, "malloc():
   unaligned tcache chunk"); answers are now held in shared ownership.
 
-Still open there: sending, and whether the memory can be cut further -- the
-next lever is the page itself, not what it loads.
+Still open there: sending -- built since and off until tried
+(#site-app-send) -- and whether the memory can be cut further -- the next
+lever is the page itself, not what it loads.
 
 ### The store, and why it is fuzznet's model and not its library {#site-app-store}
 
@@ -28015,6 +28016,57 @@ application's id ignored, withdrawal closing exactly what is still up);
 `try_site_app`'s away child checks that a conversation found by a look is
 announced once, by name, that one unread before the window opened is not,
 and that nothing is announced while the window is active.
+
+### Replying from the Messenger window, built and off until tried (2026-12-03) {#site-app-send}
+
+Status:  settled 2026-12-03
+Decides: messenger-send
+
+**The holder: implement it, don't send yet** (2026-12-03). So it is built,
+tested against the stand-in page only, and behind a setting that is off:
+Settings → Tabs, *Reply from the Messenger window (not yet tried)*, stored as
+`siteApps/messengerSending` only when chosen. Off, the window is read-only
+exactly as before. Nothing in this tree has sent to a real conversation.
+
+**The page does the sending**, because it is the only thing that can encrypt
+for Messenger. The capture script's `send` command:
+
+- writes only into the conversation that is **open** -- the address's
+  `/t/<id>/` must be the one the window asked for, or it refuses with *not
+  open*, before touching anything;
+- refuses if the box **already holds text**, which would be something the
+  person wrote on the real page;
+- puts the text in with `document.execCommand('insertText')` (and
+  `insertLineBreak` between lines), the editor's own input path: it raises
+  the `beforeinput` and `input` events an editor that keeps its own state
+  listens to. Setting the DOM by hand shows the text and leaves the editor
+  empty -- the positive control below is exactly that;
+- reads the box back and clears it if the text did not take;
+- presses the page's own send button (`aria-label` "Press enter to send" or
+  "Send"), or Enter on the box where there is none.
+
+**Sent is the line, not the press.** The window says *Sending…*, takes no
+second message meanwhile, and says *Sent.* only when an outgoing line with
+the text (compared without whitespace) is in the store, read after the
+press. Twenty seconds without it and it says so and tells the person to look
+in a tab before sending again -- it may have gone, and a second press while
+the first is unconfirmed is how a message goes twice. A page that refuses
+before pressing (*not open*, *no message box*, *the text did not take*)
+leaves the text in the reply box. Replies are capped at 5000 characters.
+
+Tested in `try_site_app`, against the stand-in's composer, which counts only
+`input` events as an editor does: off, no box; a send for a conversation not
+open is refused; on, the reply is sent once, shows as an outgoing line, and
+the box empties; off again, nothing more goes. **Control:** with the text set
+into the DOM by hand instead, the stand-in never sends and the window never
+says Sent -- three checks fail.
+
+**What the real page may do differently, untried:** Messenger's composer is a
+Lexical editor, whose handling of `execCommand` input is the assumption this
+rests on; its send button's label is the recorded one; and a first message to
+a conversation can raise an end-to-end-encryption PIN prompt, which the
+prompt record reports and nothing answers. The holder's first tries are the
+test of all three.
 
 ### What one session learned reading these sites
 

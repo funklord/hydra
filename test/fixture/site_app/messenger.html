@@ -32,6 +32,8 @@ main { flex: 1; }
 <main role="main">
   <video src="/media/clip.mp4" autoplay muted></video>
   <div role="log"><div class="scroll" id="scroll"></div></div>
+  <div><div role="textbox" contenteditable="true" aria-label="Message" id="box"></div>
+       <div role="button" aria-label="Press enter to send" id="go" hidden>Send</div></div>
 </main>
 <script>
 (function () {
@@ -71,6 +73,32 @@ main { flex: 1; }
   };
   render();
   box.scrollTop = box.scrollHeight;
+  // The composer, as the real one behaves: the send button shows once there
+  // is text, and sending puts an outgoing line at the bottom and empties it.
+  // It listens to input events only, as an editor keeping its own state
+  // does, so text put into the DOM by hand would not count.
+  var composer = document.getElementById('box'), go = document.getElementById('go');
+  var typed = '';
+  composer.addEventListener('input', function () {
+    typed = composer.innerText.replace(/\s+$/, '');
+    go.hidden = !typed;
+  });
+  var sent = 0;
+  var fire = function () {
+    if (!typed) return;
+    // An id of its own: the driver adds lines of its own to the page too.
+    items.push({ id: 'mid.' + thread + '.sent.' + (sent++), out: true, text: typed, time: 'Just now' });
+    typed = '';
+    composer.textContent = '';
+    go.hidden = true;
+    start = Math.max(0, items.length - shown);
+    render();
+    box.scrollTop = box.scrollHeight;
+  };
+  go.addEventListener('click', fire);
+  composer.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fire(); }
+  });
   box.addEventListener('scroll', function () {
     if (box.scrollTop > 0 || busy || start === 0) return;
     busy = true;

@@ -3,12 +3,15 @@
 #include "messenger_app.h"
 #include "site_app.h"
 
+#include <QDateTime>
 #include <QHash>
 #include <QWidget>
 
 class QLabel;
 class QListWidget;
+class QPlainTextEdit;
 class QPushButton;
+class QTimer;
 class message_store;
 
 // Messenger, drawn by Qt from what the hidden page read (project.md,
@@ -40,6 +43,17 @@ public:
 	// its notification does.
 	void show_thread(const QString &thread);
 
+	// Whether the window may send (#site-app-send). Off by default and
+	// until the holder has tried it against the real Messenger: off, the
+	// window is read-only as before and nothing below it is reachable.
+	void set_sending(bool on);
+	bool sending() const { return m_sending; }
+
+	// How long a sent message is waited for in the log, and the longest
+	// sent from here.
+	static constexpr int k_send_wait_ms = 20000;
+	static constexpr int k_send_max = 5000;
+
 signals:
 	// The person wants the real page: a reply, a call, a photo, a setting.
 	void open_in_tab(const QUrl &url);
@@ -54,10 +68,15 @@ signals:
 
 protected:
 	void changeEvent(QEvent *e) override;
+	bool eventFilter(QObject *watched, QEvent *e) override;
 
 private:
 	void apply_away();
 	void note_arrivals();
+	void send_now();
+	void sending_answered(const QString &nonce, bool ok, const QString &why);
+	void check_delivered();
+	void sending_done(const QString &status, bool clear);
 	void refresh_threads();
 	void refresh_lines();
 	void show_state(site_app_host::state s);
@@ -77,10 +96,27 @@ private:
 	QHash<QString, QString> m_unread;
 	bool            m_primed = false;
 
+	bool            m_sending = false;
+	// The one message on its way: sent once, and nothing else until its line
+	// is in the log or the wait is over -- a second press while the first is
+	// unconfirmed is how a message goes twice.
+	struct outgoing {
+		QString nonce, thread, text;
+		QDateTime asked;
+		bool pressed = false;
+	};
+	outgoing        m_out;
+	QTimer         *m_out_wait = nullptr;
+
 	QLabel      *m_status  = nullptr;
 	QListWidget *m_threads = nullptr;
 	QLabel      *m_title   = nullptr;
 	QListWidget *m_lines   = nullptr;
 	QPushButton *m_older   = nullptr;
 	QPushButton *m_open    = nullptr;
+	QLabel      *m_note    = nullptr;
+	QWidget     *m_compose = nullptr;
+	QPlainTextEdit *m_box  = nullptr;
+	QPushButton *m_send    = nullptr;
+	QLabel      *m_send_status = nullptr;
 };

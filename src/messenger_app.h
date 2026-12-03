@@ -65,6 +65,10 @@ signals:
 	// The page put up a prompt only the person can answer -- a PIN, a
 	// restore -- or took it down. Never answered from here.
 	void prompt(bool open, const QString &text);
+	// The page was asked to send: `ok` when the text was put in the
+	// conversation's box and the send pressed, otherwise `why` not. Whether
+	// it went is the line arriving, which the window waits for.
+	void sent(const QString &nonce, bool ok, const QString &why);
 
 private:
 	QUrl m_base;

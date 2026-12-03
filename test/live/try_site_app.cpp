@@ -23,7 +23,10 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QJsonObject>
+#include <QLabel>
 #include <QListWidget>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QMutex>
@@ -413,6 +416,50 @@ int main(int argc, char **argv) {
 		const QString shot = QString::fromLocal8Bit(qgetenv("HYDRA_SHOTS"));
 		if (!shot.isEmpty())
 			w.grab().save(shot + "/messenger-window.png");
+
+		// **Against the stand-in only** (holder, 2026-12-03: built, not sent
+		// yet). Nothing here reaches a real conversation.
+		section("replying, against the stand-in, and only when turned on");
+		QPlainTextEdit *box = nullptr;
+		for (QPlainTextEdit *e : w.findChildren<QPlainTextEdit *>())
+			if (e->accessibleName() == "Reply")
+				box = e;
+		QSignalSpy answers(&messenger, &messenger_app::sent);
+		check(box && !box->isVisible(), "off, as it is by default: no reply box");
+		const int before = int(store.lines("messenger", "100").size());
+		host.command("send", QJsonObject{ { "thread", "200" }, { "text", "stray" }, { "nonce", "n1" } });
+		const bool refused = wait_for([&] { return answers.count() >= 1; }, 5000);
+		check(refused && !answers.at(0).at(1).toBool() && answers.at(0).at(2).toString() == "not open",
+		      QString("the page writes only in the conversation that is open (%1)")
+		        .arg(answers.isEmpty() ? QString("no answer") : answers.at(0).at(2).toString()));
+		w.set_sending(true);
+		spin(100);
+		check(box && box->isVisible() && box->isEnabled(), "turned on, the box is there");
+		QLabel *status = nullptr;
+		QPushButton *send = nullptr;
+		for (QPushButton *b : w.findChildren<QPushButton *>())
+			if (b->text() == "&Send")
+				send = b;
+		box->setPlainText("Hello from the window");
+		if (send)
+			send->click();
+		for (QLabel *l : w.findChildren<QLabel *>())
+			if (l->text().startsWith("Sending"))
+				status = l;
+		check(status != nullptr && !box->isEnabled(), "while it goes, it says so and takes no second one");
+		const bool sent = wait_for([&] { return status && status->text() == "Sent."; }, 15000);
+		const QList<site_line> after = store.lines("messenger", "100");
+		check(sent && after.size() == before + 1 && after.last().outgoing &&
+		        after.last().text == "Hello from the window",
+		      QString("Sent once the line is in the conversation, outgoing, with the text (%1, %2 lines)")
+		        .arg(status ? status->text() : QString("no status")).arg(after.size() - before));
+		check(box->toPlainText().isEmpty() && box->isEnabled(), "and the box is empty and ready again");
+		w.set_sending(false);
+		box->setPlainText("not this");
+		send->click();
+		spin(1500);
+		check(!box->isVisible() && int(store.lines("messenger", "100").size()) == before + 1,
+		      "turned off again, nothing more is sent");
 	}
 
 	section("the diet: nothing nobody sees is fetched");

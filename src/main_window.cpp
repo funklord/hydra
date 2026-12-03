@@ -9380,8 +9380,10 @@ void main_window::open_settings() {
 	// And whether Messenger's page may go in the background.
 	if (m_messenger_window)
 		m_messenger_window->set_let_wait(settings_store::messenger_let_wait());
-	if (m_messenger_window)
+	if (m_messenger_window) {
 		m_messenger_window->set_notify(settings_store::messenger_notify());
+		m_messenger_window->set_sending(settings_store::messenger_sending());
+	}
 }
 
 void main_window::open_downloads() {
@@ -9955,6 +9957,7 @@ void main_window::open_messenger() {
 	m_messenger_window = w;
 	w->set_let_wait(settings_store::messenger_let_wait());
 	w->set_notify(settings_store::messenger_notify());
+	w->set_sending(settings_store::messenger_sending());
 	// The notifier outlives the window, so a notification still up after
 	// the window closed opens it again when clicked.
 	if (!m_messenger_notifier) {

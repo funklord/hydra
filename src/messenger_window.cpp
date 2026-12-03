@@ -4,6 +4,11 @@
 #include "messenger_app.h"
 
 #include <QEvent>
+#include <QKeyEvent>
+#include <QPlainTextEdit>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QTimer>
 #include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QJsonObject>
@@ -74,9 +79,40 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	m_lines->setSelectionMode(QAbstractItemView::NoSelection);
 	m_lines->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
 	rv->addWidget(m_lines, 1);
-	auto *note = new QLabel(QStringLiteral("Read-only here: reply with Open in a Tab."), right);
-	note->setEnabled(false);
-	rv->addWidget(note);
+	m_note = new QLabel(QStringLiteral("Read-only here: reply with Open in a Tab."), right);
+	m_note->setEnabled(false);
+	rv->addWidget(m_note);
+
+	// The reply box, there only when sending is turned on.
+	m_compose = new QWidget(right);
+	auto *cv = new QVBoxLayout(m_compose);
+	cv->setContentsMargins(0, 0, 0, 0);
+	auto *row = new QHBoxLayout;
+	m_box = new QPlainTextEdit(m_compose);
+	m_box->setAccessibleName(QStringLiteral("Reply"));
+	m_box->setPlaceholderText(QStringLiteral("Write a reply — Enter sends, Shift+Enter starts a new line"));
+	m_box->setTabChangesFocus(true);
+	m_box->setFixedHeight(m_box->fontMetrics().lineSpacing() * 3 + 12);
+	m_box->installEventFilter(this);
+	m_send = new QPushButton(QStringLiteral("&Send"), m_compose);
+	row->addWidget(m_box, 1);
+	row->addWidget(m_send, 0, Qt::AlignBottom);
+	cv->addLayout(row);
+	m_send_status = new QLabel(m_compose);
+	m_send_status->setWordWrap(true);
+	m_send_status->hide();
+	cv->addWidget(m_send_status);
+	rv->addWidget(m_compose);
+	m_compose->hide();
+	m_out_wait = new QTimer(this);
+	m_out_wait->setSingleShot(true);
+	m_out_wait->setInterval(k_send_wait_ms);
+	connect(m_out_wait, &QTimer::timeout, this, [this] {
+		sending_done(QStringLiteral("Messenger has not shown it yet. Look in a tab before "
+		                            "sending it again: it may have gone."), false);
+	});
+	connect(m_send, &QPushButton::clicked, this, &messenger_window::send_now);
+	connect(m_app, &messenger_app::sent, this, &messenger_window::sending_answered);
 	split->addWidget(m_threads);
 	split->addWidget(right);
 	split->setStretchFactor(1, 1);
@@ -104,6 +140,8 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	        [this](const QString &site, const QString &thread) {
 		if (site == m_app->id() && thread == m_thread)
 			refresh_lines();
+		if (site == m_app->id() && thread == m_out.thread)
+			check_delivered();
 	});
 	connect(m_host, &site_app_host::state_changed, this, &messenger_window::show_state);
 	connect(m_app, &messenger_app::prompt, this, [this](bool open, const QString &text) {
@@ -138,6 +176,91 @@ void messenger_window::changeEvent(QEvent *e) {
 void messenger_window::apply_away() {
 	const bool away = m_let_wait && !isActiveWindow();
 	m_host->set_away(away ? m_away_plan : site_app_host::away_plan{});
+}
+
+void messenger_window::set_sending(bool on) {
+	m_sending = on;
+	m_compose->setVisible(on);
+	m_note->setVisible(!on);
+	m_box->setEnabled(on && !m_thread.isEmpty() && m_out.nonce.isEmpty());
+	m_send->setEnabled(m_box->isEnabled());
+}
+
+bool messenger_window::eventFilter(QObject *watched, QEvent *e) {
+	if (watched == m_box && e->type() == QEvent::KeyPress) {
+		auto *k = static_cast<QKeyEvent *>(e);
+		if ((k->key() == Qt::Key_Return || k->key() == Qt::Key_Enter) &&
+		    !(k->modifiers() & Qt::ShiftModifier)) {
+			send_now();
+			return true;
+		}
+	}
+	return QWidget::eventFilter(watched, e);
+}
+
+void messenger_window::send_now() {
+	const QString text = m_box->toPlainText().trimmed();
+	// Nothing while one is on its way, and nothing at all with sending off:
+	// the gate is checked here as well as by the box being hidden.
+	if (!m_sending || m_thread.isEmpty() || text.isEmpty() || !m_out.nonce.isEmpty())
+		return;
+	if (text.size() > k_send_max) {
+		m_send_status->setText(QStringLiteral("Too long to send from here (%1 characters); "
+		                                      "Messenger's own page takes longer messages.")
+		                         .arg(text.size()));
+		m_send_status->show();
+		return;
+	}
+	m_out = { QString::number(QRandomGenerator::global()->generate64(), 36), m_thread, text,
+	          QDateTime::currentDateTime(), false };
+	m_box->setEnabled(false);
+	m_send->setEnabled(false);
+	m_send_status->setText(QStringLiteral("Sending…"));
+	m_send_status->show();
+	m_out_wait->start();
+	m_host->command(QStringLiteral("send"),
+	                QJsonObject{ { QStringLiteral("thread"), m_out.thread },
+	                             { QStringLiteral("text"), m_out.text },
+	                             { QStringLiteral("nonce"), m_out.nonce } });
+}
+
+void messenger_window::sending_answered(const QString &nonce, bool ok, const QString &why) {
+	if (nonce.isEmpty() || nonce != m_out.nonce)
+		return;
+	if (!ok) {
+		// Not sent: the page said so before pressing anything, so the text
+		// stays to try again.
+		sending_done(QStringLiteral("Not sent: %1.").arg(why), false);
+		return;
+	}
+	m_out.pressed = true;
+	check_delivered();
+}
+
+// **Sent is the line in the log**, outgoing, with the text, read after the
+// press -- not the press itself, which a page can swallow.
+void messenger_window::check_delivered() {
+	if (m_out.nonce.isEmpty() || !m_out.pressed)
+		return;
+	// Compared with every space taken out: a line break comes back from the
+	// log as a space, or as nothing, depending on how the page draws it.
+	auto bare = [](QString t) { return t.remove(QRegularExpression(QStringLiteral("\\s+"))); };
+	const QString want = bare(m_out.text);
+	for (const site_line &l : m_store->lines(m_app->id(), m_out.thread))
+		if (l.outgoing && l.first_seen >= m_out.asked.addSecs(-1) && bare(l.text) == want) {
+			sending_done(QStringLiteral("Sent."), true);
+			return;
+		}
+}
+
+void messenger_window::sending_done(const QString &status, bool clear) {
+	m_out_wait->stop();
+	m_out = {};
+	if (clear)
+		m_box->clear();
+	m_send_status->setText(status);
+	m_send_status->show();
+	set_sending(m_sending);
 }
 
 void messenger_window::note_arrivals() {
@@ -236,6 +359,8 @@ void messenger_window::refresh_lines() {
 	                         m_lines->verticalScrollBar()->maximum();
 	m_lines->clear();
 	m_older->setEnabled(!m_thread.isEmpty());
+	m_box->setEnabled(m_sending && !m_thread.isEmpty() && m_out.nonce.isEmpty());
+	m_send->setEnabled(m_box->isEnabled());
 	m_open->setEnabled(true);
 	if (m_thread.isEmpty())
 		return;

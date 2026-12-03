@@ -343,6 +343,20 @@ void set_messenger_notify(bool on) {
 	s.sync();
 }
 
+bool messenger_sending() {
+	QSettings s = open_settings();
+	// **Off by default, and until it has been tried** (holder, 2026-12-03:
+	// built, not sent yet). Writing into somebody's real conversations is the
+	// one thing a site app does that cannot be taken back.
+	return s.value("siteApps/messengerSending", false).toBool();
+}
+
+void set_messenger_sending(bool on) {
+	QSettings s = open_settings();
+	store_choice(s, "siteApps/messengerSending", on, false);
+	s.sync();
+}
+
 bool autofill_https_only() {
 	QSettings s = open_settings();
 	return s.value("autofill/httpsOnly",
@@ -2583,6 +2597,17 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	  "or on the lock screen, where anyone at the screen can read the name.",
 	  m_messenger_notify, page));
 
+	m_messenger_send = new QCheckBox(page);
+	m_messenger_send->setObjectName("messenger_sending");
+	v->addWidget(settings_row(
+	  "Reply from the Messenger window (not yet tried)",
+	  "Puts a reply box under the open conversation. What you write is typed "
+	  "into Messenger's own page, which encrypts and sends it, and the window "
+	  "says Sent only once the message shows in the conversation. It has been "
+	  "tried against a stand-in for Messenger and not yet against the real "
+	  "one, so check the conversation in a tab the first few times.",
+	  m_messenger_send, page));
+
 	m_ask_delete = new QCheckBox(page);
 	m_ask_delete->setObjectName("ask_before_delete");
 	v->addWidget(settings_row(
@@ -3366,6 +3391,8 @@ void settings_dialog::load() {
 		m_messenger_wait->setChecked(settings_store::messenger_let_wait());
 	if (m_messenger_notify)
 		m_messenger_notify->setChecked(settings_store::messenger_notify());
+	if (m_messenger_send)
+		m_messenger_send->setChecked(settings_store::messenger_sending());
 
 	if (m_routine_ai) {
 		m_routine_ai->setCurrentIndex(
@@ -3516,6 +3543,8 @@ void settings_dialog::apply() {
 		settings_store::set_messenger_let_wait(m_messenger_wait->isChecked());
 	if (m_messenger_notify)
 		settings_store::set_messenger_notify(m_messenger_notify->isChecked());
+	if (m_messenger_send)
+		settings_store::set_messenger_sending(m_messenger_send->isChecked());
 	if (m_policy) {
 		// Exceptions the user removed. Every feature is set back to unset, which
 		// is what "falls through to the defaults" means in the policy model --

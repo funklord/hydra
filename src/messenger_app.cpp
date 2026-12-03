@@ -11,8 +11,9 @@ namespace {
 
 // The capture script. Isolated world: it sees the DOM and not the page's
 // scripts, so the page cannot wrap or watch it. It reads and posts; the only
-// things it ever does to the page are the two a person does -- follow a
-// conversation's link and scroll -- and only when the browser asks.
+// things it ever does to the page are what a person does -- follow a
+// conversation's link, scroll, and, when sending is turned on, write in the
+// open conversation -- and only when the browser asks.
 const char k_capture[] = R"JS(
 (function () {
   if (window.__hydraSiteApp) return;
@@ -138,6 +139,51 @@ const char k_capture[] = R"JS(
     return null;
   };
 
+  // **Writing, the one thing done to the page that a person did not do in
+  // it** (project.md #site-app-send). Only into the conversation that is
+  // open, and only what the browser was given; the text is put in with the
+  // editor's own input path -- execCommand raises the beforeinput and input
+  // events the page's editor listens for, where setting the DOM would leave
+  // its state empty -- read back, and only then sent, by the page's own send
+  // button or, without one, Enter. What happens is reported as a record;
+  // whether the message went is decided by its line arriving in the log.
+  var norm = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
+  var send_text = function (thread, text, nonce) {
+    var done = function (ok, why, how) {
+      send({ kind: 'sent', thread: thread, nonce: nonce.slice(0, 64), ok: ok,
+             why: why || '', how: how || '' });
+      return ok ? 'sent' : why;
+    };
+    if (!thread || !norm(text)) return done(false, 'nothing to send');
+    if (thread_of(location.pathname) !== thread) return done(false, 'not open');
+    var boxes = document.querySelectorAll('[role="textbox"][contenteditable="true"]');
+    var box = null;
+    for (var i = 0; i < boxes.length; ++i)
+      if (/message/i.test(boxes[i].getAttribute('aria-label') || '') || !box) box = boxes[i];
+    if (!box) return done(false, 'no message box');
+    if (norm(box.textContent)) return done(false, 'the box already holds text');
+    box.focus();
+    var parts = String(text).split('\n');
+    for (var j = 0; j < parts.length; ++j) {
+      if (j) document.execCommand('insertLineBreak');
+      if (parts[j]) document.execCommand('insertText', false, parts[j]);
+    }
+    if (norm(box.innerText || box.textContent) !== norm(text)) {
+      document.execCommand('selectAll');
+      document.execCommand('delete');
+      return done(false, 'the text did not take');
+    }
+    var button = document.querySelector('[aria-label="Press enter to send"], [aria-label="Send"]');
+    if (button) {
+      button.click();
+      return done(true, '', 'button');
+    }
+    var key = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+    box.dispatchEvent(new KeyboardEvent('keydown', key));
+    box.dispatchEvent(new KeyboardEvent('keyup', key));
+    return done(true, '', 'enter');
+  };
+
   window.__hydraSiteApp = {
     command: function (call) {
       var a = (call && call.args) || {};
@@ -170,6 +216,8 @@ const char k_capture[] = R"JS(
           last = {};
           scan();
           return 'scanned';
+        case 'send':
+          return send_text(String(a.thread || ''), String(a.text || ''), String(a.nonce || ''));
       }
       return 'unknown';
     }
@@ -314,6 +362,9 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 				lines << l;
 		}
 		store()->take_lines(id(), thread, lines);
+	} else if (kind == QLatin1String("sent")) {
+		emit sent(field(record, "nonce", 64), record.value(QLatin1String("ok")).toBool(),
+		          field(record, "why", 100));
 	} else if (kind == QLatin1String("prompt")) {
 		emit prompt(record.value(QLatin1String("open")).toBool(), field(record, "text"));
 	}
