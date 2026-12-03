@@ -34,7 +34,7 @@ QPlainTextEdit *list_box(const QStringList &items, const QString &name, QWidget 
 }  // namespace
 
 feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learner &learner,
-                                       QWidget *parent)
+                                       const QString &model_state, QWidget *parent)
   : QDialog(parent), m_rules(rules) {
 	setWindowTitle(QStringLiteral("Feed Filters"));
 	auto *v = new QVBoxLayout(this);
@@ -110,6 +110,23 @@ feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learn
 	lv->addWidget(forget, 0, Qt::AlignLeft);
 	v->addWidget(learned);
 
+	auto *judge = new QGroupBox(QStringLiteral("In your own words, read by the local model"), this);
+	auto *jv = new QVBoxLayout(judge);
+	m_criteria = new QPlainTextEdit(rules.criteria, judge);
+	m_criteria->setAccessibleName(QStringLiteral("What the local model leaves out"));
+	m_criteria->setPlaceholderText(QStringLiteral("e.g. posts about politics, and anything selling something"));
+	m_criteria->setTabChangesFocus(true);
+	m_criteria->setFixedHeight(m_criteria->fontMetrics().lineSpacing() * 3 + 12);
+	jv->addWidget(m_criteria);
+	auto *state = new QLabel(model_state.isEmpty()
+	                           ? QStringLiteral("Each story is read on this machine; nothing is sent "
+	                                            "anywhere. Empty: off.")
+	                           : model_state, judge);
+	state->setWordWrap(true);
+	state->setEnabled(false);
+	jv->addWidget(state);
+	v->addWidget(judge);
+
 	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
 	connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
 	connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -131,5 +148,6 @@ feed_rules feed_filter_dialog::rules() const {
 	r.fold_echoes   = m_echoes->isChecked();
 	r.learn         = m_learn->isChecked();
 	r.learn_threshold = m_threshold->value() / 100.0;
+	r.criteria = m_criteria->toPlainText().trimmed().left(2000);
 	return r;
 }

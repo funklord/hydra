@@ -55,6 +55,7 @@ struct feed_rules {
 	bool hide_reels = false, hide_events = false, hide_shares = false,
 	     hide_links = false, hide_wordless = false, hide_bait = false;
 	bool fold_echoes = true;
+	QString criteria;               // the local model's brief, in the person's words
 	bool learn = true;              // use what was taught, once enough was
 	double learn_threshold = 0.9;   // hide at this belief or above
 	QSet<QString> hidden_ids, shown_ids;
@@ -99,6 +100,9 @@ class feed_filter {
 public:
 	feed_rules   rules;
 	feed_learner learner;
+	// What the local model said to leave out, for `rules.criteria`: story
+	// id -> its reason (feed_judge::hides).
+	QHash<QString, QString> model_hides;
 
 	// A verdict for every story of `items`, by id. Echoes are judged within
 	// the list, oldest first.

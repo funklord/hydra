@@ -1,10 +1,14 @@
 // The feed's filters (project.md, #feed-filter): every method, each against
 // stories that must pass it as well as ones that must not, so a filter that
 // hides everything fails as surely as one that hides nothing.
+#include "ai_provider.h"
 #include "feed_filter.h"
+#include "feed_judge.h"
 #include "message_store.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <cstdio>
@@ -17,6 +21,30 @@ static void check(bool ok, const QString &w) {
 static void section(const char *n) { std::printf("\n== %s ==\n", n); }
 
 static const QDateTime k_t0(QDate(2026, 12, 3), QTime(9, 0));
+
+// A model that answers what it is told to, and remembers what it was asked.
+class fake_model : public ai_provider {
+public:
+	bool external = false;
+	QStringList systems, users;
+	QStringList replies;   // one per request, in order; "" answers nothing usable
+	QString name() const override { return QStringLiteral("fake"); }
+	bool available() const override { return true; }
+	bool is_external() const override { return external; }
+	void send(const QString &system_prompt, const QString &user_prompt) override {
+		systems << system_prompt;
+		users << user_prompt;
+		const QString reply = replies.isEmpty() ? QString() : replies.takeFirst();
+		QTimer::singleShot(0, this, [this, reply] { emit finished(reply); });
+	}
+};
+
+static void settle(int ms = 200) {
+	QElapsedTimer t;
+	t.start();
+	while (t.elapsed() < ms)
+		QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+}
 
 static feed_item story(const QString &id, const QString &author, const QString &text,
                        int minutes = 0, const QJsonObject &extra = QJsonObject()) {
@@ -207,6 +235,61 @@ int main(int argc, char **argv) {
 		check(back.examples(true) == 3 && back.examples(false) == 4 &&
 		        qAbs(back.belief(quiz1, {}, 0) - fl.learner.belief(quiz1, {}, 0)) < 1e-9,
 		      "what it learned survives being kept");
+	}
+
+	section("in the person's own words, read by a local model");
+	{
+		QList<feed_item> items;
+		for (int i = 0; i < 8; ++i)
+			items << story(QString("s%1").arg(i), QString("Friend %1").arg(i),
+			               i == 6 ? QString("Vote for the party, the election is near") : QString("garden %1").arg(i), i);
+		feed_judge judge;
+		fake_model cloud;
+		cloud.external = true;
+		judge.set_ai(&cloud);
+		QString why;
+		check(!judge.usable(&why) && why.contains("not on this machine"),
+		      QString("a model not on this machine is refused (%1)").arg(why));
+		judge.want(items, "politics");
+		settle();
+		check(cloud.users.isEmpty(), "and it is sent nothing at all");
+
+		fake_model local;
+		// The newest six first: s7..s2, then s1, s0. Story 2 of the first
+		// batch is s6.
+		local.replies = { R"(Sure: [{"n":1,"hide":false,"why":""},{"n":2,"hide":true,"why":"about an election"},)"
+		                  R"({"n":3,"hide":false},{"n":4,"hide":"maybe"}])",
+		                  "I cannot answer that." };
+		judge.set_ai(&local);
+		judge.want(items, "politics");
+		settle();
+		check(local.users.size() == 2 && local.systems.value(0).contains("politics") &&
+		        local.users.value(0).contains("Story 1. From: Friend 7") &&
+		        local.users.value(0).contains("Vote for the party"),
+		      QString("asked in batches of six, newest first, with the brief and the stories (%1 requests)")
+		        .arg(local.users.size()));
+		const QHash<QString, QString> hides = judge.hides("politics");
+		check(hides.size() == 1 && hides.value("s6") == "about an election",
+		      QString("what it said to leave out, with its reason (%1)").arg(hides.keys().join(",")));
+		check(judge.answered() == 3,
+		      QString("an answer it could not read -- \"maybe\", prose -- is not guessed (%1 kept)")
+		        .arg(judge.answered()));
+		judge.want(items, "politics");
+		settle();
+		check(local.users.size() == 3 && !local.users.last().contains("Friend 7"),
+		      "asked again only about what has no answer yet");
+		check(judge.hides("sport").isEmpty(), "new words make the old answers stale");
+		feed_filter fl;
+		fl.model_hides = judge.hides("politics");
+		const QHash<QString, feed_verdict> v = fl.judge(items);
+		check(v["s6"].hidden && v["s6"].reason == "By your own words: about an election." && !v["s5"].hidden,
+		      QString("and the feed leaves it out, saying so (%1)").arg(v["s6"].reason));
+		feed_judge back;
+		back.from_json(judge.to_json());
+		check(back.hides("politics") == hides, "its answers survive being kept");
+		feed_rules r;
+		r.criteria = "politics";
+		check(feed_rules::from_json(r.to_json()).criteria == "politics", "and so does the brief");
 	}
 
 	section("kept sealed with the store, gone with it");

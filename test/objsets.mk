@@ -317,8 +317,11 @@ OBJS_test_extractor = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o
 
 OBJS_test_feed_filter = \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
+	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
 	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/credential_store.o \
@@ -706,6 +709,8 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -1141,6 +1146,8 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -1351,6 +1358,8 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -1540,6 +1549,8 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -1729,6 +1740,8 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -1918,6 +1931,8 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -2107,6 +2122,8 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -2316,6 +2333,8 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -2505,6 +2524,8 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -2694,6 +2715,8 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -2883,6 +2906,8 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -3072,6 +3097,8 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -3261,6 +3288,8 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -3450,6 +3479,8 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -3639,6 +3670,8 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -3828,6 +3861,8 @@ OBJS_try_evolve_confirm = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -4017,6 +4052,8 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/app/sponsor_segments.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -4058,8 +4095,11 @@ OBJS_try_feed_app = \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/credential_store.o \
 	$(BUILD_DIR)/app/site_time.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter_dialog.o \
-	$(BUILD_DIR)/moc/moc_feed_filter_dialog.o
+	$(BUILD_DIR)/moc/moc_feed_filter_dialog.o \
+	$(BUILD_DIR)/moc/moc_ai_provider.o
 
 OBJS_try_feed_app_live = \
 	$(BUILD_DIR)/app/message_store.o \
@@ -4293,6 +4333,8 @@ OBJS_try_files = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -4494,6 +4536,8 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -4703,6 +4747,8 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -4892,6 +4938,8 @@ OBJS_try_forget = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -5083,6 +5131,8 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -5272,6 +5322,8 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -5461,6 +5513,8 @@ OBJS_try_import = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -5650,6 +5704,8 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -5846,6 +5902,8 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -6035,6 +6093,8 @@ OBJS_try_look = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -6224,6 +6284,8 @@ OBJS_try_media = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -6413,6 +6475,8 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -6611,6 +6675,8 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -6800,6 +6866,8 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -6991,6 +7059,8 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -7182,6 +7252,8 @@ OBJS_try_notify = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -7371,6 +7443,8 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -7580,6 +7654,8 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -7769,6 +7845,8 @@ OBJS_try_phone = \
 	$(BUILD_DIR)/app/sponsor_segments.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -8023,6 +8101,8 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -8212,6 +8292,8 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -8401,6 +8483,8 @@ OBJS_try_route = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -8590,6 +8674,8 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -8779,6 +8865,8 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -8980,6 +9068,8 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -9211,6 +9301,8 @@ OBJS_try_share = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -9492,6 +9584,8 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -9681,6 +9775,8 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -9870,6 +9966,8 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -10059,6 +10157,8 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -10248,6 +10348,8 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -10437,6 +10539,8 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -10626,6 +10730,8 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -10815,6 +10921,8 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
@@ -11004,6 +11112,8 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \

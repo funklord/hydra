@@ -100,7 +100,8 @@ QJsonObject feed_rules::to_json() const {
 		           { "sites", array_of(sites) }, { "words", array_of(words) },
 		           { "reels", hide_reels }, { "events", hide_events }, { "shares", hide_shares },
 		           { "links", hide_links }, { "wordless", hide_wordless }, { "bait", hide_bait },
-		           { "echoes", fold_echoes }, { "learn", learn }, { "threshold", learn_threshold } };
+		           { "echoes", fold_echoes }, { "learn", learn }, { "threshold", learn_threshold },
+		           { "criteria", criteria } };
 	QStringList hidden(hidden_ids.cbegin(), hidden_ids.cend()), shown(shown_ids.cbegin(), shown_ids.cend());
 	hidden.sort();
 	shown.sort();
@@ -124,6 +125,7 @@ feed_rules feed_rules::from_json(const QJsonObject &o) {
 	r.fold_echoes   = o.value("echoes").toBool(true);
 	r.learn         = o.value("learn").toBool(true);
 	r.learn_threshold = qBound(0.5, o.value("threshold").toDouble(0.9), 0.999);
+	r.criteria = o.value("criteria").toString().left(2000);
 	r.hidden_ids = set_of(o.value("hidden"));
 	r.shown_ids  = set_of(o.value("shown"));
 	return r;
@@ -469,6 +471,10 @@ QHash<QString, feed_verdict> feed_filter::judge(const QList<feed_item> &items) c
 			if (b.bait)
 				return QStringLiteral("Engagement bait: %1.").arg(b.triggers.join(QStringLiteral(", ")));
 		}
+		const auto model = model_hides.constFind(it.id);
+		if (model != model_hides.cend())
+			return model->isEmpty() ? QStringLiteral("By your own words, read by the local model.")
+			                        : QStringLiteral("By your own words: %1.").arg(*model);
 		if (learning) {
 			QStringList why;
 			*less = learner.belief(it, background, background_total, &why);

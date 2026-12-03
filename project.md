@@ -28018,6 +28018,43 @@ word-boundary guard fails two, dropping the echo fold two more.
 (2) with the reason, the rule is in the store, Show More brings one back,
 and a second post of a link folds into the first, naming who.
 
+### The feed read against the person's own words, by a local model (2026-12-03) {#feed-judge}
+
+Status:  settled 2026-12-03
+Decides: feed-judge
+
+The sixth method of #feed-filter, and the one no list of rules can be: the
+person writes what they want left out in plain words -- *posts about
+politics, and anything selling something* -- under Filters…, and each story
+is read against it by a language model, whose own reason shows under
+Filtered ("By your own words: about an election.").
+
+- **A model on this machine, or none.** The stories are friends' posts. The
+  browser's AI setting may name a cloud service for other jobs, which is
+  not consent to send these, so `feed_judge` refuses any provider whose
+  `is_external()` is true and sends it nothing; the feed window makes its
+  own Ollama provider with the routine model, probed in the background.
+  Without one, the box says why and nothing is judged.
+- **Told to leave in when unsure**, since hiding a friend's post wrongly
+  costs more than showing one more; an answer it cannot read -- prose, a
+  "maybe" -- is not guessed, and the story is asked about again later.
+- **Bounded and paced**: six stories a request, one request at a time, the
+  newest unjudged first, sixty a look at most; each answer kept by story for
+  the brief it was given (a hash of the words), up to 3000, sealed with the
+  store (`aux` "judged"). New words make every old answer stale.
+
+Measured on made-up stories (no one's posts) with the prompt as built,
+`qwen2.5:3b` on this machine, temperature 0: six stories -- a garden, an
+election call, a bike for sale, a birthday, a tax bill, a hike -- judged
+right, all six, as bare JSON in the asked shape.
+
+Tested in `test_feed_filter` with a fake model: a model not on this machine
+is refused and sent nothing (removing the refusal fails both checks); eight
+stories go as six and two, newest first, with the brief; the one it hides
+carries its reason into the feed; an unreadable answer is not kept; asked
+again only about what has no answer; new words make the old answers stale;
+the answers survive being kept.
+
 ### What a site app's page costs, and what cut it (2026-12-03) {#site-app-memory}
 
 Status:  settled 2026-12-03

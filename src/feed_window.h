@@ -12,6 +12,8 @@ class QPushButton;
 class QTimer;
 class feed_app;
 class message_store;
+class ai_provider;
+class feed_judge;
 class remote_images;
 
 // Facebook's feed, drawn by Qt from what the hidden page fetched (project.md,
@@ -46,6 +48,10 @@ public:
 	const feed_filter &filter() const { return m_filter; }
 	void set_rules(const feed_rules &rules);
 	void teach(const QString &story, bool less);
+	// The model the person's own words are read by; only a local one is
+	// used (feed_judge).
+	void set_ai(ai_provider *ai);
+	feed_judge *judge() const { return m_judge; }
 	// One-by-one ids kept past this are let go, oldest stories' first.
 	static constexpr int k_ids_max = 5000;
 
@@ -66,7 +72,7 @@ private:
 	void mark_seen();
 	QDateTime seen_until(const QString &source) const;
 	QList<feed_item> items_of(const QString &source) const;
-	QHash<QString, feed_verdict> judged(const QString &source) const;
+	QHash<QString, feed_verdict> judged(const QString &source);
 	void save_filter();
 	void story_menu(const QPoint &at);
 	void edit_filters();
@@ -90,4 +96,5 @@ private:
 	remote_images *m_images = nullptr;
 	QPushButton *m_filters = nullptr;
 	feed_filter  m_filter;
+	feed_judge  *m_judge = nullptr;
 };

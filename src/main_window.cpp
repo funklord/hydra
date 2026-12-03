@@ -10014,6 +10014,19 @@ void main_window::open_feed() {
 			m_feed_host->stop();
 	});
 	w->images()->set_user_agent(m_factory->user_agent());
+	// **A local model of its own, or none** (#feed-judge): the routine model,
+	// asked in the background; one that is not on this machine is refused
+	// by the judge itself, whatever the AI setting says for other jobs.
+	{
+		auto *local = new ollama_provider(w);
+		settings_store::load_into(nullptr, nullptr, nullptr, local, nullptr);
+		const QString model = settings_store::routine_ollama_model();
+		if (!model.isEmpty())
+			local->set_model(model);
+		local->set_load(settings_store::ai_load());
+		connect(local, &ollama_provider::probe_finished, w, [w, local](bool) { w->set_ai(local); });
+		local->probe();
+	}
 	keep_site_store_with(w, QStringLiteral("Feed"));
 	m_feed_window = w;
 	w->show();

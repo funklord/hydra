@@ -3,6 +3,7 @@
 #include "feed_app.h"
 #include "feed_cards.h"
 #include "feed_filter_dialog.h"
+#include "feed_judge.h"
 #include "message_store.h"
 #include "remote_images.h"
 
@@ -89,6 +90,13 @@ feed_window::feed_window(site_app_host *host, feed_app *app, message_store *stor
 	// Kept sealed with the store (message_store::aux): it names friends.
 	m_filter.rules = feed_rules::from_json(m_store->aux(m_app->id(), QStringLiteral("filter")));
 	m_filter.learner = feed_learner::from_json(m_store->aux(m_app->id(), QStringLiteral("learned")));
+	m_judge = new feed_judge(this);
+	m_judge->from_json(m_store->aux(m_app->id(), QStringLiteral("judged")));
+	connect(m_judge, &feed_judge::judged, this, [this] {
+		m_store->set_aux(m_app->id(), QStringLiteral("judged"), m_judge->to_json());
+		refresh_sources();
+		refresh_stories();
+	});
 	connect(m_images, &remote_images::ready, m_stories->viewport(),
 	        QOverload<>::of(&QWidget::update));
 	rv->addWidget(m_stories, 1);
@@ -265,6 +273,9 @@ void feed_window::refresh_stories() {
 	std::sort(lines.begin(), lines.end(), [](const site_line &a, const site_line &b) {
 		return a.when.when > b.when.when;
 	});
+	// The person's own words, read by the local model as stories are seen.
+	if (!left_out)
+		m_judge->want(items_of(m_source), m_filter.rules.criteria);
 	// A favourite's story, met again under Friends or Everything, is marked.
 	QSet<QString> favourite;
 	if (m_source != QLatin1String("favorites"))
@@ -319,8 +330,15 @@ QList<feed_item> feed_window::items_of(const QString &source) const {
 	return out;
 }
 
-QHash<QString, feed_verdict> feed_window::judged(const QString &source) const {
+QHash<QString, feed_verdict> feed_window::judged(const QString &source) {
+	m_filter.model_hides = m_judge->hides(m_filter.rules.criteria);
 	return m_filter.judge(items_of(source));
+}
+
+void feed_window::set_ai(ai_provider *ai) {
+	m_judge->set_ai(ai);
+	if (!m_source.isEmpty() && m_source != QLatin1String(k_filtered))
+		m_judge->want(items_of(m_source), m_filter.rules.criteria);
 }
 
 void feed_window::save_filter() {
@@ -426,7 +444,11 @@ void feed_window::story_menu(const QPoint &at) {
 }
 
 void feed_window::edit_filters() {
-	feed_filter_dialog d(m_filter.rules, m_filter.learner, this);
+	QString why;
+	const QString state = m_judge->usable(&why)
+	                        ? QString()
+	                        : QStringLiteral("Not available now: %1").arg(why);
+	feed_filter_dialog d(m_filter.rules, m_filter.learner, state, this);
 	if (d.exec() != QDialog::Accepted)
 		return;
 	m_filter.rules = d.rules();
