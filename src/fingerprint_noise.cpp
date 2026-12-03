@@ -67,7 +67,7 @@ const char *k_source = R"JS(
     var p = new Proxy(d.get, {
       apply: function (t, self, args) {
         var real = Reflect.apply(t, self, args);   // throws as the engine's would
-        return get(real);
+        return get(real, self);
       }
     });
     real_of.set(p, d.get);
@@ -152,6 +152,43 @@ const char *k_source = R"JS(
     wrap(WebGLRenderingContext.prototype, 'readPixels', gl_wrap);
   if (window.WebGL2RenderingContext)
     wrap(WebGL2RenderingContext.prototype, 'readPixels', gl_wrap);
+
+  // The graphics card's name, which WEBGL_debug_renderer_info hands out
+  // under two enums: one of a few common ones, chosen per site. Common, so
+  // it says nothing rare; per site, so it does not follow anybody either.
+  var cards = [
+    ['Google Inc. (Intel)', 'ANGLE (Intel, Mesa Intel(R) UHD Graphics 620 (KBL GT2), OpenGL 4.6)'],
+    ['Google Inc. (Intel)', 'ANGLE (Intel, Mesa Intel(R) Xe Graphics (TGL GT2), OpenGL 4.6)'],
+    ['Google Inc. (AMD)', 'ANGLE (AMD, AMD Radeon Graphics (radeonsi, renoir, LLVM 15.0.7, DRM 3.49, 6.1.0), OpenGL 4.6)'],
+    ['Google Inc. (NVIDIA Corporation)', 'ANGLE (NVIDIA Corporation, NVIDIA GeForce GTX 1650/PCIe/SSE2, OpenGL 4.5.0)']
+  ];
+  var card = cards[Math.floor(rng(seed ^ 0x9e3779b9)() * cards.length)];
+  function param_wrap(t, self, args) {
+    if (args[0] === 0x9245) { Reflect.apply(t, self, args); return card[0]; }   // UNMASKED_VENDOR_WEBGL
+    if (args[0] === 0x9246) { Reflect.apply(t, self, args); return card[1]; }   // UNMASKED_RENDERER_WEBGL
+    return Reflect.apply(t, self, args);
+  }
+  if (window.WebGLRenderingContext)
+    wrap(WebGLRenderingContext.prototype, 'getParameter', param_wrap);
+  if (window.WebGL2RenderingContext)
+    wrap(WebGL2RenderingContext.prototype, 'getParameter', param_wrap);
+
+  // Cores and memory: a common value no larger than the machine's, per
+  // site. Never larger, so a page sizing its workers by it asks for no more
+  // than there is.
+  function at_most(real, choices, salt) {
+    var fit = choices.filter(function (c) { return c <= real; });
+    if (!fit.length) return real;
+    return fit[Math.floor(rng(seed ^ salt)() * fit.length)];
+  }
+  if (window.Navigator) {
+    wrap_get(Navigator.prototype, 'hardwareConcurrency', function (real) {
+      return at_most(real, [2, 4, 8], 0x85ebca6b);
+    });
+    wrap_get(Navigator.prototype, 'deviceMemory', function (real) {
+      return at_most(real, [2, 4, 8], 0xc2b2ae35);
+    });
+  }
 
   // --- audio ----------------------------------------------------------
   var moved = new WeakSet();

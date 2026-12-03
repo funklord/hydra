@@ -16,11 +16,14 @@
 //
 // - **Canvas and WebGL pixels** read back (`getImageData`, `toDataURL`,
 //   `toBlob`, `convertToBlob`, `readPixels`) have the lowest bit of one colour
-//   channel flipped in about one pixel in thirty-two, never on a transparent
-//   pixel. Invisible, and a different hash.
+//   channel set by the seed in about one pixel in sixteen, never on a
+//   transparent pixel. Invisible, and a different hash.
 // - **Audio samples** read back (`getChannelData`, `copyFromChannel`, an
-//   analyser's float data) move by a part in ten million. Inaudible, and a
+//   analyser's float data) move by at most a part in a million. Inaudible, and a
 //   different sum.
+// - **The graphics card** WebGL names (`WEBGL_debug_renderer_info`) is one
+//   of four common ones, and **the core count and memory** one of 2, 4 or 8
+//   no larger than the machine's -- both chosen per site.
 // - **The screen** reports the window's own size rounded up -- 200 pixels
 //   across, 100 down -- with nothing taken for a taskbar, and the window's
 //   outer size as its inner one, at the screen's corner.
@@ -41,8 +44,8 @@
 // testing for `[native code]` finds it.
 //
 // Not covered, and said so in project.md: CSS media queries on the device
-// size, `devicePixelRatio`, the WebGL renderer string, fonts, and canvases in
-// workers, which a document-creation script cannot reach.
+// size, `devicePixelRatio`, fonts, and workers -- their canvases and their
+// own `navigator` -- which a document-creation script cannot reach.
 namespace fingerprint_noise {
 
 // The script, with `secret` as the per-run half of every seed.

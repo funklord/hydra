@@ -89,6 +89,13 @@ function hydra_read() {
     var want = 'function ' + p[1] + '() { [native code] }';
     return Function.prototype.toString.call(p[0]) === want && String(p[0]) === want;
   });
+  out.cores = navigator.hardwareConcurrency;
+  out.memory = navigator.deviceMemory;
+  natives.push([Object.getOwnPropertyDescriptor(Navigator.prototype, 'hardwareConcurrency').get,
+                'get hardwareConcurrency']);
+  out.native = out.native && natives.every(function (p) {
+    return Function.prototype.toString.call(p[0]) === 'function ' + p[1] + '() { [native code] }';
+  });
   out.screen = [screen.width, screen.height, screen.availWidth, screen.availHeight,
                 outerWidth, outerHeight, innerWidth, innerHeight, screenX, screenY];
   try {
@@ -99,6 +106,9 @@ function hydra_read() {
       var px = new Uint8Array(16 * 16 * 4);
       gl.readPixels(0, 0, 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, px);
       out.gl = hydra_hash(join(px));
+      var info = gl.getExtension('WEBGL_debug_renderer_info');
+      out.card = info ? gl.getParameter(info.UNMASKED_VENDOR_WEBGL) + ' | ' +
+                        gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'no info';
     } else out.gl = 'none';
   } catch (e) { out.gl = 'error'; }
   return out;
@@ -284,6 +294,25 @@ int main(int argc, char **argv) {
 	else
 		check(gl_on != gl_off && gl_on == s(on_again.page, "gl"), "WebGL's readPixels is noised, the same twice");
 	check(on_here.page.value("native").toBool(), "every wrapped method still says [native code]");
+
+	const QString card_off = s(off_here.page, "card"), card_on = s(on_here.page, "card");
+	std::printf("  --    graphics card off: %s\n", qPrintable(card_off));
+	std::printf("  --    graphics card on:  %s / %s\n", qPrintable(card_on), qPrintable(s(on_there.page, "card")));
+	if (card_off.isEmpty() || card_off == "no info")
+		std::printf("  --    no renderer info under this platform; the card not measured\n");
+	else
+		check(card_on != card_off && card_on.startsWith("Google Inc. (") &&
+		        card_on == s(on_again.page, "card"),
+		      "WebGL names a common card, not this one, the same on reload");
+	const int cores_off = off_here.page.value("cores").toInt(), cores_on = on_here.page.value("cores").toInt();
+	std::printf("  --    cores %d -> %d / %d, memory %s -> %s\n", cores_off, cores_on,
+	            on_there.page.value("cores").toInt(), qPrintable(s(off_here.page, "memory")),
+	            qPrintable(s(on_here.page, "memory")));
+	check(cores_on >= 1 && cores_on <= cores_off && (cores_on == cores_off || cores_on % 2 == 0) &&
+	        cores_on == on_again.page.value("cores").toInt(),
+	      "the core count is a common one no larger than the machine's, the same on reload");
+	check(on_here.page.value("memory").toDouble() <= off_here.page.value("memory").toDouble(),
+	      "and the memory no larger than the machine's");
 
 	const QJsonArray sc = on_here.page.value("screen").toArray();
 	std::printf("  --    screen on: %s\n", QJsonDocument(sc).toJson(QJsonDocument::Compact).constData());

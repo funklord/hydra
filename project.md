@@ -29604,6 +29604,14 @@ the main world of every frame, before the page's own scripts:
   data): each sample moved by at most a part in a million, once per buffer.
 - The screen: the window's size rounded up to 200 across and 100 down, all of
   it available, and the window's outer size its inner one at the corner.
+- The graphics card WebGL names through `WEBGL_debug_renderer_info`: one of
+  four common Linux ones (Intel twice, AMD, NVIDIA), and the core count and
+  memory one of 2, 4 or 8 no larger than the machine's -- each chosen per
+  site, so common without being one shared value that would itself mark the
+  browser. Asked for by the holder the same day; never larger than the
+  truth, so a page sizing its workers by the count asks for no more than
+  there is. Measured: an RTX 3060 and 24 cores read as an Intel Xe and 4
+  cores on one host, a GTX 1650 and 8 on another.
 
 **The seed is a secret drawn once per run of the browser and the frame's own
 host**, so a page reading twice gets the same answer, another site -- and the
@@ -29626,8 +29634,9 @@ deliberate damage to that.
 
 **Not covered, and why.** CSS media queries on the device size and
 `devicePixelRatio` still say the truth; changing either changes layout. The
-WebGL renderer string and the list of fonts are untouched. A canvas in a
-worker is out of reach of a document-creation script. Android: the WebView
+list of fonts is untouched. A worker -- its canvas and its own `navigator`,
+which still counts every core -- is out of reach of a document-creation
+script. Android: the WebView
 has its own way into the main world and nothing puts the noise there yet, so
 the shield's row is greyed there and Settings hides it. Site apps' hidden
 pages get no noise: they are the person's own logged-in accounts.
