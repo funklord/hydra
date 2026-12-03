@@ -68,6 +68,7 @@ class feed_app;
 class feed_window;
 class messenger_app;
 class messenger_window;
+class desktop_notifier;
 class site_app_host;
 class stream_assembly;
 class capture_source;
@@ -857,6 +858,7 @@ public:
 	messenger_app      *m_messenger      = nullptr;
 	site_app_host      *m_messenger_host = nullptr;
 	QPointer<messenger_window> m_messenger_window;
+	desktop_notifier   *m_messenger_notifier = nullptr;
 	feed_app           *m_feed           = nullptr;
 	site_app_host      *m_feed_host      = nullptr;
 	QPointer<feed_window> m_feed_window;

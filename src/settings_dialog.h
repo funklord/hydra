@@ -321,6 +321,7 @@ private:
 	QCheckBox    *m_preload_bg   = nullptr;
 	QCheckBox    *m_ask_delete   = nullptr;
 	QCheckBox    *m_messenger_wait = nullptr;
+	QCheckBox    *m_messenger_notify = nullptr;
 	QLineEdit    *m_claude_key   = nullptr;
 	QLabel       *m_ai_status    = nullptr;
 };
@@ -432,5 +433,9 @@ void set_ask_before_delete(bool on);
 // (messenger_app::k_away).
 bool messenger_let_wait();
 void set_messenger_let_wait(bool on);
+// Whether the Messenger window announces a message that arrives while it is
+// in the background (project.md, #site-app-notify).
+bool messenger_notify();
+void set_messenger_notify(bool on);
 
 }  // namespace settings_store

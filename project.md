@@ -27956,8 +27956,8 @@ page in every 300). Activating the window loads the page at once.
 The mechanism is general, in `site_app_host::set_away`: a plan of three
 delays, given by the window and taken back when the person returns, over
 the discard the feed already used (#site-app-memory). The numbers are
-Messenger's (`messenger_app::k_away`). Not built: a notification for what a
-look finds -- the window marks what is new as before.
+Messenger's (`messenger_app::k_away`). What a look finds is announced only
+when the person chose that too (#site-app-notify).
 
 `try_site_app` checks the cycle against the fixture, with a look reading a
 conversation that arrived while the page was gone, and turning the setting
@@ -27974,6 +27974,47 @@ driver had been exiting 139 after its tally before this change (the sweep
 reads that as CRASH). Under xcb, where the GPU has its own process as it
 does for a person, the same checks pass beside the video. The same fault as
 the offscreen YouTube exit crash recorded earlier, most likely.
+
+### A notification for a new message, when chosen (2026-12-03) {#site-app-notify}
+
+Status:  settled 2026-12-03
+Decides: messenger-notify
+
+**Decided by the holder: the sender's name only, off by default**
+(2026-12-03). A notification interrupts, and puts who wrote on a desktop that
+others may see -- over other windows, on a lock screen -- so it is chosen:
+Settings → Tabs, *Tell me when a Messenger message comes in*, stored as
+`siteApps/messengerNotify` only when chosen. Never what was written: the
+notification's summary is the conversation's name as the list shows it, its
+body a fixed "New message on Messenger". For a group that name is the
+group's, not the sender's -- the list says no more than that, and opening the
+conversation to learn the sender would be the page doing something the
+person did not ask for.
+
+**When.** The window announces a conversation that turns unread, or whose
+last line changes while it is unread, while the window is inactive and the
+setting is on. It is primed by the first read of a loaded page, so what was
+already waiting when the window opened is not announced as though it had
+just come in; the window's bold rows show it as before. With *Let Messenger
+messages wait* also on, a look finds what arrived and it is announced then,
+up to five minutes late. Only while the window is open: closing it stops the
+page, and nothing is read.
+
+**How.** `desktop_notifier`, over freedesktop's `org.freedesktop.Notifications`
+as the web notifications use (`qtwebengine_notifications.h`), asynchronous
+and asking nothing without a session bus. One notification per conversation,
+replaced rather than stacked (`replaces_id`), with category `im.received`.
+Clicking one opens the window at that conversation, reopening the window if
+it was closed; activating the window takes down every one still up, because
+the person is now looking. A desktop with no notification service shows
+nothing and says nothing.
+
+Tested: `try_notify` drives `desktop_notifier` against a stub service on a
+private bus (summary plain, body escaped, one replaced, a click on another
+application's id ignored, withdrawal closing exactly what is still up);
+`try_site_app`'s away child checks that a conversation found by a look is
+announced once, by name, that one unread before the window opened is not,
+and that nothing is announced while the window is active.
 
 ### What one session learned reading these sites
 

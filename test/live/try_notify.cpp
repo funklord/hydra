@@ -16,6 +16,7 @@
 #include "main_window.h"
 #include "policy_engine.h"
 #include "qtwebengine_factory.h"
+#include "desktop_notifier.h"
 #include "qtwebengine_notifications.h"
 #include "session_bus.h"
 #include "request_filter.h"
@@ -132,6 +133,10 @@ public:
 	QStringList actions;
 	QVariantMap hints;
 	int         timeout = 0;
+	// The newest call's, for hydra's own notifications (desktop_notifier).
+	uint        last_replaces = 0;
+	QString     last_summary, last_body;
+	QVariantMap last_hints;
 
 public slots:
 	void GetServerInformation(QString &name, QString &vendor, QString &version,
@@ -146,7 +151,15 @@ public slots:
 	             const QString &a_app_icon, const QString &a_summary,
 	             const QString &a_body, const QStringList &a_actions,
 	             const QVariantMap &a_hints, int a_timeout) {
-		Q_UNUSED(replaces_id)
+		last_replaces = replaces_id;
+		last_summary  = a_summary;
+		last_body     = a_body;
+		last_hints    = a_hints;
+		// **A replaced one keeps its id**, as the specification says.
+		if (replaces_id != 0) {
+			++notify_count;
+			return replaces_id;
+		}
 		// **Distinct ids, because two notifications now exist and which of them
 		// gets closed is the whole point of the second.** A fixed id made the
 		// close assertion incapable of failing: any withdrawal at all matched.
@@ -355,6 +368,53 @@ int main(int argc, char **argv) {
 		check(asked_again,
 		       "and it does ask when there is an address, so the flag moves");
 		Q_UNUSED(again)
+	}
+
+	// **Hydra's own notifications** (desktop_notifier, project.md
+	// #site-app-notify): a site app announcing what came in. One per key,
+	// replaced rather than stacked, its click told by key, and all taken down
+	// when the window is looked at.
+	std::printf("\n== hydra's own: one per conversation, replaced, clicked, withdrawn ==\n");
+	{
+		desktop_notifier own;
+		QString clicked;
+		QObject::connect(&own, &desktop_notifier::clicked, [&clicked](const QString &k) { clicked = k; });
+		const int calls = fake.notify_count;
+		own.show("/t/1/", "Ana <Lind>", "New & unread");
+		spin(800);
+		check(fake.notify_count == calls + 1 && own.live() == 1, "a first one reaches the service");
+		check(fake.last_summary == "Ana <Lind>" && fake.last_replaces == 0,
+		      QString("its summary plain, replacing nothing (%1)").arg(fake.last_summary));
+		check(fake.last_body == "New &amp; unread",
+		      QString("its body escaped, since a server may read markup (%1)").arg(fake.last_body));
+		check(fake.last_hints.value("category").toString() == "im.received" &&
+		        fake.last_hints.value("desktop-entry").toString() == "se.vibes.hydra",
+		      "with the instant-message category and the desktop entry");
+		const uint first = fake.last_id;
+		own.show("/t/1/", "Ana <Lind>", "New & unread");
+		spin(800);
+		check(fake.last_replaces == first && own.live() == 1,
+		      QString("a second for the same key replaces the first (replaces %1, first %2)")
+		        .arg(fake.last_replaces).arg(first));
+		own.show("/t/2/", "Ben Ek", "New");
+		spin(800);
+		check(fake.last_replaces == 0 && own.live() == 2, "another key is a notification of its own");
+		const uint second = fake.last_id;
+		emit_signal("ActionInvoked", 99999, 0, "default");
+		spin(600);
+		check(clicked.isEmpty(), "a click on somebody else's notification is not ours");
+		emit_signal("ActionInvoked", second, 0, "default");
+		spin(600);
+		check(clicked == "/t/2/", QString("a click on ours names its key (%1)").arg(clicked));
+		emit_signal("NotificationClosed", first, 2);
+		spin(600);
+		check(own.live() == 1, "one dismissed on the desktop is forgotten");
+		const int closes = fake.close_count;
+		own.withdraw_all();
+		spin(800);
+		check(fake.close_count == closes + 1 && fake.last_closed == second && own.live() == 0,
+		      QString("withdrawing takes down exactly what is still up (%1 closed)")
+		        .arg(fake.close_count - closes));
 	}
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

@@ -48,6 +48,7 @@
 #include "sponsor_skip.h"
 #include "stream_assembly.h"
 #include "player_launcher.h"
+#include "desktop_notifier.h"
 #include "download_manager.h"
 #include "download_route.h"
 #include "engine_download_source.h"
@@ -9379,6 +9380,8 @@ void main_window::open_settings() {
 	// And whether Messenger's page may go in the background.
 	if (m_messenger_window)
 		m_messenger_window->set_let_wait(settings_store::messenger_let_wait());
+	if (m_messenger_window)
+		m_messenger_window->set_notify(settings_store::messenger_notify());
 }
 
 void main_window::open_downloads() {
@@ -9950,6 +9953,24 @@ void main_window::open_messenger() {
 	keep_site_store_with(w, QStringLiteral("Messenger"));
 	m_messenger_window = w;
 	w->set_let_wait(settings_store::messenger_let_wait());
+	w->set_notify(settings_store::messenger_notify());
+	// The notifier outlives the window, so a notification still up after
+	// the window closed opens it again when clicked.
+	if (!m_messenger_notifier) {
+		m_messenger_notifier = new desktop_notifier(this);
+		connect(m_messenger_notifier, &desktop_notifier::clicked, this,
+		        [this](const QString &thread) {
+			open_messenger();
+			if (m_messenger_window)
+				m_messenger_window->show_thread(thread);
+		});
+	}
+	connect(w, &messenger_window::arrived, m_messenger_notifier,
+	        [this](const QString &thread, const QString &name) {
+		m_messenger_notifier->show(thread, name.left(100),
+		                           QStringLiteral("New message on Messenger"));
+	});
+	connect(w, &messenger_window::seen, m_messenger_notifier, &desktop_notifier::withdraw_all);
 	w->show();
 }
 

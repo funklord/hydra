@@ -330,6 +330,19 @@ void set_messenger_let_wait(bool on) {
 	s.sync();
 }
 
+bool messenger_notify() {
+	QSettings s = open_settings();
+	// **Off by default** (holder, 2026-12-03): a notification interrupts,
+	// and puts who wrote on a screen others may see.
+	return s.value("siteApps/messengerNotify", false).toBool();
+}
+
+void set_messenger_notify(bool on) {
+	QSettings s = open_settings();
+	store_choice(s, "siteApps/messengerNotify", on, false);
+	s.sync();
+}
+
 bool autofill_https_only() {
 	QSettings s = open_settings();
 	return s.value("autofill/httpsOnly",
@@ -2557,6 +2570,17 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	  "up to five minutes late. Coming back to the window loads it at once.",
 	  m_messenger_wait, page));
 
+	m_messenger_notify = new QCheckBox(page);
+	m_messenger_notify->setObjectName("messenger_notify");
+	v->addWidget(settings_row(
+	  "Tell me when a Messenger message comes in",
+	  "While the Tools → Messenger window is open but in the background, a "
+	  "new message puts up a desktop notification with the name of the "
+	  "conversation — never what was written. Clicking it opens the "
+	  "conversation. Your desktop may show notifications over other windows "
+	  "or on the lock screen, where anyone at the screen can read the name.",
+	  m_messenger_notify, page));
+
 	m_ask_delete = new QCheckBox(page);
 	m_ask_delete->setObjectName("ask_before_delete");
 	v->addWidget(settings_row(
@@ -3338,6 +3362,8 @@ void settings_dialog::load() {
 		m_ask_delete->setChecked(settings_store::ask_before_delete());
 	if (m_messenger_wait)
 		m_messenger_wait->setChecked(settings_store::messenger_let_wait());
+	if (m_messenger_notify)
+		m_messenger_notify->setChecked(settings_store::messenger_notify());
 
 	if (m_routine_ai) {
 		m_routine_ai->setCurrentIndex(
@@ -3486,6 +3512,8 @@ void settings_dialog::apply() {
 		settings_store::set_ask_before_delete(m_ask_delete->isChecked());
 	if (m_messenger_wait)
 		settings_store::set_messenger_let_wait(m_messenger_wait->isChecked());
+	if (m_messenger_notify)
+		settings_store::set_messenger_notify(m_messenger_notify->isChecked());
 	if (m_policy) {
 		// Exceptions the user removed. Every feature is set back to unset, which
 		// is what "falls through to the defaults" means in the policy model --

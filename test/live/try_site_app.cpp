@@ -167,6 +167,11 @@ int main(int argc, char **argv) {
 		check(wait_for([&] { return kept.threads("messenger").size() == 2; }, 20000),
 		      "the page loads and its list is read");
 		messenger_window w(&away_host, &away_app, &kept);
+		// Announced, by name, only what arrives while nobody looks: Ben Ek
+		// was unread before the window opened, and stays unannounced.
+		QSignalSpy arrivals(&w, &messenger_window::arrived);
+		QSignalSpy seen_again(&w, &messenger_window::seen);
+		w.set_notify(true);
 		w.set_let_wait(false, quick);
 		check(wait_for([&] { return !away_host.awake(); }, site_app_host::k_idle_ms + 4000), "asleep");
 		loads = 0;
@@ -177,13 +182,19 @@ int main(int argc, char **argv) {
 		check(gone && loads == 0, QString("chosen, a page in the background goes (%1 loads)").arg(loads));
 		// A conversation that arrives while it is gone, seen at the next look.
 		site.page.replace("</a>\n</nav>", "</a>\n  <a href=\"/messages/t/300/\"><span>Cai Berg</span>"
-		                                  "<span>Hello? &#xB7; now</span></a>\n</nav>");
+		                                  "<span>Hello? &#xB7; now</span>"
+		                                  "<span aria-label=\"Unread message\"></span></a>\n</nav>");
 		const bool seen = wait_for([&] { return kept.threads("messenger").size() == 3; }, 10000);
 		check(seen && loads == 1, QString("a look loads it once and reads what arrived (%1 conversations, "
 		                                  "%2 loads)").arg(kept.threads("messenger").size()).arg(loads));
 		const bool again = wait_for([&] { return away_host.view()->discarded() && !away_host.checking(); },
 		                            site_app_host::k_idle_ms + 1500 + 4000);
 		check(again, "and it goes again soon after the look");
+		check(arrivals.size() == 1 && arrivals.value(0).value(0).toString() == "300" &&
+		        arrivals.value(0).value(1).toString() == "Cai Berg",
+		      QString("what the look found is announced once, by name only (%1: %2)")
+		        .arg(arrivals.size())
+		        .arg(arrivals.isEmpty() ? QString() : arrivals.value(0).value(1).toString()));
 		const int before = loads;
 		w.set_let_wait(false, quick);
 		const bool back = wait_for([&] { return away_host.current() == site_app_host::state::reading &&
@@ -192,6 +203,21 @@ int main(int argc, char **argv) {
 		                                     .arg(loads - before));
 		spin(4000);
 		check(!away_host.view()->discarded() && loads == before + 1, "and no more looks are taken");
+		w.show();
+		w.activateWindow();
+		const bool active = wait_for([&] { return w.isActiveWindow(); }, 5000);
+		check(active && seen_again.size() >= 1, QString("looked at, what was announced is seen (active %1)")
+		                                          .arg(int(active)));
+		// Looked at, nothing is announced: the person is reading.
+		site.page.replace("<span>Ben Ek</span><span>Did you get it?", "<span>Ben Ek</span><span>Still there?");
+		away_host.view()->load(away_app.start_url());
+		const bool reread = wait_for([&] {
+			return kept.thread("messenger", "200").snippet.startsWith("Still there?");
+		}, 10000);
+		check(reread, "the page is read again with Ben Ek's new line");
+		check(arrivals.size() == 1, QString("and nothing is announced while the window is active (%1)")
+		                              .arg(arrivals.size()));
+		w.hide();
 		away_host.stop();
 		std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 		return g_fail ? 1 : 0;
