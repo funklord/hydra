@@ -29577,6 +29577,77 @@ on one. The first test used a missing device and stayed green with the binding
 removed; the second took uTP and did too. `test_torrent` now has the seeder refuse
 uTP, and removing the binding at either place it is applied turns it red.
 
+### Faint noise in what a page reads about the machine (2026-12-03) {#fingerprint-noise}
+
+Status:  settled 2026-12-03
+Decides: fingerprint-noise
+
+**Asked for by the holder** (2026-12-03), after an assessment that hydra's
+anti-fingerprinting was weak: everything before this made hydra look like an
+ordinary Chrome -- the reduced user agent, `Accept-Language`, `Sec-CH-UA`
+aligned, WebRTC's local addresses kept back -- and nothing stopped a script
+reading the machine itself. A canvas drawn and hashed, a 3D scene read back,
+a tone rendered through an offline audio graph and summed, the screen's size
+and what the taskbar takes: each stable on one machine and different between
+machines, together a name for the browser that needs no cookie.
+
+**The shield's `fingerprinting` feature, "Exact machine details", blocked by
+default.** Blocked, `src/fingerprint_noise.cpp` runs at document creation in
+the main world of every frame, before the page's own scripts:
+
+- Canvas and WebGL pixels read back (`getImageData`, `toDataURL`, `toBlob`,
+  `convertToBlob`, `readPixels`): in about one pixel in sixteen, the lowest bit
+  of one colour channel is set to a value the seed chooses; transparent pixels
+  are left alone. Measured on the driver's test drawing: 31 of a sum over
+  2323 drawn pixels.
+- Audio read back (`getChannelData`, `copyFromChannel`, an analyser's float
+  data): each sample moved by at most a part in a million, once per buffer.
+- The screen: the window's size rounded up to 200 across and 100 down, all of
+  it available, and the window's outer size its inner one at the corner.
+
+**The seed is a secret drawn once per run of the browser and the frame's own
+host**, so a page reading twice gets the same answer, another site -- and the
+same site tomorrow -- a different one. That is Brave's "farbling", chosen
+over the two alternatives: noise fresh at every read, which a page detects by
+reading twice, and a blank or fixed answer, which is itself a rare
+fingerprint. The pixel noise **sets** a bit rather than flipping or adding
+one, so a page that reads, writes back and reads again neither recovers the
+true bit (a flip would undo itself) nor drifts at each round trip (an
+addition would, in a photo editor). Each wrapped method is a Proxy of the
+engine's, with `Function.prototype.toString` answering by the original, so
+`String(getImageData)` is `function getImageData() { [native code] }`; a bare
+Proxy prints nameless, which a script can tell.
+
+**Allowed is the exact machine**, for a site that needs its own pixels back.
+Per site in the shield, and globally on Settings, beside WebRTC's local
+addresses. A setting rather than always-on because a few sites legitimately
+read pixels -- an image editor comparing what it drew -- and the noise is
+deliberate damage to that.
+
+**Not covered, and why.** CSS media queries on the device size and
+`devicePixelRatio` still say the truth; changing either changes layout. The
+WebGL renderer string and the list of fonts are untouched. A canvas in a
+worker is out of reach of a document-creation script. Android: the WebView
+has its own way into the main world and nothing puts the noise there yet, so
+the shield's row is greyed there and Settings hides it. Site apps' hidden
+pages get no noise: they are the person's own logged-in accounts.
+
+**Tested** by `try_fingerprint`, which reads a page the way a fingerprinting
+script does with the noise off -- the control -- and on, on two hosts, with a
+frame from the second inside the first: the exact canvas and audio are the
+same on every host; with noise both differ from the exact ones, stay put on
+reload, differ between hosts, and a frame reads as its own host; the write-back
+round trip does not return the exact reading; the screen rounds; and every
+wrapped method prints its own native source. Dropping the toString mapping
+fails that check. `test_rotation` checks the shield's answer reaches the view.
+
+**Under the offscreen platform the 2D canvas is drawn in software for this
+driver**, because Qt WebEngine's in-process GPU thread takes the process down
+on the first canvas readback (SIGSEGV in `Chrome_InProcGpuThread`, Qt 6.8.2),
+with the noise off as much as on -- the family of the media teardown in
+#site-app-away. Under Xvfb, accelerated as a person has it, every check
+passes; the noise is script either way.
+
 ### A browser nobody had used a torrent in was in the swarm
 
 Reading that setter found something larger. `lt::session` was built in the source's

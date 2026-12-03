@@ -609,6 +609,7 @@ constexpr feature_group k_privacy_layout[] = {
 	{ policy::feature::screen_share,        "Permissions" },
 	{ policy::feature::referer,             "Sent with requests" },
 	{ policy::feature::webrtc_local,        "Sent with requests" },
+	{ policy::feature::fingerprinting,      "Sent with requests" },
 	{ policy::feature::autofill,            "Passwords" },
 };
 
@@ -1516,7 +1517,8 @@ void settings_dialog::build_privacy_page(QWidget *page) {
 			const bool means_nothing = f == policy::feature::desktop_site;
 #else
 			const bool means_nothing = f == policy::feature::screen_share ||
-			                           f == policy::feature::webrtc_local;
+			                           f == policy::feature::webrtc_local ||
+			                           f == policy::feature::fingerprinting;
 #endif
 			if (means_nothing) {
 				delete combo;

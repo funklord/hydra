@@ -116,6 +116,13 @@ enum class feature : int {
 	// allow. Measured: a page that opened a microphone read every interface on
 	// the machine, 10.0.0.3 and docker's among them. A VPN's is one more.
 	webrtc_local,
+	// **What a page may read about this machine exactly** (project.md,
+	// #fingerprint-noise): canvas and WebGL pixels, audio samples, the
+	// screen's size. Blocked by default, holder 2026-12-03: blocked means the
+	// readings carry faint noise, different for every site and every run, so
+	// they cannot recognise this browser from one site to the next. Allowed
+	// is the exact machine, for a site that needs its own pixels back.
+	fingerprinting,
 	count
 };
 

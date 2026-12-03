@@ -120,6 +120,14 @@ const info k_info[] = {
 		"reveal, this machine's addresses on your local network. They work without "
 		"them; two machines on one network may go the long way round.",
 		nullptr },
+	{ "fingerprinting", "Exact machine details",
+		"Whether scripts on this site read this machine exactly -- what it "
+		"draws on a canvas, how it renders 3D and sound, the size of its screen "
+		"-- which together recognise you without a cookie. Blocked, they read "
+		"it with faint noise that differs for every site and every session, "
+		"invisible and inaudible. A site that checks its own pixels, such as "
+		"some image editors, may want it allowed.",
+		nullptr },
 };
 
 // **The pairing that nothing was holding.** Every accessor below bounds its

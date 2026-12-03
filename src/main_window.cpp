@@ -9635,6 +9635,7 @@ void main_window::apply_policy(web_view_backend *view, const QString &host) {
 	s.autoplay   = m_policy->is_allowed(F::autoplay, host);
 	s.popups     = m_policy->is_allowed(F::popups, host);
 	s.webrtc_local = m_policy->is_allowed(F::webrtc_local, host);
+	s.fingerprint_noise = !m_policy->is_allowed(F::fingerprinting, host);
 	// A rule under this name, since a file has no host for the shield to offer.
 	s.local_scripts = m_policy->setting_for("local-files", F::javascript) ==
 	                  policy::setting::allow;

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "fingerprint_noise.h"
 #include "permissions_shim.h"
 #include "scriptlets.h"
 
@@ -1065,6 +1066,16 @@ void qtwebengine_view::apply_settings(const view_settings &s) {
 	set->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows, s.popups);
 	set->setAttribute(QWebEngineSettings::ShowScrollBars, s.scrollbars);
 	set->setAttribute(QWebEngineSettings::WebRTCPublicInterfacesOnly, !s.webrtc_local);
+	// Into every frame from the next document on; a page already open keeps
+	// what it was created with, as its scripts already hold what they read.
+	if (s.fingerprint_noise != m_noise_installed) {
+		m_noise_installed = s.fingerprint_noise;
+		if (s.fingerprint_noise)
+			inject_main_world_script(QStringLiteral("hydra-fingerprint-noise"),
+			                         fingerprint_noise::source(fingerprint_noise::run_secret()));
+		else
+			forget_script(QStringLiteral("hydra-fingerprint-noise"));
+	}
 	// **Not a per-page policy, so it is set here rather than plumbed through
 	// view_settings.** Qt defaults this off, and with it off the engine refuses
 	// `requestFullscreen()` before the shell is ever asked -- which is why a

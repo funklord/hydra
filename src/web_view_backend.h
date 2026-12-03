@@ -25,6 +25,7 @@ struct view_settings {
 	bool popups     = false;
 	bool scrollbars = true;   // kiosk mode turns these off (architecture doc sec 8)
 	bool webrtc_local = false;   // WebRTC may offer local network addresses
+	bool fingerprint_noise = true;   // readings of the machine carry noise
 	bool local_scripts = false;  // scripts run in documents on this disk
 };
 

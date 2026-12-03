@@ -1148,6 +1148,9 @@ int main(int argc, char **argv) {
 			// Left to the compiled default like the ones above, which already
 			// blocks, and which a profile saved before the feature never pinned.
 			"webrtcLocal",
+			// The same, for the same reason: blocked (the noise in) by the
+			// compiled default, which a later default then still reaches.
+			"fingerprinting",
 		};
 		QStringList unaccounted;
 		for (int i = 0; i < policy::feature_count(); ++i) {

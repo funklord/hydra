@@ -95,6 +95,7 @@ constexpr shield_row k_shield_layout[] = {
 
 	{ policy::feature::referer,             "Sent with requests" },
 	{ policy::feature::webrtc_local,        "Sent with requests" },
+	{ policy::feature::fingerprinting,      "Sent with requests" },
 	{ policy::feature::autofill,            "Sent with requests" },
 	{ policy::feature::extractor_fetch,     "Sent with requests" },
 
@@ -279,6 +280,13 @@ site_policy_dialog::site_policy_dialog(policy_engine *engine, QWidget *parent)
 			combo->setEnabled(false);
 			combo->setToolTip("Not available on this platform. Android's "
 			                   "WebView decides this by itself.");
+		}
+		// Built for the desktop engine only, so far: the WebView has its
+		// own way into a page's main world and nothing puts the noise there.
+		if (r.f == policy::feature::fingerprinting) {
+			combo->setEnabled(false);
+			combo->setToolTip("Not available on this platform yet: Android "
+			                   "pages read this machine exactly.");
 		}
 #endif
 		connect(combo, &QComboBox::currentIndexChanged,

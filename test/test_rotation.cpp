@@ -3530,7 +3530,7 @@ int main(int argc, char **argv) {
 
 		using F = policy::feature;
 		const F driven[] = { F::javascript, F::images, F::autoplay, F::popups,
-		                     F::webrtc_local };
+		                     F::webrtc_local, F::fingerprinting };
 		for (auto f : driven)
 			pol.set_setting("blocked.example", f, policy::setting::block);
 		for (auto f : driven)
@@ -3552,6 +3552,9 @@ int main(int argc, char **argv) {
 
 		check(!blocked.webrtc_local && allowed.webrtc_local,
 		      "and WebRTC's local addresses follow the same rule");
+		// Inverted: blocking exact readings is what puts the noise in.
+		check(blocked.fingerprint_noise && !allowed.fingerprint_noise,
+		      "and the fingerprint noise is in where exact readings are blocked");
 		// A file has no host, so this one is a rule under a name of its own.
 		check(!allowed.local_scripts, "and no site's rule lets a local file run scripts");
 		pol.set_setting("local-files", F::javascript, policy::setting::allow);
@@ -3579,7 +3582,7 @@ int main(int argc, char **argv) {
 		// unmentioned and untested -- which is exactly how `scrollbars` got
 		// its own comment. This fails to compile when the struct grows, and
 		// the message says what to do about it.
-		static_assert(sizeof(view_settings) == 7,
+		static_assert(sizeof(view_settings) == 8,
 		               "view_settings gained or lost a field: drive it from "
 		               "apply_policy and name it in the two checks above, or "
 		               "say here why it is not policy's to set");

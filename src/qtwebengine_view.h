@@ -119,6 +119,7 @@ private:
 	QElapsedTimer m_handed_out;   // a link just given to another app
 	QWebEnginePage *m_page = nullptr;
 	view_settings   m_settings;
+	bool            m_noise_installed = false;   // the fingerprint noise script
 	// This view's resource diet (web_view_backend::set_resource_diet), a
 	// page-level interceptor so no other view is affected. Created on first
 	// use; owned by this object.
