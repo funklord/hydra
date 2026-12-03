@@ -1,0 +1,88 @@
+#pragma once
+
+#include "site_app.h"
+
+#include <QList>
+
+// Facebook's feed, read from the data its page fetches (project.md, *Site
+// apps*, #site-app-feed-live).
+//
+// **The page's data, not its DOM.** The feed's markup is obfuscated, its
+// "Sponsored" label is split into scattered letters, and its stories are
+// built from GraphQL answers anyway; so a hook in the page's world hands
+// each answer (`CometNewsFeedPaginationQuery`) to the capture script, and
+// the first screen is read from the JSON the page was served inline. What
+// the measured run found, and what this relies on:
+//
+//   - a story is an edge: an object with a `cursor` and a `node` whose
+//     `__typename` is `Story`, whole in one chunk of the streamed answer;
+//   - its `post_id`, `creation_time` and `permalink_url` sit on the node;
+//     the author is `actors[0].name`, the text
+//     `comet_sections.content.story.message.text`;
+//   - **an ad carries `sponsored_data`**, set, and nothing else does (one
+//     for one with `pso_tad_rens.ad_id`, 40 of 237 stories) -- dropped here,
+//     before anything is kept. **And an ad has no `creation_time`**: all 40
+//     null, all 197 others set. A story with no time is not kept either, so
+//     an ad that lost its marker would still be left out;
+//   - `?filter=favorites|friends|all&sk=h_chr` are newest first; Favorites
+//     carried no ads at all.
+//
+// So the feed is kept per source -- Favorites, Friends, All -- each a
+// conversation of the store whose lines are stories, and the window shows
+// each newest first, Favorites by default: what the holder asked for is
+// that important stuff is not missed and unimportant stuff never comes
+// first, and Favorites is the list the person chose themselves.
+struct feed_story {
+	QString id;          // post_id, else the node's id
+	QString author;
+	QString text;        // the post's own words
+	QString shared;      // a shared post: "author: text"
+	QString link;        // the post on Facebook, http(s) only
+	QString outside;     // a link the post carries, unwrapped from l.php
+	int     photos = 0;
+	int     videos = 0;
+	qint64  created = 0; // seconds since the epoch
+	bool    sponsored = false;
+};
+
+class feed_app : public site_app {
+	Q_OBJECT
+public:
+	explicit feed_app(message_store *store,
+	                  const QUrl &base = QUrl(QStringLiteral("https://www.facebook.com/")),
+	                  QObject *parent = nullptr);
+
+	QString id() const override { return QStringLiteral("feed"); }
+	QString title() const override { return QStringLiteral("Feed"); }
+	QUrl start_url() const override { return source_url(QStringLiteral("favorites")); }
+	bool owns(const QUrl &url) const override;
+	QString capture_source() const override;
+	QString page_hook_source() const override;
+	int diet() const override;
+	int record_max() const override { return 8 << 20; }
+	void take(const QJsonObject &record, const QDateTime &read_at) override;
+
+	// The sources, in the order a person should meet them.
+	static QStringList sources();
+	static QString source_title(const QString &source);
+	QUrl source_url(const QString &source) const;
+
+	// Every story edge in one answer: streamed JSON, one document per line,
+	// or the page's inline JSON. Pure, for a suite.
+	static QList<feed_story> stories_in(const QString &text);
+	// What one story becomes in the store.
+	static QString line_text(const feed_story &s);
+
+	// Stories kept per source, newest first; older ones are let go.
+	static constexpr int k_keep = 1500;
+
+	int ads_dropped() const { return m_ads; }
+
+signals:
+	// A source's page is being read; the window follows the page.
+	void source_changed(const QString &source);
+
+private:
+	QUrl m_base;
+	int  m_ads = 0;
+};

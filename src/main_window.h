@@ -64,6 +64,8 @@ class torrent_download_source;
 class ytdlp_resolver;
 class mse_tap;
 class message_store;
+class feed_app;
+class feed_window;
 class messenger_app;
 class messenger_window;
 class site_app_host;
@@ -267,6 +269,9 @@ private slots:
 	                    const QString &file_name = QString(), bool vouched = false);
 	void open_downloads();
 	void open_messenger();
+	void open_feed();
+	void keep_site_store(const QString &what);
+	void keep_site_store_with(QWidget *w, const QString &what);
 	// Look the current page up with yt-dlp, unless a good answer for it is
 	// already cached (`media_lookups`). `forced` is Refresh: the cached one is
 	// dropped first, and a reason it cannot run is said rather than skipped.
@@ -852,6 +857,9 @@ public:
 	messenger_app      *m_messenger      = nullptr;
 	site_app_host      *m_messenger_host = nullptr;
 	QPointer<messenger_window> m_messenger_window;
+	feed_app           *m_feed           = nullptr;
+	site_app_host      *m_feed_host      = nullptr;
+	QPointer<feed_window> m_feed_window;
 	bool                m_said_local_scripts = false;
 	// HLS assembly, held here because it outlives the dialog that starts it.
 	stream_assembly    *m_assembly       = nullptr;

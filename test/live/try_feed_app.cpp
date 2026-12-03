@@ -1,0 +1,282 @@
+// The feed site app end to end, through the real engine, against a local
+// stand-in for Facebook's feed.
+//
+// The stand-in serves the feed addresses with one story inline, as the real
+// page does, and answers the page's scroll-time GraphQL fetch with streamed
+// edges -- two stories and an ad per answer, shaped as the measured run's
+// skeletons are (project.md, #site-app-feed-live). Checked: the main-world
+// hook and the isolated relay hand both to the store, the ad never arrives,
+// an answer past a megabyte still does, the page moves between the feed's
+// addresses again and again without the crash the capture tool met, the
+// diet holds, and the window shows what was read.
+//
+// What this cannot check is that the real feed still answers like this:
+// try_feed_live and a logged-in page are for that.
+#include "feed_app.h"
+#include "feed_window.h"
+#include "message_store.h"
+#include "policy_engine.h"
+#include "qtwebengine_factory.h"
+#include "request_filter.h"
+#include "site_app.h"
+#include "web_view_backend.h"
+
+#include <QApplication>
+#include <QDateTime>
+#include <QEventLoop>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QListWidget>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTimer>
+#include <QUrlQuery>
+#include <cstdio>
+#include <functional>
+
+static int g_pass = 0, g_fail = 0;
+static void check(bool ok, const QString &w) {
+	if (ok) { ++g_pass; std::printf("  ok    %s\n", qPrintable(w)); }
+	else    { ++g_fail; std::printf("  FAIL  %s\n", qPrintable(w)); }
+}
+static void section(const char *n) { std::printf("\n== %s ==\n", n); }
+static void spin(int ms) {
+	QEventLoop l;
+	QTimer::singleShot(ms, &l, &QEventLoop::quit);
+	l.exec();
+}
+static bool wait_for(const std::function<bool()> &done, int ms) {
+	for (int waited = 0; waited < ms; waited += 100) {
+		if (done())
+			return true;
+		spin(100);
+	}
+	return done();
+}
+
+// One story edge, shaped as the measured answers are; an ad as they are,
+// with sponsored_data set and no creation time. `padding` makes it long.
+static QByteArray story(const QString &id, qint64 created, bool ad = false, int padding = 0) {
+	return QString(R"({"cursor":"c","node":{"__typename":"Story","id":"node-%1","post_id":"%1",)"
+	               R"("creation_time":%2,"permalink_url":"https://www.facebook.com/p/%1",)"
+	               R"("actors":[{"__typename":"User","name":"Author %1"}],)"
+	               R"("comet_sections":{"content":{"story":{"message":{"text":"words of %1"}}},)"
+	               R"("feedback":{"story":{"story_ufi_container":{"story":{"sponsored_data":%3}}}}},)"
+	               R"("padding":"%4"}})")
+	    .arg(id, ad ? QStringLiteral("null") : QString::number(created),
+	         ad ? QStringLiteral(R"({"ad_id":"7"})") : QStringLiteral("null"),
+	         QString(padding, QLatin1Char('x')))
+	    .toUtf8();
+}
+
+// Serves the feed's addresses and its GraphQL endpoint, writing down every
+// path it was asked for.
+class fixture_feed : public QTcpServer {
+public:
+	QStringList asked;
+	int answers = 0;
+	qint64 now = QDateTime::currentSecsSinceEpoch();
+
+protected:
+	void incomingConnection(qintptr fd) override {
+		auto *s = new QTcpSocket(this);
+		s->setSocketDescriptor(fd);
+		connect(s, &QTcpSocket::readyRead, s, [this, s] {
+			if (s->property("answered").toBool()) {
+				s->readAll();   // the rest of a POST body
+				return;
+			}
+			s->setProperty("answered", true);
+			const QByteArray head = s->readAll();
+			const QUrl url(QString::fromUtf8(head.split(' ').value(1)));
+			asked << url.toString();
+			const QString f = QUrlQuery(url).queryItemValue("filter");
+			QByteArray body, type = "text/html; charset=utf-8";
+			if (url.path() == "/") {
+				const QString src = f.isEmpty() ? QStringLiteral("home") : f;
+				// The first screen inline, nested as the page's bootstrap is.
+				const QByteArray inline_data =
+				  R"({"require":[["ScheduledServerJS","handle",null,[{"__bbox":{"result":)"
+				  R"({"data":{"viewer":{"news_feed":{"edges":[)" + story(src + "-0", now - 60) +
+				  "]}}}}}}]]]}";
+				body = "<!doctype html><html><head><title>Feed</title></head><body>"
+				       "<img src=\"/avatar/a.png\" width=40 height=40>"
+				       "<div style=\"height:40000px\">feed</div>"
+				       "<script type=\"application/json\">" + inline_data + "</script>"
+				       "<script>(function(){var f=new URLSearchParams(location.search).get('filter')||'home';"
+				       "var n=0,busy=false;addEventListener('scroll',function(){if(busy)return;busy=true;"
+				       "fetch('/api/graphql/?f='+f+'&n='+(++n),{method:'POST',"
+				       "body:'fb_api_req_friendly_name=CometNewsFeedPaginationQuery'})"
+				       ".then(function(r){return r.text();}).then(function(){busy=false;},"
+				       "function(){busy=false;});});})();</script></body></html>";
+			} else if (url.path() == "/api/graphql/") {
+				++answers;
+				const QString src = QUrlQuery(url).queryItemValue("f");
+				const QString n = QUrlQuery(url).queryItemValue("n");
+				// Older as the page scrolls on, as a newest-first feed is.
+				const qint64 at = now - 3600 * n.toInt();
+				// The first past the bridge's default megabyte.
+				const QByteArray first = story(src + "-" + n + "-a", at, false,
+				                               n == "1" ? 1500000 : 0);
+				body = R"({"data":{"viewer":{"news_feed":{"edges":[)" + first + "]}}}}\n" +
+				       R"({"label":"x","data":)" + story(src + "-" + n + "-ad", 0, true) + "}\n" +
+				       R"({"label":"x","data":)" + story(src + "-" + n + "-b", at - 600) + "}\n" +
+				       R"({"label":"x","data":{"page_info":{"end_cursor":"c"}}})";
+				type = "application/json";
+			}
+			if (body.isEmpty())
+				s->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+			else
+				s->write("HTTP/1.1 200 OK\r\nContent-Type: " + type + "\r\nContent-Length: " +
+				         QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+			s->disconnectFromHost();
+		});
+		connect(s, &QTcpSocket::disconnected, s, &QObject::deleteLater);
+	}
+};
+
+static QStringList ids(const message_store &s, const char *source) {
+	QStringList out;
+	for (const site_line &l : s.lines("feed", source))
+		out << l.id;
+	return out;
+}
+
+int main(int argc, char **argv) {
+	std::setvbuf(stdout, nullptr, _IONBF, 0);
+	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+	QApplication app(argc, argv);
+
+	fixture_feed site;
+	if (!site.listen(QHostAddress::LocalHost, 0)) {
+		std::printf("no port\n");
+		return 1;
+	}
+	const QUrl base(QStringLiteral("http://127.0.0.1:%1/").arg(site.serverPort()));
+
+	policy_engine       policy;
+	request_filter      filter(&policy);
+	qtwebengine_factory factory(&filter);
+	message_store       store;
+	feed_app            feed(&store, base);
+	site_app_host       host(&factory, &feed);
+	QSignalSpy          moved(&feed, &feed_app::source_changed);
+
+	section("Favorites: the inline first screen, then what scrolling fetches");
+	host.start();
+	check(wait_for([&] { return host.current() == site_app_host::state::reading; }, 20000),
+	      "the page loads and is read");
+	{
+		const bool done = wait_for([&] { return ids(store, "favorites").contains("favorites-0"); }, 10000);
+		check(done, QString("the story served inline arrives (%1)").arg(ids(store, "favorites").join(',')));
+	}
+	check(moved.count() >= 1 && moved.last().at(0).toString() == "favorites",
+	      "the page says which source it is on");
+	host.command("more");
+	{
+		const bool done = wait_for([&] { return ids(store, "favorites").size() == 3; }, 10000);
+		check(done, QString("an answer's two stories arrive, one of them past a megabyte (%1)")
+		              .arg(ids(store, "favorites").join(',')));
+	}
+	check(!ids(store, "favorites").contains("favorites-1-ad") && feed.ads_dropped() == 1,
+	      QString("its ad does not (%1 left out)").arg(feed.ads_dropped()));
+	check(ids(store, "favorites").join(',') == "favorites-1-b,favorites-1-a,favorites-0",
+	      QString("kept oldest first (%1)").arg(ids(store, "favorites").join(',')));
+	const site_line top = store.lines("feed", "favorites").value(2);
+	check(top.sender == "Author favorites-0" && top.text == "words of favorites-0" &&
+	          top.link == "https://www.facebook.com/p/favorites-0" &&
+	          top.when.when.toSecsSinceEpoch() == site.now - 60,
+	      "with author, words, link and the page's own time");
+
+	section("between the feed's addresses, again and again");
+	// **The capture tool crashed (SIGSEGV) on its third address in one
+	// view.** A site app moves its one page between sources for as long as
+	// its window is open, so it is moved here eight times.
+	const char *tour[] = { "friends", "all", "favorites", "friends", "all", "friends",
+		                     "favorites", "friends" };
+	int arrived = 0;
+	for (const char *src : tour) {
+		const int before = int(moved.count());
+		host.command("source", { { "source", src } });
+		if (wait_for([&] { return moved.count() > before && moved.last().at(0).toString() == src; },
+		             15000))
+			++arrived;
+		wait_for([&] { return host.current() == site_app_host::state::reading; }, 10000);
+	}
+	check(arrived == 8, QString("the page went to each of eight sources in turn (%1)").arg(arrived));
+	check(host.current() == site_app_host::state::reading, "and is still being read");
+	check(ids(store, "friends").contains("friends-0") && ids(store, "all").contains("all-0"),
+	      "each source's first screen is kept under its own name");
+	host.command("more");
+	{
+		const bool done = wait_for([&] { return ids(store, "friends").contains("friends-1-a"); }, 10000);
+		check(done, QString("and scrolling reads the source the page is on (%1)")
+		              .arg(ids(store, "friends").join(',')));
+	}
+
+	section("Home is never kept");
+	host.view()->load(base);
+	wait_for([&] { return site.asked.contains("/"); }, 10000);
+	spin(5000);
+	check(ids(store, "home").isEmpty(), "the ranked feed with its ads is read past");
+
+	section("the window shows what was read");
+	{
+		host.command("source", { { "source", "favorites" } });
+		wait_for([&] { return moved.last().at(0).toString() == "favorites"; }, 15000);
+		const int answers_before = site.answers;
+		feed_window w(&host, &feed, &store);
+		w.resize(900, 700);
+		w.show();
+		spin(300);
+		QListWidget *sources = nullptr, *stories = nullptr;
+		for (QListWidget *l : w.findChildren<QListWidget *>())
+			(l->accessibleName() == "Sources" ? sources : stories) = l;
+		check(sources && sources->count() == 3 && sources->currentRow() == 0 &&
+		          sources->item(0)->text().startsWith("Favorites"),
+		      QString("Favorites, Friends, Everything, Favorites chosen (%1)")
+		        .arg(sources ? sources->item(0)->text() : QString()));
+		check(stories && stories->count() >= 3 &&
+		          stories->item(0)->text().startsWith("Author favorites-0") &&
+		          stories->item(0)->font().bold(),
+		      QString("newest first, new in bold (%1)")
+		        .arg(stories && stories->count() ? stories->item(0)->text().section('\n', 0, 0) : QString()));
+		{
+			const bool done = wait_for([&] { return site.answers >= answers_before + 2; }, 15000);
+			check(done, QString("the window reads further by itself (%1 more answers)")
+			              .arg(site.answers - answers_before));
+		}
+		QSignalSpy asked(&w, &feed_window::open_in_tab);
+		stories->setCurrentRow(0);
+		for (QPushButton *b : w.findChildren<QPushButton *>())
+			if (b->text().contains("Tab"))
+				b->click();
+		check(asked.count() == 1 &&
+		          asked.at(0).at(0).toUrl() == QUrl("https://www.facebook.com/p/favorites-0"),
+		      "Open in a Tab asks for that story's own page");
+		sources->setCurrentRow(1);
+		check(wait_for([&] { return moved.last().at(0).toString() == "friends"; }, 15000),
+		      "choosing Friends moves the page there");
+		const QString shot = QString::fromLocal8Bit(qgetenv("HYDRA_SHOTS"));
+		if (!shot.isEmpty())
+			w.grab().save(shot + "/feed-window.png");
+	}
+	check(!store.thread("feed", "favorites").read_up_to.isEmpty(),
+	      "what was shown of Favorites is marked seen");
+
+	section("the diet: nothing nobody sees is fetched");
+	int pages = 0, images = 0;
+	for (const QString &p : site.asked) {
+		pages += p.startsWith("/?") || p == "/";
+		images += p.startsWith("/avatar/");
+	}
+	check(pages >= 10 && images == 0,
+	      QString("%1 page loads, no image requested by the hidden page (%2)").arg(pages).arg(images));
+
+	host.stop();
+	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
+	return g_fail ? 1 : 0;
+}

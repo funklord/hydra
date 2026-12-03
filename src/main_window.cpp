@@ -59,6 +59,8 @@
 #include "ytdlp_updater.h"
 #include "mse_tap.h"
 #include "message_store.h"
+#include "feed_app.h"
+#include "feed_window.h"
 #include "messenger_app.h"
 #include "messenger_window.h"
 #include "site_app.h"
@@ -380,6 +382,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	m_messages  = new message_store(this);
 	m_messenger = new messenger_app(m_messages, QUrl(QStringLiteral("https://www.facebook.com/")),
 	                                this);
+	m_feed      = new feed_app(m_messages, QUrl(QStringLiteral("https://www.facebook.com/")), this);
 	connect(m_mse, &mse_tap::site_updated, this, [this](const QString &host) {
 		refresh_media_affordance(host);
 	});
@@ -2256,6 +2259,8 @@ QMenuBar *main_window::build_menu_bar() {
 	// (project.md, *Site apps*).
 	QAction *msgr = tools_menu->addAction("M&essenger…", this, &main_window::open_messenger);
 	msgr->setStatusTip("Your Messenger conversations, without Facebook's page");
+	QAction *feed = tools_menu->addAction("Faceboo&k Feed…", this, &main_window::open_feed);
+	feed->setStatusTip("Facebook's feed, newest first and without ads, without Facebook's page");
 #endif
 	tools_menu->addSeparator();
 
@@ -9928,14 +9933,9 @@ void main_window::open_messenger() {
 		m_messenger_window->activateWindow();
 		return;
 	}
-	// What earlier sessions kept, before the page starts adding to it. A
-	// keyring that cannot answer leaves the store to this session and says so.
-	QString why;
-	if (!m_messages->load_from_disk(&why))
-		m_status->showMessage(QStringLiteral("Messenger: earlier conversations not "
-		                                        "loaded. ") + why, 8000);
 	if (!m_messenger_host)
 		m_messenger_host = new site_app_host(m_factory, m_messenger, this);
+	keep_site_store(QStringLiteral("Messenger"));
 	m_messenger_host->start();
 	auto *w = new messenger_window(m_messenger_host, m_messenger, m_messages, this);
 	w->setAttribute(Qt::WA_DeleteOnClose);
@@ -9943,14 +9943,59 @@ void main_window::open_messenger() {
 	connect(w, &QObject::destroyed, this, [this] {
 		if (m_messenger_host)
 			m_messenger_host->stop();
+	});
+	keep_site_store_with(w, QStringLiteral("Messenger"));
+	m_messenger_window = w;
+	w->show();
+}
+
+// **The feed, natively** (project.md, *Site apps*, #site-app-feed-live): the
+// same hidden-page mechanism as Messenger, on Facebook's newest-first feed
+// addresses, with every story the page's data marks as paid for left out.
+// Started with its window and stopped with it, for the same reason.
+void main_window::open_feed() {
+	if (m_feed_window) {
+		m_feed_window->show();
+		m_feed_window->raise();
+		m_feed_window->activateWindow();
+		return;
+	}
+	if (!m_feed_host)
+		m_feed_host = new site_app_host(m_factory, m_feed, this);
+	keep_site_store(QStringLiteral("Feed"));
+	m_feed_host->start();
+	auto *w = new feed_window(m_feed_host, m_feed, m_messages, this);
+	w->setAttribute(Qt::WA_DeleteOnClose);
+	connect(w, &feed_window::open_in_tab, this, [this](const QUrl &url) { open_url(url); });
+	connect(w, &QObject::destroyed, this, [this] {
+		if (m_feed_host)
+			m_feed_host->stop();
+	});
+	keep_site_store_with(w, QStringLiteral("Feed"));
+	m_feed_window = w;
+	w->show();
+}
+
+// What earlier sessions kept, before a page starts adding to it. A keyring
+// that cannot answer leaves the store to this session and says so.
+void main_window::keep_site_store(const QString &what) {
+	QString why;
+	if (!m_messages->load_from_disk(&why))
+		m_status->showMessage(what + QStringLiteral(": what was read before is not loaded. ") + why,
+		                      8000);
+}
+
+// **Kept as it is read, not only on close**: a crash otherwise loses a whole
+// session of reading, and reading a site back is the slow part. At most once
+// a minute, and only while a site app's window is open; and once more when
+// it closes.
+void main_window::keep_site_store_with(QWidget *w, const QString &what) {
+	connect(w, &QObject::destroyed, this, [this, what] {
 		QString why;
 		if (m_messages && !m_messages->save_to_disk(&why))
-			m_status->showMessage(QStringLiteral("Messenger: conversations not kept. ") + why,
-			                         8000);
+			m_status->showMessage(what + QStringLiteral(": what was read is not kept. ") + why,
+			                      8000);
 	});
-	// **Kept as it is read, not only on close**: a crash otherwise loses a
-	// whole session of reading, and reading Messenger back is the slow part.
-	// At most once a minute, and only while the window is open.
 	auto *autosave = new QTimer(w);
 	autosave->setSingleShot(true);
 	autosave->setInterval(60000);
@@ -9962,6 +10007,4 @@ void main_window::open_messenger() {
 		if (!autosave->isActive())
 			autosave->start();
 	});
-	m_messenger_window = w;
-	w->show();
 }

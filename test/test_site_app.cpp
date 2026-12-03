@@ -7,14 +7,23 @@
 // narrow no-break space Facebook puts before PM, and the feed's "3h".
 #include "box_crypto.h"
 #include "credential_store.h"
+#include "feed_app.h"
 #include "message_store.h"
 #include "site_time.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QFile>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <cstdio>
+
+#ifndef HYDRA_SRC_DIR
+#define HYDRA_SRC_DIR "../src"
+#endif
 
 static int g_pass = 0, g_fail = 0;
 static void check(bool ok, const QString &w) {
@@ -46,6 +55,30 @@ static QString order(const message_store &s, const QString &thread) {
 	for (const site_line &l : s.lines("m", thread))
 		ids << l.id;
 	return ids.join(',');
+}
+
+
+// One feed story node, shaped as the measured answers are (project.md,
+// #site-app-feed-live): ids, time and link on the node, the author in
+// `actors`, the words under `comet_sections.content`, the ad marker under
+// `comet_sections.feedback`.
+static QString story(const char *id, qint64 created, const char *author, const char *text,
+                     bool ad = false) {
+	return QString(R"({"__typename":"Story","id":"node-%1","post_id":"%1","creation_time":%2,)"
+	               R"("permalink_url":"https://www.facebook.com/x/posts/%1",)"
+	               R"("actors":[{"__typename":"User","name":"%3"}],)"
+	               R"("comet_sections":{"content":{"story":{"message":{"text":"%4"}}},)"
+	               R"("feedback":{"story":{"story_ufi_container":{"story":{"sponsored_data":%5}}}}},)"
+	               R"("attachments":[]})")
+	    .arg(QString::fromUtf8(id), QString::number(created), QString::fromUtf8(author),
+	         QString::fromUtf8(text),
+	         ad ? QStringLiteral(R"({"ad_id":"1"})") : QStringLiteral("null"));
+}
+static QString edge(const QString &node) {
+	return QString(R"({"cursor":"c","node":%1})").arg(node);
+}
+static QString line_of(const QJsonObject &o) {
+	return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
 }
 
 int main(int argc, char **argv) {
@@ -81,7 +114,7 @@ int main(int argc, char **argv) {
 			                                        QLatin1String(c.want),
 			                                        at(QString::fromUtf8(c.text))));
 		for (const char *bad : { "", "Active now", "42", "Sponsored", "13:61",
-		                         "Feb 30", "Message sent by You" })
+			                       "Feb 30", "Message sent by You" })
 			check(at(QString::fromUtf8(bad)) == QLatin1String("invalid"),
 			      QString("\"%1\" is not a time, and says so").arg(QString::fromUtf8(bad)));
 		check(site_time::resolve("Sep 1", k_read).how == precision::day &&
@@ -117,18 +150,18 @@ int main(int argc, char **argv) {
 		QSignalSpy changed(&s, &message_store::lines_changed);
 		// The newest screenful first, as a thread opens at its bottom.
 		check(s.take_lines("m", "t1", { line("d", "four"), line("e", "five"),
-		                                line("f", "six") }) == 3,
+			                              line("f", "six") }) == 3,
 		      "the first screenful is three new lines");
 		// Scrolled up: two older lines, overlapping by one.
 		check(s.take_lines("m", "t1", { line("b", "two"), line("c", "three"),
-		                                line("d", "four") }) == 2,
+			                              line("d", "four") }) == 2,
 		      "the screenful above adds two, the overlap is not doubled");
 		check(order(s, "t1") == "b,c,d,e,f",
 		      QString("and they sit above it (%1)").arg(order(s, "t1")));
 		// A line the virtualised list never rendered in passing -- the
 		// "Go to replied message" case -- arrives between two known ones.
 		s.take_lines("m", "t1", { line("c", "three"), line("c2", "found late"),
-		                          line("d", "four") });
+			                        line("d", "four") });
 		check(order(s, "t1") == "b,c,c2,d,e,f",
 		      QString("a skipped line lands between its neighbours (%1)").arg(order(s, "t1")));
 		// Read again, unchanged: nothing new, nothing announced.
@@ -144,7 +177,7 @@ int main(int argc, char **argv) {
 		message_store t;
 		t.take_lines("m", "t2", { line("x", "late", "7:00 PM"), line("y", "later", "8:00 PM") });
 		t.take_lines("m", "t2", { line("v", "early", "Mon 9:00 AM"),
-		                          line("w", "earlier still", "Mon 10:00 AM") });
+			                        line("w", "earlier still", "Mon 10:00 AM") });
 		QStringList ids;
 		for (const site_line &l : t.lines("m", "t2"))
 			ids << l.id;
@@ -274,6 +307,165 @@ int main(int argc, char **argv) {
 		check(s.take_lines("", "t", { line("a", "x") }) == 0 &&
 		          s.take_lines("m", "", { line("a", "x") }) == 0,
 		      "a line with no site or no conversation is refused");
+	}
+
+	section("the feed: stories out of the page's own answers");
+	{
+		const qint64 t0 = QDateTime(QDate(2026, 12, 2), QTime(9, 0)).toSecsSinceEpoch();
+		// A streamed answer: the first document carries the first edge
+		// inside viewer.news_feed, later lines one edge each, then the page
+		// info and a deferred piece that is not a story at all.
+		const QString first = QString(R"({"data":{"viewer":{"news_feed":{"edges":[%1]}}}})")
+		                        .arg(edge(story("1", t0, "Ana", "morning")));
+		const QString answer = QStringList{
+			first,
+			QString(R"({"label":"x","path":["viewer"],"data":%1})")
+			  .arg(edge(story("2", t0 + 3600, "Bo", "noon"))),
+			QString(R"({"label":"x","data":%1})").arg(edge(story("3", t0 + 1800, "Shop", "buy", true))),
+			QStringLiteral(R"({"label":"x","data":{"page_info":{"end_cursor":"c"}}})"),
+			QStringLiteral(R"({"label":"y","data":{"dubbed_track_mapping":[]}})"),
+			QStringLiteral("{not json"),
+		}.join('\n');
+		const QList<feed_story> got = feed_app::stories_in(answer);
+		check(got.size() == 3, QString("three story edges, the broken line skipped (%1)").arg(got.size()));
+		const feed_story a = got.value(0);
+		check(a.id == "1" && a.author == "Ana" && a.text == "morning" && a.created == t0 &&
+		          a.link == "https://www.facebook.com/x/posts/1" && !a.sponsored,
+		      "id, author, words, time and link read off a story");
+		check(got.value(2).sponsored && !got.value(1).sponsored,
+		      "the ad is the one carrying sponsored_data, and only it");
+		check(feed_app::stories_in("for (;;);" + first).size() == 1,
+		      "the page's anti-JSON-hijacking prefix is taken off");
+		// The first screen, served inline, nests the same edges deep inside
+		// the page's own bootstrap arrays.
+		const QString inline_data =
+		  QString(R"({"require":[["ScheduledServerJS","handle",null,[{"__bbox":{"result":%1}}]]]})")
+		    .arg(first);
+		check(feed_app::stories_in(inline_data).size() == 1,
+		      "a story found inside the inline bootstrap data");
+
+		// A shared post, photos, and an outside link behind the click tracker.
+		QJsonObject rich = QJsonDocument::fromJson(story("9", t0, "Cy", "look").toUtf8()).object();
+		rich.insert("attached_story", QJsonDocument::fromJson(
+		  R"({"actors":[{"name":"Di"}],"message":{"text":"orig"}})").object());
+		rich.insert("attachments", QJsonDocument::fromJson(R"([{"styles":{"attachment":{)"
+		  R"("url":"https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.org%2Fa&h=z",)"
+		  R"("all_subattachments":{"nodes":[{"media":{"__typename":"Photo"}},)"
+		  R"({"media":{"__typename":"Photo"}}]}}}}])").array());
+		rich.insert("permalink_url", "javascript:alert(1)");
+		const feed_story r = feed_app::stories_in(edge(line_of(rich))).value(0);
+		check(r.shared == "Di: orig" && r.photos == 2 && r.outside == "https://example.org/a",
+		      QString("a share, two photos, and the link unwrapped (%1 / %2 / %3)")
+		        .arg(r.shared).arg(r.photos).arg(r.outside));
+		check(r.link.isEmpty(), "a permalink that is not a web address is not kept");
+		check(feed_app::line_text(r) == QString("look\nShared — Di: orig\n[2 photos]\nhttps://example.org/a"),
+		      "and how the window says it");
+
+		// Into the store: ads left out, Home never kept, oldest first.
+		message_store st;
+		feed_app feed(&st);
+		const QDateTime read_at = QDateTime::fromSecsSinceEpoch(t0 + 7200);
+		feed.take(QJsonObject{ { "kind", "graphql" }, { "source", "friends" }, { "text", answer } },
+		          read_at);
+		feed.take(QJsonObject{ { "kind", "graphql" }, { "source", "home" }, { "text", answer } },
+		          read_at);
+		const QList<site_line> kept = st.lines("feed", "friends");
+		check(kept.size() == 2 && kept.value(0).id == "1" && kept.value(1).id == "2",
+		      QString("two stories kept for Friends, oldest first, the ad not among them (%1)")
+		        .arg(kept.size()));
+		check(feed.ads_dropped() == 1, "and the ad counted");
+		check(st.lines("feed", "home").isEmpty(), "Home, ranked and ad-laden, is never kept");
+		check(kept.value(1).when.when.toSecsSinceEpoch() == t0 + 3600 &&
+		          kept.value(1).when.how == precision::minute && kept.value(1).sender == "Bo",
+		      "a story's time is the page's own, exactly");
+		feed.take(QJsonObject{ { "kind", "graphql" }, { "source", "friends" }, { "text", answer } },
+		          read_at);
+		check(st.lines("feed", "friends").size() == 2, "the same answer twice adds nothing");
+
+		message_store back;
+		check(back.from_json(st.to_json()) &&
+		          back.lines("feed", "friends").value(0).link == "https://www.facebook.com/x/posts/1",
+		      "a story's link survives the store's round trip");
+		message_store plain;
+		plain.take_lines("m", "t", { line("a", "x", "7:02 AM") });
+		check(!plain.to_json().contains("\"link\""), "a line with no link writes no link key");
+
+		// Kept newest: the oldest go first, the order of the rest untouched.
+		QList<site_line> many;
+		for (int i = 0; i < 10; ++i) {
+			site_line l;
+			l.id = QString::number(i);
+			l.when.when = QDateTime::fromSecsSinceEpoch(t0 + i * 60);
+			l.when.how = precision::minute;
+			many << l;
+		}
+		message_store trim;
+		trim.take_lines("feed", "all", many);
+		trim.keep_newest("feed", "all", 4);
+		QStringList left;
+		for (const site_line &l : trim.lines("feed", "all"))
+			left << l.id;
+		check(left.join(',') == "6,7,8,9",
+		      "keep_newest lets the six oldest of ten go");
+	}
+
+	section("the feed: the skeletons of the real answers, where kept");
+	{
+		// evidence/feed is the measured run's corpus (gitignored, on the
+		// machine that captured it): every string a shape, every path real.
+		const QDir corpus(QString::fromUtf8(HYDRA_SRC_DIR "/../evidence/feed"));
+		const QStringList files = corpus.entryList({ "*.json" }, QDir::Files, QDir::Name);
+		if (files.isEmpty()) {
+			std::printf("  skip  no evidence/feed here\n");
+		} else {
+			QHash<QString, int> stories, ads;
+			// No link check: a skeleton's address is its shape, "aaaaa://...",
+			// which is rightly no web address.
+			int no_id = 0, no_time = 0, no_author = 0, ads_timed = 0;
+			for (const QString &name : files) {
+				QFile f(corpus.filePath(name));
+				if (!f.open(QIODevice::ReadOnly))
+					continue;
+				const QJsonArray docs = QJsonDocument::fromJson(f.readAll()).object()
+				                          .value("documents").toArray();
+				QStringList lines;
+				for (const QJsonValue &d : docs)
+					lines << QString::fromUtf8(QJsonDocument(d.toObject()).toJson(QJsonDocument::Compact));
+				const QString page = name.section('-', 0, 0);
+				for (const feed_story &s : feed_app::stories_in(lines.join('\n'))) {
+					stories[page]++;
+					ads[page] += s.sponsored;
+					no_id += s.id.isEmpty();
+					if (s.sponsored)
+						ads_timed += s.created > 0;
+					else
+						no_time += s.created <= 0;
+					no_author += s.author.isEmpty();
+				}
+			}
+			int total = 0, total_ads = 0;
+			for (auto it = stories.cbegin(); it != stories.cend(); ++it) {
+				total += it.value();
+				total_ads += ads.value(it.key());
+			}
+			// The counts the measured run's own reading of the corpus gave.
+			check(total == 237 && total_ads == 40,
+			      QString("237 stories and 40 ads in %1 files (%2, %3)")
+			        .arg(files.size()).arg(total).arg(total_ads));
+			check(ads.value("favorites") == 0 && stories.value("favorites") == 64,
+			      QString("Favorites: 64 stories, no ad (%1, %2)")
+			        .arg(stories.value("favorites")).arg(ads.value("favorites")));
+			check(ads.value("friends") == 12 && ads.value("all") == 13,
+			      QString("Friends 12 ads, Everything 13 (%1, %2)")
+			        .arg(ads.value("friends")).arg(ads.value("all")));
+			check(!no_id && !no_time && !no_author,
+			      QString("every story not an ad has an id, a time and an author (%1 %2 %3 missing)")
+			        .arg(no_id).arg(no_time).arg(no_author));
+			// The second marker: an ad has no creation_time, and a story
+			// with none is never kept -- so an ad that lost sponsored_data
+			// would still be left out.
+			check(ads_timed == 0, QString("no ad carries a creation time (%1 do)").arg(ads_timed));
+		}
 	}
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

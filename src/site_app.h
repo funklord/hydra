@@ -42,6 +42,19 @@ public:
 	virtual QString capture_source() const = 0;
 	// What the hidden page need not load (web_view_backend::diet_kind).
 	virtual int diet() const { return 0; }
+	// **A script for the page's own world, or nothing.** Most sites are read
+	// from the DOM, by the isolated capture script alone. A site whose page
+	// is drawn from data it fetches -- the feed -- is read better from that
+	// data, which only the page's world can see; the hook there holds and
+	// grants nothing, and hands what it sees to the capture script as DOM
+	// events (web_view_backend::inject_main_world_script, the escalation it
+	// documents). The page can see and forge those events, which costs
+	// nothing: a record is a claim either way.
+	virtual QString page_hook_source() const { return {}; }
+	// The longest record the bridge takes from this site, in characters.
+	// A feed response is several megabytes of JSON; a Messenger screenful
+	// is a few kilobytes.
+	virtual int record_max() const { return 1 << 20; }
 	// One record from the page, read at `read_at`.
 	virtual void take(const QJsonObject &record, const QDateTime &read_at) = 0;
 
@@ -57,18 +70,20 @@ class site_app_bridge : public QObject {
 public:
 	explicit site_app_bridge(QObject *parent = nullptr) : QObject(parent) {}
 	static const char *bridge_name() { return "hydraSiteApp"; }
-	static constexpr int k_record_max = 1 << 20;   // one post, in characters
+	static constexpr int k_record_max = 1 << 20;   // the default, in characters
 
 	// A record as JSON text. Anything not a JSON object with a string `kind`,
-	// or longer than k_record_max, is dropped and counted.
+	// or longer than the limit, is dropped and counted.
 	Q_INVOKABLE void post(const QString &json);
 	int dropped() const { return m_dropped; }
+	void set_limit(int chars) { m_limit = chars; }
 
 signals:
 	void record(const QJsonObject &record);
 
 private:
 	int m_dropped = 0;
+	int m_limit = k_record_max;
 };
 
 // Keeps a site app's hidden page and feeds it to the app.

@@ -1,0 +1,370 @@
+#include "feed_app.h"
+
+#include "message_store.h"
+#include "web_view_backend.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonParseError>
+#include <QTimeZone>
+#include <QUrlQuery>
+
+namespace {
+
+// The hook, in the page's world: GraphQL answers as the page receives them,
+// handed over as DOM events. It holds nothing and grants nothing; it is
+// try_feed_live's hook, which read the real feed on 2026-12-03, less the
+// query name the capture tool wanted.
+const char k_hook[] = R"JS(
+(function () {
+  if (window.__hydraFeedHook) return;
+  window.__hydraFeedHook = 1;
+  var post = function (text) {
+    try {
+      document.dispatchEvent(new CustomEvent('hydra-feed', { detail: {
+        text: String(text).slice(0, 8000000) } }));
+    } catch (e) {}
+  };
+  var graphql = function (u) { return String(u || '').indexOf('/api/graphql') !== -1; };
+  var X = XMLHttpRequest.prototype, open = X.open, send = X.send;
+  X.open = function (m, u) { this.__hydra_u = u; return open.apply(this, arguments); };
+  X.send = function () {
+    var x = this;
+    if (graphql(x.__hydra_u))
+      x.addEventListener('load', function () {
+        try { if (x.responseText.indexOf('"Story"') !== -1) post(x.responseText); } catch (e) {}
+      });
+    return send.apply(this, arguments);
+  };
+  var F = window.fetch;
+  window.fetch = function (i) {
+    var u = typeof i === 'string' ? i : (i && i.url) || '';
+    var p = F.apply(this, arguments);
+    if (graphql(u))
+      p.then(function (r) {
+        r.clone().text().then(function (t) { if (t.indexOf('"Story"') !== -1) post(t); });
+      }).catch(function () {});
+    return p;
+  };
+})();
+)JS";
+
+// The capture script, isolated: relays the hook's answers and the page's
+// inline feed data to the bridge, and does the two things a person does --
+// scroll, and go to another of the feed's own addresses -- when asked.
+const char k_capture[] = R"JS(
+(function () {
+  if (window.__hydraSiteApp) return;
+  var bridge = null, queue = [];
+  var source = function () {
+    var q = new URLSearchParams(location.search);
+    var f = q.get('filter') || '';
+    if (q.get('sk') === 'h_chr' && /^(favorites|friends|all)$/.test(f)) return f;
+    return q.get('sk') === 'h_chr' ? 'all' : 'home';
+  };
+  var flush = function () {
+    if (!bridge) return;
+    while (queue.length) bridge.post(queue.shift());
+  };
+  var send = function (rec) {
+    queue.push(JSON.stringify(rec));
+    if (queue.length > 16) queue.shift();   // bounded while the bridge is away
+    flush();
+  };
+  document.addEventListener('hydra-feed', function (e) {
+    var d = e && e.detail;
+    if (d && typeof d.text === 'string')
+      send({ kind: 'graphql', source: source(), text: d.text });
+  }, true);
+  // The first screen comes with the HTML, not from a query.
+  var read = [];
+  var inline = function () {
+    var s = document.querySelectorAll('script[type="application/json"]');
+    for (var i = 0; i < s.length; ++i) {
+      if (read.indexOf(s[i]) !== -1) continue;
+      var t = s[i].textContent || '';
+      if (t.indexOf('"Story"') === -1 || t.indexOf('creation_time') === -1) continue;
+      read.push(s[i]);
+      send({ kind: 'graphql', source: source(), text: t.slice(0, 8000000) });
+    }
+  };
+  document.addEventListener('DOMContentLoaded', inline);
+  setTimeout(inline, 4000);
+
+  window.__hydraSiteApp = {
+    command: function (call) {
+      var a = (call && call.args) || {};
+      switch (call && call.name) {
+        case 'more':
+          window.scrollBy(0, innerHeight * 2);
+          return 'scrolled';
+        case 'source': {
+          var f = String(a.source || '');
+          if (!/^(favorites|friends|all)$/.test(f)) return 'no source';
+          // Already there: said again, for a window that has just opened.
+          if (f === source()) { send({ kind: 'source', source: f }); return 'here'; }
+          location.assign('/?filter=' + f + '&sk=h_chr');
+          return 'navigated';
+        }
+        case 'scan':
+          inline();
+          return 'scanned';
+      }
+      return 'unknown';
+    }
+  };
+  var start = function () {
+    if (!window.hydraChannel) return setTimeout(start, 50);
+    window.hydraChannel(function (objs) {
+      bridge = objs.hydraSiteApp;
+      send({ kind: 'source', source: source() });
+    });
+  };
+  start();
+})();
+)JS";
+
+QJsonValue at(const QJsonValue &from, const char *path) {
+	QJsonValue v = from;
+	for (const QByteArray &k : QByteArray(path).split('.')) {
+		if (v.isArray())
+			v = v.toArray().at(0);   // Undefined when empty
+		if (!v.isObject())
+			return QJsonValue();
+		v = v.toObject().value(QLatin1String(k));
+	}
+	return v;
+}
+
+QString text_at(const QJsonValue &node, std::initializer_list<const char *> paths) {
+	for (const char *p : paths) {
+		const QJsonValue v = at(node, p);
+		if (v.isString() && !v.toString().isEmpty())
+			return v.toString();
+	}
+	return QString();
+}
+
+bool sponsored(const QJsonValue &v, int depth = 0) {
+	if (depth > 64)
+		return false;
+	if (v.isObject()) {
+		const QJsonObject o = v.toObject();
+		for (auto it = o.begin(); it != o.end(); ++it) {
+			if (it.key() == QLatin1String("sponsored_data") && !it.value().isNull() &&
+			    !it.value().isUndefined())
+				return true;
+			if (sponsored(it.value(), depth + 1))
+				return true;
+		}
+	} else if (v.isArray()) {
+		for (const QJsonValue &x : v.toArray())
+			if (sponsored(x, depth + 1))
+				return true;
+	}
+	return false;
+}
+
+// A link the page wraps in its click tracker comes out unwrapped, and only
+// a web address is a link at all.
+QString web_link(const QString &raw) {
+	QUrl u(raw);
+	if (u.host().startsWith(QLatin1String("l.facebook.com")) || u.path() == QLatin1String("/l.php")) {
+		const QString inner = QUrlQuery(u).queryItemValue(QStringLiteral("u"), QUrl::FullyDecoded);
+		if (!inner.isEmpty())
+			u = QUrl(inner);
+	}
+	if (u.scheme() != QLatin1String("https") && u.scheme() != QLatin1String("http"))
+		return QString();
+	return u.toString().left(2000);
+}
+
+feed_story story_of(const QJsonValue &node) {
+	feed_story s;
+	s.id = node.toObject().value(QLatin1String("post_id")).toString();
+	if (s.id.isEmpty())
+		s.id = node.toObject().value(QLatin1String("id")).toString();
+	s.author = text_at(node, { "actors.name",
+		                         "comet_sections.context_layout.story.actors.name" });
+	s.text = text_at(node, { "comet_sections.content.story.message.text",
+		                       "comet_sections.content.story.comet_sections.message.story.message.text",
+		                       "message.text" });
+	const QJsonValue shared = node.toObject().value(QLatin1String("attached_story"));
+	if (shared.isObject()) {
+		const QString who = text_at(shared, { "actors.name" });
+		const QString what = text_at(shared, {
+			"message.text", "comet_sections.content.story.message.text",
+			"comet_sections.content.story.comet_sections.message.story.message.text" });
+		if (!who.isEmpty() || !what.isEmpty())
+			s.shared = who.isEmpty() ? what : what.isEmpty() ? who : who + QStringLiteral(": ") + what;
+	}
+	s.link = web_link(node.toObject().value(QLatin1String("permalink_url")).toString());
+	s.created = qint64(node.toObject().value(QLatin1String("creation_time")).toDouble());
+	if (s.created <= 0)
+		s.created = qint64(at(node, "comet_sections.context_layout.story.comet_sections.metadata."
+		                            "story.creation_time").toDouble());
+	for (const QJsonValue &a : node.toObject().value(QLatin1String("attachments")).toArray()) {
+		const QJsonValue att = at(a, "styles.attachment");
+		const QJsonArray subs = at(att, "all_subattachments.nodes").toArray();
+		const QString media = text_at(att, { "media.__typename" });
+		if (!subs.isEmpty()) {
+			for (const QJsonValue &n : subs)
+				(at(n, "media.__typename").toString() == QLatin1String("Video") ? s.videos : s.photos)++;
+		} else if (media == QLatin1String("Video")) {
+			++s.videos;
+		} else if (media == QLatin1String("Photo")) {
+			++s.photos;
+		}
+		if (s.outside.isEmpty())
+			s.outside = web_link(at(att, "url").toString());
+	}
+	s.sponsored = sponsored(node);
+	return s;
+}
+
+void edges(const QJsonValue &v, QList<feed_story> &out, int depth = 0) {
+	if (depth > 96 || out.size() >= 500)
+		return;
+	if (v.isObject()) {
+		const QJsonObject o = v.toObject();
+		const QJsonValue node = o.value(QLatin1String("node"));
+		if (o.contains(QLatin1String("cursor")) && node.isObject() &&
+		    node.toObject().value(QLatin1String("__typename")).toString() == QLatin1String("Story")) {
+			out << story_of(node);
+			return;
+		}
+		for (auto it = o.begin(); it != o.end(); ++it)
+			edges(it.value(), out, depth + 1);
+	} else if (v.isArray()) {
+		for (const QJsonValue &x : v.toArray())
+			edges(x, out, depth + 1);
+	}
+}
+
+}  // namespace
+
+feed_app::feed_app(message_store *store, const QUrl &base, QObject *parent)
+  : site_app(store, parent), m_base(base) {}
+
+QStringList feed_app::sources() {
+	return { QStringLiteral("favorites"), QStringLiteral("friends"), QStringLiteral("all") };
+}
+
+QString feed_app::source_title(const QString &source) {
+	if (source == QLatin1String("favorites"))
+		return QStringLiteral("Favorites");
+	if (source == QLatin1String("friends"))
+		return QStringLiteral("Friends");
+	if (source == QLatin1String("all"))
+		return QStringLiteral("Everything");
+	return source;
+}
+
+QUrl feed_app::source_url(const QString &source) const {
+	return m_base.resolved(QUrl(QStringLiteral("/?filter=%1&sk=h_chr").arg(source)));
+}
+
+bool feed_app::owns(const QUrl &url) const {
+	const QString host = url.host().toLower(), base = m_base.host().toLower();
+	QString domain = base;
+	if (domain.startsWith(QLatin1String("www.")))
+		domain = domain.mid(4);
+	if (host != base && host != domain && !host.endsWith(QLatin1Char('.') + domain))
+		return false;
+	const QString path = url.path();
+	return !path.startsWith(QLatin1String("/login")) &&
+	       !path.startsWith(QLatin1String("/checkpoint"));
+}
+
+QString feed_app::capture_source() const { return QString::fromUtf8(k_capture); }
+QString feed_app::page_hook_source() const { return QString::fromUtf8(k_hook); }
+
+int feed_app::diet() const {
+	// The stories are read from data; photos, video and fonts are what the
+	// page fetches most and what nobody here looks at. A photo is said, and
+	// Open in a Tab shows it.
+	return web_view_backend::diet_images | web_view_backend::diet_fonts |
+	       web_view_backend::diet_media;
+}
+
+QList<feed_story> feed_app::stories_in(const QString &raw) {
+	QList<feed_story> out;
+	QString text = raw;
+	if (text.startsWith(QLatin1String("for (;;);")))
+		text = text.mid(9);
+	// Streamed answers are one JSON document per line; inline data is one.
+	const QStringList docs = text.contains(QLatin1Char('\n'))
+	                           ? text.split(QLatin1Char('\n'), Qt::SkipEmptyParts)
+	                           : QStringList{ text };
+	for (const QString &d : docs) {
+		QJsonParseError err;
+		const QJsonDocument doc = QJsonDocument::fromJson(d.toUtf8(), &err);
+		if (err.error != QJsonParseError::NoError)
+			continue;
+		edges(doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array()), out);
+	}
+	return out;
+}
+
+QString feed_app::line_text(const feed_story &s) {
+	QStringList parts;
+	if (!s.text.isEmpty())
+		parts << s.text;
+	if (!s.shared.isEmpty())
+		parts << QStringLiteral("Shared — ") + s.shared;
+	QStringList media;
+	if (s.photos == 1)
+		media << QStringLiteral("a photo");
+	else if (s.photos > 1)
+		media << QStringLiteral("%1 photos").arg(s.photos);
+	if (s.videos == 1)
+		media << QStringLiteral("a video");
+	else if (s.videos > 1)
+		media << QStringLiteral("%1 videos").arg(s.videos);
+	if (!media.isEmpty())
+		parts << QLatin1Char('[') + media.join(QStringLiteral(", ")) + QLatin1Char(']');
+	if (!s.outside.isEmpty())
+		parts << s.outside;
+	return parts.join(QStringLiteral("\n"));
+}
+
+void feed_app::take(const QJsonObject &record, const QDateTime &read_at) {
+	const QString kind = record.value(QLatin1String("kind")).toString();
+	const QString source = record.value(QLatin1String("source")).toString();
+	if (kind == QLatin1String("source")) {
+		if (sources().contains(source))
+			emit source_changed(source);
+		return;
+	}
+	// Home is ranked and carries ads in among the rest; it is never kept.
+	if (kind != QLatin1String("graphql") || !sources().contains(source))
+		return;
+	QList<site_line> lines;
+	for (const feed_story &s : stories_in(record.value(QLatin1String("text")).toString())) {
+		if (s.sponsored) {
+			++m_ads;
+			continue;
+		}
+		// No time is the ads' second mark (feed_app.h), and a story nobody
+		// can place in a newest-first list has no place in it anyway.
+		if (s.id.isEmpty() || s.created <= 0)
+			continue;
+		site_line l;
+		l.id     = s.id;
+		l.sender = s.author;
+		l.text   = line_text(s);
+		l.link   = s.link;
+		l.when.when = QDateTime::fromSecsSinceEpoch(s.created, read_at.timeZone());
+		l.when.how  = site_time::precision::minute;
+		l.first_seen = read_at;
+		lines << l;
+	}
+	if (lines.isEmpty())
+		return;
+	// Oldest first, as a conversation's lines are kept.
+	std::sort(lines.begin(), lines.end(), [](const site_line &a, const site_line &b) {
+		return a.when.when < b.when.when;
+	});
+	store()->take_lines(id(), source, lines);
+	store()->keep_newest(id(), source, k_keep);
+}

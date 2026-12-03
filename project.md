@@ -1503,7 +1503,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | Session import | `session_import.{h,cpp}`, `session_mirror.{h,cpp}` | another browser's open tabs, read and then followed |
 | Settings file | `settings_bundle.{h,cpp}` | everything on the settings pages plus site exceptions and accepted rules, in one INI you can read and carry |
 | Scheme rules | `scheme_rules.{h,cpp}` | which urls the engine renders itself and which are somebody else's to open |
-| Site apps | `site_app.{h,cpp}`, `messenger_app.{h,cpp}`, `messenger_window.{h,cpp}`, `message_store.{h,cpp}`, `site_time.{h,cpp}` | noisy sites read by a hidden page and drawn natively, Messenger first; see *Site apps* |
+| Site apps | `site_app.{h,cpp}`, `messenger_app.{h,cpp}`, `messenger_window.{h,cpp}`, `feed_app.{h,cpp}`, `feed_window.{h,cpp}`, `message_store.{h,cpp}`, `site_time.{h,cpp}` | noisy sites read by a hidden page and drawn natively: Messenger, and the feed newest first without ads; see *Site apps* |
 | Android backend | `android_view.{h,cpp}`, `android_downloads.{h,cpp}`, `android_intents.{h,cpp}`, `android_dialogs.{h,cpp}`, `bridge_invoker.{h,cpp}` | System WebView behind the same seam, plus the platform's downloads, external links and phone-sized dialogs |
 
 Persistence: `policy.ini`, `state/<id>.blob`, and the tree file all sit next to
@@ -27842,6 +27842,63 @@ main-world hook reads as the media tap's does. Open: the driver crashed
 (SIGSEGV) at teardown or on its third address in one process, after its
 results were printed; not chased in a capture tool, but a site app reusing
 one view across addresses must be watched for the same.
+
+### The feed app, built (2026-12-03) {#site-app-feed-built}
+
+Tools > Facebook Feed opens `feed_window`: Favorites, Friends and Everything
+on the left, the chosen one newest first on the right, what arrived since
+the last look in bold, a favourite's story marked with a star where it turns
+up under Friends or Everything. Read-only: Open in a Tab (or Enter on a
+story) is how a like, a comment or a photo is reached. `feed_app` is the
+second site app on the same hidden page as Messenger; what it added to the
+general mechanism is **a page hook** (`site_app::page_hook_source`, injected
+into the page's own world for the one site read from data rather than DOM,
+handing answers over as DOM events as the media tap does) and **a record
+limit per site** (8 MiB for the feed's answers, 1 MiB still for Messenger).
+
+Decided while building, from the measured corpus and the holder's aims:
+
+- **A story is an edge** (`cursor` + `node.__typename == "Story"`), found
+  wherever it sits -- in `viewer.news_feed.edges`, as a streamed chunk, or
+  deep in the inline bootstrap -- and read off the node: `post_id`,
+  `creation_time`, `permalink_url`, `actors[0].name`,
+  `comet_sections.content.story.message.text`, a shared post's author and
+  words, photo and video counts, and an outside link unwrapped from `l.php`.
+  All 237 stories of the corpus are found; every one that is not an ad has
+  an id, a time and an author (`test_site_app`).
+- **Two marks of an ad, both measured**: `sponsored_data` set (40 of 237),
+  and **no `creation_time`** -- all 40 ads null, all 197 others set. A story
+  with either is never stored; the second also keeps out any ad that loses
+  the first.
+- **Home is never kept.** It is ranked and carries ads among the rest; only
+  the three `sk=h_chr` addresses are read.
+- **Kept in the Messenger store**, site `feed`, one conversation per source,
+  so it is sealed the same way and goes with Clear browsing data; a line
+  gained `link`, written only where there is one, so a store from before
+  reads back unchanged. A source keeps its newest 1500 stories
+  (`message_store::keep_newest`): a feed is read for what is new, and every
+  save writes all of it.
+- **One page, moved between sources.** `try_feed_app` moves it eight times
+  against the fixture, and the live run four times, with no crash -- the
+  capture tool's SIGSEGV did not come back in the site app (it is still
+  unexplained in the capture tool).
+
+Live, read-only, on a copy of the holder's profile (removed afterwards),
+`try_feed_app_live`, counts only: Favorites 37 stories reaching 21 h back,
+Friends 10, Everything 22 (newest first, the newest minutes old), **11 ads
+left out and none kept**, every story with an author and a facebook.com
+link, 53 of 69 with words or media -- the rest are stories whose content is
+neither (a profile picture, an event), shown with author and time only.
+Four addresses in one process, stopped cleanly. **The engine was 2.4 to
+2.8 GB** with images, fonts and media refused -- summed resident memory
+across its processes, which counts shared pages more than once; cutting it
+is open (below).
+
+Open: the page is heavy even unshown (measure without the diet for the
+control, and try a narrower layout or dropping the page after a read);
+Favorites read on a second visit found nothing older at the same scroll
+depth, so reaching further back means scrolling further, which the window's
+Load More does; a story's photos are only counted, not shown.
 
 ### What one session learned reading these sites
 

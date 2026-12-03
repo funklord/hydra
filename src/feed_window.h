@@ -1,0 +1,65 @@
+#pragma once
+
+#include "site_app.h"
+
+#include <QDateTime>
+#include <QWidget>
+
+class QLabel;
+class QListWidget;
+class QPushButton;
+class QTimer;
+class feed_app;
+class message_store;
+
+// Facebook's feed, drawn by Qt from what the hidden page fetched (project.md,
+// *Site apps*). Sources on the left -- Favorites first, then Friends, then
+// Everything -- and the chosen one on the right, newest first, with what
+// arrived since the last look in bold. No ads, no suggested pages, no
+// reels, no autoplay: only stories, and only the ones the page's own data
+// does not mark as paid for.
+//
+// **Read-only.** A like, a comment or a share is the real page's, through
+// Open in a Tab; the hidden page only ever loads and scrolls.
+class feed_window : public QWidget {
+	Q_OBJECT
+public:
+	feed_window(site_app_host *host, feed_app *app, message_store *store,
+	            QWidget *parent = nullptr);
+	~feed_window() override;
+
+	QString current_source() const { return m_source; }
+
+	// How many times the window asks for more by itself once a source's
+	// page is up: the first screen is a handful of stories.
+	static constexpr int k_auto_more = 3;
+	static constexpr int k_more_ms   = 3000;
+
+signals:
+	void open_in_tab(const QUrl &url);
+
+private:
+	void choose(const QString &source);
+	void refresh_sources();
+	void refresh_stories();
+	void show_state(site_app_host::state s);
+	void mark_seen();
+	QDateTime seen_until(const QString &source) const;
+
+	site_app_host *m_host;
+	feed_app      *m_app;
+	message_store *m_store;
+	QString        m_source;
+	QString        m_page_source;   // where the hidden page says it is
+	QDateTime      m_since;      // the last look at this source, for bold
+	int            m_more_left = 0;
+
+	QLabel      *m_status  = nullptr;
+	QListWidget *m_sources = nullptr;
+	QLabel      *m_title   = nullptr;
+	QListWidget *m_stories = nullptr;
+	QPushButton *m_more    = nullptr;
+	QPushButton *m_open    = nullptr;
+	QLabel      *m_note    = nullptr;
+	QTimer      *m_auto    = nullptr;
+};

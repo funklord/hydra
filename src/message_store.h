@@ -33,6 +33,8 @@ struct site_line {
 	QString text;        // emoji as their characters
 	site_time::stamp when;
 	QDateTime first_seen;   // when this browser first read it
+	QString link;        // where the line is on the site, when it has a page
+	                     // of its own -- a feed story does; empty otherwise
 };
 
 struct site_thread {
@@ -62,6 +64,10 @@ public:
 	               const QList<site_line> &lines);
 
 	void mark_read(const QString &site, const QString &thread, const QString &line_id);
+
+	// Let a conversation's oldest lines go, by time, past `keep`: a feed is
+	// read for what is new, and every save writes all of it.
+	void keep_newest(const QString &site, const QString &thread, int keep);
 
 	QList<site_thread> threads(const QString &site) const;
 	QList<site_line>   lines(const QString &site, const QString &thread) const;
@@ -93,6 +99,7 @@ public:
 	// Bounds, public so a suite can say what it tested.
 	static constexpr int k_text_max    = 20000;
 	static constexpr int k_field_max   = 300;
+	static constexpr int k_link_max    = 2000;
 	static constexpr int k_threads_max = 5000;
 	static constexpr int k_lines_max   = 100000;   // per conversation
 

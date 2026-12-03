@@ -13,6 +13,7 @@
 #include <QStandardPaths>
 
 #include <algorithm>
+#include <functional>
 
 namespace {
 
@@ -100,6 +101,7 @@ int message_store::take_lines(const QString &site, const QString &thread,
 		l.id     = capped(l.id, k_field_max);
 		l.sender = capped(l.sender, k_field_max);
 		l.text   = capped(l.text, k_text_max);
+		l.link   = capped(l.link, k_link_max);
 		return l;
 	};
 	const auto insert_at = [&](int pos, const site_line &l) {
@@ -131,6 +133,8 @@ int message_store::take_lines(const QString &site, const QString &thread,
 			}
 			if (have.sender.isEmpty() && !l.sender.isEmpty())
 				have.sender = l.sender;
+			if (have.link.isEmpty() && !l.link.isEmpty())
+				have.link = l.link;
 			have.when = site_time::better(have.when, l.when);
 			for (const site_line &w : std::as_const(waiting))
 				if (insert_at(at, w))
@@ -208,6 +212,34 @@ site_thread message_store::thread(const QString &site, const QString &id) const 
 	return m_sites.value(site).value(id).head;
 }
 
+void message_store::keep_newest(const QString &site, const QString &thread, int keep) {
+	auto s = m_sites.find(site);
+	if (s == m_sites.end())
+		return;
+	auto c = s->find(thread);
+	if (c == s->end() || c->lines.size() <= keep || keep < 0)
+		return;
+	// The cut-off is the keep-th newest time; lines are dropped where they
+	// are, so the order the site gave is untouched.
+	QList<QDateTime> times;
+	times.reserve(c->lines.size());
+	for (const site_line &l : std::as_const(c->lines))
+		times << l.when.when;
+	std::sort(times.begin(), times.end(), std::greater<>());
+	const QDateTime cut = times.at(keep - 1 < 0 ? 0 : keep - 1);
+	int over = c->lines.size() - keep;
+	for (int i = 0; i < c->lines.size() && over > 0;) {
+		if (keep == 0 || c->lines.at(i).when.when < cut) {
+			c->lines.removeAt(i);
+			--over;
+		} else {
+			++i;
+		}
+	}
+	reindex(*c);
+	emit lines_changed(site, thread);
+}
+
 void message_store::forget_site(const QString &site) {
 	if (m_sites.remove(site))
 		emit threads_changed(site);
@@ -243,19 +275,25 @@ QByteArray message_store::to_json() const {
 		for (const QString &id : std::as_const(ids)) {
 			const conversation &c = convs_of[id];
 			QJsonArray lines;
-			for (const site_line &l : c.lines)
-				lines.append(QJsonObject{ { "id", l.id }, { "out", l.outgoing },
-				                          { "from", l.sender }, { "text", l.text },
-				                          { "when", stamp_json(l.when) },
-				                          { "seen", l.first_seen.isValid()
-				                                      ? l.first_seen.toUTC().toString(Qt::ISODate)
-				                                      : QString() } });
+			for (const site_line &l : c.lines) {
+				QJsonObject o{ { "id", l.id }, { "out", l.outgoing },
+					             { "from", l.sender }, { "text", l.text },
+					             { "when", stamp_json(l.when) },
+					             { "seen", l.first_seen.isValid()
+						                       ? l.first_seen.toUTC().toString(Qt::ISODate)
+						                       : QString() } };
+				// Only where there is one: a Messenger line has none, and a
+				// store written before links existed reads back the same.
+				if (!l.link.isEmpty())
+					o.insert("link", l.link);
+				lines.append(o);
+			}
 			convs.append(QJsonObject{ { "id", c.head.id }, { "title", c.head.title },
-			                          { "snippet", c.head.snippet },
-			                          { "last", stamp_json(c.head.last) },
-			                          { "unread", c.head.unread },
-			                          { "read", c.head.read_up_to },
-			                          { "lines", lines } });
+				                        { "snippet", c.head.snippet },
+				                        { "last", stamp_json(c.head.last) },
+				                        { "unread", c.head.unread },
+				                        { "read", c.head.read_up_to },
+				                        { "lines", lines } });
 		}
 		sites.insert(site, convs);
 	}
@@ -287,6 +325,7 @@ bool message_store::from_json(const QByteArray &json) {
 				l.outgoing   = o.value("out").toBool();
 				l.sender     = o.value("from").toString();
 				l.text       = o.value("text").toString();
+				l.link       = o.value("link").toString();
 				l.when       = stamp_of(o.value("when").toObject());
 				l.first_seen = QDateTime::fromString(o.value("seen").toString(), Qt::ISODate)
 				                   .toLocalTime();

@@ -9,7 +9,7 @@
 #include <QWidget>
 
 void site_app_bridge::post(const QString &json) {
-	if (json.size() > k_record_max) {
+	if (json.size() > m_limit) {
 		++m_dropped;
 		return;
 	}
@@ -26,6 +26,7 @@ void site_app_bridge::post(const QString &json) {
 site_app_host::site_app_host(web_view_factory *factory, site_app *app, QObject *parent)
   : QObject(parent), m_factory(factory), m_app(app),
     m_bridge(new site_app_bridge(this)) {
+	m_bridge->set_limit(app->record_max());
 	connect(m_bridge, &site_app_bridge::record, this, [this](const QJsonObject &r) {
 		// A record from a page that has left the site is not this site's.
 		if (m_view && m_app->owns(m_view->url()))
@@ -65,6 +66,9 @@ void site_app_host::start() {
 	m_view->set_background_active(true);
 	m_view->set_script_bridge(m_bridge, QString::fromLatin1(site_app_bridge::bridge_name()));
 	m_view->inject_script(QStringLiteral("site-app-") + m_app->id(), m_app->capture_source());
+	const QString hook = m_app->page_hook_source();
+	if (!hook.isEmpty())
+		m_view->inject_main_world_script(QStringLiteral("site-app-hook-") + m_app->id(), hook);
 	m_idle = new QTimer(m_holder);
 	m_idle->setSingleShot(true);
 	m_idle->setInterval(k_idle_ms);
