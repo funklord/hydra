@@ -2,6 +2,8 @@
 
 #include <QDateTime>
 #include <QJsonObject>
+#include <QList>
+#include <QPair>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -55,6 +57,13 @@ public:
 	// A feed response is several megabytes of JSON; a Messenger screenful
 	// is a few kilobytes.
 	virtual int record_max() const { return 1 << 20; }
+	// **How long the hidden page may sit idle before it is thrown away**, in
+	// milliseconds; 0 keeps it for as long as the app runs. A discarded page
+	// holds no renderer -- 1.4 GB for the feed, measured -- and is loaded
+	// again by the next command. Only for a site where nothing arrives by
+	// itself: Messenger keeps its page, since a message arriving is read by
+	// the live page and would be missed by a discarded one.
+	virtual int discard_after_ms() const { return 0; }
 	// One record from the page, read at `read_at`.
 	virtual void take(const QJsonObject &record, const QDateTime &read_at) = 0;
 
@@ -132,7 +141,15 @@ private:
 	// capture script's observer: a message arriving is still read.
 	void wake();
 	void sleep();
+	void discard();
 	class QTimer *m_idle = nullptr;
+	class QTimer *m_discard = nullptr;
+	bool m_discarded = false;   // by discard(), not by a crash
+	// Commands asked for while the page loads -- its first load, or coming
+	// back from a discard -- run once it has; a bound keeps a stuck load
+	// from collecting them.
+	QList<QPair<QString, QJsonObject>> m_pending;
+	static constexpr int k_pending_max = 8;
 
 	web_view_factory *m_factory;
 	site_app         *m_app;

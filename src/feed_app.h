@@ -60,6 +60,16 @@ public:
 	QString page_hook_source() const override;
 	int diet() const override;
 	int record_max() const override { return 8 << 20; }
+	// **The page goes when the reading is done.** What it read is in the
+	// store, and nothing arrives on a feed by itself: a minute after the
+	// last command its page is thrown away -- 1.4 GB of renderer, measured
+	// (project.md, #site-app-memory) -- and the next Load More or change of
+	// source loads it again, in about three seconds. A minute, so that a
+	// person paging through with Load More keeps one page and reads ever
+	// further back; one that comes back later starts again from the newest,
+	// which is what a feed is for.
+	int discard_after_ms() const override { return k_discard_ms; }
+	static constexpr int k_discard_ms = 60000;
 	void take(const QJsonObject &record, const QDateTime &read_at) override;
 
 	// The sources, in the order a person should meet them.

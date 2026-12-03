@@ -138,6 +138,14 @@ protected:
 	}
 };
 
+// The feed as built, but quick to let its page go, so a suite need not
+// wait the minute.
+class quick_feed : public feed_app {
+public:
+	using feed_app::feed_app;
+	int discard_after_ms() const override { return 2000; }
+};
+
 static QStringList ids(const message_store &s, const char *source) {
 	QStringList out;
 	for (const site_line &l : s.lines("feed", source))
@@ -277,6 +285,44 @@ int main(int argc, char **argv) {
 	      QString("%1 page loads, no image requested by the hidden page (%2)").arg(pages).arg(images));
 
 	host.stop();
+
+	section("idle, the page is let go; asked, it comes back");
+	{
+		message_store kept;
+		quick_feed quick(&kept, base);
+		site_app_host h(&factory, &quick);
+		int loads = 0;
+		h.start();
+		QObject::connect(h.view(), &web_view_backend::load_finished, [&loads, &h](bool ok) {
+			++loads;
+			std::printf("  --    load finished %s on %s\n", ok ? "ok" : "failed",
+			            qPrintable(h.view()->url().toString()));
+		});
+		QObject::connect(&h, &site_app_host::state_changed, [](site_app_host::state st) {
+			std::printf("  --    state %d\n", int(st));
+		});
+		check(wait_for([&] { return ids(kept, "favorites").contains("favorites-0"); }, 20000),
+		      "the page loads and its first screen is read");
+		const int loads_before = loads;
+		const bool gone = wait_for([&] { return h.view()->discarded(); },
+		                           site_app_host::k_idle_ms + 2000 + 5000);
+		check(gone, "asleep and idle past the app's delay, the page is discarded");
+		spin(2000);
+		check(h.view()->discarded() && loads == loads_before &&
+		          h.current() == site_app_host::state::reading,
+		      QString("and stays so: no reload, no restart (state %1, %2 loads)")
+		        .arg(int(h.current())).arg(loads - loads_before));
+		const int answers_before = site.answers;
+		h.command("more");
+		const bool back = wait_for([&] { return ids(kept, "favorites").contains("favorites-1-a"); },
+		                           20000);
+		check(back && !h.view()->discarded() && loads == loads_before + 1,
+		      QString("a command brings it back with one load, and is carried out once it has "
+		              "(%1 answers, %2)").arg(site.answers - answers_before)
+		        .arg(ids(kept, "favorites").join(',')));
+		h.stop();
+	}
+
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
 }

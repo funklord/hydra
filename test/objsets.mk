@@ -144,6 +144,7 @@ OBJSETS_SOURCES = \
 	test/live/try_share.cpp \
 	test/live/try_site_app.cpp \
 	test/live/try_site_live.cpp \
+	test/live/try_site_memory_live.cpp \
 	test/live/try_store_view.cpp \
 	test/live/try_subframe.cpp \
 	test/live/try_tabswitch.cpp \
@@ -8795,6 +8796,36 @@ OBJS_try_site_live = \
 	$(BUILD_DIR)/moc/moc_qtwebengine_view.o \
 	$(BUILD_DIR)/moc/moc_web_view_backend.o \
 	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/app/site_time.o \
+	$(BUILD_DIR)/app/box_crypto.o \
+	$(BUILD_DIR)/app/credential_store.o
+
+OBJS_try_site_memory_live = \
+	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/app/messenger_app.o \
+	$(BUILD_DIR)/app/policy_engine.o \
+	$(BUILD_DIR)/app/site_app.o \
+	$(BUILD_DIR)/app/request_filter.o \
+	$(BUILD_DIR)/app/qtwebengine_factory.o \
+	$(BUILD_DIR)/app/feed_app.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
+	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/moc/moc_feed_app.o \
+	$(BUILD_DIR)/moc/moc_site_app.o \
+	$(BUILD_DIR)/app/qtwebengine_view.o \
+	$(BUILD_DIR)/app/network_rules.o \
+	$(BUILD_DIR)/app/qtwebengine_interceptor.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_interceptor.o \
+	$(BUILD_DIR)/app/filter_list.o \
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/site_rules.o \
+	$(BUILD_DIR)/app/scheme_rules.o \
+	$(BUILD_DIR)/app/webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_view.o \
+	$(BUILD_DIR)/moc/moc_web_view_backend.o \
+	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/app/site_time.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/credential_store.o

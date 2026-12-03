@@ -414,6 +414,16 @@ public:
 	// default leaves the page as the platform has it.
 	virtual void set_background_active(bool on) { Q_UNUSED(on) }
 
+	// **Let the engine throw the page away, keeping its address.** A
+	// discarded page holds no renderer at all -- for a site app's hidden
+	// page the whole of what it costs (project.md, #site-app-memory) -- and
+	// comes back by loading its address again when it is made active
+	// (set_background_active(true), or set_discarded(false)). Only for a page
+	// nobody is looking at: what it had in memory, its scroll and its
+	// script state, is gone. Not pure: the default keeps the page.
+	virtual void set_discarded(bool on) { Q_UNUSED(on) }
+	virtual bool discarded() const { return false; }
+
 	// Run `source` once, now, in the current page's top frame and in an
 	// isolated world, and hand back what its last expression evaluated to as
 	// text. For a question asked at a moment -- the Annoyed button's "is an ad

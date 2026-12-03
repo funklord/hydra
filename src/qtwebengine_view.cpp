@@ -1529,3 +1529,17 @@ void qtwebengine_view::set_background_active(bool on) {
 	if (on)
 		m_page->setLifecycleState(QWebEnginePage::LifecycleState::Active);
 }
+
+void qtwebengine_view::set_discarded(bool on) {
+	if (on) {
+		// The engine refuses to discard a page it counts as visible.
+		m_page->setVisible(false);
+		m_page->setLifecycleState(QWebEnginePage::LifecycleState::Discarded);
+	} else {
+		m_page->setLifecycleState(QWebEnginePage::LifecycleState::Active);
+	}
+}
+
+bool qtwebengine_view::discarded() const {
+	return m_page->lifecycleState() == QWebEnginePage::LifecycleState::Discarded;
+}

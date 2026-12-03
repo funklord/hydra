@@ -90,6 +90,8 @@ public:
 	void set_resource_diet(int kinds) override;
 	int  resource_diet() const override;
 	void set_background_active(bool on) override;
+	void set_discarded(bool on) override;
+	bool discarded() const override;
 	void run_probe(const QString &source,
 	               std::function<void(const QString &)> done) override;
 	void run_page_probe(const QString &source,

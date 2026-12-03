@@ -38,11 +38,14 @@ whatever you are touching.
   comments itself (*Which formats carry a tracklist*). Whether to embed
   snurra's library instead of handing it streams (*snurra is offered as a
   player*).
-- **Site apps need a logged-in page to be checked against the real site.**
-  Messenger's capture is built and tested against a fixture shaped after a
-  recorded description of its page (*Site apps*); running it read-only on the
-  holder's own logged-in profile is the measurement still to make, and it is
-  the holder's account to lend.
+- **Whether Messenger may trade immediacy for memory.** Its live page costs
+  0.94 GB while its window is open, and only a live page reads a message as
+  it arrives (*What a site app's page costs*, #site-app-memory). Possible:
+  discard it once the window has been in the background for ten minutes and
+  reload it every five to check, so a message shows up to five minutes late
+  and the page costs nothing between checks. Best guess: yes, behind a
+  setting defaulting off -- the holder's call, as it changes when a message
+  is seen.
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
   wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
   Qt it was made against*, the paragraph after it).
@@ -27891,14 +27894,54 @@ link, 53 of 69 with words or media -- the rest are stories whose content is
 neither (a profile picture, an event), shown with author and time only.
 Four addresses in one process, stopped cleanly. **The engine was 2.4 to
 2.8 GB** with images, fonts and media refused -- summed resident memory
-across its processes, which counts shared pages more than once; cutting it
-is open (below).
+across its processes, which counts shared pages more than once; measured as
+PSS and cut in *What a site app's page costs* (#site-app-memory).
 
-Open: the page is heavy even unshown (measure without the diet for the
-control, and try a narrower layout or dropping the page after a read);
-Favorites read on a second visit found nothing older at the same scroll
+Open: Favorites read on a second visit found nothing older at the same scroll
 depth, so reaching further back means scrolling further, which the window's
 Load More does; a story's photos are only counted, not shown.
+
+### What a site app's page costs, and what cut it (2026-12-03) {#site-app-memory}
+
+Status:  settled 2026-12-03
+Decides: site-app-memory
+
+The holder asked for Facebook's memory to be cut. `try_site_memory_live`
+measured it read-only on a copy of their profile (removed afterwards), one
+variant per process, as **PSS** summed over the engine's processes -- the
+2.4-2.8 GB `try_feed_live` printed was resident memory, which counts every
+shared page once per process:
+
+| variant | total | renderer | of which |
+|---|---|---|---|
+| empty view (`about:blank`) | 309 MiB | 59 | the engine's fixed cost |
+| feed, images/fonts/media allowed | 1839 | 1435 | JS heap 432 MiB, 6759 DOM nodes |
+| feed as built (diet) | 1739 | 1347 | JS heap 146-371 MiB |
+| feed laid out at 900x1000 | 1712 | 1304 | |
+| feed asleep (hidden, no frames) | 1752 | 1353 | |
+| **feed discarded** | **403** | **0** | back in 3.4-3.9 s |
+| Messenger (list) | 1251 | 940 | JS heap 94 MiB |
+
+So the renderer is the cost, nearly all one process (1.2 GB; the other,
+46 MiB, is a `www.fbsbx.com` frame), and **the levers that shape the page
+barely move it**: the diet saves about 100 MiB, a smaller layout and sleep
+nothing. What works is not having the page.
+
+**Decided: the feed throws its page away a minute after the last command**
+(`site_app::discard_after_ms`, `web_view_backend::set_discarded`, Qt's
+`LifecycleState::Discarded`), and the next command loads it again; commands
+asked for meanwhile wait for the load (`site_app_host`, at most eight).
+Measured as built: 1764 MiB awake, **436 after a minute idle**, Load More
+answered in 3.9 s. Rejected: discarding Messenger, whose live page is what
+reads a message arriving -- it keeps its page while its window is open and
+stops it when the window closes, as before. A discard ends the renderer and
+the engine reports that as a renderer death; the host ignores the one it
+asked for, or its crash restart reloads the page (`try_feed_app` caught it).
+
+Measured and not taken: `malloc_trim` after a stop gives back 20 MiB of
+this process; blocking the `fbsbx.com` frame would save 46 MiB and risks
+the page. Not a leak: Messenger's renderer outlives its stopped page by up
+to 30 s and then goes.
 
 ### What one session learned reading these sites
 

@@ -8,6 +8,8 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <utility>
+
 void site_app_bridge::post(const QString &json) {
 	if (json.size() > m_limit) {
 		++m_dropped;
@@ -73,6 +75,9 @@ void site_app_host::start() {
 	m_idle->setSingleShot(true);
 	m_idle->setInterval(k_idle_ms);
 	connect(m_idle, &QTimer::timeout, this, &site_app_host::sleep);
+	m_discard = new QTimer(m_holder);
+	m_discard->setSingleShot(true);
+	connect(m_discard, &QTimer::timeout, this, &site_app_host::discard);
 
 	connect(m_view, &web_view_backend::url_changed, this, [this](const QUrl &u) {
 		if (!u.isEmpty() && !m_app->owns(u))
@@ -83,8 +88,12 @@ void site_app_host::start() {
 			return;
 		if (!m_app->owns(m_view->url()))
 			set_state(state::needs_you);
-		else if (ok)
+		else if (ok) {
 			set_state(state::reading);
+			const auto pending = std::exchange(m_pending, {});
+			for (const auto &c : pending)
+				command(c.first, c.second);
+		}
 		else if (m_state == state::loading)
 			set_state(state::failed);
 	});
@@ -92,6 +101,11 @@ void site_app_host::start() {
 	// press reload, and the kiosk's watchdog is the same answer to the same
 	// problem. A second death in a row is reported rather than looped.
 	connect(m_view, &web_view_backend::render_process_gone, this, [this] {
+		// A discard ends the renderer too, and the engine says so in the
+		// same words; that one was asked for, and the page comes back when
+		// it is next needed.
+		if (m_discarded)
+			return;
 		if (++m_restarts > 1) {
 			set_state(state::failed);
 			return;
@@ -118,6 +132,13 @@ void site_app_host::start() {
 void site_app_host::wake() {
 	if (!m_holder || !m_view)
 		return;
+	m_discard->stop();
+	// Coming back from a discard is a load like the first: the engine
+	// loads the address again when the page is made active below.
+	if (m_discarded) {
+		m_discarded = false;
+		set_state(state::loading);
+	}
 	m_view->set_background_active(true);
 	m_holder->show();
 	m_idle->start();
@@ -133,6 +154,15 @@ void site_app_host::sleep() {
 	}
 	m_holder->hide();
 	m_view->set_background_active(false);
+	if (m_app->discard_after_ms() > 0)
+		m_discard->start(m_app->discard_after_ms());
+}
+
+void site_app_host::discard() {
+	if (!m_view || awake() || m_state != state::reading)
+		return;
+	m_discarded = true;
+	m_view->set_discarded(true);
 }
 
 bool site_app_host::awake() const { return m_holder && m_holder->isVisible(); }
@@ -141,15 +171,25 @@ void site_app_host::stop() {
 	if (m_view)
 		m_view->set_script_bridge(nullptr, QString::fromLatin1(site_app_bridge::bridge_name()));
 	m_view = nullptr;
-	m_idle = nullptr;  // a child of the holder
+	m_idle = nullptr;  // children of the holder
+	m_discard = nullptr;
+	m_pending.clear();
+	m_discarded = false;
 	delete m_holder;   // the view and its page go with it
 	set_state(state::stopped);
 }
 
 void site_app_host::command(const QString &name, const QJsonObject &args) {
-	if (!m_view || !m_app->owns(m_view->url()))
+	if (!m_view)
 		return;
 	wake();
+	if (m_state == state::loading) {
+		if (m_pending.size() < k_pending_max)
+			m_pending.append({ name, args });
+		return;
+	}
+	if (!m_app->owns(m_view->url()))
+		return;
 	QJsonObject call{ { QStringLiteral("name"), name }, { QStringLiteral("args"), args } };
 	const QString json = QString::fromUtf8(QJsonDocument(call).toJson(QJsonDocument::Compact));
 	m_view->run_probe(QStringLiteral("window.__hydraSiteApp ? window.__hydraSiteApp.command(%1) : 'absent'")
