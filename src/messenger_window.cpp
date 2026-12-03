@@ -119,10 +119,35 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	split->setSizes({ 280, 620 });
 	outer->addWidget(split, 1);
 
+	// **A conversation opens only when the person picks it** (holder,
+	// 2026-12-03: unread messages are unread for a reason). Opening one on
+	// Messenger's page marks what is in it seen. A list view sets its first
+	// row current by itself when it gains focus other than by the mouse, so
+	// "current changed" alone opened the newest conversation, unread or not,
+	// the moment the window came up. Now: a click, Enter, or moving on from a
+	// conversation already chosen.
+	connect(m_threads, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+		choose(item->data(k_thread_role).toString());
+	});
+	connect(m_threads, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
+		choose(item->data(k_thread_role).toString());
+	});
 	connect(m_threads, &QListWidget::currentItemChanged, this,
-	        [this](QListWidgetItem *item) {
-		if (item)
+	        [this](QListWidgetItem *item, QListWidgetItem *previous) {
+		if (item && previous && !m_thread.isEmpty() && m_threads->hasFocus())
 			choose(item->data(k_thread_role).toString());
+	});
+	// Left in the background a while, the page goes back to the list, so
+	// nothing that arrives in the open conversation is marked seen while
+	// nobody looks; looked at again, the conversation is opened again.
+	m_leave = new QTimer(this);
+	m_leave->setSingleShot(true);
+	m_leave->setInterval(k_leave_ms);
+	connect(m_leave, &QTimer::timeout, this, [this] {
+		if (isActiveWindow() || m_thread.isEmpty())
+			return;
+		m_left = true;
+		m_host->command(QStringLiteral("list"));
 	});
 	connect(m_older, &QPushButton::clicked, this, [this] { m_host->command(QStringLiteral("older")); });
 	connect(m_open, &QPushButton::clicked, this, [this] {
@@ -176,6 +201,18 @@ void messenger_window::changeEvent(QEvent *e) {
 void messenger_window::apply_away() {
 	const bool away = m_let_wait && !isActiveWindow();
 	m_host->set_away(away ? m_away_plan : site_app_host::away_plan{});
+	if (isActiveWindow()) {
+		m_leave->stop();
+		if (m_left && !m_thread.isEmpty())
+			m_host->command(QStringLiteral("open"), QJsonObject{ { QStringLiteral("thread"), m_thread } });
+		m_left = false;
+	} else if (!m_thread.isEmpty() && !m_left) {
+		m_leave->start();
+	}
+}
+
+void messenger_window::set_leave_after(int ms) {
+	m_leave->setInterval(qMax(0, ms));
 }
 
 void messenger_window::set_sending(bool on) {
@@ -289,11 +326,12 @@ void messenger_window::note_arrivals() {
 }
 
 void messenger_window::show_thread(const QString &thread) {
-	for (int i = 0; i < m_threads->count(); ++i)
-		if (m_threads->item(i)->data(k_thread_role).toString() == thread) {
-			m_threads->setCurrentRow(i);   // choose() through currentItemChanged
-			return;
-		}
+	{
+		const QSignalBlocker quiet(m_threads);
+		for (int i = 0; i < m_threads->count(); ++i)
+			if (m_threads->item(i)->data(k_thread_role).toString() == thread)
+				m_threads->setCurrentRow(i);
+	}
 	choose(thread);
 }
 
@@ -349,7 +387,11 @@ void messenger_window::choose(const QString &thread) {
 	const site_thread t = m_store->thread(m_app->id(), thread);
 	m_title->setText(t.title.isEmpty() ? thread : t.title);
 	m_host->command(QStringLiteral("open"), QJsonObject{ { QStringLiteral("thread"), thread } });
+	m_left = false;
 	refresh_lines();
+	// Chosen while the window is not the active one (a suite, a
+	// notification's click before activation): the wait starts now.
+	apply_away();
 }
 
 void messenger_window::refresh_lines() {

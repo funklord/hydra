@@ -26,6 +26,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QListWidget>
+#include <QMouseEvent>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -378,10 +379,24 @@ int main(int argc, char **argv) {
 
 	section("the native window draws what was read");
 	{
+		// **Nothing opened by itself** (holder, 2026-12-03): the page back on
+		// the list first, then the window up with its list focused as a
+		// keyboard user would reach it.
+		host.command("list");
+		check(wait_for([&] { return host.page_url().path() == "/messages/t/" &&
+		                            host.current() == site_app_host::state::reading; }, 15000),
+		      "the page can go back to the conversation list");
 		messenger_window w(&host, &messenger, &store);
 		w.resize(900, 640);
 		w.show();
+		w.activateWindow();
 		spin(300);
+		if (QListWidget *first = w.findChild<QListWidget *>()) {
+			first->setFocus(Qt::TabFocusReason);
+			spin(1500);
+		}
+		check(w.current_thread().isEmpty() && host.page_url().path() == "/messages/t/",
+		      QString("focusing the list opens no conversation, unread or not (%1)").arg(host.page_url().path()));
 		QListWidget *threads = w.findChild<QListWidget *>();
 		QListWidget *msgs = nullptr;
 		for (QListWidget *l : w.findChildren<QListWidget *>())
@@ -391,10 +406,20 @@ int main(int argc, char **argv) {
 		          threads->item(0)->text().startsWith("Ana Lind"),
 		      QString("both conversations listed, newest activity first (%1)")
 		          .arg(threads ? threads->item(0)->text().section('\n', 0, 0) : QString()));
+		// Chosen as a person chooses: a click on the row.
 		for (int i = 0; threads && i < threads->count(); ++i)
-			if (threads->item(i)->text().startsWith("Ana Lind"))
-				threads->setCurrentRow(i);
-		spin(300);
+			if (threads->item(i)->text().startsWith("Ana Lind")) {
+				const QPoint at = threads->visualItemRect(threads->item(i)).center();
+				QMouseEvent press(QEvent::MouseButtonPress, at, threads->viewport()->mapToGlobal(at),
+				                  Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+				QMouseEvent release(QEvent::MouseButtonRelease, at, threads->viewport()->mapToGlobal(at),
+				                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+				QApplication::sendEvent(threads->viewport(), &press);
+				QApplication::sendEvent(threads->viewport(), &release);
+			}
+		check(wait_for([&] { return host.page_url().path() == "/messages/t/100/"; }, 15000),
+		      "a click on a conversation opens it");
+		spin(1500);
 		int dated = 0, said = 0;
 		for (int i = 0; msgs && i < msgs->count(); ++i) {
 			if (msgs->item(i)->flags() == Qt::NoItemFlags)
@@ -460,6 +485,21 @@ int main(int argc, char **argv) {
 		spin(1500);
 		check(!box->isVisible() && int(store.lines("messenger", "100").size()) == before + 1,
 		      "turned off again, nothing more is sent");
+
+		// **In the background, the conversation is closed**, so nothing that
+		// arrives in it is marked seen while nobody looks; looked at again,
+		// it is opened again.
+		section("in the background, the open conversation is left");
+		w.set_leave_after(300);
+		QWidget other;
+		other.show();
+		other.activateWindow();
+		const bool left = wait_for([&] { return !w.isActiveWindow() && host.page_url().path() == "/messages/t/"; }, 15000);
+		check(left, QString("another window active, the page goes back to the list (%1)").arg(host.page_url().path()));
+		other.hide();
+		w.activateWindow();
+		const bool reopened = wait_for([&] { return host.page_url().path() == "/messages/t/100/"; }, 15000);
+		check(reopened, "looked at again, the conversation is opened again");
 	}
 
 	section("the diet: nothing nobody sees is fetched");

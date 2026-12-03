@@ -216,6 +216,12 @@ const char k_capture[] = R"JS(
           last = {};
           scan();
           return 'scanned';
+        // Back to the conversation list, closing the open conversation, so
+        // nothing arriving in it is marked seen while nobody looks.
+        case 'list':
+          if (!thread_of(location.pathname)) return 'here';
+          location.assign('/messages/t/');
+          return 'listing';
         case 'send':
           return send_text(String(a.thread || ''), String(a.text || ''), String(a.nonce || ''));
       }

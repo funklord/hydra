@@ -49,6 +49,11 @@ public:
 	void set_sending(bool on);
 	bool sending() const { return m_sending; }
 
+	// How long the window may be in the background before its page goes
+	// back to the conversation list; a suite shortens it.
+	static constexpr int k_leave_ms = 30000;
+	void set_leave_after(int ms);
+
 	// How long a sent message is waited for in the log, and the longest
 	// sent from here.
 	static constexpr int k_send_wait_ms = 20000;
@@ -97,6 +102,8 @@ private:
 	bool            m_primed = false;
 
 	bool            m_sending = false;
+	QTimer         *m_leave = nullptr;   // back to the list, in the background
+	bool            m_left = false;      // went back; reopen when looked at
 	// The one message on its way: sent once, and nothing else until its line
 	// is in the log or the wait is over -- a second press while the first is
 	// unconfirmed is how a message goes twice.

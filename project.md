@@ -28244,6 +28244,37 @@ reads that as CRASH). Under xcb, where the GPU has its own process as it
 does for a person, the same checks pass beside the video. The same fault as
 the offscreen YouTube exit crash recorded earlier, most likely.
 
+### Unread stays unread (2026-12-03) {#site-app-unread}
+
+Status:  settled 2026-12-03
+Decides: messenger-unread
+
+**The holder: earlier unread messages are unread for a reason** (2026-12-03).
+Opening a conversation on Messenger's page marks what is in it seen, for the
+sender too, so the site app opens one only when the person picks it. An
+audit of every path that opens one found two that did not wait for that:
+
+- **The list opened its newest conversation by itself.** A Qt list view sets
+  its first row current when it gains focus other than by the mouse -- the
+  Tab key, or the window coming up with the list first -- and the window
+  opened whatever became current. So opening Tools → Messenger could open
+  the newest conversation, unread messages and all. Now a conversation opens
+  on a click, on Enter, or on moving from one already chosen to the next;
+  a notification's click opens its own. `try_site_app` focuses the list as a
+  keyboard user reaches it and checks the page stays on the list; with the
+  old wiring that check fails, the page having opened conversation 100.
+- **A page let go came back where it was.** The away look (#site-app-away)
+  reloads the page's address, which after a conversation was chosen is that
+  conversation's -- so the five-minute look reopened it with nobody looking,
+  and what had arrived was marked seen. Now, after thirty seconds in the
+  background (`k_leave_ms`), the page goes back to the list (`list`
+  command); looked at again, the window opens its conversation again.
+  Checked in `try_site_app`: another window active, the page goes to the
+  list; this one active again, the conversation is open again.
+
+The live runs follow the same rule: no conversation with anything unread is
+opened by them.
+
 ### A notification for a new message, when chosen (2026-12-03) {#site-app-notify}
 
 Status:  settled 2026-12-03
