@@ -176,6 +176,32 @@ int main(int argc, char **argv) {
 		check(!fl.judge(items)["b"].hidden, "turned off, every echo is shown");
 	}
 
+	section("floods: so many a day from one poster, the newest");
+	{
+		feed_filter fl;
+		QList<feed_item> items;
+		for (int i = 0; i < 6; ++i)
+			items << story(QString("b%1").arg(i), "Bo", QString("post %1").arg(i), 10 * i);
+		items << story("g1", "Cy", "in the group", 5, QJsonObject{ { "to", "Allotments" } });
+		items << story("g2", "Di", "also in the group", 6, QJsonObject{ { "to", "Allotments" } });
+		items << story("y", "Bo", "yesterday", -24 * 60);
+		items << story("a", "Ann", "one", 3);
+		int shown = 0;
+		for (const feed_verdict &v : fl.judge(items))
+			shown += !v.hidden;
+		check(shown == 10, "with no limit, all ten");
+		fl.rules.per_day = 2;
+		const QHash<QString, feed_verdict> v = fl.judge(items);
+		check(!v["b5"].hidden && !v["b4"].hidden && v["b3"].hidden && v["b0"].hidden,
+		      "two a day from Bo: the newest two shown, the four before them folded");
+		check(v["b5"].more_that_day == 4 && v["b0"].reason.contains("6 stories from Bo"),
+		      QString("the newest says how many more; each folded one says why (%1)").arg(v["b0"].reason));
+		check(!v["y"].hidden, "another day is another day");
+		check(!v["g1"].hidden && !v["g2"].hidden && !v["a"].hidden,
+		      "a group counts as one poster, and under the limit nothing is folded");
+		check(feed_rules::from_json(fl.rules.to_json()).per_day == 2, "and the limit is kept");
+	}
+
 	section("engagement bait, named");
 	{
 		const bait_report a = feed_filter::bait("Type AMEN if you agree! Share this before it's deleted");

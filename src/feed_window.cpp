@@ -314,9 +314,15 @@ void feed_window::refresh_stories() {
 		const feed_verdict &v = verdicts[l.id];
 		if (left_out)
 			item->setData(feed_cards::why_role, QStringLiteral("Left out: ") + v.reason);
-		else if (!v.echoes.isEmpty())
-			item->setData(feed_cards::why_role,
-			              QStringLiteral("Also posted by %1.").arg(v.echoes.join(QStringLiteral(", "))));
+		else {
+			QStringList notes;
+			if (!v.echoes.isEmpty())
+				notes << QStringLiteral("Also posted by %1.").arg(v.echoes.join(QStringLiteral(", ")));
+			if (v.more_that_day > 0)
+				notes << QStringLiteral("%1 more from here that day, under Filtered.").arg(v.more_that_day);
+			if (!notes.isEmpty())
+				item->setData(feed_cards::why_role, notes.join(QLatin1Char(' ')));
+		}
 		item->setData(k_id_role, l.id);
 		item->setToolTip(here.toString(l.when.when, QLocale::LongFormat));
 		if (!keep.isEmpty() && l.link == keep)

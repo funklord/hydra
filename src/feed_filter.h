@@ -27,6 +27,8 @@
 //     can answer", "tagga en van" -- the patterns a post uses to be pushed
 //     by the site's ranking rather than read, in English and Swedish, each
 //     named in the reason.
+//   - **Floods**: at most so many stories a day from one person or group,
+//     the newest shown and the rest folded, the shown one saying how many.
 //   - **What the person taught it**: "Show less like this" and "Show more
 //     like this" train a small classifier on the story's words, author,
 //     group, site and kind, kept per person, which hides what it is sure of
@@ -46,6 +48,7 @@ struct feed_verdict {
 	QString reason;          // why it is not shown; empty when shown
 	QString echo_of;         // folded into this story's id
 	QStringList echoes;      // on a shown story: who else said the same
+	int     more_that_day = 0;   // on a shown story: its poster's others that day, folded
 	double  less = 0;        // the learned filter's belief, 0..1, -1 untrained
 };
 
@@ -55,6 +58,9 @@ struct feed_rules {
 	bool hide_reels = false, hide_events = false, hide_shares = false,
 	     hide_links = false, hide_wordless = false, hide_bait = false;
 	bool fold_echoes = true;
+	// Flood control: at most this many stories a day from one person -- or
+	// one group, for a story posted in one -- the newest shown; 0, no limit.
+	int per_day = 0;
 	QString criteria;               // the local model's brief, in the person's words
 	bool learn = true;              // use what was taught, once enough was
 	double learn_threshold = 0.9;   // hide at this belief or above

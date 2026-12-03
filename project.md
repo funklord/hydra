@@ -28065,12 +28065,21 @@ to answer giving the reason:
    are shown once, the first to say it, and that card says *Also posted by
    Gu, Hu.* A chain post copied by six friends is one card.
 
+7. **Floods** (off until chosen, 2026-12-03, the same day): at most so many
+   stories a day from one poster -- a person, or a group for a story posted
+   in one -- the newest shown and the rest folded under Filtered, each saying
+   "One of 6 stories from Bo that day; you see 2 a day from anyone.", the
+   one shown saying how many more. Asked last, over what is still shown, so
+   a muted or echoed story is not counted against the limit. Facebook's
+   own answer to a flood is ranking it lower, invisibly; this is a count a
+   person sets and can read back.
+
 **Rejected:** a single score blending all of these, which would make "why"
 unanswerable; hiding by Facebook's own "show less" signal, which the page
 does not expose and would mean writing to the account; and a cloud model,
 for what it would send (see #feed-judge for the local one).
 
-Tested: `test_feed_filter` (40 checks) holds each method against stories
+Tested: `test_feed_filter` (56 checks with #feed-judge's) holds each method against stories
 that must pass as well as ones that must not -- "politic" is not
 "politicians", "said no" and "wrote 3 letters" are not bait, a friend's
 garden story is not like the quizzes taught as less; dropping the

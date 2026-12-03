@@ -32,5 +32,6 @@ private:
 	QCheckBox *m_reels = nullptr, *m_events = nullptr, *m_shares = nullptr, *m_links = nullptr,
 	          *m_wordless = nullptr, *m_bait = nullptr, *m_echoes = nullptr, *m_learn = nullptr;
 	QSpinBox *m_threshold = nullptr;
+	QSpinBox *m_per_day = nullptr;
 	QLabel *m_taught = nullptr;
 };

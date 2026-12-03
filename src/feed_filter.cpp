@@ -101,7 +101,7 @@ QJsonObject feed_rules::to_json() const {
 		           { "reels", hide_reels }, { "events", hide_events }, { "shares", hide_shares },
 		           { "links", hide_links }, { "wordless", hide_wordless }, { "bait", hide_bait },
 		           { "echoes", fold_echoes }, { "learn", learn }, { "threshold", learn_threshold },
-		           { "criteria", criteria } };
+		           { "criteria", criteria }, { "per_day", per_day } };
 	QStringList hidden(hidden_ids.cbegin(), hidden_ids.cend()), shown(shown_ids.cbegin(), shown_ids.cend());
 	hidden.sort();
 	shown.sort();
@@ -126,6 +126,7 @@ feed_rules feed_rules::from_json(const QJsonObject &o) {
 	r.learn         = o.value("learn").toBool(true);
 	r.learn_threshold = qBound(0.5, o.value("threshold").toDouble(0.9), 0.999);
 	r.criteria = o.value("criteria").toString().left(2000);
+	r.per_day = qBound(0, o.value("per_day").toInt(), 100);
 	r.hidden_ids = set_of(o.value("hidden"));
 	r.shown_ids  = set_of(o.value("shown"));
 	return r;
@@ -561,6 +562,36 @@ QHash<QString, feed_verdict> feed_filter::judge(const QList<feed_item> &items) c
 		// Keep echoes recorded for this story by others judged earlier.
 		v.echoes = out.value(it->id).echoes;
 		out.insert(it->id, v);
+	}
+
+	// **Floods**, last, over what is still shown: per poster and day, the
+	// newest `per_day` stay and the rest are folded into the newest.
+	if (rules.per_day > 0) {
+		QHash<QString, QList<const feed_item *>> days;
+		for (const feed_item *it : std::as_const(order)) {
+			if (out.value(it->id).hidden)
+				continue;
+			const QString to = it->extra.value(QLatin1String("to")).toString();
+			const QString who = to.isEmpty() ? it->author : to;
+			days[fold(who) + QLatin1Char('|') + it->when.date().toString(Qt::ISODate)] << it;
+		}
+		for (auto d = days.begin(); d != days.end(); ++d) {
+			QList<const feed_item *> &list = d.value();
+			if (list.size() <= rules.per_day)
+				continue;
+			std::stable_sort(list.begin(), list.end(),
+			                 [](const feed_item *a, const feed_item *b) { return a->when > b->when; });
+			const feed_item *newest = list.first();
+			const QString to = newest->extra.value(QLatin1String("to")).toString();
+			const QString who = to.isEmpty() ? newest->author : to;
+			for (int i = rules.per_day; i < list.size(); ++i) {
+				feed_verdict &v = out[list.at(i)->id];
+				v.hidden = true;
+				v.reason = QStringLiteral("One of %1 stories from %2 that day; you see %3 a day from anyone.")
+				             .arg(list.size()).arg(who).arg(rules.per_day);
+			}
+			out[newest->id].more_that_day = int(list.size()) - rules.per_day;
+		}
 	}
 	return out;
 }

@@ -4071,12 +4071,14 @@ OBJS_try_feed_app = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/request_filter.o \
 	$(BUILD_DIR)/moc/moc_web_view_backend.o \
+	$(BUILD_DIR)/app/feed_filter_dialog.o \
 	$(BUILD_DIR)/app/qtwebengine_factory.o \
 	$(BUILD_DIR)/moc/moc_feed_app.o \
 	$(BUILD_DIR)/app/feed_app.o \
 	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/moc/moc_feed_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_remote_images.o \
 	$(BUILD_DIR)/app/remote_images.o \
 	$(BUILD_DIR)/app/qtwebengine_view.o \
@@ -4097,8 +4099,6 @@ OBJS_try_feed_app = \
 	$(BUILD_DIR)/app/site_time.o \
 	$(BUILD_DIR)/moc/moc_feed_judge.o \
 	$(BUILD_DIR)/app/feed_judge.o \
-	$(BUILD_DIR)/app/feed_filter_dialog.o \
-	$(BUILD_DIR)/moc/moc_feed_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o
 
 OBJS_try_feed_app_live = \

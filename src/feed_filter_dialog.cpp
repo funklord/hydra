@@ -76,6 +76,17 @@ feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learn
 	m_echoes   = box(QStringLiteral("E&choes: show a link, a shared post or a chain post once, "
 	                                "naming who else posted it"),
 	                 rules.fold_echoes);
+	auto *flood = new QHBoxLayout;
+	flood->addWidget(new QLabel(QStringLiteral("At most"), kinds));
+	m_per_day = new QSpinBox(kinds);
+	m_per_day->setRange(0, 20);
+	m_per_day->setSpecialValueText(QStringLiteral("any number of"));
+	m_per_day->setValue(rules.per_day);
+	m_per_day->setAccessibleName(QStringLiteral("Stories a day from one person or group"));
+	flood->addWidget(m_per_day);
+	flood->addWidget(new QLabel(QStringLiteral("stories a day from one person or group, the newest"), kinds));
+	flood->addStretch(1);
+	kv->addLayout(flood);
 	v->addWidget(kinds);
 
 	auto *learned = new QGroupBox(QStringLiteral("Show less / Show more"), this);
@@ -149,5 +160,6 @@ feed_rules feed_filter_dialog::rules() const {
 	r.learn         = m_learn->isChecked();
 	r.learn_threshold = m_threshold->value() / 100.0;
 	r.criteria = m_criteria->toPlainText().trimmed().left(2000);
+	r.per_day = m_per_day->value();
 	return r;
 }

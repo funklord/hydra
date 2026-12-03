@@ -14,6 +14,7 @@
 // try_feed_live and a logged-in page are for that.
 #include "feed_app.h"
 #include "feed_cards.h"
+#include "feed_filter_dialog.h"
 #include "feed_window.h"
 #include "message_store.h"
 #include "policy_engine.h"
@@ -35,6 +36,7 @@
 #include <QKeyEvent>
 #include <QListWidget>
 #include <QMouseEvent>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTcpServer>
@@ -445,6 +447,27 @@ int main(int argc, char **argv) {
 					also = stories->item(i)->data(feed_cards::why_role).toString();
 			check(count_of(stories, "Gu ·") == 0 && also == "Also posted by Gu.",
 			      QString("the same link again is folded into the first, which names who (%1)").arg(also));
+		}
+
+		// The Filters dialog reads back what it was given, and an edit.
+		{
+			feed_rules given;
+			given.people = { "Ann" };
+			given.words = { "crypto*" };
+			given.hide_bait = true;
+			given.per_day = 3;
+			given.criteria = "politics";
+			given.hidden_ids = { "kept-id" };
+			feed_filter_dialog d(given, feed_learner(), QString(), &w);
+			const feed_rules same = d.rules();
+			check(same.people == given.people && same.words == given.words && same.hide_bait &&
+			        same.per_day == 3 && same.criteria == "politics" && same.hidden_ids == given.hidden_ids,
+			      "the Filters dialog shows the rules and gives them back unchanged");
+			for (QPlainTextEdit *e : d.findChildren<QPlainTextEdit *>())
+				if (e->accessibleName() == "Muted people")
+					e->setPlainText("Ann\n  Bo  \n\nAnn");
+			check(d.rules().people == QStringList({ "Ann", "Bo" }),
+			      "a list edited there: one per line, trimmed, blanks and repeats dropped");
 		}
 
 		// **A like and a comment, against the stand-in only** (holder,
