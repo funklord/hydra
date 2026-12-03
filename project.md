@@ -37,7 +37,9 @@ whatever you are touching.
   as Ogg for exact MPlayer chapter jumps, with hydra writing the chapter
   comments itself (*Which formats carry a tracklist*). Whether to embed
   snurra's library instead of handing it streams (*snurra is offered as a
-  player*). Messenger
+  player*). Which Messenger conversation a live run may open to see how a
+  photo sits in a message, since the unread marker the runs rely on is not
+  shown to work (*Unread stays unread*, #site-app-unread). Messenger
   replies and the feed's own write actions stay untried until you try them
   (#site-app-send).
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
@@ -28273,7 +28275,14 @@ audit of every path that opens one found two that did not wait for that:
   list; this one active again, the conversation is open again.
 
 The live runs follow the same rule: no conversation with anything unread is
-opened by them.
+opened by them. **That rule is why Messenger's photos are not measured.**
+`try_site_live` opens "the newest conversation with nothing unread", trusting
+the list's unread marker -- and the one run read the marker as unset on all
+31 conversations, which may be true or may be the marker not found. Until
+that is known, opening any conversation could read an unread one, so how a
+photo sits in a message (an encrypted chat's are decrypted by the page) waits
+on the holder naming a conversation that may be opened, or on the unread
+marker shown to work on a conversation known to be unread.
 
 ### A notification for a new message, when chosen (2026-12-03) {#site-app-notify}
 
