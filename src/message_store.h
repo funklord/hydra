@@ -75,6 +75,12 @@ public:
 	// read for what is new, and every save writes all of it.
 	void keep_newest(const QString &site, const QString &thread, int keep);
 
+	// A site app's own state, kept sealed with what it read and gone with
+	// it: the feed's filters and what they learned (feed_filter.h), which
+	// name the person's friends and quote their words. One object per key.
+	QJsonObject aux(const QString &site, const QString &key) const;
+	void set_aux(const QString &site, const QString &key, const QJsonObject &value);
+
 	QList<site_thread> threads(const QString &site) const;
 	QList<site_line>   lines(const QString &site, const QString &thread) const;
 	site_thread        thread(const QString &site, const QString &id) const;
@@ -122,6 +128,7 @@ private:
 	};
 	using site_map = QHash<QString, conversation>;
 	QHash<QString, site_map> m_sites;
+	QHash<QString, QJsonObject> m_aux;   // site -> { key: object }
 
 	void reindex(conversation &c);
 	// The store's key, once the keyring has given it: a save every minute

@@ -260,7 +260,7 @@ int main(int argc, char **argv) {
 		QListWidget *sources = nullptr, *stories = nullptr;
 		for (QListWidget *l : w.findChildren<QListWidget *>())
 			(l->accessibleName() == "Sources" ? sources : stories) = l;
-		check(sources && sources->count() == 3 && sources->currentRow() == 0 &&
+		check(sources && sources->count() == 4 && sources->currentRow() == 0 &&
 		          sources->item(0)->text().startsWith("Favorites"),
 		      QString("Favorites, Friends, Everything, Favorites chosen (%1)")
 		        .arg(sources ? sources->item(0)->text() : QString()));
@@ -364,6 +364,63 @@ int main(int argc, char **argv) {
 			click(lv.video.center());
 			check(plays.count() == 1 && plays.at(0).at(0).toUrl() == QUrl("https://video.xx.fbcdn.net/hd.mp4"),
 			      "a click on a video's still hands its file to the player");
+		}
+
+		// **The filters, through the window** (#feed-filter): a mute sends
+		// Ed's two stories to Filtered with the reason under each, an echo
+		// folds a second post of the same link into the first and names
+		// who, and Show More brings one back. Kept sealed with the store.
+		section("filtered, and saying why");
+		{
+			auto count_of = [&](QListWidget *l, const QString &prefix) {
+				int n = 0;
+				for (int i = 0; l && i < l->count(); ++i)
+					n += l->item(i)->text().startsWith(prefix);
+				return n;
+			};
+			const int before = stories->count();
+			check(count_of(stories, "Ed ·") == 2 && sources->count() == 4 &&
+			        sources->item(3)->text() == "Filtered",
+			      QString("Ed's two stories shown, and a Filtered list, empty (%1)")
+			        .arg(sources->count() > 3 ? sources->item(3)->text() : QString()));
+			feed_rules r = w.filter().rules;
+			r.people = QStringList{ "ed" };
+			w.set_rules(r);
+			check(count_of(stories, "Ed ·") == 0 && stories->count() == before - 2 &&
+			        sources->item(3)->text() == "Filtered (2)",
+			      QString("muted, both leave the list for Filtered (%1)").arg(sources->item(3)->text()));
+			check(feed_rules::from_json(store.aux("feed", "filter")).people == QStringList{ "ed" },
+			      "and the rule is kept with the store");
+			sources->setCurrentRow(3);
+			spin(200);
+			const QString why = stories->count() ? stories->item(0)->data(feed_cards::why_role).toString()
+			                                      : QString();
+			check(stories->count() == 2 && why.contains("whom you muted"),
+			      QString("Filtered lists them, each saying why (%1)").arg(why));
+			w.teach("whole-1", false);
+			check(stories->count() == 1, "Show More Like This brings one back");
+			r = w.filter().rules;
+			r.people.clear();
+			r.shown_ids.clear();
+			w.set_rules(r);
+			sources->setCurrentRow(0);
+			spin(200);
+			site_line echo;
+			echo.id = "echo-1";
+			echo.sender = "Gu";
+			echo.text = "same news";
+			echo.when.when = QDateTime::currentDateTime().addSecs(90);
+			echo.when.how = site_time::precision::minute;
+			echo.extra = QJsonObject{ { "link", QJsonObject{ { "url", "https://www.example.org/news?utm_source=fb" } } } };
+			store.take_lines("feed", "favorites", { echo });
+			spin(200);
+			QString also;
+			for (int i = 0; i < stories->count(); ++i)
+				if (stories->item(i)->data(feed_cards::author_role) == "Ed" &&
+				    stories->item(i)->data(feed_cards::text_role) == "two pictures")
+					also = stories->item(i)->data(feed_cards::why_role).toString();
+			check(count_of(stories, "Gu ·") == 0 && also == "Also posted by Gu.",
+			      QString("the same link again is folded into the first, which names who (%1)").arg(also));
 		}
 
 		sources->setCurrentRow(1);

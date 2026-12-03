@@ -1,5 +1,6 @@
 #pragma once
 
+#include "feed_filter.h"
 #include "site_app.h"
 
 #include <QDateTime>
@@ -39,6 +40,15 @@ public:
 	static constexpr int k_auto_more = 3;
 	static constexpr int k_more_ms   = 3000;
 
+	// The list of what the filters left out, beside the sources.
+	static constexpr const char *k_filtered = "filtered";
+	// The filters as they stand, and a way for a suite to set them.
+	const feed_filter &filter() const { return m_filter; }
+	void set_rules(const feed_rules &rules);
+	void teach(const QString &story, bool less);
+	// One-by-one ids kept past this are let go, oldest stories' first.
+	static constexpr int k_ids_max = 5000;
+
 signals:
 	void open_in_tab(const QUrl &url);
 	// A story's video, by the player the person chose: the file the page
@@ -55,6 +65,11 @@ private:
 	void show_state(site_app_host::state s);
 	void mark_seen();
 	QDateTime seen_until(const QString &source) const;
+	QList<feed_item> items_of(const QString &source) const;
+	QHash<QString, feed_verdict> judged(const QString &source) const;
+	void save_filter();
+	void story_menu(const QPoint &at);
+	void edit_filters();
 
 	site_app_host *m_host;
 	feed_app      *m_app;
@@ -73,4 +88,6 @@ private:
 	QLabel      *m_note    = nullptr;
 	QTimer      *m_auto    = nullptr;
 	remote_images *m_images = nullptr;
+	QPushButton *m_filters = nullptr;
+	feed_filter  m_filter;
 };

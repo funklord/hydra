@@ -2,10 +2,13 @@
 
 #include "feed_app.h"
 #include "feed_cards.h"
+#include "feed_filter_dialog.h"
 #include "message_store.h"
 #include "remote_images.h"
 
+#include <QAction>
 #include <QHBoxLayout>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QJsonObject>
 #include <QLabel>
@@ -23,6 +26,7 @@ namespace {
 
 const int k_source_role = Qt::UserRole + 1;
 const int k_link_role   = feed_cards::link_role;
+const int k_id_role     = feed_cards::why_role + 1;
 
 QString when_text(const QDateTime &t) {
 	const QLocale here;
@@ -62,7 +66,10 @@ feed_window::feed_window(site_app_host *host, feed_app *app, message_store *stor
 	m_open = new QPushButton(QStringLiteral("Open in a &Tab"), right);
 	m_open->setToolTip(QStringLiteral("The chosen story on Facebook's own page: "
 	                                  "photos, comments, likes"));
+	m_filters = new QPushButton(QStringLiteral("&Filters…"), right);
+	m_filters->setToolTip(QStringLiteral("Who, what and which kinds of story are left out"));
 	head->addWidget(m_more);
+	head->addWidget(m_filters);
 	head->addWidget(m_open);
 	rv->addLayout(head);
 	m_stories = new QListWidget(right);
@@ -76,6 +83,12 @@ feed_window::feed_window(site_app_host *host, feed_app *app, message_store *stor
 	m_stories->setResizeMode(QListView::Adjust);
 	m_stories->setUniformItemSizes(false);
 	m_stories->viewport()->installEventFilter(this);
+	m_stories->setContextMenuPolicy(Qt::CustomContextMenu);
+	connect(m_stories, &QWidget::customContextMenuRequested, this, &feed_window::story_menu);
+	connect(m_filters, &QPushButton::clicked, this, &feed_window::edit_filters);
+	// Kept sealed with the store (message_store::aux): it names friends.
+	m_filter.rules = feed_rules::from_json(m_store->aux(m_app->id(), QStringLiteral("filter")));
+	m_filter.learner = feed_learner::from_json(m_store->aux(m_app->id(), QStringLiteral("learned")));
 	connect(m_images, &remote_images::ready, m_stories->viewport(),
 	        QOverload<>::of(&QWidget::update));
 	rv->addWidget(m_stories, 1);
@@ -146,6 +159,9 @@ feed_window::feed_window(site_app_host *host, feed_app *app, message_store *stor
 		auto *item = new QListWidgetItem(feed_app::source_title(s), m_sources);
 		item->setData(k_source_role, s);
 	}
+	auto *left_out = new QListWidgetItem(QStringLiteral("Filtered"), m_sources);
+	left_out->setData(k_source_role, QString::fromLatin1(k_filtered));
+	left_out->setToolTip(QStringLiteral("What the filters left out, each with why"));
 	m_sources->setCurrentRow(0);
 }
 
@@ -180,26 +196,42 @@ void feed_window::choose(const QString &source) {
 	mark_seen();
 	m_source = source;
 	m_since = seen_until(source);
-	m_title->setText(feed_app::source_title(source));
-	m_more_left = k_auto_more;
+	const bool left_out = source == QLatin1String(k_filtered);
+	m_title->setText(left_out ? QStringLiteral("Filtered") : feed_app::source_title(source));
+	m_more->setEnabled(!left_out);
+	m_more_left = left_out ? 0 : k_auto_more;
 	m_auto->stop();
-	m_host->command(QStringLiteral("source"), QJsonObject{ { QStringLiteral("source"), source } });
-	// Already there, and the page will not say so again: read at once.
-	if (m_page_source == source)
-		m_auto->start();
+	if (!left_out) {
+		m_host->command(QStringLiteral("source"), QJsonObject{ { QStringLiteral("source"), source } });
+		// Already there, and the page will not say so again: read at once.
+		if (m_page_source == source)
+			m_auto->start();
+	}
 	refresh_sources();
 	refresh_stories();
 }
 
 void feed_window::refresh_sources() {
+	QSet<QString> left_out;
 	for (int i = 0; i < m_sources->count(); ++i) {
 		QListWidgetItem *item = m_sources->item(i);
 		const QString s = item->data(k_source_role).toString();
+		if (s == QLatin1String(k_filtered)) {
+			item->setText(left_out.isEmpty() ? QStringLiteral("Filtered")
+			                                 : QStringLiteral("Filtered (%1)").arg(left_out.size()));
+			continue;
+		}
 		// The source on screen counts against the look it was opened with.
 		const QDateTime since = s == m_source ? m_since : seen_until(s);
+		const QHash<QString, feed_verdict> verdicts = judged(s);
 		int fresh = 0;
-		for (const site_line &l : m_store->lines(m_app->id(), s))
+		for (const site_line &l : m_store->lines(m_app->id(), s)) {
+			if (verdicts.value(l.id).hidden) {
+				left_out.insert(l.id);
+				continue;
+			}
 			fresh += !since.isValid() || l.when.when > since;
+		}
 		item->setText(fresh ? QStringLiteral("%1 (%2)").arg(feed_app::source_title(s)).arg(fresh)
 		                    : feed_app::source_title(s));
 		QFont f = item->font();
@@ -213,7 +245,23 @@ void feed_window::refresh_stories() {
 	                         ? m_stories->currentItem()->data(k_link_role).toString()
 	                         : QString();
 	m_stories->clear();
-	QList<site_line> lines = m_store->lines(m_app->id(), m_source);
+	// **What is shown, and what was left out and why** (#feed-filter). The
+	// Filtered list is every source's left-out stories, once each.
+	const bool left_out = m_source == QLatin1String(k_filtered);
+	QList<site_line> lines;
+	QHash<QString, feed_verdict> verdicts;
+	QSet<QString> listed;
+	for (const QString &s : left_out ? feed_app::sources() : QStringList{ m_source }) {
+		const QHash<QString, feed_verdict> v = judged(s);
+		for (const site_line &l : m_store->lines(m_app->id(), s)) {
+			const feed_verdict &got = v.value(l.id);
+			if (got.hidden != left_out || listed.contains(l.id))
+				continue;
+			listed.insert(l.id);
+			lines << l;
+			verdicts.insert(l.id, got);
+		}
+	}
 	std::sort(lines.begin(), lines.end(), [](const site_line &a, const site_line &b) {
 		return a.when.when > b.when.when;
 	});
@@ -239,6 +287,13 @@ void feed_window::refresh_stories() {
 		item->setData(feed_cards::extra_role, l.extra);
 		item->setData(feed_cards::fresh_role, !m_since.isValid() || l.when.when > m_since);
 		item->setData(feed_cards::star_role, favourite.contains(l.id));
+		const feed_verdict &v = verdicts[l.id];
+		if (left_out)
+			item->setData(feed_cards::why_role, QStringLiteral("Left out: ") + v.reason);
+		else if (!v.echoes.isEmpty())
+			item->setData(feed_cards::why_role,
+			              QStringLiteral("Also posted by %1.").arg(v.echoes.join(QStringLiteral(", "))));
+		item->setData(k_id_role, l.id);
 		item->setToolTip(here.toString(l.when.when, QLocale::LongFormat));
 		if (!keep.isEmpty() && l.link == keep)
 			m_stories->setCurrentItem(item);
@@ -246,6 +301,138 @@ void feed_window::refresh_stories() {
 	m_note->setText(QStringLiteral("Read-only here: like, comment or share with Open in a Tab. "
 	                               "Ads left out this session: %1.")
 	                  .arg(m_app->ads_dropped()));
+}
+
+QList<feed_item> feed_window::items_of(const QString &source) const {
+	QList<feed_item> out;
+	for (const site_line &l : m_store->lines(m_app->id(), source)) {
+		feed_item it;
+		it.id = l.id;
+		it.source = source;
+		it.author = l.sender;
+		it.text = l.text;
+		it.link = l.link;
+		it.extra = l.extra;
+		it.when = l.when.when;
+		out << it;
+	}
+	return out;
+}
+
+QHash<QString, feed_verdict> feed_window::judged(const QString &source) const {
+	return m_filter.judge(items_of(source));
+}
+
+void feed_window::save_filter() {
+	// Stories hidden or shown one by one: only those still kept, so the two
+	// sets cannot outgrow what the store holds.
+	QSet<QString> kept;
+	for (const QString &s : feed_app::sources())
+		for (const site_line &l : m_store->lines(m_app->id(), s))
+			kept.insert(l.id);
+	auto prune = [&kept](QSet<QString> &ids) {
+		if (ids.size() <= k_ids_max)
+			return;
+		for (auto it = ids.begin(); it != ids.end();)
+			it = kept.contains(*it) ? std::next(it) : ids.erase(it);
+	};
+	prune(m_filter.rules.hidden_ids);
+	prune(m_filter.rules.shown_ids);
+	m_store->set_aux(m_app->id(), QStringLiteral("filter"), m_filter.rules.to_json());
+	m_store->set_aux(m_app->id(), QStringLiteral("learned"), m_filter.learner.to_json());
+	refresh_sources();
+	refresh_stories();
+}
+
+void feed_window::set_rules(const feed_rules &rules) {
+	m_filter.rules = rules;
+	save_filter();
+}
+
+void feed_window::teach(const QString &story, bool less) {
+	for (const QString &s : feed_app::sources())
+		for (const feed_item &it : items_of(s))
+			if (it.id == story) {
+				m_filter.learner.teach(it, less);
+				// Asked for more of what was hidden: shown, whatever else says.
+				if (!less)
+					m_filter.rules.shown_ids.insert(story);
+				save_filter();
+				return;
+			}
+}
+
+// **Every way to correct the filter is on the story it got wrong.**
+void feed_window::story_menu(const QPoint &at) {
+	QListWidgetItem *item = m_stories->itemAt(at);
+	if (!item)
+		return;
+	const QString id = item->data(k_id_role).toString();
+	const QString author = item->data(feed_cards::author_role).toString();
+	const QJsonObject x = item->data(feed_cards::extra_role).toJsonObject();
+	const QString to = x.value(QLatin1String("to")).toString();
+	feed_item probe;
+	probe.extra = x;
+	const QString domain = feed_filter::domain_of(probe);
+	const bool left_out = m_source == QLatin1String(k_filtered);
+	QMenu menu(this);
+	if (left_out) {
+		menu.addAction(QStringLiteral("&Show Anyway"), this, [this, id] {
+			m_filter.rules.hidden_ids.remove(id);
+			m_filter.rules.shown_ids.insert(id);
+			save_filter();
+		});
+		auto unmute = [&](QStringList &list, const QString &name, const QString &label) {
+			for (const QString &n : list)
+				if (!name.isEmpty() && feed_filter::fold(n) == feed_filter::fold(name)) {
+					QStringList *from = &list;
+					menu.addAction(label.arg(name), this, [this, from, n] {
+						from->removeAll(n);
+						save_filter();
+					});
+					return;
+				}
+		};
+		unmute(m_filter.rules.people, author, QStringLiteral("Unmute %1"));
+		unmute(m_filter.rules.places, to, QStringLiteral("Unmute %1"));
+		menu.addSeparator();
+	}
+	menu.addAction(QStringLiteral("Show &Less Like This"), this, [this, id] { teach(id, true); });
+	menu.addAction(QStringLiteral("Show &More Like This"), this, [this, id] { teach(id, false); });
+	if (!left_out) {
+		menu.addSeparator();
+		menu.addAction(QStringLiteral("&Hide This Story"), this, [this, id] {
+			m_filter.rules.shown_ids.remove(id);
+			m_filter.rules.hidden_ids.insert(id);
+			save_filter();
+		});
+		auto mute = [&](QStringList &list, const QString &name) {
+			if (name.isEmpty())
+				return;
+			for (const QString &n : list)
+				if (feed_filter::fold(n) == feed_filter::fold(name))
+					return;
+			QStringList *into = &list;
+			menu.addAction(QStringLiteral("Mute %1").arg(name), this, [this, into, name] {
+				*into << name;
+				save_filter();
+			});
+		};
+		mute(m_filter.rules.people, author);
+		mute(m_filter.rules.places, to);
+		mute(m_filter.rules.sites, domain);
+	}
+	menu.exec(m_stories->viewport()->mapToGlobal(at));
+}
+
+void feed_window::edit_filters() {
+	feed_filter_dialog d(m_filter.rules, m_filter.learner, this);
+	if (d.exec() != QDialog::Accepted)
+		return;
+	m_filter.rules = d.rules();
+	if (d.forget_learned())
+		m_filter.learner.forget();
+	save_filter();
 }
 
 // A click on a card's picture, video or link does what it shows; anywhere

@@ -27943,6 +27943,81 @@ once, a picture from another server never asked for, the card's pixels
 the pictures' colours, and a click on each part doing what it shows.
 **Control:** a card that does not draw its pictures fails the pixel check.
 
+### Filtering the feed, and saying why (2026-12-03) {#feed-filter}
+
+Status:  settled 2026-12-03
+Decides: feed-filter
+
+**The holder: a complete filtering system, likely by novel methods**
+(2026-12-03). Facebook already leaves the person a handful of controls --
+snooze for 30 days, unfollow, "show less" -- each acting on the site's
+ranking, invisibly, and none of them saying afterwards what it hid. The
+design question was not which methods, which are well known, but what
+makes a filter something a person can trust with their friends' posts:
+
+- **Nothing is hidden silently.** Every story a filter leaves out is in
+  *Filtered*, beside the sources, with the reason under it in words
+  ("From Ed, whom you muted.", "Engagement bait: asks to be shared.",
+  "Like the stories you asked for less of: “quiz”, from Quiz Daily.").
+  A right-click on it shows it anyway, or unmutes whoever muted it.
+- **Every correction is on the story.** Right-click a card: Show Less Like
+  This, Show More Like This, Hide This Story, Mute the author, the group
+  or page, the site it links to. *Filters…* lists all of it as plain lines
+  to edit, with the kinds as boxes and the learned part's state.
+- **Kept sealed with the store** (`message_store::aux`, beside what was
+  read, gone with Clear browsing data), since it names friends and the
+  learned counts are their words.
+
+The methods, in the order they are asked (`feed_filter::judge`), the first
+to answer giving the reason:
+
+1. **Hide This Story / Show Anyway**, one story each; Show Anyway beats
+   every rule below.
+2. **Mutes**: people, groups and pages, sites (and their subdomains);
+   **words and phrases**, matched as whole words on text folded to lower
+   case with accents taken off (NFKD), a trailing `*` making a stem; the
+   link's headline is searched too. Folding is why "Smörgås" and "smorgas"
+   are one word -- for Swedish that also makes "här" and "har" one, the
+   price of matching what people type.
+3. **Kinds**, each off until chosen: reels, events, somebody else's post
+   shared, links to elsewhere, stories with no words.
+4. **Engagement bait** (off until chosen): a post asking for a one-word
+   comment, a share, a tag, a like, an "only 3% can" challenge, a link "in
+   the first comment", a dare, in English and Swedish; capitals, a string
+   of emoji or "!!!" count only in twos. The reason lists what was found.
+   It is a hint list, not a classifier, on purpose: a person can read why.
+5. **What the person taught it**: Show Less / Show More train a
+   multinomial naive Bayes over the story's words (three letters and up,
+   common words of both languages left out), author, group, site, kind and
+   whether it has a photo or video. **The novel part is the second class**:
+   a person mostly says only "less", so "everything else" is the feed at
+   large -- the stories now kept -- plus what was asked for more, counted
+   three times. With equal priors, a story is hidden when the belief is at
+   the threshold (90 % by default) after at least three examples of less,
+   and the reason names the three features that pushed it most. Show More
+   on a hidden story also shows that story anyway. *Forget What It Was
+   Taught* empties it.
+6. **Echoes** (on by default): the same link (tracking parameters, `www.`,
+   `m.`, a trailing slash and the fragment taken off), the same shared post,
+   or the same words copied -- three-word runs 80 % the same, both at least
+   twelve words, found through an index of the runs rather than pairwise --
+   are shown once, the first to say it, and that card says *Also posted by
+   Gu, Hu.* A chain post copied by six friends is one card.
+
+**Rejected:** a single score blending all of these, which would make "why"
+unanswerable; hiding by Facebook's own "show less" signal, which the page
+does not expose and would mean writing to the account; and a cloud model,
+for what it would send (see #feed-judge for the local one).
+
+Tested: `test_feed_filter` (40 checks) holds each method against stories
+that must pass as well as ones that must not -- "politic" is not
+"politicians", "said no" and "wrote 3 letters" are not bait, a friend's
+garden story is not like the quizzes taught as less; dropping the
+word-boundary guard fails two, dropping the echo fold two more.
+`try_feed_app` mutes through the window: both stories go to Filtered
+(2) with the reason, the rule is in the store, Show More brings one back,
+and a second post of a link folds into the first, naming who.
+
 ### What a site app's page costs, and what cut it (2026-12-03) {#site-app-memory}
 
 Status:  settled 2026-12-03

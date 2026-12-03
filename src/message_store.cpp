@@ -250,13 +250,29 @@ void message_store::keep_newest(const QString &site, const QString &thread, int 
 }
 
 void message_store::forget_site(const QString &site) {
+	m_aux.remove(site);
 	if (m_sites.remove(site))
 		emit threads_changed(site);
+}
+
+QJsonObject message_store::aux(const QString &site, const QString &key) const {
+	return m_aux.value(site).value(key).toObject();
+}
+
+void message_store::set_aux(const QString &site, const QString &key, const QJsonObject &value) {
+	if (site.isEmpty() || key.isEmpty())
+		return;
+	QJsonObject &of = m_aux[site.left(k_field_max)];
+	if (value.isEmpty())
+		of.remove(key);
+	else
+		of.insert(key.left(k_field_max), value);
 }
 
 void message_store::forget_all() {
 	const QStringList sites = m_sites.keys();
 	m_sites.clear();
+	m_aux.clear();
 	QFile::remove(file_path());
 	credential_store::clear_named(k_key_name);
 	m_key.clear();
@@ -308,8 +324,15 @@ QByteArray message_store::to_json() const {
 		}
 		sites.insert(site, convs);
 	}
-	return QJsonDocument(QJsonObject{ { "version", 1 }, { "sites", sites } })
-	    .toJson(QJsonDocument::Compact);
+	QJsonObject root{ { "version", 1 }, { "sites", sites } };
+	// Only where there is some: a store from before reads and writes the same.
+	QJsonObject aux;
+	for (auto it = m_aux.cbegin(); it != m_aux.cend(); ++it)
+		if (!it.value().isEmpty())
+			aux.insert(it.key(), it.value());
+	if (!aux.isEmpty())
+		root.insert("aux", aux);
+	return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
 bool message_store::from_json(const QByteArray &json) {
@@ -317,6 +340,12 @@ bool message_store::from_json(const QByteArray &json) {
 	if (root.value("version").toInt() != 1)
 		return false;
 	const QJsonObject sites = root.value("sites").toObject();
+	const QJsonObject aux = root.value("aux").toObject();
+	for (auto a = aux.begin(); a != aux.end(); ++a) {
+		const QJsonObject keys = a.value().toObject();
+		for (auto k = keys.begin(); k != keys.end(); ++k)
+			set_aux(a.key(), k.key(), k.value().toObject());
+	}
 	for (auto s = sites.begin(); s != sites.end(); ++s) {
 		QList<site_thread> heads;
 		for (const QJsonValue &cv : s.value().toArray()) {
