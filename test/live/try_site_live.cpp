@@ -259,7 +259,78 @@ int main(int argc, char **argv) {
 	// **One conversation, opened only because the holder said so** (2026-12-03),
 	// and only one with nothing unread, so the other side sees no new Seen.
 	// Messenger opened none by itself.
+	// **What marks a conversation unread in the list**, read from the list
+	// alone (2026-12-03): the shapes of each row's labels and how its name is
+	// drawn, letters as a and digits as 9. HYDRA_SITE_LIST_ONLY=1 stops here,
+	// having opened nothing.
+	std::printf("list rows:\n%s\n", qPrintable(probe(v, R"JS(
+	  (function () {
+	    var shape = function (t) { return String(t || '').replace(/[A-Za-z]+/g, 'a').replace(/[0-9]+/g, '9').replace(/[^\x00-\x7f]/g, '*').slice(0, 50); };
+	    var rows = document.querySelectorAll('a[href*="/t/"]');
+	    var labels = {}, weights = {}, dots = 0;
+	    for (var i = 0; i < rows.length; ++i) {
+	      var a = rows[i];
+	      var ls = a.querySelectorAll('[aria-label]');
+	      var own = a.getAttribute('aria-label');
+	      if (own) labels['own: ' + shape(own)] = (labels['own: ' + shape(own)] || 0) + 1;
+	      for (var j = 0; j < ls.length; ++j) {
+	        var k = shape(ls[j].getAttribute('aria-label'));
+	        labels[k] = (labels[k] || 0) + 1;
+	      }
+	      var spans = a.querySelectorAll('span');
+	      var w = {};
+	      for (var j = 0; j < spans.length; ++j) {
+	        var fw = getComputedStyle(spans[j]).fontWeight;
+	        if ((spans[j].innerText || '').trim()) w[fw] = 1;
+	      }
+	      var key = Object.keys(w).sort().join('+');
+	      weights[key] = (weights[key] || 0) + 1;
+	    }
+	    // Yes or no only: does a row carry "Mark as read", and is its
+	    // text drawn heavier -- the same rows?
+	    var mark = 0, heavy = 0, both = 0;
+	    for (var i = 0; i < rows.length; ++i) {
+	      var m = !!rows[i].querySelector('[aria-label="Mark as read"]');
+	      var h = Array.prototype.some.call(rows[i].querySelectorAll('span'), function (s) {
+	        return (s.innerText || '').trim() && parseInt(getComputedStyle(s).fontWeight, 10) >= 600; });
+	      mark += m; heavy += h; both += m && h;
+	    }
+	    labels['(Mark as read: ' + mark + ', heavier: ' + heavy + ', both: ' + both + ')'] = 1;
+	    // The three-word label: on the heavier rows? and is it one of these?
+	    var three = 0, three_heavy = 0, phrases = {};
+	    var guesses = ['unread message', 'new message', 'new messages', 'mark as unread', 'active now', 'unread messages'];
+	    for (var i = 0; i < rows.length; ++i) {
+	      var ls = rows[i].querySelectorAll('[aria-label]');
+	      var h = Array.prototype.some.call(rows[i].querySelectorAll('span'), function (s) {
+	        return (s.innerText || '').trim() && parseInt(getComputedStyle(s).fontWeight, 10) >= 600; });
+	      for (var j = 0; j < ls.length; ++j) {
+	        var l = ls[j].getAttribute('aria-label') || '';
+	        if (!/^[A-Za-z]+ [A-Za-z]+ [A-Za-z]+$/.test(l)) continue;
+	        ++three; three_heavy += h;
+	        var low = l.toLowerCase();
+	        phrases[guesses.indexOf(low) >= 0 ? low : 'none of the guesses'] = 1;
+	      }
+	    }
+	    labels['(three-word labels: ' + three + ', on heavier rows: ' + three_heavy + ', ' + Object.keys(phrases).join('/') + ')'] = 1;
+	    return '  ' + rows.length + ' rows\n  label shapes: ' + JSON.stringify(labels) +
+	           '\n  text weights per row: ' + JSON.stringify(weights);
+	  })()
+	)JS")));
+	if (qgetenv("HYDRA_SITE_LIST_ONLY") == "1") {
+		host.stop();
+		return 0;
+	}
 	QString open = messenger_app::thread_of(host.page_url());
+	// **Only where unread can be told from read.** The first run read the
+	// marker as unset on all 31 conversations because it looked for a label
+	// the page does not carry (it draws unread in a heavier weight), and so
+	// "the newest with nothing unread" may have been unread. Opened now only
+	// when some conversation reads as unread, which shows the marker works.
+	if (unread == 0) {
+		std::printf("\nno conversation reads as unread: not opening any, unread cannot be told apart\n");
+		host.stop();
+		return 0;
+	}
 	if (open.isEmpty()) {
 		for (const site_thread &t : threads)
 			if (!t.unread) {

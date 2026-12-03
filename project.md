@@ -37,9 +37,7 @@ whatever you are touching.
   as Ogg for exact MPlayer chapter jumps, with hydra writing the chapter
   comments itself (*Which formats carry a tracklist*). Whether to embed
   snurra's library instead of handing it streams (*snurra is offered as a
-  player*). Which Messenger conversation a live run may open to see how a
-  photo sits in a message, since the unread marker the runs rely on is not
-  shown to work (*Unread stays unread*, #site-app-unread). Messenger
+  player*). Messenger
   replies and the feed's own write actions stay untried until you try them
   (#site-app-send).
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
@@ -28274,15 +28272,27 @@ audit of every path that opens one found two that did not wait for that:
   Checked in `try_site_app`: another window active, the page goes to the
   list; this one active again, the conversation is open again.
 
-The live runs follow the same rule: no conversation with anything unread is
-opened by them. **That rule is why Messenger's photos are not measured.**
-`try_site_live` opens "the newest conversation with nothing unread", trusting
-the list's unread marker -- and the one run read the marker as unset on all
-31 conversations, which may be true or may be the marker not found. Until
-that is known, opening any conversation could read an unread one, so how a
-photo sits in a message (an encrypted chat's are decrypted by the page) waits
-on the holder naming a conversation that may be opened, or on the unread
-marker shown to work on a conversation known to be unread.
+**And the unread marker was not being found.** Read from the list alone,
+opening nothing (`try_site_live`, `HYDRA_SITE_LIST_ONLY=1`, 2026-12-03):
+no row of the real list carries an "unread" label, which is what the capture
+looked for, so every conversation read as read -- 0 of 31 -- and the
+notification for a new message (#site-app-notify), which keys on unread,
+could never have fired. **Unread is drawn**: five rows drew their text at
+weight 600, every other at 500 or 400. The capture now reads a row unread
+when any of its text is drawn at 600 or more (the labels kept for a page
+that says it), and merges it across a conversation's links, since the list
+can hold more than one and the bold one is not always first: 6 unread of 47
+on the same list. `try_site_app`'s stand-in now marks unread the same way;
+without the weight rule its check fails.
+
+**So the 2026-12-02 run's "newest conversation with nothing unread" was
+chosen on a marker that saw nothing**, and may have opened an unread one;
+it cannot be told now which it was. `try_site_live` now opens a conversation
+only when some conversation reads as unread, which shows the marker works,
+and the live runs keep the rule: none with anything unread is opened.
+How a photo sits in a message (an encrypted chat's are decrypted by the
+page) is still unmeasured; with the marker working it can be, on a
+conversation with nothing unread.
 
 ### A notification for a new message, when chosen (2026-12-03) {#site-app-notify}
 

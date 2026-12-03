@@ -50,10 +50,25 @@ const char k_capture[] = R"JS(
   var threads = function () {
     var seen = {}, items = [];
     var links = document.querySelectorAll('a[href*="/t/"]');
+    // Unread as a conversation's links draw it, any of them: the list can
+    // hold more than one link to the same conversation, the bold one not
+    // always first.
+    var unread_of = function (a) {
+      var spans = a.querySelectorAll('span');
+      for (var s = 0; s < spans.length; ++s)
+        if ((spans[s].innerText || '').trim() &&
+            parseInt(getComputedStyle(spans[s]).fontWeight, 10) >= 600) return true;
+      return /unread/i.test(a.getAttribute('aria-label') || '') ||
+             !!a.querySelector('[aria-label*="nread"]');
+    };
     for (var i = 0; i < links.length && items.length < 500; ++i) {
       var a = links[i], id = thread_of(a.getAttribute('href'));
-      if (!id || seen[id]) continue;
-      seen[id] = 1;
+      if (!id) continue;
+      if (seen[id] !== undefined) {
+        if (unread_of(a)) items[seen[id]].unread = true;
+        continue;
+      }
+      seen[id] = items.length;
       var parts = (a.innerText || a.textContent || '').split('\n')
                     .map(function (s) { return s.trim(); })
                     .filter(function (s) { return s && s !== '·'; });
@@ -63,8 +78,11 @@ const char k_capture[] = R"JS(
                    .map(function (s) { return s.trim(); }).filter(Boolean);
       if (rest.length && clock.test(rest[rest.length - 1])) time = rest.pop();
       snippet = rest.join(' · ');
-      var unread = /unread/i.test(a.getAttribute('aria-label') || '') ||
-                   !!a.querySelector('[aria-label*="nread"]');
+      // **Unread is drawn, not said** (measured 2026-12-03): on the real
+      // list no row carries an "unread" label; the unread rows draw their
+      // text at weight 600 and every other row at 500 or less. The labels
+      // are kept for a page that says it.
+      var unread = unread_of(a);
       items.push({ id: id, title: title.slice(0, 300), snippet: snippet.slice(0, 300),
                    time: time.slice(0, 60), unread: unread });
     }

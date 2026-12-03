@@ -213,7 +213,7 @@ int main(int argc, char **argv) {
 		check(active && seen_again.size() >= 1, QString("looked at, what was announced is seen (active %1)")
 		                                          .arg(int(active)));
 		// Looked at, nothing is announced: the person is reading.
-		site.page.replace("<span>Ben Ek</span><span>Did you get it?", "<span>Ben Ek</span><span>Still there?");
+		site.page.replace(">Did you get it?", ">Still there?");
 		away_host.view()->load(away_app.start_url());
 		const bool reread = wait_for([&] {
 			return kept.thread("messenger", "200").snippet.startsWith("Still there?");
