@@ -309,7 +309,7 @@ int main(int argc, char **argv) {
 	      QString("and the page's body as the body (%1)").arg(fake.body));
 	check(fake.app_name == "Hydra",
 	      QString("attributed to this application (%1)").arg(fake.app_name));
-	check(fake.hints.value("desktop-entry").toString() == "hydra",
+	check(fake.hints.value("desktop-entry").toString() == "se.vibes.hydra",
 	      "and carrying the desktop-entry hint, so a server can group it");
 	check(fake.actions.contains("default"),
 	      "with the 'default' action, which is what a web notification means "
