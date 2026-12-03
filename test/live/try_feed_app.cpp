@@ -13,21 +13,27 @@
 // What this cannot check is that the real feed still answers like this:
 // try_feed_live and a logged-in page are for that.
 #include "feed_app.h"
+#include "feed_cards.h"
 #include "feed_window.h"
 #include "message_store.h"
 #include "policy_engine.h"
+#include "remote_images.h"
 #include "qtwebengine_factory.h"
 #include "request_filter.h"
 #include "site_app.h"
 #include "web_view_backend.h"
 
 #include <QApplication>
+#include <QBuffer>
 #include <QDateTime>
 #include <QEventLoop>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeyEvent>
 #include <QListWidget>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTcpServer>
@@ -78,6 +84,7 @@ class fixture_feed : public QTcpServer {
 public:
 	QStringList asked;
 	int answers = 0;
+	int pictures = 0;
 	qint64 now = QDateTime::currentSecsSinceEpoch();
 
 protected:
@@ -112,6 +119,16 @@ protected:
 				       "body:'fb_api_req_friendly_name=CometNewsFeedPaginationQuery'})"
 				       ".then(function(r){return r.text();}).then(function(){busy=false;},"
 				       "function(){busy=false;});});})();</script></body></html>";
+			} else if (url.path().startsWith("/img/")) {
+				// A picture of one colour, the colour its name says, so a
+				// drawn card can be checked for it.
+				++pictures;
+				QImage img(320, 200, QImage::Format_RGB32);
+				img.fill(url.path().contains("red") ? Qt::red : Qt::blue);
+				QBuffer buf(&body);
+				buf.open(QIODevice::WriteOnly);
+				img.save(&buf, "PNG");
+				type = "image/png";
 			} else if (url.path() == "/api/graphql/") {
 				++answers;
 				const QString src = QUrlQuery(url).queryItemValue("f");
@@ -249,7 +266,7 @@ int main(int argc, char **argv) {
 		        .arg(sources ? sources->item(0)->text() : QString()));
 		check(stories && stories->count() >= 3 &&
 		          stories->item(0)->text().startsWith("Author favorites-0") &&
-		          stories->item(0)->font().bold(),
+		          stories->item(0)->data(feed_cards::fresh_role).toBool(),
 		      QString("newest first, new in bold (%1)")
 		        .arg(stories && stories->count() ? stories->item(0)->text().section('\n', 0, 0) : QString()));
 		{
@@ -265,6 +282,90 @@ int main(int argc, char **argv) {
 		check(asked.count() == 1 &&
 		          asked.at(0).at(0).toUrl() == QUrl("https://www.facebook.com/p/favorites-0"),
 		      "Open in a Tab asks for that story's own page");
+
+		// **A story whole** (#site-app-feed-whole): its pictures fetched by
+		// Qt and drawn in the card, and a click on each part doing what it
+		// shows. Put straight into the store, newest, so it is the top card.
+		{
+			const QString img = QStringLiteral("http://127.0.0.1:%1/img/").arg(site.serverPort());
+			w.images()->allow_test_host("127.0.0.1");
+			site_line whole;
+			whole.id = "whole-1";
+			whole.sender = "Ed";
+			whole.text = "two pictures";
+			whole.link = "https://www.facebook.com/p/whole-1";
+			whole.when.when = QDateTime::currentDateTime().addSecs(60);
+			whole.when.how = site_time::precision::minute;
+			whole.first_seen = QDateTime::currentDateTime();
+			auto picture = [&img](const char *name) {
+				return QJsonObject{ { "t", img + name }, { "b", img + name }, { "w", 320 }, { "h", 200 } };
+			};
+			QJsonObject link{ { "url", "https://example.org/news" }, { "title", "A headline" },
+			                  { "domain", "example.org" }, { "image", "http://evil.example/track.png" } };
+			whole.extra = QJsonObject{ { "to", "Allotments" }, { "reactions", 12 }, { "comments", 4 } };
+			whole.extra.insert("pics", QJsonArray{ picture("red.png"), picture("blue.png") });
+			whole.extra.insert("link", link);
+			site_line clip = whole;
+			clip.id = "whole-2";
+			clip.text = "a video";
+			clip.when.when = QDateTime::currentDateTime().addSecs(30);
+			const QJsonObject video{ { "thumb", img + "blue.png" },
+			                         { "play", "https://video.xx.fbcdn.net/hd.mp4" },
+			                         { "page", "https://www.facebook.com/v/1" } };
+			clip.extra = QJsonObject{ { "video", video } };
+			store.take_lines("feed", "favorites", { clip, whole });
+			spin(300);
+			const bool got = wait_for([&] { return w.images()->fetched() >= 2; }, 10000);
+			check(got && site.pictures == 2,
+			      QString("the two pictures fetched by Qt, once each (%1 fetched, %2 asked)")
+			        .arg(w.images()->fetched()).arg(site.pictures));
+			check(w.images()->refused() >= 1,
+			      "a picture from a server that is not Facebook's is not asked for");
+			spin(300);
+			auto *cards = qobject_cast<feed_cards::delegate *>(stories->itemDelegate());
+			const QModelIndex top = stories->model()->index(0, 0);
+			const feed_cards::layout l = cards->lay_out(stories->visualRect(top), stories->font(), top);
+			const QImage drawn = stories->viewport()->grab().toImage();
+			const bool red = l.pictures.size() == 2 &&
+			                 QColor(drawn.pixel(l.pictures.at(0).center())) == QColor(Qt::red) &&
+			                 QColor(drawn.pixel(l.pictures.at(1).center())) == QColor(Qt::blue);
+			check(red, QString("the card draws them, side by side (%1 pictures laid out)").arg(l.pictures.size()));
+			if (!qEnvironmentVariableIsEmpty("HYDRA_SHOTS"))
+				w.grab().save(QString::fromLocal8Bit(qgetenv("HYDRA_SHOTS")) + "/feed-cards.png");
+			check(!l.link.isEmpty() && !l.footer.isEmpty() && top.data(feed_cards::author_role) == "Ed",
+			      "with the link's headline under the words and the counts under all");
+			auto click = [&](const QPoint &at) {
+				QMouseEvent press(QEvent::MouseButtonPress, at, stories->viewport()->mapToGlobal(at),
+				                  Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+				QMouseEvent release(QEvent::MouseButtonRelease, at, stories->viewport()->mapToGlobal(at),
+				                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+				QApplication::sendEvent(stories->viewport(), &press);
+				QApplication::sendEvent(stories->viewport(), &release);
+				spin(200);
+			};
+			click(l.pictures.at(1).center());
+			const QList<feed_cards::picture_viewer *> viewers = w.findChildren<feed_cards::picture_viewer *>();
+			check(viewers.size() == 1 && viewers.first()->current() == 1,
+			      "a click on the second picture opens it, large");
+			if (!viewers.isEmpty()) {
+				QKeyEvent right(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+				QApplication::sendEvent(viewers.first(), &right);
+				check(viewers.first()->current() == 0, "and Right steps on, round to the first");
+				viewers.first()->close();
+				spin(100);
+			}
+			QSignalSpy tabs(&w, &feed_window::open_in_tab);
+			click(l.link.center());
+			check(tabs.count() == 1 && tabs.at(0).at(0).toUrl() == QUrl("https://example.org/news"),
+			      "a click on the link opens where it goes, in a tab");
+			QSignalSpy plays(&w, &feed_window::play_video);
+			const QModelIndex second = stories->model()->index(1, 0);
+			const feed_cards::layout lv = cards->lay_out(stories->visualRect(second), stories->font(), second);
+			click(lv.video.center());
+			check(plays.count() == 1 && plays.at(0).at(0).toUrl() == QUrl("https://video.xx.fbcdn.net/hd.mp4"),
+			      "a click on a video's still hands its file to the player");
+		}
+
 		sources->setCurrentRow(1);
 		check(wait_for([&] { return moved.last().at(0).toString() == "friends"; }, 15000),
 		      "choosing Friends moves the page there");

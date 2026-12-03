@@ -102,6 +102,9 @@ int message_store::take_lines(const QString &site, const QString &thread,
 		l.sender = capped(l.sender, k_field_max);
 		l.text   = capped(l.text, k_text_max);
 		l.link   = capped(l.link, k_link_max);
+		if (!l.extra.isEmpty() &&
+		    QJsonDocument(l.extra).toJson(QJsonDocument::Compact).size() > k_extra_max)
+			l.extra = QJsonObject();
 		return l;
 	};
 	const auto insert_at = [&](int pos, const site_line &l) {
@@ -135,6 +138,12 @@ int message_store::take_lines(const QString &site, const QString &thread,
 				have.sender = l.sender;
 			if (have.link.isEmpty() && !l.link.isEmpty())
 				have.link = l.link;
+			// The newest reading: counts move, and a photo's address is
+			// signed for a while and then replaced.
+			if (!l.extra.isEmpty() && l.extra != have.extra) {
+				have.extra = l.extra;
+				edited = true;
+			}
 			have.when = site_time::better(have.when, l.when);
 			for (const site_line &w : std::as_const(waiting))
 				if (insert_at(at, w))
@@ -286,6 +295,8 @@ QByteArray message_store::to_json() const {
 				// store written before links existed reads back the same.
 				if (!l.link.isEmpty())
 					o.insert("link", l.link);
+				if (!l.extra.isEmpty())
+					o.insert("extra", l.extra);
 				lines.append(o);
 			}
 			convs.append(QJsonObject{ { "id", c.head.id }, { "title", c.head.title },
@@ -326,6 +337,7 @@ bool message_store::from_json(const QByteArray &json) {
 				l.sender     = o.value("from").toString();
 				l.text       = o.value("text").toString();
 				l.link       = o.value("link").toString();
+				l.extra      = o.value("extra").toObject();
 				l.when       = stamp_of(o.value("when").toObject());
 				l.first_seen = QDateTime::fromString(o.value("seen").toString(), Qt::ISODate)
 				                   .toLocalTime();

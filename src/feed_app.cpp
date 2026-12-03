@@ -179,6 +179,60 @@ QString web_link(const QString &raw) {
 	return u.toString().left(2000);
 }
 
+// A picture's address: web only, as a link is.
+QString image_link(const QString &raw) {
+	const QUrl u(raw);
+	if (u.scheme() != QLatin1String("https") && u.scheme() != QLatin1String("http"))
+		return QString();
+	return u.toString().left(2000);
+}
+
+int count_at(const QJsonValue &from, const char *path) {
+	const QJsonValue v = at(from, path);
+	return v.isDouble() ? qMax(0, v.toInt()) : -1;
+}
+
+void add_picture(feed_story &s, const QJsonValue &thumb, const QJsonValue &big) {
+	if (s.pictures.size() >= feed_app::k_pictures_max)
+		return;
+	feed_story::picture p;
+	p.thumb  = image_link(text_at(thumb, { "uri" }));
+	p.big    = image_link(text_at(big, { "uri" }));
+	p.width  = at(big.isObject() ? big : thumb, "width").toInt();
+	p.height = at(big.isObject() ? big : thumb, "height").toInt();
+	if (p.width <= 0 || p.height <= 0) {
+		p.width  = at(thumb, "width").toInt();
+		p.height = at(thumb, "height").toInt();
+	}
+	if (p.thumb.isEmpty())
+		p.thumb = p.big;
+	if (p.big.isEmpty())
+		p.big = p.thumb;
+	if (!p.thumb.isEmpty())
+		s.pictures << p;
+}
+
+// A video: a still to show, the file to play -- the best of the qualities
+// the page was given, HD before SD -- and its own page.
+void read_video(feed_story &s, const QJsonValue &media, const QJsonValue &att) {
+	if (!s.video_thumb.isEmpty() || !s.video_play.isEmpty())
+		return;
+	s.video_thumb = image_link(text_at(media, { "preferred_thumbnail.image.uri",
+	                                            "thumbnailImage.uri", "image.uri" }));
+	const QJsonArray files = at(media, "videoDeliveryResponseFragment.videoDeliveryResponseResult."
+	                                   "progressive_urls").toArray();
+	for (const QJsonValue &f : files) {
+		const QString url = image_link(text_at(f, { "progressive_url" }));
+		if (url.isEmpty())
+			continue;
+		if (s.video_play.isEmpty() || text_at(f, { "metadata.quality" }) == QLatin1String("HD"))
+			s.video_play = url;
+	}
+	s.video_page = web_link(text_at(media, { "url" }));
+	if (s.video_page.isEmpty())
+		s.video_page = web_link(text_at(att, { "url" }));
+}
+
 feed_story story_of(const QJsonValue &node) {
 	feed_story s;
 	s.id = node.toObject().value(QLatin1String("post_id")).toString();
@@ -206,18 +260,60 @@ feed_story story_of(const QJsonValue &node) {
 	for (const QJsonValue &a : node.toObject().value(QLatin1String("attachments")).toArray()) {
 		const QJsonValue att = at(a, "styles.attachment");
 		const QJsonArray subs = at(att, "all_subattachments.nodes").toArray();
-		const QString media = text_at(att, { "media.__typename" });
+		// The media sits on the attachment's style, or on the attachment
+		// itself -- both measured, for videos most of all.
+		QJsonValue media = at(att, "media");
+		if (!media.isObject())
+			media = at(a, "media");
+		const QString type = text_at(media, { "__typename" });
 		if (!subs.isEmpty()) {
-			for (const QJsonValue &n : subs)
-				(at(n, "media.__typename").toString() == QLatin1String("Video") ? s.videos : s.photos)++;
-		} else if (media == QLatin1String("Video")) {
+			for (const QJsonValue &n : subs) {
+				const bool video = at(n, "media.__typename").toString() == QLatin1String("Video");
+				(video ? s.videos : s.photos)++;
+				add_picture(s, at(n, "media.image"), at(n, "media.viewer_image"));
+			}
+		} else if (type == QLatin1String("Video")) {
 			++s.videos;
-		} else if (media == QLatin1String("Photo")) {
+			read_video(s, media, att);
+		} else if (type == QLatin1String("Photo")) {
 			++s.photos;
+			add_picture(s, at(media, "photo_image"), at(media, "viewer_image"));
 		}
+		// A link: where it goes, what it is called, whose it is, its picture.
+		const QJsonValue lr = at(att, "story_attachment_link_renderer.attachment");
+		const QString web = web_link(at(lr, "web_link.url").toString());
 		if (s.outside.isEmpty())
-			s.outside = web_link(at(att, "url").toString());
+			s.outside = !web.isEmpty() ? web : web_link(at(att, "url").toString());
+		if (!web.isEmpty() && s.link_title.isEmpty()) {
+			s.link_title  = text_at(att, { "title_with_entities.text" }).left(300);
+			s.link_domain = text_at(a, { "source.text" }).left(100);
+			s.link_image  = image_link(text_at(media, { "large_share_image.uri",
+			                                            "flexible_height_share_image.uri" }));
+		}
+		for (const QJsonValue &info : at(att, "style_infos").toArray()) {
+			if (text_at(info, { "__typename" }) == QLatin1String("FBShortsShareAttachmentStyleInfo"))
+				s.kind = QStringLiteral("reel");
+		}
+		if (text_at(att, { "target.__typename" }) == QLatin1String("Event"))
+			s.kind = QStringLiteral("event");
 	}
+	// Where it was posted: a group's or a page's name over the author's.
+	const QJsonValue to = at(node, "comet_sections.context_layout.story.comet_sections.title.story.to");
+	s.to      = text_at(to, { "name" }).left(300);
+	s.to_kind = text_at(to, { "__typename" }).left(40);
+	// The counts the page prints under a story.
+	const QJsonValue fb = at(node, "comet_sections.feedback.story.story_ufi_container.story."
+	                               "feedback_context.feedback_target_with_context");
+	const QJsonValue counts = at(fb, "comet_ufi_summary_and_actions_renderer.feedback."
+	                                 "adaptive_ufi_action_renderers.feedback");
+	s.reactions = count_at(counts, "reaction_count.count");
+	s.shares    = count_at(counts, "share_count.count");
+	s.comments  = count_at(fb, "comment_rendering_instance.comments.total_count");
+	const QJsonValue top = at(node, "comet_sections.feedback.story.story_ufi_container.story."
+	                                "feedback_context.interesting_top_level_comments.comment");
+	const QString said = text_at(top, { "body.text" });
+	if (!said.isEmpty())
+		s.top_comment = (text_at(top, { "author.name" }) + QStringLiteral(": ") + said).left(600);
 	s.sponsored = sponsored(node);
 	return s;
 }
@@ -306,26 +402,64 @@ QList<feed_story> feed_app::stories_in(const QString &raw) {
 	return out;
 }
 
+// **The words only**, since the rest went to `extra` (2026-12-03): a store
+// from before keeps its "[a photo]" and its address in the text, and is
+// drawn as it was.
 QString feed_app::line_text(const feed_story &s) {
 	QStringList parts;
 	if (!s.text.isEmpty())
 		parts << s.text;
 	if (!s.shared.isEmpty())
 		parts << QStringLiteral("Shared — ") + s.shared;
-	QStringList media;
-	if (s.photos == 1)
-		media << QStringLiteral("a photo");
-	else if (s.photos > 1)
-		media << QStringLiteral("%1 photos").arg(s.photos);
-	if (s.videos == 1)
-		media << QStringLiteral("a video");
-	else if (s.videos > 1)
-		media << QStringLiteral("%1 videos").arg(s.videos);
-	if (!media.isEmpty())
-		parts << QLatin1Char('[') + media.join(QStringLiteral(", ")) + QLatin1Char(']');
-	if (!s.outside.isEmpty())
-		parts << s.outside;
 	return parts.join(QStringLiteral("\n"));
+}
+
+QJsonObject feed_app::extra_of(const feed_story &s) {
+	QJsonObject o;
+	auto put = [&o](const char *key, const QString &v) {
+		if (!v.isEmpty())
+			o.insert(QLatin1String(key), v);
+	};
+	put("to", s.to);
+	put("to_kind", s.to_kind);
+	put("kind", s.kind);
+	put("top", s.top_comment);
+	if (s.photos > 0)
+		o.insert(QLatin1String("photos"), s.photos);
+	if (s.videos > 0)
+		o.insert(QLatin1String("videos"), s.videos);
+	QJsonArray pics;
+	for (const feed_story::picture &p : s.pictures)
+		pics.append(QJsonObject{ { QStringLiteral("t"), p.thumb }, { QStringLiteral("b"), p.big },
+		                         { QStringLiteral("w"), p.width }, { QStringLiteral("h"), p.height } });
+	if (!pics.isEmpty())
+		o.insert(QLatin1String("pics"), pics);
+	QJsonObject video;
+	if (!s.video_thumb.isEmpty())
+		video.insert(QLatin1String("thumb"), s.video_thumb);
+	if (!s.video_play.isEmpty())
+		video.insert(QLatin1String("play"), s.video_play);
+	if (!s.video_page.isEmpty())
+		video.insert(QLatin1String("page"), s.video_page);
+	if (!video.isEmpty())
+		o.insert(QLatin1String("video"), video);
+	if (!s.outside.isEmpty()) {
+		QJsonObject link{ { QStringLiteral("url"), s.outside } };
+		if (!s.link_title.isEmpty())
+			link.insert(QLatin1String("title"), s.link_title);
+		if (!s.link_domain.isEmpty())
+			link.insert(QLatin1String("domain"), s.link_domain);
+		if (!s.link_image.isEmpty())
+			link.insert(QLatin1String("image"), s.link_image);
+		o.insert(QLatin1String("link"), link);
+	}
+	if (s.reactions >= 0)
+		o.insert(QLatin1String("reactions"), s.reactions);
+	if (s.comments >= 0)
+		o.insert(QLatin1String("comments"), s.comments);
+	if (s.shares >= 0)
+		o.insert(QLatin1String("shares"), s.shares);
+	return o;
 }
 
 void feed_app::take(const QJsonObject &record, const QDateTime &read_at) {
@@ -353,6 +487,7 @@ void feed_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		l.id     = s.id;
 		l.sender = s.author;
 		l.text   = line_text(s);
+		l.extra  = extra_of(s);
 		l.link   = s.link;
 		l.when.when = QDateTime::fromSecsSinceEpoch(s.created, read_at.timeZone());
 		l.when.how  = site_time::precision::minute;

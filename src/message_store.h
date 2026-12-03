@@ -5,6 +5,7 @@
 #include <QDateTime>
 #include <QHash>
 #include <QList>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 
@@ -35,6 +36,11 @@ struct site_line {
 	QDateTime first_seen;   // when this browser first read it
 	QString link;        // where the line is on the site, when it has a page
 	                     // of its own -- a feed story does; empty otherwise
+	// What a site says about a line beyond its words, in the site's own
+	// terms: a feed story's photos, video, link preview, counts and the
+	// group it was posted in (feed_app::extra_of). Empty for a Messenger
+	// line; bounded by k_extra_max as compact JSON, dropped whole past it.
+	QJsonObject extra;
 };
 
 struct site_thread {
@@ -100,6 +106,7 @@ public:
 	static constexpr int k_text_max    = 20000;
 	static constexpr int k_field_max   = 300;
 	static constexpr int k_link_max    = 2000;
+	static constexpr int k_extra_max   = 16000;   // compact JSON, per line
 	static constexpr int k_threads_max = 5000;
 	static constexpr int k_lines_max   = 100000;   // per conversation
 

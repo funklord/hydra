@@ -694,7 +694,11 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/app/site_time.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_test_route = \
 	$(BUILD_DIR)/app/local_proxy.o \
@@ -1122,7 +1126,11 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_adprobe = \
 	$(BUILD_DIR)/app/policy_engine.o \
@@ -1325,7 +1333,11 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_autofill = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -1507,7 +1519,11 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_blob_cost = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -1689,7 +1705,11 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_cancel = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -1871,7 +1891,11 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_capture = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -2053,7 +2077,11 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_cdp = \
 	$(BUILD_DIR)/app/policy_engine.o \
@@ -2255,7 +2283,11 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_chrome = \
 	$(BUILD_DIR)/app/auth_dialog.o \
@@ -2437,7 +2469,11 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_confirm = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -2619,7 +2655,11 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_consent = \
 	$(BUILD_DIR)/app/site_rules.o \
@@ -2801,7 +2841,11 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_cookies = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -2983,7 +3027,11 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_delete = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -3165,7 +3213,11 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_downloads = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -3347,7 +3399,11 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_encrypted = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -3529,7 +3585,11 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_evolve_confirm = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -3711,7 +3771,11 @@ OBJS_try_evolve_confirm = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_extract = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -3893,9 +3957,14 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/app/site_time.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
-	$(BUILD_DIR)/app/sponsor_segments.o
+	$(BUILD_DIR)/app/sponsor_segments.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_feed_app = \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
 	$(BUILD_DIR)/moc/moc_feed_window.o \
 	$(BUILD_DIR)/app/feed_window.o \
 	$(BUILD_DIR)/app/message_store.o \
@@ -3907,8 +3976,11 @@ OBJS_try_feed_app = \
 	$(BUILD_DIR)/app/qtwebengine_factory.o \
 	$(BUILD_DIR)/moc/moc_feed_app.o \
 	$(BUILD_DIR)/app/feed_app.o \
+	$(BUILD_DIR)/app/feed_cards.o \
 	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o \
 	$(BUILD_DIR)/app/qtwebengine_view.o \
 	$(BUILD_DIR)/app/network_rules.o \
 	$(BUILD_DIR)/app/qtwebengine_interceptor.o \
@@ -4155,7 +4227,11 @@ OBJS_try_files = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_filter_cost = \
 	$(BUILD_DIR)/app/network_rules.o \
@@ -4349,7 +4425,11 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_fingerprint = \
 	$(BUILD_DIR)/app/policy_engine.o \
@@ -4551,7 +4631,11 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_forget = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -4733,7 +4817,11 @@ OBJS_try_forget = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_frame =
 
@@ -4917,7 +5005,11 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_handoff = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -5099,7 +5191,11 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_import = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -5281,7 +5377,11 @@ OBJS_try_import = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_investigate = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -5463,7 +5563,11 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_keepass = \
 	$(BUILD_DIR)/app/keepass_bridge.o \
@@ -5652,7 +5756,11 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_look = \
 	$(BUILD_DIR)/app/auth_dialog.o \
@@ -5834,7 +5942,11 @@ OBJS_try_look = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_media = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -6016,7 +6128,11 @@ OBJS_try_media = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_media_lookup = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -6198,7 +6314,11 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_media_model = \
 	$(BUILD_DIR)/app/model_tally.o \
@@ -6389,7 +6509,11 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_menus = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -6571,7 +6695,11 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_mse =
 
@@ -6755,7 +6883,11 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_notify = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -6939,7 +7071,11 @@ OBJS_try_notify = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_pagetools = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -7121,7 +7257,11 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_pdf = \
 	$(BUILD_DIR)/app/policy_engine.o \
@@ -7323,7 +7463,11 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_phone = \
 	$(BUILD_DIR)/app/auth_dialog.o \
@@ -7505,7 +7649,11 @@ OBJS_try_phone = \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/site_time.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
-	$(BUILD_DIR)/app/sponsor_segments.o
+	$(BUILD_DIR)/app/sponsor_segments.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_procedural = \
 	$(BUILD_DIR)/app/policy_engine.o \
@@ -7752,7 +7900,11 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_rename = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -7934,7 +8086,11 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_route = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -8116,7 +8272,11 @@ OBJS_try_route = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/app/scriptlets.o \
@@ -8298,7 +8458,11 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_scriptlets = \
 	$(BUILD_DIR)/app/scriptlets.o \
@@ -8480,7 +8644,11 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_send_gate = \
 	$(BUILD_DIR)/app/filter_dialog.o \
@@ -8674,7 +8842,11 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_settings_ui = \
 	$(BUILD_DIR)/app/site_rules.o \
@@ -8898,11 +9070,16 @@ OBJS_try_share = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_site_app = \
 	$(BUILD_DIR)/app/message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
+	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/app/policy_engine.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -8913,7 +9090,6 @@ OBJS_try_site_app = \
 	$(BUILD_DIR)/app/qtwebengine_factory.o \
 	$(BUILD_DIR)/app/site_time.o \
 	$(BUILD_DIR)/moc/moc_message_store.o \
-	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
 	$(BUILD_DIR)/app/qtwebengine_view.o \
 	$(BUILD_DIR)/app/network_rules.o \
@@ -9172,7 +9348,11 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_subframe = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -9354,7 +9534,11 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_tabswitch = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -9536,7 +9720,11 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_tap = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -9718,7 +9906,11 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_taprow = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -9900,7 +10092,11 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_watch = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -10082,7 +10278,11 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_webrtc = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -10264,7 +10464,11 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -10446,7 +10650,11 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_ytdlp = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -10628,7 +10836,11 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
-	$(BUILD_DIR)/moc/moc_extractor_helpers.o
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o
 
 OBJS_try_ytdlp_update = \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \

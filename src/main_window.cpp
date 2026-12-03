@@ -48,6 +48,7 @@
 #include "sponsor_skip.h"
 #include "stream_assembly.h"
 #include "player_launcher.h"
+#include "remote_images.h"
 #include "desktop_notifier.h"
 #include "download_manager.h"
 #include "download_route.h"
@@ -9996,10 +9997,23 @@ void main_window::open_feed() {
 	auto *w = new feed_window(m_feed_host, m_feed, m_messages, this);
 	w->setAttribute(Qt::WA_DeleteOnClose);
 	connect(w, &feed_window::open_in_tab, this, [this](const QUrl &url) { open_url(url); });
+	// A story's video by the person's own player, as Watch hands one over.
+	connect(w, &feed_window::play_video, this, [this](const QUrl &file, const QUrl &page) {
+		media_item item;
+		item.kind = media_kind::direct;
+		item.url = file;
+		item.page = page;
+		item.site_host = page.host();
+		item.label = QStringLiteral("Facebook video");
+		QString error;
+		if (!m_players || !m_players->play(item, &error))
+			m_status->showMessage(QStringLiteral("Could not play the video: %1").arg(error), 8000);
+	});
 	connect(w, &QObject::destroyed, this, [this] {
 		if (m_feed_host)
 			m_feed_host->stop();
 	});
+	w->images()->set_user_agent(m_factory->user_agent());
 	keep_site_store_with(w, QStringLiteral("Feed"));
 	m_feed_window = w;
 	w->show();

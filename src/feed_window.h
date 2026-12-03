@@ -11,6 +11,7 @@ class QPushButton;
 class QTimer;
 class feed_app;
 class message_store;
+class remote_images;
 
 // Facebook's feed, drawn by Qt from what the hidden page fetched (project.md,
 // *Site apps*). Sources on the left -- Favorites first, then Friends, then
@@ -29,6 +30,9 @@ public:
 	~feed_window() override;
 
 	QString current_source() const { return m_source; }
+	// The pictures' fetcher, for the shell to give it the engine's user
+	// agent and a suite its own host.
+	remote_images *images() const { return m_images; }
 
 	// How many times the window asks for more by itself once a source's
 	// page is up: the first screen is a handful of stories.
@@ -37,6 +41,12 @@ public:
 
 signals:
 	void open_in_tab(const QUrl &url);
+	// A story's video, by the player the person chose: the file the page
+	// was given, and the video's own page for the player's context.
+	void play_video(const QUrl &file, const QUrl &page);
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *e) override;
 
 private:
 	void choose(const QString &source);
@@ -62,4 +72,5 @@ private:
 	QPushButton *m_open    = nullptr;
 	QLabel      *m_note    = nullptr;
 	QTimer      *m_auto    = nullptr;
+	remote_images *m_images = nullptr;
 };

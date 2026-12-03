@@ -358,8 +358,76 @@ int main(int argc, char **argv) {
 		      QString("a share, two photos, and the link unwrapped (%1 / %2 / %3)")
 		        .arg(r.shared).arg(r.photos).arg(r.outside));
 		check(r.link.isEmpty(), "a permalink that is not a web address is not kept");
-		check(feed_app::line_text(r) == QString("look\nShared — Di: orig\n[2 photos]\nhttps://example.org/a"),
-		      "and how the window says it");
+		check(feed_app::line_text(r) == QString("look\nShared — Di: orig"),
+		      "the line's words are the post's and the share's");
+		const QJsonObject rx = feed_app::extra_of(r);
+		check(rx.value("photos").toInt() == 2 &&
+		        rx.value("link").toObject().value("url").toString() == "https://example.org/a",
+		      "the photos and the link go with it, beside the words");
+
+		// **A whole story** (#site-app-feed-whole), every part where the
+		// measured answers keep it.
+		QJsonObject whole = QJsonDocument::fromJson(story("10", t0, "Ed", "see").toUtf8()).object();
+		whole.insert("attachments", QJsonDocument::fromJson(R"([)"
+		  R"({"styles":{"attachment":{"all_subattachments":{"nodes":[)"
+		  R"({"media":{"__typename":"Photo","image":{"uri":"https://scontent.xx.fbcdn.net/t1.jpg","width":300,"height":200},)"
+		  R"("viewer_image":{"uri":"https://scontent.xx.fbcdn.net/b1.jpg","width":1200,"height":800}}},)"
+		  R"({"media":{"__typename":"Photo","image":{"uri":"javascript:x"},"viewer_image":{"uri":"https://scontent.xx.fbcdn.net/b2.jpg"}}}]}}}},)"
+		  R"({"media":{"__typename":"Video","preferred_thumbnail":{"image":{"uri":"https://scontent.xx.fbcdn.net/v.jpg"}},)"
+		  R"("url":"https://www.facebook.com/v/1","videoDeliveryResponseFragment":{"videoDeliveryResponseResult":)"
+		  R"({"progressive_urls":[{"progressive_url":"https://video.xx.fbcdn.net/sd.mp4","metadata":{"quality":"SD"}},)"
+		  R"({"progressive_url":"https://video.xx.fbcdn.net/hd.mp4","metadata":{"quality":"HD"}}]}}},"styles":{"attachment":{}}},)"
+		  R"({"source":{"text":"example.org"},"styles":{"attachment":{"title_with_entities":{"text":"A headline"},)"
+		  R"("media":{"__typename":"GenericAttachmentMedia","large_share_image":{"uri":"https://external.xx.fbcdn.net/s.jpg"}},)"
+		  R"("story_attachment_link_renderer":{"attachment":{"web_link":{"url":"https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.org%2Fnews"}}}}}})"
+		  R"(])").array());
+		QJsonObject sections = whole.value("comet_sections").toObject();
+		sections.insert("context_layout", QJsonDocument::fromJson(
+		  R"({"story":{"comet_sections":{"title":{"story":{"to":{"__typename":"Group","name":"Allotments"}}}}}})").object());
+		QJsonObject feedback = sections.value("feedback").toObject();
+		feedback = QJsonDocument::fromJson(R"({"story":{"story_ufi_container":{"story":{"sponsored_data":null,)"
+		  R"("feedback_context":{"interesting_top_level_comments":[{"comment":{"author":{"name":"Fi"},"body":{"text":"Lovely"}}}],)"
+		  R"("feedback_target_with_context":{"comment_rendering_instance":{"comments":{"total_count":4}},)"
+		  R"("comet_ufi_summary_and_actions_renderer":{"feedback":{"adaptive_ufi_action_renderers":[)"
+		  R"({"feedback":{"reaction_count":{"count":12},"share_count":{"count":1}}}]}}}}}}}})").object();
+		sections.insert("feedback", feedback);
+		whole.insert("comet_sections", sections);
+		const feed_story w = feed_app::stories_in(edge(line_of(whole))).value(0);
+		check(w.pictures.size() == 2 && w.pictures.value(0).thumb.endsWith("/t1.jpg") &&
+		        w.pictures.value(0).big.endsWith("/b1.jpg") && w.pictures.value(0).width == 1200 &&
+		        w.pictures.value(1).thumb.endsWith("/b2.jpg"),
+		      QString("two pictures, each with the feed's size and the largest; a script address "
+		              "is no picture (%1)").arg(w.pictures.size()));
+		check(w.video_thumb.endsWith("/v.jpg") && w.video_play.endsWith("/hd.mp4") &&
+		        w.video_page == "https://www.facebook.com/v/1",
+		      QString("a video's still, its HD file before its SD one, and its page (%1)").arg(w.video_play));
+		check(w.outside == "https://example.org/news" && w.link_title == "A headline" &&
+		        w.link_domain == "example.org" && w.link_image.endsWith("/s.jpg"),
+		      QString("a link unwrapped, with its headline, its site and its picture (%1)").arg(w.outside));
+		check(w.to == "Allotments" && w.to_kind == "Group", "posted in a group, and which");
+		check(w.reactions == 12 && w.comments == 4 && w.shares == 1 && w.top_comment == "Fi: Lovely",
+		      QString("the counts under it and the comment the page picked (%1 %2 %3)")
+		        .arg(w.reactions).arg(w.comments).arg(w.shares));
+		check(r.reactions == -1 && r.comments == -1, "and counts that were not said stay unsaid");
+		// Through the store's file and back.
+		message_store keep;
+		site_line kl;
+		kl.id = "10";
+		kl.text = feed_app::line_text(w);
+		kl.extra = feed_app::extra_of(w);
+		kl.when.when = QDateTime::fromSecsSinceEpoch(t0);
+		kl.when.how = site_time::precision::minute;
+		keep.take_lines("feed", "all", { kl });
+		message_store reread;
+		reread.from_json(keep.to_json());
+		check(reread.lines("feed", "all").value(0).extra == kl.extra &&
+		        kl.extra.value("pics").toArray().size() == 2,
+		      "the whole of it survives the store's file");
+		site_line huge = kl;
+		huge.id = "11";
+		huge.extra.insert("pad", QString(message_store::k_extra_max, QLatin1Char('x')));
+		keep.take_lines("feed", "all", { huge });
+		check(keep.lines("feed", "all").last().extra.isEmpty(), "past the bound, the extra is dropped whole");
 
 		// Into the store: ads left out, Home never kept, oldest first.
 		message_store st;
@@ -422,6 +490,8 @@ int main(int argc, char **argv) {
 			// No link check: a skeleton's address is its shape, "aaaaa://...",
 			// which is rightly no web address.
 			int no_id = 0, no_time = 0, no_author = 0, ads_timed = 0;
+			int with_pics = 0, pics = 0, with_video = 0, playable = 0, titled = 0, counted = 0,
+			    in_group = 0, photos_said = 0;
 			for (const QString &name : files) {
 				QFile f(corpus.filePath(name));
 				if (!f.open(QIODevice::ReadOnly))
@@ -432,7 +502,10 @@ int main(int argc, char **argv) {
 				for (const QJsonValue &d : docs)
 					lines << QString::fromUtf8(QJsonDocument(d.toObject()).toJson(QJsonDocument::Compact));
 				const QString page = name.section('-', 0, 0);
-				for (const feed_story &s : feed_app::stories_in(lines.join('\n'))) {
+				// A skeleton's addresses are shapes, "aaaaa://...": given a
+				// web scheme, every path the reading takes is exercised.
+				for (const feed_story &s : feed_app::stories_in(
+				       lines.join('\n').replace(QStringLiteral("aaaaa://"), QStringLiteral("https://")))) {
 					stories[page]++;
 					ads[page] += s.sponsored;
 					no_id += s.id.isEmpty();
@@ -441,6 +514,16 @@ int main(int argc, char **argv) {
 					else
 						no_time += s.created <= 0;
 					no_author += s.author.isEmpty();
+					if (s.sponsored)
+						continue;
+					with_pics += !s.pictures.isEmpty();
+					pics += int(s.pictures.size());
+					photos_said += s.photos;
+					with_video += !s.video_thumb.isEmpty();
+					playable += !s.video_play.isEmpty();
+					titled += !s.link_title.isEmpty();
+					counted += s.reactions >= 0 && s.comments >= 0;
+					in_group += !s.to.isEmpty();
 				}
 			}
 			int total = 0, total_ads = 0;
@@ -465,6 +548,21 @@ int main(int argc, char **argv) {
 			// with none is never kept -- so an ad that lost sponsored_data
 			// would still be left out.
 			check(ads_timed == 0, QString("no ad carries a creation time (%1 do)").arg(ads_timed));
+			// What makes them whole. A skeleton's address is a shape, not a
+			// web address, so its pictures are counted by what was found,
+			// and the floor is what the corpus measured (2026-12-03).
+			std::printf("  --    of 197: %d with pictures (%d of %d photos said), %d videos with a "
+			            "still, %d playable, %d links titled, %d counted, %d in a group or page\n",
+			            with_pics, pics, photos_said, with_video, playable, titled, counted, in_group);
+			check(counted == 197, QString("every story's counts are read (%1 of 197)").arg(counted));
+			check(photos_said > 0 && pics == photos_said,
+			      QString("every photo a story says it has is found, with its address (%1 of %2)")
+			        .arg(pics).arg(photos_said));
+			check(with_video >= 20 && playable == with_video,
+			      QString("every video found has a still and a file to play (%1, %2)")
+			        .arg(with_video).arg(playable));
+			check(titled >= 30, QString("links carry their headline (%1)").arg(titled));
+			check(in_group >= 30, QString("the stories posted in a group or page say where (%1)").arg(in_group));
 		}
 	}
 

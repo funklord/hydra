@@ -2,6 +2,7 @@
 
 #include "site_app.h"
 
+#include <QJsonObject>
 #include <QList>
 
 // Facebook's feed, read from the data its page fetches (project.md, *Site
@@ -43,6 +44,21 @@ struct feed_story {
 	int     videos = 0;
 	qint64  created = 0; // seconds since the epoch
 	bool    sponsored = false;
+
+	// What makes a story whole, beyond its words (#site-app-feed-whole).
+	QString to;          // the group or page it was posted in
+	QString to_kind;     // its __typename: Group, Page, User, Event
+	struct picture {
+		QString thumb;   // the feed's own size
+		QString big;     // the largest the story names; else thumb
+		int     width = 0, height = 0;
+	};
+	QList<picture> pictures;   // at most k_pictures_max
+	QString video_thumb, video_play, video_page;
+	QString link_title, link_domain, link_image;
+	int     reactions = -1, comments = -1, shares = -1;   // -1: not said
+	QString kind;        // "reel", "event", or empty for a post
+	QString top_comment; // "author: words", where the page sent one
 };
 
 class feed_app : public site_app {
@@ -80,8 +96,11 @@ public:
 	// Every story edge in one answer: streamed JSON, one document per line,
 	// or the page's inline JSON. Pure, for a suite.
 	static QList<feed_story> stories_in(const QString &text);
-	// What one story becomes in the store.
+	// What one story becomes in the store: its words, and the rest as the
+	// line's `extra` -- pictures, video, link, counts, group.
 	static QString line_text(const feed_story &s);
+	static QJsonObject extra_of(const feed_story &s);
+	static constexpr int k_pictures_max = 12;
 
 	// Stories kept per source, newest first; older ones are let go.
 	static constexpr int k_keep = 1500;

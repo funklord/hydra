@@ -27892,7 +27892,56 @@ PSS and cut in *What a site app's page costs* (#site-app-memory).
 
 Open: Favorites read on a second visit found nothing older at the same scroll
 depth, so reaching further back means scrolling further, which the window's
-Load More does; a story's photos are only counted, not shown.
+Load More does. A story's photos, once only counted, are shown since
+(#site-app-feed-whole).
+
+### The feed's stories, whole (2026-12-03) {#site-app-feed-whole}
+
+Status:  settled 2026-12-03
+Decides: feed-whole
+
+**The holder: the feed needs to be complete** (2026-12-03, deciding the
+open design call on photos). A story is now drawn as a card with every part
+the page's own answer carries, read from the paths the measured corpus
+holds (`evidence/feed`, 197 stories that are not ads):
+
+| part | where in the story | in the corpus |
+|---|---|---|
+| photos, the feed's size and the largest | `attachments[].styles.attachment.media.photo_image`, or `all_subattachments.nodes[].media.image` / `viewer_image` | 96 of the 96 photos stories say they have |
+| a video's still, its file, its page | `media.preferred_thumbnail.image.uri`; `videoDeliveryResponseFragment.videoDeliveryResponseResult.progressive_urls[]`, HD before SD | 24 videos, every one with both |
+| a link's headline, site and picture | `title_with_entities.text`, the attachment's `source.text`, `media.large_share_image`; the address from `story_attachment_link_renderer.attachment.web_link.url`, unwrapped | 40 headlines |
+| the group or page it was posted in | `comet_sections.context_layout.story.comet_sections.title.story.to` | 33 |
+| reactions, comments, shares | `...feedback_target_with_context`: `comment_rendering_instance.comments.total_count`; `comet_ufi_summary_and_actions_renderer.feedback.adaptive_ufi_action_renderers[].feedback.reaction_count.count` and `share_count.count` | all 197 |
+| the comment the page picked | `feedback_context.interesting_top_level_comments[].comment` | 3 |
+| a reel, an event | `style_infos[].__typename` FBShortsShareAttachmentStyleInfo; `target.__typename` Event | |
+
+**Kept as the line's `extra`**, a JSON object beside its words
+(`message_store`, written only where there is one, capped at 16 000
+characters and dropped whole past it, so a store from before reads back
+unchanged); the line's text is now the post's and the share's words only.
+A story read again replaces its extra, since counts move and a picture's
+signed address is renewed.
+
+**Pictures are fetched by Qt, not by the page**, which keeps its diet:
+`remote_images` fetches only `https://*.fbcdn.net` -- the addresses are the
+site's data, and a fetcher that took any would let a story make the browser
+ask any server for anything with nothing filtering it -- with no cookie (the
+addresses are signed), the engine's user agent, four at a time, 12 MB each at
+most, kept decoded in memory to 96 MB and screen size, nothing on disk; and
+only for the cards on screen, since a card asks when it is drawn. A click on
+a picture opens the story's pictures large, one at a time; on a video's still,
+hands the file to the person's own player as Watch does; on a link, opens it
+in a tab. Likes and comments stay on the real page (#site-app-send has the
+reasoning for writing; the feed does not write).
+
+Tested: `test_site_app` reads a synthetic whole story part by part (a
+script address is no picture; counts not said stay unsaid) and the corpus
+with its address shapes given a web scheme, so every path is exercised;
+`try_feed_app` puts a story with two pictures and a link, and one with a
+video, into the window against the stand-in server: both pictures fetched
+once, a picture from another server never asked for, the card's pixels
+the pictures' colours, and a click on each part doing what it shows.
+**Control:** a card that does not draw its pictures fails the pixel check.
 
 ### What a site app's page costs, and what cut it (2026-12-03) {#site-app-memory}
 
