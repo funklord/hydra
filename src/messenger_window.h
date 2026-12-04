@@ -57,6 +57,10 @@ public:
 	// How long a sent message is waited for in the log, and the longest
 	// sent from here.
 	static constexpr int k_send_wait_ms = 20000;
+	// How long a sent line must stand in the log without "Couldn't send"
+	// under it before the window says Sent: the page draws it at once,
+	// before it has gone (2026-12-04).
+	static constexpr int k_settle_ms = 6000;
 	static constexpr int k_photo_h = 160;   // a message's photos, drawn this tall
 	static constexpr int k_send_max = 5000;
 
@@ -111,6 +115,7 @@ private:
 	struct outgoing {
 		QString nonce, thread, text;
 		QDateTime asked;
+		QDateTime seen;      // when its line first stood in the log
 		bool pressed = false;
 	};
 	outgoing        m_out;

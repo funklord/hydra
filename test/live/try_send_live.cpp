@@ -21,12 +21,15 @@
 // HYDRA_SEND_OTHER=1 the newest other conversation with nothing unread,
 // opened and its composer counted, nothing typed or sent there; and
 // HYDRA_SEND_CONTINUE=1 presses the self-chat's Continue -- which changes
-// the account, and so runs only on the holder's word (not yet given,
-// 2026-12-04).
+// the account, and so runs only on the holder's word (given 2026-12-04,
+// for the self-chat); HYDRA_SEND_PROBE=1 measures how the editor there
+// takes text, and clears it.
 //
 // **Measured 2026-12-04** (project.md #site-app-send): the self-chat has no
 // message box here, at either address, only a notice and Continue; another
-// conversation has the Lexical box labelled "Write to <name>". It needs the profile copy laid down first, where
+// conversation has the Lexical box labelled "Write to <name>". Continue
+// leads to a new encrypted chat, which has the box; a line sent there from a
+// profile copy was drawn and then marked "Couldn't send" by Messenger. It needs the profile copy laid down first, where
 // live_paths.cpp's test mode looks for this driver's profile:
 //   ~/.qttest/share/try_send_live/QtWebEngine/hydra
 #include "message_store.h"
@@ -137,6 +140,50 @@ static const char *k_composer = R"JS(
   })()
 )JS";
 
+// Where the log draws its messages, and where the test words are.
+static const char *k_log = R"JS(
+		  (function () {
+		    var shape = function (t) { return String(t || '').replace(/\p{L}+/gu, 'a').replace(/[0-9]+/g, '9').slice(0, 100); };
+		    var log = document.querySelector('[role="log"]');
+		    if (!log) return '  no log';
+		    var lr = log.getBoundingClientRect();
+		    var out = ['  log ' + Math.round(lr.left) + '..' + Math.round(lr.right)];
+		    var ms = log.querySelectorAll('[data-message-id]');
+		    out.push('  [data-message-id]: ' + ms.length + ', [role=row]: ' + log.querySelectorAll('[role="row"]').length);
+		    for (var i = 0; i < ms.length && i < 6; ++i) {
+		      var r = ms[i].getBoundingClientRect(), t = (ms[i].innerText || '').trim();
+		      var lab = ms[i].closest('[aria-label]');
+		      out.push('  message ' + Math.round(r.left) + '..' + Math.round(r.right) + ' w' + Math.round(r.width) +
+		               ', text ' + (t.indexOf('Hydra test reply') >= 0 ? JSON.stringify(t.slice(0, 120)) : '"' + shape(t) + '"') +
+		               ', nearest label "' + (lab ? shape(lab.getAttribute('aria-label')) : '-') + '"');
+		    }
+		    // Where the test words are drawn, anywhere in the page.
+		    var all = document.querySelectorAll('div, span');
+		    var found = 0;
+		    for (var k = 0; k < all.length && found < 3; ++k) {
+		      var e = all[k];
+		      if (e.children.length || (e.textContent || '').indexOf('Hydra test reply') < 0) continue;
+		      ++found;
+		      var chain = [];
+		      for (var up = e, d = 0; up && d < 14; up = up.parentElement, ++d) {
+		        var attrs = Array.prototype.map.call(up.attributes, function (a) { return a.name; })
+		                      .filter(function (n) { return n !== 'class' && n !== 'style' && n !== 'dir'; });
+		        chain.push(up.tagName.toLowerCase() + (up.getAttribute('role') ? '[' + up.getAttribute('role') + ']' : '') +
+		                   (attrs.length ? '{' + attrs.join(',') + '}' : ''));
+		      }
+		      var rr = e.getBoundingClientRect();
+		      out.push('  drawn at ' + Math.round(rr.left) + '..' + Math.round(rr.right) + ', in log ' + log.contains(e) + ': ' + chain.join(' < '));
+		    }
+		    out.push('  test words drawn ' + found + ' times');
+		    var ls = log.querySelectorAll('[aria-label]');
+		    for (var j = 0; j < ls.length && j < 12; ++j) {
+		      var l = ls[j].getAttribute('aria-label');
+		      if (/Hydra test reply/.test(l)) out.push('  label: ' + JSON.stringify(l.slice(0, 160)));
+		    }
+		    return out.join('\n');
+		  })()
+		)JS";
+
 int main(int argc, char **argv) {
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	if (qgetenv("HYDRA_LIVE_OK") != "1") {
@@ -214,9 +261,59 @@ int main(int argc, char **argv) {
 		for (QLabel *l : w.findChildren<QLabel *>())
 			told |= l->isVisible() && l->text().startsWith("Messenger takes no reply");
 		w.set_sending(false);
+		wait_for([&] { return !messenger.writable(self); }, 10000);
+		told = false;
+		w.set_sending(true);
+		for (QLabel *l : w.findChildren<QLabel *>())
+			told |= l->isVisible() && l->text().startsWith("Messenger takes no reply");
+		w.set_sending(false);
 		std::printf("the app reads it as %s; the window, sending on, %s\n",
 		            messenger.writable(self) ? "taking a reply" : "taking no reply",
 		            told ? "says it takes no reply" : "offers a box");
+	}
+	// Where the line goes: the self-chat, or the encrypted one its Continue
+	// leads to, which has an id of its own (measured 2026-12-04).
+	QString target = self;
+	// **The self-chat's Continue, pressed** (HYDRA_SEND_CONTINUE=1; the
+	// holder's word, 2026-12-04): the one button its notice offers, in the
+	// account's own conversation. What follows is counted; a prompt it
+	// raises is reported and never answered.
+	if (qgetenv("HYDRA_SEND_CONTINUE") == "1") {
+		std::printf("pressing Continue: %s\n", qPrintable(probe(host.view(), QStringLiteral(R"JS(
+		  (function () {
+		    var m = document.querySelector('[role="main"]');
+		    var b = m && m.querySelector('[aria-label="Continue"]');
+		    if (!b) return 'no Continue';
+		    var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+		    var o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: window };
+		    b.dispatchEvent(new PointerEvent('pointerdown', o));
+		    b.dispatchEvent(new MouseEvent('mousedown', o));
+		    b.dispatchEvent(new PointerEvent('pointerup', o));
+		    b.dispatchEvent(new MouseEvent('mouseup', o));
+		    b.dispatchEvent(new MouseEvent('click', o));
+		    return 'pressed';
+		  })()
+		)JS"))));
+		spin(12000);
+		host.command("scan");
+		spin(3000);
+		if (host.page_url().path().contains("/e2ee/") && !messenger_app::thread_of(host.page_url()).isEmpty())
+			target = messenger_app::thread_of(host.page_url());
+		wait_for([&] { return messenger.writable(target); }, 10000);
+		std::printf("after Continue: %s, same id %s, the app reads it as %s\ncomposer:\n%s\n",
+		            host.page_url().path().contains("/e2ee/") ? "e2ee address" : "plain address",
+		            messenger_app::thread_of(host.page_url()) == self ? "yes" : "no",
+		            messenger.writable(target) ? "taking a reply" : "taking no reply",
+		            qPrintable(probe(host.view(), QString::fromUtf8(k_composer))));
+		// Chosen in the window as a person would, from where the page is:
+		// the window asks for the conversation's own (encrypted) address.
+		w.show_thread(target);
+		const bool at = wait_for([&] { return messenger_app::thread_of(host.page_url()) == target; }, 30000);
+		spin(8000);
+		std::printf("chosen in the window: %s, %s, the app reads it as %s\n",
+		            at ? "on its address" : "NOT on its address",
+		            host.page_url().path().contains("/e2ee/") ? "encrypted" : "plain",
+		            messenger.writable(target) ? "taking a reply" : "taking no reply");
 	}
 	if (qgetenv("HYDRA_SEND_E2EE") == "1") {
 		host.command("list");
@@ -258,11 +355,86 @@ int main(int argc, char **argv) {
 			return 0;
 		}
 	}
-	const int before = int(store.lines("messenger", self).size());
+	// **How the real editor takes text** (HYDRA_SEND_PROBE=1), in the
+	// conversation the line would go to and nowhere else: a word put in with
+	// execCommand, the events the box saw, what it holds over two seconds,
+	// then cleared. Nothing is pressed.
+	if (qgetenv("HYDRA_SEND_PROBE") == "1" && target != self &&
+	    messenger_app::thread_of(host.page_url()) == target) {
+		probe(host.view(), QStringLiteral(R"JS(
+		  (function () {
+		    var box = document.querySelector('[role="textbox"][contenteditable="true"]');
+		    var r = window.__hydraProbe = { events: {}, samples: [], ok: '' };
+		    if (!box) { r.ok = 'no box'; return 'no box'; }
+		    ['beforeinput', 'input', 'keydown', 'compositionstart', 'textInput'].forEach(function (k) {
+		      box.addEventListener(k, function (e) {
+		        var key = k + (e.inputType ? '/' + e.inputType : '') + (e.defaultPrevented ? '/prevented' : '');
+		        r.events[key] = (r.events[key] || 0) + 1;
+		      }, true);
+		    });
+		    box.focus();
+		    r.focus = document.activeElement === box || box.contains(document.activeElement);
+		    r.has_focus = document.hasFocus();
+		    var sel = getSelection();
+		    r.sel_in_box = sel.rangeCount > 0 && box.contains(sel.anchorNode);
+		    var state = function () { var t = (box.innerText || '').trim(); return t === 'probe' ? 'the word' : (t ? 'other text' : 'empty'); };
+		    var clear = function () { box.focus(); document.execCommand('selectAll'); document.execCommand('delete'); };
+		    var ways = [
+		      ['beforeinput', function () {
+		        box.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: 'probe',
+		                                                           bubbles: true, cancelable: true, composed: true }));
+		      }],
+		      ['paste', function () {
+		        var dt = new DataTransfer();
+		        dt.setData('text/plain', 'probe');
+		        box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+		      }]
+		    ];
+		    var i = 0;
+		    var next = function () {
+		      if (i >= ways.length) return;
+		      var w = ways[i++];
+		      box.focus();
+		      w[1]();
+		      setTimeout(function () {
+		        r.samples.push(w[0] + ': ' + state());
+		        clear();
+		        setTimeout(function () { r.samples.push(w[0] + ' cleared: ' + state()); next(); }, 400);
+		      }, 400);
+		    };
+		    next();
+		    return 'started';
+		  })()
+		)JS"));
+		spin(9000);
+		std::printf("editor probe: %s\n", qPrintable(probe(host.view(), QStringLiteral(
+		  "JSON.stringify(window.__hydraProbe || {})"))));
+	}
+	const int before = int(store.lines("messenger", target).size());
 	int out_before = 0;
-	for (const site_line &l : store.lines("messenger", self))
+	for (const site_line &l : store.lines("messenger", target))
 		out_before += l.outgoing;
+	if (target != self)
+		spin(20000);
 	std::printf("lines in it: %d (%d outgoing)\n", before, out_before);
+	// **How the target's lines read** -- only in the chat the self-chat's
+	// Continue led to, where every line is this driver's own or the page's:
+	// a line holding the test words is printed as it is, anything else as a
+	// shape.
+	if (target != self) {
+		auto shape = [](const QString &t) {
+			QString o;
+			for (const QChar c : t)
+				o += c.isDigit() ? QLatin1Char('9') : c.isLetter() ? QLatin1Char('a') : c;
+			return o.left(120);
+		};
+		for (const site_line &l : store.lines("messenger", target)) {
+			const bool ours = l.text.contains("Hydra test reply");
+			std::printf("  line: outgoing %s, sender \"%s\", text \"%s\"\n", l.outgoing ? "yes" : "no",
+			            qPrintable(shape(l.sender)), qPrintable(ours ? l.text : shape(l.text)));
+		}
+		std::printf("the log as drawn:\n%s\n", qPrintable(probe(host.view(), QString::fromUtf8(k_log))));
+	}
 	if (!there) {
 		host.stop();
 		return 1;
@@ -313,12 +485,21 @@ int main(int argc, char **argv) {
 	spin(2000);
 	int out_after = 0, matching = 0;
 	auto bare = [](QString t) { return t.remove(QRegularExpression(QStringLiteral("\\s+"))); };
-	for (const site_line &l : store.lines("messenger", self)) {
+	for (const site_line &l : store.lines("messenger", target)) {
 		out_after += l.outgoing;
 		matching  += l.outgoing && bare(l.text) == bare(text);
 	}
+	for (int at : { 5, 15, 30 }) {
+		std::printf("log, about %d s after:\n%s\n", at, qPrintable(probe(host.view(), QString::fromUtf8(k_log))));
+		spin(at == 5 ? 10000 : 15000);
+	}
+	probe(host.view(), QStringLiteral("location.reload(), 'ok'"));
+	spin(25000);
+	host.command("scan");
+	spin(3000);
+	std::printf("log, after a reload:\n%s\n", qPrintable(probe(host.view(), QString::fromUtf8(k_log))));
 	std::printf("lines now: %d (%d outgoing); lines with the test text: %d\n",
-	            int(store.lines("messenger", self).size()), out_after, matching);
+	            int(store.lines("messenger", target).size()), out_after, matching);
 	std::printf("composer after:\n%s\n", qPrintable(probe(host.view(), QString::fromUtf8(k_composer))));
 	host.stop();
 	return 0;

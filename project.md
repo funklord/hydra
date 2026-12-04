@@ -37,12 +37,11 @@ whatever you are touching.
   as Ogg for exact MPlayer chapter jumps, with hydra writing the chapter
   comments itself (*Which formats carry a tracklist*). Whether to embed
   snurra's library instead of handing it streams (*snurra is offered as a
-  player*). **Where the first live Messenger reply goes** (#site-app-send):
-  the account's conversation with itself takes no reply from this browser
-  until its *Continue* is pressed, which changes the account and was not
-  done; so either a conversation the holder names, or permission to press
-  Continue there (best guess: press it -- only the holder sees that chat).
-  The feed's own write actions stay untried until you try them.
+  player*). **Why Messenger refused the first live reply** (#site-app-send):
+  from a copy of the profile, the line reached the page and Messenger itself
+  marked it *Couldn't send*. A try from the holder's own running Hydra -- the
+  real device, not a copy -- is the next measurement, and it is the
+  holder's. The feed's own write actions stay untried until you try them.
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
   wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
   Qt it was made against*, the paragraph after it).
@@ -28478,6 +28477,50 @@ so that nobody else would receive anything. Measured, as counts and shapes:
   window opens a conversation -- and *Open in a Tab* sends the person -- to
   that address rather than the plain one, which for the self-chat was the
   copy that takes no reply.
+
+**The second try, the same day, reached Messenger and Messenger refused
+it.** The holder allowed pressing Continue and sending one test line there.
+Measured, on a fresh profile copy, with Hydra itself not running:
+
+- **Continue leads to a new encrypted chat with an id of its own**
+  (`/messages/e2ee/t/<other id>/`), which has the Lexical composer. The
+  capture now learns a conversation is encrypted from the address it is
+  open at, too, so the window opens it there again.
+- **`execCommand('insertText')` does not reach Lexical.** It returned true
+  and raised `input/insertText`, and the box was empty at once and two
+  seconds later: Lexical acts on `beforeinput`, which execCommand does not
+  raise, and puts back its own state when the DOM changes under it. A
+  synthetic `beforeinput` (`insertText`, with data) was taken; a synthetic
+  paste was too. Clearing by `selectAll` + `execCommand('delete')` was
+  undone the same way. So the capture types and clears with `beforeinput`,
+  and uses execCommand only where nothing handles the event, and it reads
+  the text back by the clock for two and a half seconds -- the editor draws
+  it a moment later, and a hidden page's timers run at most once a second.
+  The stand-in's composer now behaves the same way; with the `beforeinput`
+  step removed it answers *the text did not take*, as the live page did.
+- **The line was drawn and then refused.** The window's text went in, the
+  page's answer was *ok*, and the log drew the line with *You sent* above it
+  and *Couldn't send* below it, both elements of their own; on a reload it
+  was gone. The window waited and said *Messenger has not shown it yet ...
+  it may have gone* -- not *Sent.*, correctly. Why Messenger refused is not
+  known: Hydra was not running, so the copy was not sharing its keys with a
+  live session; a send from the holder's own Hydra is the next measurement.
+- **The line's label quoted its text** -- *At 9:48 PM, You: Hydra test
+  reply, sent from ...* -- and the old label search took any label with
+  *sent* in it, so the message's own word picked the wrong label and the
+  line was read as nobody's. Labels are now matched on *sent* before the
+  first colon only.
+
+**So drawn is not Sent.** A line Messenger marks *Couldn't send* is
+recorded as failed (the line's `extra.failed`, the status words taken out
+of its text, and matched only as whole elements so a message saying them
+keeps them); the window says *Messenger couldn't send it (it says so under
+the message). Open in a Tab to try again there.*, keeps the text, and marks
+the line *(Messenger couldn't send this)*. And a line that stands in the log
+says *Sent.* only after six seconds without that mark (`k_settle_ms`).
+Tested against the stand-in, where a message saying `[fail]` is drawn and
+then marked: with the mark unread, or with the six seconds taken out, the
+window says *Sent.* and the check fails.
 
 **So the window now says when a conversation takes no reply.** The capture
 reports whether the open conversation has a message box (a `composer`

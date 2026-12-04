@@ -505,6 +505,22 @@ int main(int argc, char **argv) {
 		      QString("Sent once the line is in the conversation, outgoing, with the text (%1, %2 lines)")
 		        .arg(status ? status->text() : QString("no status")).arg(after.size() - before));
 		check(box->toPlainText().isEmpty() && box->isEnabled(), "and the box is empty and ready again");
+		// **Drawn is not gone** (2026-12-04): the first live send was drawn
+		// at once and then marked "Couldn't send" by Messenger itself.
+		box->setPlainText("this one does not go [fail]");
+		send->click();
+		const bool refused_there = wait_for([&] {
+			return status && status->text().startsWith("Messenger couldn't send it"); }, 15000);
+		bool marked = false;
+		for (int i = 0; msgs && i < msgs->count(); ++i)
+			marked |= msgs->item(i)->text().contains("this one does not go [fail]") &&
+			          msgs->item(i)->text().contains("couldn't send this") &&
+			          !msgs->item(i)->text().contains("You sent");
+		check(refused_there && box->toPlainText() == "this one does not go [fail]",
+		      QString("a line Messenger could not send is said so, never Sent, and its text kept (%1)")
+		        .arg(status ? status->text() : QString("no status")));
+		check(marked, "and the conversation shows it as not sent, without the page's own status words");
+		box->clear();
 		// **No box on the page, no box here** (2026-12-04): the real account's
 		// conversation with itself showed a notice and Continue instead.
 		w.show_thread("400");
@@ -522,11 +538,12 @@ int main(int argc, char **argv) {
 		w.show_thread("100");
 		const bool back = wait_for([&] { return !no_box_said() && box->isEnabled(); }, 15000);
 		check(back, "and back in one that has a box, it is offered again");
+		const int while_on = int(store.lines("messenger", "100").size());
 		w.set_sending(false);
 		box->setPlainText("not this");
 		send->click();
 		spin(1500);
-		check(!box->isVisible() && int(store.lines("messenger", "100").size()) == before + 1,
+		check(!box->isVisible() && int(store.lines("messenger", "100").size()) == while_on,
 		      "turned off again, nothing more is sent");
 
 		// **In the background, the conversation is closed**, so nothing that

@@ -39,8 +39,25 @@ const char k_capture[] = R"JS(
     return m ? decodeURIComponent(m[1]) : '';
   };
   // Text with emoji put back: they are images whose alt is the character.
+  // **What the page writes around an outgoing message** (measured
+  // 2026-12-04): one that did not go carries "You sent" before it and
+  // "Couldn't send" after it, each an element of its own. Taken out of the
+  // text, and the second said as the line's failure; matched only as whole
+  // elements, so a message that says those words keeps them.
+  var status_words = /^(you sent|couldn['\u2019]t send)$/i;
+  var failed_of = function (el) {
+    var leaves = el.querySelectorAll('div, span');
+    for (var i = 0; i < leaves.length; ++i)
+      if (!leaves[i].children.length && /^couldn['\u2019]t send$/i.test((leaves[i].textContent || '').trim()))
+        return true;
+    return false;
+  };
   var text_of = function (el) {
     var c = el.cloneNode(true);
+    var leaves = c.querySelectorAll('div, span');
+    for (var j = 0; j < leaves.length; ++j)
+      if (!leaves[j].children.length && status_words.test((leaves[j].textContent || '').trim()))
+        leaves[j].remove();
     var imgs = c.querySelectorAll('img[alt]');
     for (var i = 0; i < imgs.length; ++i)
       imgs[i].replaceWith(document.createTextNode(imgs[i].getAttribute('alt')));
@@ -99,16 +116,19 @@ const char k_capture[] = R"JS(
 
   // The label carrying a line's own time sits a level or two above the
   // message element, in a subtree that holds no other message.
+  var sent_label = /message sent|sent (at|on)\b/i;
   var label_of = function (el) {
     var up = el;
     for (var depth = 0; depth < 5 && up; ++depth, up = up.parentElement) {
       if (up.querySelectorAll('[data-message-id]').length > 1) break;
+      // "sent" before the first colon only: after it is the message,
+      // and the first live try's own words said "sent" (2026-12-04).
       var own = up.getAttribute && up.getAttribute('aria-label');
-      if (own && /sent/i.test(own)) return own;
+      if (own && sent_label.test(own.split(':')[0])) return own;
       var found = up.querySelectorAll('[aria-label]');
       for (var i = 0; i < found.length; ++i) {
         var l = found[i].getAttribute('aria-label');
-        if (/message sent|sent (at|on)/i.test(l)) return l;
+        if (sent_label.test(l.split(':')[0])) return l;
       }
     }
     return '';
@@ -136,7 +156,7 @@ const char k_capture[] = R"JS(
       if (n.parentElement && n.parentElement.closest('[data-message-id]')) continue;
       var r = n.getBoundingClientRect();
       photos(thread, id.slice(0, 300), n);
-      items.push({ id: id.slice(0, 300), text: text_of(n),
+      items.push({ id: id.slice(0, 300), text: text_of(n), failed: failed_of(n),
                    side: (r.left + r.width / 2) > middle ? 'right' : 'left',
                    label: label_of(n).slice(0, 600), brk: brk.slice(0, 60) });
     }
@@ -210,12 +230,14 @@ const char k_capture[] = R"JS(
     var key = thread + (w ? '+' : '-');
     if (key === said_writable) return;
     said_writable = key;
-    send({ kind: 'composer', thread: thread, writable: w });
+    send({ kind: 'composer', thread: thread, writable: w, e2ee: /\/e2ee\//.test(location.pathname) });
   };
 
   var scan = function () {
     timer = 0;
-    try { threads(); lines(); prompt(); composer(); } catch (e) {}
+    // Each on its own: one that throws on a page it did not expect must
+    // not keep the others from saying what they found.
+    [threads, lines, prompt, composer].forEach(function (f) { try { f(); } catch (e) {} });
   };
   var soon = function () { if (!timer) timer = setTimeout(scan, 400); };
 
@@ -230,11 +252,11 @@ const char k_capture[] = R"JS(
 
   // **Writing, the one thing done to the page that a person did not do in
   // it** (project.md #site-app-send). Only into the conversation that is
-  // open, and only what the browser was given; the text is put in with the
-  // editor's own input path -- execCommand raises the beforeinput and input
-  // events the page's editor listens for, where setting the DOM would leave
-  // its state empty -- read back, and only then sent, by the page's own send
-  // button or, without one, Enter. What happens is reported as a record;
+  // open, and only what the browser was given; the text is put in through
+  // the editor's own input event, beforeinput -- setting the DOM, or
+  // execCommand, which raises none, leaves its state empty -- read back
+  // once it is drawn, and only then sent, by the page's own send button or,
+  // without one, Enter. What happens is reported as a record;
   // whether the message went is decided by its line arriving in the log.
   var norm = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
   var send_text = function (thread, text, nonce) {
@@ -248,26 +270,55 @@ const char k_capture[] = R"JS(
     var box = find_box();
     if (!box) return done(false, 'no message box');
     if (norm(box.textContent)) return done(false, 'the box already holds text');
+    // **Text goes in as the editor's own input event** (measured
+    // 2026-12-04): Messenger's Lexical editor acts on beforeinput, and puts
+    // back what it holds when the DOM changes under it. execCommand raises
+    // no beforeinput, so its text was taken out again ("the text did not
+    // take", the first live try); a beforeinput of our own was taken. An
+    // editor that does not handle it -- nothing calls preventDefault --
+    // gets execCommand, the browser's own path.
+    var put = function (type, data) {
+      var e = new InputEvent('beforeinput', { inputType: type, data: data || null,
+                                              bubbles: true, cancelable: true, composed: true });
+      box.dispatchEvent(e);
+      if (e.defaultPrevented) return;
+      if (type === 'insertText') document.execCommand('insertText', false, data);
+      else if (type === 'insertLineBreak') document.execCommand('insertLineBreak');
+      else document.execCommand('delete');
+    };
+    var clear = function () {
+      box.focus();
+      document.execCommand('selectAll');
+      // The editor reads the selection on selectionchange, which comes
+      // after this task.
+      setTimeout(function () { put('deleteContentBackward'); }, 0);
+    };
     box.focus();
     var parts = String(text).split('\n');
     for (var j = 0; j < parts.length; ++j) {
-      if (j) document.execCommand('insertLineBreak');
-      if (parts[j]) document.execCommand('insertText', false, parts[j]);
+      if (j) put('insertLineBreak');
+      if (parts[j]) put('insertText', parts[j]);
     }
-    if (norm(box.innerText || box.textContent) !== norm(text)) {
-      document.execCommand('selectAll');
-      document.execCommand('delete');
-      return done(false, 'the text did not take');
-    }
-    var button = document.querySelector('[aria-label="Press enter to send"], [aria-label="Send"]');
-    if (button) {
-      button.click();
-      return done(true, '', 'button');
-    }
-    var key = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
-    box.dispatchEvent(new KeyboardEvent('keydown', key));
-    box.dispatchEvent(new KeyboardEvent('keyup', key));
-    return done(true, '', 'enter');
+    // By the clock: a hidden page's timers run at most once a second.
+    var until = Date.now() + 2500;
+    var check = function () {
+      if (norm(box.innerText || box.textContent) !== norm(text)) {
+        if (Date.now() < until) return setTimeout(check, 100);
+        clear();
+        return done(false, 'the text did not take');
+      }
+      var button = document.querySelector('[aria-label="Press enter to send"], [aria-label="Send"]');
+      if (button) {
+        button.click();
+        return done(true, '', 'button');
+      }
+      var key = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+      box.dispatchEvent(new KeyboardEvent('keydown', key));
+      box.dispatchEvent(new KeyboardEvent('keyup', key));
+      return done(true, '', 'enter');
+    };
+    setTimeout(check, 0);
+    return 'typing';
   };
 
   window.__hydraSiteApp = {
@@ -462,6 +513,9 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 				l.when.when = QDateTime(brk.when.date(), QTime(0, 0), read_at.timeZone());
 				l.when.how  = site_time::precision::day;
 			}
+			// Messenger said under it that it could not send it.
+			if (o.value(QLatin1String("failed")).toBool())
+				l.extra.insert(QStringLiteral("failed"), true);
 			l.first_seen = read_at;
 			if (!l.id.isEmpty())
 				lines << l;
@@ -494,6 +548,11 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 	} else if (kind == QLatin1String("composer")) {
 		const QString thread = field(record, "thread");
 		const bool w = record.value(QLatin1String("writable")).toBool();
+		// The address it is open at says too: a conversation reached other
+		// than from the list -- the self-chat's Continue leads to a new
+		// encrypted one (2026-12-04) -- is opened again at that address.
+		if (!thread.isEmpty() && record.value(QLatin1String("e2ee")).toBool())
+			m_encrypted.insert(thread);
 		if (!thread.isEmpty() && m_writable.value(thread, true) != w) {
 			m_writable.insert(thread, w);
 			emit writable_changed(thread, w);

@@ -100,21 +100,53 @@ main { flex: 1; }
   box.scrollTop = box.scrollHeight;
   // The composer, as the real one behaves: the send button shows once there
   // is text, and sending puts an outgoing line at the bottom and empties it.
-  // It listens to input events only, as an editor keeping its own state
-  // does, so text put into the DOM by hand would not count.
+  // It takes beforeinput only, as an editor keeping its own state does, so
+  // text put into the DOM by hand would not count.
   var composer = document.getElementById('box'), go = document.getElementById('go');
   if (!composer) return;
   var typed = '';
+  // Like Messenger's Lexical editor (measured 2026-12-04): the input is
+  // taken in beforeinput, kept in the editor's own state, and drawn a moment
+  // later -- so a read straight after the insert finds the box empty.
+  var model = '';
+  // What changes the DOM without going through beforeinput -- execCommand,
+  // which raises none, or text set by hand -- is put back, as Lexical does.
   composer.addEventListener('input', function () {
-    typed = composer.innerText.replace(/\s+$/, '');
-    go.hidden = !typed;
+    if (composer.innerText.replace(/\s+$/, '') !== model.replace(/\s+$/, '')) composer.innerText = model;
+  });
+  composer.addEventListener('beforeinput', function (e) {
+    e.preventDefault();
+    var t = e.inputType, d = e.data || '';
+    setTimeout(function () {
+      if (t === 'insertText') model += d;
+      else if (t === 'insertLineBreak' || t === 'insertParagraph') model += '\n';
+      else if (t.indexOf('delete') === 0) {
+        // A delete with everything selected empties it; otherwise one character.
+        var sel = getSelection();
+        model = sel.toString().replace(/\s+$/, '') === model.replace(/\s+$/, '') ? '' : model.slice(0, -1);
+      }
+      composer.innerText = model;
+      typed = model.replace(/\s+$/, '');
+      go.hidden = !typed;
+    }, 150);
   });
   var sent = 0;
   var fire = function () {
     if (!typed) return;
     // An id of its own: the driver adds lines of its own to the page too.
-    items.push({ id: 'mid.' + thread + '.sent.' + (sent++), out: true, text: typed, time: 'Just now' });
+    // A message saying [fail] does not go, as the first live send did not
+    // (2026-12-04): drawn at once, then "Couldn't send" under it.
+    var id = 'mid.' + thread + '.sent.' + (sent++), failing = typed.indexOf('[fail]') >= 0;
+    items.push({ id: id, out: true, text: typed, time: 'Just now' });
+    if (failing)
+      setTimeout(function () {
+        items.forEach(function (it) {
+          if (it.id === id) it.text = '<div>You sent</div><div>' + it.text + '</div><div>Couldn\u2019t send</div>';
+        });
+        render();
+      }, 1000);
     typed = '';
+    model = '';
     composer.textContent = '';
     go.hidden = true;
     start = Math.max(0, items.length - shown);

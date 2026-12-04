@@ -276,7 +276,7 @@ void messenger_window::send_now() {
 		return;
 	}
 	m_out = { QString::number(QRandomGenerator::global()->generate64(), 36), m_thread, text,
-	          QDateTime::currentDateTime(), false };
+	          QDateTime::currentDateTime(), QDateTime(), false };
 	m_box->setEnabled(false);
 	m_send->setEnabled(false);
 	m_send_status->setText(QStringLiteral("Sending…"));
@@ -312,7 +312,34 @@ void messenger_window::check_delivered() {
 	const QString want = bare(m_out.text);
 	for (const site_line &l : m_store->lines(m_app->id(), m_out.thread))
 		if (l.outgoing && l.first_seen >= m_out.asked.addSecs(-1) && bare(l.text) == want) {
-			sending_done(QStringLiteral("Sent."), true);
+			// **The line can be there and not have gone** (2026-12-04, the
+			// first live send): Messenger drew it with "Couldn't send"
+			// under it. The text stays in the box; trying again is the
+			// person's, in a tab, where the page offers its own retry.
+			if (l.extra.value(QLatin1String("failed")).toBool()) {
+				sending_done(QStringLiteral("Messenger couldn't send it (it says so under the "
+				                            "message). Open in a Tab to try again there."),
+				             false);
+				return;
+			}
+			// Drawn is not gone: it has to stand a while unrefused.
+			const QDateTime now = QDateTime::currentDateTime();
+			if (!m_out.seen.isValid()) {
+				m_out.seen = now;
+				m_out_wait->stop();
+				const QString nonce = m_out.nonce;
+				QTimer::singleShot(k_settle_ms, this, [this, nonce] {
+					if (m_out.nonce != nonce)
+						return;
+					check_delivered();
+					// Gone from the log meanwhile: the long wait again.
+					if (m_out.nonce == nonce)
+						m_out_wait->start();
+				});
+				return;
+			}
+			if (m_out.seen.msecsTo(now) >= k_settle_ms - 50)
+				sending_done(QStringLiteral("Sent."), true);
 			return;
 		}
 }
@@ -455,8 +482,10 @@ void messenger_window::refresh_lines() {
 		                         : QString();
 		const QString who = l.outgoing ? QString()
 		                               : (l.sender.isEmpty() ? QString() : l.sender + QLatin1Char('\n'));
-		auto *item = new QListWidgetItem(who + l.text + (time.isEmpty() ? QString()
-		                                                             : QStringLiteral("\n") + time),
+		const QString failed = l.extra.value(QLatin1String("failed")).toBool()
+		                           ? QStringLiteral("\n(Messenger couldn't send this)") : QString();
+		auto *item = new QListWidgetItem(who + l.text + failed + (time.isEmpty() ? QString()
+		                                                                  : QStringLiteral("\n") + time),
 		                                 m_lines);
 		// A message's photos, as the page decrypted them (#messenger-photos):
 		// drawn side by side beside its words.
