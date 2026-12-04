@@ -1,6 +1,7 @@
 #include "messenger_app.h"
 
 #include "message_store.h"
+#include "site_typing.h"
 #include "web_view_backend.h"
 
 #include <QImage>
@@ -258,7 +259,7 @@ const char k_capture[] = R"JS(
   // once it is drawn, and only then sent, by the page's own send button or,
   // without one, Enter. What happens is reported as a record;
   // whether the message went is decided by its line arriving in the log.
-  var norm = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
+  var norm = function (t) { return window.__hydraTyping.norm(t); };
   var send_text = function (thread, text, nonce) {
     var done = function (ok, why, how) {
       send({ kind: 'sent', thread: thread, nonce: nonce.slice(0, 64), ok: ok,
@@ -270,43 +271,9 @@ const char k_capture[] = R"JS(
     var box = find_box();
     if (!box) return done(false, 'no message box');
     if (norm(box.textContent)) return done(false, 'the box already holds text');
-    // **Text goes in as the editor's own input event** (measured
-    // 2026-12-04): Messenger's Lexical editor acts on beforeinput, and puts
-    // back what it holds when the DOM changes under it. execCommand raises
-    // no beforeinput, so its text was taken out again ("the text did not
-    // take", the first live try); a beforeinput of our own was taken. An
-    // editor that does not handle it -- nothing calls preventDefault --
-    // gets execCommand, the browser's own path.
-    var put = function (type, data) {
-      var e = new InputEvent('beforeinput', { inputType: type, data: data || null,
-                                              bubbles: true, cancelable: true, composed: true });
-      box.dispatchEvent(e);
-      if (e.defaultPrevented) return;
-      if (type === 'insertText') document.execCommand('insertText', false, data);
-      else if (type === 'insertLineBreak') document.execCommand('insertLineBreak');
-      else document.execCommand('delete');
-    };
-    var clear = function () {
-      box.focus();
-      document.execCommand('selectAll');
-      // The editor reads the selection on selectionchange, which comes
-      // after this task.
-      setTimeout(function () { put('deleteContentBackward'); }, 0);
-    };
-    box.focus();
-    var parts = String(text).split('\n');
-    for (var j = 0; j < parts.length; ++j) {
-      if (j) put('insertLineBreak');
-      if (parts[j]) put('insertText', parts[j]);
-    }
-    // By the clock: a hidden page's timers run at most once a second.
-    var until = Date.now() + 2500;
-    var check = function () {
-      if (norm(box.innerText || box.textContent) !== norm(text)) {
-        if (Date.now() < until) return setTimeout(check, 100);
-        clear();
-        return done(false, 'the text did not take');
-      }
+    // Typed the editor's own way (site_typing.h, measured 2026-12-04).
+    window.__hydraTyping.type_into(box, text, function (took) {
+      if (!took) return done(false, 'the text did not take');
       var button = document.querySelector('[aria-label="Press enter to send"], [aria-label="Send"]');
       if (button) {
         button.click();
@@ -315,9 +282,8 @@ const char k_capture[] = R"JS(
       var key = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
       box.dispatchEvent(new KeyboardEvent('keydown', key));
       box.dispatchEvent(new KeyboardEvent('keyup', key));
-      return done(true, '', 'enter');
-    };
-    setTimeout(check, 0);
+      done(true, '', 'enter');
+    });
     return 'typing';
   };
 
@@ -415,7 +381,9 @@ bool messenger_app::owns(const QUrl &url) const {
 	       !path.startsWith(QLatin1String("/checkpoint"));
 }
 
-QString messenger_app::capture_source() const { return QString::fromUtf8(k_capture); }
+QString messenger_app::capture_source() const {
+	return QString::fromUtf8(k_site_typing) + QString::fromUtf8(k_capture);
+}
 
 int messenger_app::diet() const {
 	// Text is all that is read. Avatars, stickers' artwork, photos and the

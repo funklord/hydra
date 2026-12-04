@@ -28063,8 +28063,18 @@ Comment and the page is asked nothing.
   refused otherwise with a reason -- keeps the ask in `sessionStorage` across
   the move, and on arrival presses the page's own `Like` button in
   `[role=main]` (already liked is said, not undone) or types into its own
-  comment box with `execCommand` as Messenger's reply does, reading it back
-  first, and sends with Enter.
+  comment box the way Messenger's reply does, reading it back first, and
+  sends with Enter. **Typed by `beforeinput`, not `execCommand`, since
+  2026-12-04**: Messenger's Lexical composer put execCommand's text back
+  out on the first live reply (#site-app-send), and Facebook's comment box
+  is the same family of editor, so the one typing routine both use
+  (`src/site_typing.h`, a script installed ahead of both capture scripts) dispatches the
+  editor's own input event, falls back to execCommand where nothing handles
+  it, and polls the read-back by the clock. The feed stand-in's comment box
+  now takes only beforeinput and puts other DOM changes back; with the
+  event removed from the routine, the comment check answers *the text did
+  not take*. Still untried live: typing into a real post's comment box can
+  show others that someone is writing.
 - **Done is the page's own request, not the press.** The page hook now also
   notes a GraphQL request whose name says it is a reaction or a comment
   (`...React...Mutation`, `...CreateComment...Mutation`), with only its name

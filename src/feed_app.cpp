@@ -1,6 +1,7 @@
 #include "feed_app.h"
 
 #include "message_store.h"
+#include "site_typing.h"
 #include "web_view_backend.h"
 
 #include <QHash>
@@ -147,7 +148,7 @@ const char k_capture[] = R"JS(
   // what says it went is the page's own request for it, caught by the hook,
   // not the press. Then back to where the feed was.
   var pending_key = '__hydra_feed_act';
-  var norm = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
+  var norm = function (t) { return window.__hydraTyping.norm(t); };
   var pending = function () {
     try { return JSON.parse(sessionStorage.getItem(pending_key) || 'null'); } catch (e) { return null; }
   };
@@ -179,22 +180,17 @@ const char k_capture[] = R"JS(
         if (/comment/i.test(boxes[i].getAttribute('aria-label') || '')) box = boxes[i];
       if (!box) return tries > 0 ? setTimeout(function () { press(p, tries - 1); }, 1000) : finish(p, false, 'no comment box');
       if (norm(box.textContent)) return finish(p, false, 'the box already holds text');
-      box.focus();
-      var parts = String(p.text).split('\n');
-      for (var j = 0; j < parts.length; ++j) {
-        if (j) document.execCommand('insertLineBreak');
-        if (parts[j]) document.execCommand('insertText', false, parts[j]);
-      }
-      if (norm(box.innerText || box.textContent) !== norm(p.text)) {
-        document.execCommand('selectAll');
-        document.execCommand('delete');
-        return finish(p, false, 'the text did not take');
-      }
-      p.pressed = true;
-      sessionStorage.setItem(pending_key, JSON.stringify(p));
-      var key = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
-      box.dispatchEvent(new KeyboardEvent('keydown', key));
-      box.dispatchEvent(new KeyboardEvent('keyup', key));
+      // Typed the editor's own way (site_typing.h): Facebook's comment
+      // box is a Lexical editor, like Messenger's, which put execCommand's
+      // text back out on the first live reply (2026-12-04).
+      window.__hydraTyping.type_into(box, p.text, function (took) {
+        if (!took) return finish(p, false, 'the text did not take');
+        p.pressed = true;
+        sessionStorage.setItem(pending_key, JSON.stringify(p));
+        var key = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+        box.dispatchEvent(new KeyboardEvent('keydown', key));
+        box.dispatchEvent(new KeyboardEvent('keyup', key));
+      });
     }
     // No answer from the page in twenty seconds: said, not assumed.
     setTimeout(function () { var q = pending(); if (q && q.nonce === p.nonce) finish(q, false, 'no answer from the site'); }, 20000);
@@ -680,7 +676,9 @@ bool feed_app::owns(const QUrl &url) const {
 	       !path.startsWith(QLatin1String("/checkpoint"));
 }
 
-QString feed_app::capture_source() const { return QString::fromUtf8(k_capture); }
+QString feed_app::capture_source() const {
+	return QString::fromUtf8(k_site_typing) + QString::fromUtf8(k_capture);
+}
 QString feed_app::page_hook_source() const { return QString::fromUtf8(k_hook); }
 
 int feed_app::diet() const {

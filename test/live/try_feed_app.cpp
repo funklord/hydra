@@ -161,8 +161,8 @@ protected:
 			} else if (url.path().startsWith("/p/")) {
 				// A story's own page, as the real one is for this purpose: a
 				// Like button and a comment box in [role=main], each sending
-				// its own request when used -- the comment box counting only
-				// input events, as an editor keeping its own state does.
+				// its own request when used -- the comment box taking only
+				// beforeinput, as an editor keeping its own state does.
 				body = "<!doctype html><html><body><div role=\"main\">"
 				       "<p>the story</p><div role=\"button\" aria-label=\"Like\" id=\"like\">Like</div>"
 				       "<div role=\"textbox\" contenteditable=\"true\" aria-label=\"Write a comment\" id=\"c\"></div>"
@@ -181,9 +181,17 @@ protected:
 				       "body:'fb_api_req_friendly_name='+(m==='react'?'CometUFIFeedbackReactMutation':'useCometUFICreateCommentMutation')});};"
 				       "var like=document.getElementById('like');like.addEventListener('click',function(){"
 				       "like.setAttribute('aria-label','Remove Like');tell('react');});"
-				       "var c=document.getElementById('c'),typed='';c.addEventListener('input',function(){typed=c.innerText.trim();});"
+				       // Like Facebook's Lexical editor (2026-12-04): text is
+				       // taken in beforeinput and drawn a moment later, and
+				       // what changes the DOM otherwise -- execCommand, which
+				       // raises no beforeinput -- is put back.
+				       "var c=document.getElementById('c'),typed='',model='';"
+				       "c.addEventListener('input',function(){if(c.innerText.trim()!==model.trim())c.innerText=model;});"
+				       "c.addEventListener('beforeinput',function(e){e.preventDefault();var t=e.inputType,d=e.data||'';"
+				       "setTimeout(function(){if(t==='insertText')model+=d;else if(t==='insertLineBreak')model+='\\n';"
+				       "else if(t.indexOf('delete')===0)model='';c.innerText=model;typed=model.trim();},150);});"
 				       "c.addEventListener('keydown',function(e){if(e.key==='Enter'&&typed){e.preventDefault();"
-				       "tell('comment');c.textContent='';typed='';}});"
+				       "tell('comment');c.textContent='';typed='';model='';}});"
 				       "</script></body></html>";
 			} else if (url.path().startsWith("/img/")) {
 				// A picture of one colour, the colour its name says, so a
