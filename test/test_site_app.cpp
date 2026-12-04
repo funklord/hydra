@@ -456,6 +456,35 @@ int main(int argc, char **argv) {
 			check(kept.size() == 2 && kept[1].extra.value("depth").toInt() == 1 &&
 			        cs.lines("feed", "all").isEmpty() && cs.lines("feed", "story").isEmpty(),
 			      "kept as the story's own conversation, and nowhere among the sources");
+
+			// **A reply, asked for on its own** (2026-12-04), shaped as the
+			// measured Depth1CommentsListPaginationQuery answer: it names its
+			// comment, and the pane puts it under that one, not by its time.
+			const QString reply = QStringLiteral(
+			  R"({"data":{"node":{"replies_connection":{"edges":[)"
+			  R"({"node":{"__typename":"Comment","id":"r1","created_time":%1,"depth":1,)"
+			  R"("comment_direct_parent":{"id":"c1"},"author":{"name":"Io"},"body":{"text":"Yes"}}}]}}}})")
+			  .arg(t0 + 900);
+			const QList<feed_comment> r = feed_app::comments_in(reply);
+			check(r.size() == 1 && r[0].parent == "c1" && r[0].depth == 1, "a reply read with the comment it answers");
+			cf.take(QJsonObject{ { "kind", "graphql" }, { "source", "story" }, { "story", "9" }, { "text", reply } },
+			        QDateTime::fromSecsSinceEpoch(t0 + 1000));
+			QList<site_line> all = cs.lines("feed", feed_app::comments_of("9"));
+			site_line late;
+			late.id = "c3";
+			late.sender = "Jo";
+			late.text = "later";
+			late.when.when = QDateTime::fromSecsSinceEpoch(t0 + 950);
+			all << late;
+			QStringList order;
+			for (const site_line &l : feed_app::threaded(all))
+				order << l.id;
+			check(all.size() == 4 && order.join(',') == "c1,r1,c2,c3",
+			      QString("each comment followed by its replies, the rest in order (%1)").arg(order.join(',')));
+			QList<site_line> ring = all.mid(0, 2);
+			ring[0].extra.insert("parent", "c2");
+			ring[1].extra.insert("parent", "c1");
+			check(feed_app::threaded(ring).size() == 2, "replies naming each other are all kept");
 		}
 
 		// Into the store: ads left out, Home never kept, oldest first.

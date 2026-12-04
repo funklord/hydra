@@ -5,6 +5,8 @@
 #include <QJsonObject>
 #include <QList>
 
+struct site_line;
+
 // Facebook's feed, read from the data its page fetches (project.md, *Site
 // apps*, #site-app-feed-live).
 //
@@ -68,6 +70,8 @@ struct feed_story {
 // `feedback.replies_fields.total_count`.
 struct feed_comment {
 	QString id, author, text;
+	QString parent;   // the comment a reply answers, when it says
+
 	qint64  created = 0;
 	int     depth = 0;
 	int     replies = 0;
@@ -116,6 +120,10 @@ public:
 	// Where a story's comments are kept: a conversation of their own.
 	static QString comments_of(const QString &story_id) { return QStringLiteral("comments:") + story_id; }
 	static constexpr int k_comments_keep = 500;
+	// A story's comments as they are read: each followed by its replies,
+	// found by the parent a reply names, the rest in the order kept. A reply
+	// whose comment is not among them stays where it is. Pure, for a suite.
+	static QList<site_line> threaded(const QList<site_line> &lines);
 	static QJsonObject extra_of(const feed_story &s);
 	static constexpr int k_pictures_max = 12;
 

@@ -514,7 +514,7 @@ QDialog *feed_window::open_comments(const QString &story_id, const QString &stor
 	auto fill = [this, list, thread] {
 		list->clear();
 		const QLocale here;
-		for (const site_line &l : m_store->lines(m_app->id(), thread)) {
+		for (const site_line &l : feed_app::threaded(m_store->lines(m_app->id(), thread))) {
 			const int depth = l.extra.value(QLatin1String("depth")).toInt();
 			const int replies = l.extra.value(QLatin1String("replies")).toInt();
 			QString text = (l.sender.isEmpty() ? QStringLiteral("Someone") : l.sender) +

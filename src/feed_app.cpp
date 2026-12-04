@@ -3,9 +3,11 @@
 #include "message_store.h"
 #include "web_view_backend.h"
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
+#include <QSet>
 #include <QTimeZone>
 #include <QUrlQuery>
 
@@ -271,8 +273,28 @@ const char k_capture[] = R"JS(
     setTimeout(function () { pick(8); }, 500);
     return true;
   };
-  show_comments = function (c, tries) {
-    if (sort_all(c)) return;
+  // **Replies, a few at a time** (measured 2026-12-04): each "View N
+  // replies" pressed asks Depth1CommentsListPaginationQuery for them, and
+  // each names its comment (comment_direct_parent), so the pane can put it
+  // under that one. Pressed in the post's dialog when it has one, since the
+  // page draws the post twice and both would ask.
+  var reply_words = /^view (all )?\d[\d,.]*\s*(more )?repl(y|ies)$/i;
+  var press_replies = function (n) {
+    var scope = document;
+    var dialogs = document.querySelectorAll('[role="dialog"]');
+    for (var d = 0; d < dialogs.length; ++d)
+      if (dialogs[d].querySelector('[aria-label^="Comment by"]')) scope = dialogs[d];
+    var done = 0;
+    var els = scope.querySelectorAll('[role="button"]');
+    for (var i = 0; i < els.length && done < n; ++i) {
+      if (els[i].__hydraPressed || !reply_words.test((els[i].innerText || '').trim())) continue;
+      els[i].__hydraPressed = 1;
+      pointer_press(els[i]);
+      ++done;
+    }
+    return done;
+  };
+  var press_more = function () {
     var els = document.querySelectorAll('[role="button"], [role="link"], span');
     for (var i = 0; i < els.length; ++i) {
       var t = (els[i].innerText || '').trim();
@@ -281,10 +303,15 @@ const char k_capture[] = R"JS(
       if (b.__hydraPressed) continue;
       b.__hydraPressed = 1;
       b.click();
-      send({ kind: 'comments_asked', story: c.story, pressed: true });
-      return;
+      return true;
     }
-    if (scroll_comments()) {
+    return false;
+  };
+  show_comments = function (c, tries) {
+    if (sort_all(c)) return;
+    var did = press_more() || scroll_comments();
+    if (press_replies(3) > 0) did = true;
+    if (did) {
       send({ kind: 'comments_asked', story: c.story, pressed: true });
       return;
     }
@@ -576,6 +603,7 @@ void comment_edges(const QJsonValue &v, QList<feed_comment> &out, int depth = 0)
 			c.created = qint64(at(node, "created_time").toDouble());
 			c.depth = qBound(0, at(node, "depth").toInt(), 8);
 			c.replies = qMax(0, at(node, "feedback.replies_fields.total_count").toInt());
+			c.parent = text_at(node, { "comment_direct_parent.id" }).left(300);
 			if (!c.id.isEmpty() && c.created > 0)
 				out << c;
 			// A reply may sit inside its comment's own answer.
@@ -679,6 +707,42 @@ QList<feed_story> feed_app::stories_in(const QString &raw) {
 			continue;
 		edges(doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array()), out);
 	}
+	return out;
+}
+
+QList<site_line> feed_app::threaded(const QList<site_line> &lines) {
+	QSet<QString> ids;
+	for (const site_line &l : lines)
+		ids.insert(l.id);
+	QHash<QString, QList<int>> replies;
+	QList<int> roots;
+	for (int i = 0; i < lines.size(); ++i) {
+		const QString p = lines.at(i).extra.value(QLatin1String("parent")).toString();
+		if (!p.isEmpty() && p != lines.at(i).id && ids.contains(p))
+			replies[p] << i;
+		else
+			roots << i;
+	}
+	QList<site_line> out;
+	QList<bool> placed(lines.size(), false);
+	// Depth-first, without recursion: a stack of what is still to place.
+	for (int r : roots) {
+		QList<int> stack{ r };
+		while (!stack.isEmpty()) {
+			const int i = stack.takeLast();
+			if (placed.at(i))
+				continue;
+			placed[i] = true;
+			out << lines.at(i);
+			const QList<int> kids = replies.value(lines.at(i).id);
+			for (int k = kids.size() - 1; k >= 0; --k)
+				stack << kids.at(k);
+		}
+	}
+	// A ring of replies naming each other has no root: kept, in order.
+	for (int i = 0; i < lines.size(); ++i)
+		if (!placed.at(i))
+			out << lines.at(i);
 	return out;
 }
 
@@ -794,6 +858,8 @@ void feed_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			l.first_seen = read_at;
 			if (c.depth > 0 || c.replies > 0)
 				l.extra = QJsonObject{ { QStringLiteral("depth"), c.depth }, { QStringLiteral("replies"), c.replies } };
+			if (!c.parent.isEmpty() && c.parent != c.id)
+				l.extra.insert(QLatin1String("parent"), c.parent);
 			said << l;
 		}
 		if (!said.isEmpty()) {

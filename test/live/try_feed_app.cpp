@@ -92,6 +92,7 @@ public:
 	QHash<QString, int> mutations;   // what a story page sent: react, comment
 	int comment_pages = 0;           // comment answers asked for
 	int sorted_pages = 0;            // ... on the post behind a sort menu
+	int reply_pages = 0;             // replies asked for there
 	qint64 now = QDateTime::currentSecsSinceEpoch();
 
 protected:
@@ -143,7 +144,11 @@ protected:
 				       ".then(function(r){return r.text();}).then(function(){"
 				       "for(var i=0;i<2;i++){var a=document.createElement('div');a.setAttribute('role','article');"
 				       "a.setAttribute('aria-label','Comment by Commenter '+page+'-'+i);a.style.height='150px';"
-				       "a.textContent='comment';list.appendChild(a);}busy=false;});};"
+				       "a.textContent='comment';var rb=document.createElement('div');rb.setAttribute('role','button');"
+				       "rb.textContent='View 1 reply';rb.dataset.p=page+'-'+i;rb.addEventListener('click',function(){"
+				       "fetch('/api/graphql/?r='+this.dataset.p,{method:'POST',"
+				       "body:'fb_api_req_friendly_name=Depth1CommentsListPaginationQuery'});});"
+				       "a.appendChild(rb);list.appendChild(a);}busy=false;});};"
 				       "list.addEventListener('scroll',function(){"
 				       "if(!busy&&page&&list.scrollTop+list.clientHeight>=list.scrollHeight-10)ask();});"
 				       "sort.addEventListener('click',function(){if(document.querySelector('[role=menu]'))return;"
@@ -203,6 +208,15 @@ protected:
 					           .arg(sorted ? QStringLiteral("cs") : QStringLiteral("cm"));
 				body = QString(R"({"data":{"node":{"comment_rendering_instance_for_feed_location":)"
 				               R"({"comments":{"edges":[%1]}}}}})").arg(edges.join(',')).toUtf8();
+				type = "application/json";
+			} else if (url.path() == "/api/graphql/" && QUrlQuery(url).hasQueryItem("r")) {
+				// One reply to the comment the button sat under, naming it.
+				const QString of = QUrlQuery(url).queryItemValue("r");
+				++reply_pages;
+				body = QString(R"({"data":{"node":{"replies_connection":{"edges":[{"node":{"__typename":"Comment",)"
+				               R"("id":"re-%1","created_time":%2,"depth":1,"comment_direct_parent":{"id":"cs-%1"},)"
+				               R"("author":{"name":"Replier %1"},"body":{"text":"reply %1"}}}]}}}})")
+				         .arg(of).arg(now - 30).toUtf8();
 				type = "application/json";
 			} else if (url.path() == "/api/graphql/" && QUrlQuery(url).hasQueryItem("m")) {
 				++mutations[QUrlQuery(url).queryItemValue("m")];
@@ -564,10 +578,20 @@ int main(int argc, char **argv) {
 			for (QPushButton *b : pane->findChildren<QPushButton *>())
 				if (b->text().contains("More"))
 					b->click();
-			const bool more = wait_for([&] { return list->count() == 4; }, 20000);
+			const bool more = wait_for([&] { return list->count() == 6; }, 20000);
 			check(more && site.sorted_pages == 2,
 			      QString("then more by scrolling their box, the menu not opened again (%1, %2 asked)")
 			        .arg(list->count()).arg(site.sorted_pages));
+			// The two comments first read had a reply each: pressed with the
+			// same Load More, and each drawn under its own comment.
+			QStringList rows;
+			for (int i = 0; i < list->count(); ++i)
+				rows << list->item(i)->text().section(QStringLiteral(" \u00b7"), 0, 0).trimmed();
+			check(site.reply_pages == 2 && rows.indexOf("Replier 1-0") == rows.indexOf("Commenter 1-0") + 1 &&
+			        rows.indexOf("Replier 1-1") == rows.indexOf("Commenter 1-1") + 1 &&
+			        list->item(rows.indexOf("Replier 1-0"))->text().startsWith("    "),
+			      QString("replies pressed and drawn under their comments (%1 asked: %2)")
+			        .arg(site.reply_pages).arg(rows.join(" / ")));
 			QString menus;
 			host.view()->run_probe(QStringLiteral("String(document.querySelectorAll('[role=menu]').length)"),
 			                       [&menus](const QString &r) { menus = r; });

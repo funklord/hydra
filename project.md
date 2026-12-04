@@ -28004,6 +28004,22 @@ scrolling their box -- two, then four, no menu left open (`try_feed_app`, 52
 checks; with the sort step off two fail, with the scroll off one). Live, on
 the story saying 94: 10, 20, 30 read over three Load Mores.
 
+**Replies** (2026-12-04, the same allowance: a reply is a comment). Each
+"View N replies" pressed asks `Depth1CommentsListPaginationQuery`, whose
+reply nodes are the shape already read and name their comment in
+`comment_direct_parent.id`, kept as the line's `parent`. Each Load More now
+also presses up to three of them -- in the post's dialog when it has one,
+since the page draws the post twice and both copies would ask -- and the pane
+draws each reply under its comment (`feed_app::threaded`; a reply whose
+comment was not read stays in time order, and replies naming each other are
+all kept). Tested: `test_site_app` reads a reply shaped as the measured one
+and orders c1, r1, c2, c3 (91 checks); `try_feed_app`'s stand-in post gives
+each comment a "View 1 reply" -- both pressed with the first Load More and
+drawn under their comments, 53 checks; with the ordering off one fails, with
+the press off two. Live, through the app: 10, then 23 with 3 replies, then 36
+with 6; on a second run all 3 replies sat under a comment that was read (the
+third Load More of that run brought nothing new, and asks again when pressed).
+
 Before that, the first try: **A story's comments are not read yet, and why.** `try_feed_live` with
 `HYDRA_FEED_STORY=1` (2026-12-03, read-only, profile copy removed) loaded a
 story with comments from Favorites' own answers, scrolled, clicked nothing:

@@ -28,6 +28,7 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QSet>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTimer>
@@ -180,11 +181,16 @@ int main(int argc, char **argv) {
 				host.command("comments", { { "url", link }, { "story", story } });
 				wait_for([&] { return int(store.lines("feed", thread).size()) > before; }, 40000);
 				spin(4000);
-				int with_all = 0, replies = 0;
+				int with_all = 0, replies = 0, placed = 0;
+				QSet<QString> ids;
+				for (const site_line &l : store.lines("feed", thread))
+					ids.insert(l.id);
 				for (const site_line &l : store.lines("feed", thread)) {
 					with_all += !l.sender.isEmpty() && !l.text.isEmpty() && l.when.valid();
 					replies += l.extra.value("depth").toInt() > 0;
+					placed += l.extra.value("depth").toInt() > 0 && ids.contains(l.extra.value("parent").toString());
 				}
+				std::printf("  replies whose comment was read: %d\n", placed);
 				std::printf("\n== comments, round %d: %d read (%d with author, words and time, %d replies), "
 				            "pressed %d of %d asks ==\n", round + 1, int(store.lines("feed", thread).size()),
 				            with_all, replies,
