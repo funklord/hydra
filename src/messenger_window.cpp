@@ -116,6 +116,10 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	});
 	connect(m_send, &QPushButton::clicked, this, &messenger_window::send_now);
 	connect(m_app, &messenger_app::sent, this, &messenger_window::sending_answered);
+	connect(m_app, &messenger_app::writable_changed, this, [this](const QString &thread, bool) {
+		if (thread == m_thread)
+			set_sending(m_sending);
+	});
 	connect(m_app, &messenger_app::photo, this, [this](const QString &thread, const QString &) {
 		if (thread == m_thread)
 			refresh_lines();
@@ -158,9 +162,7 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	});
 	connect(m_older, &QPushButton::clicked, this, [this] { m_host->command(QStringLiteral("older")); });
 	connect(m_open, &QPushButton::clicked, this, [this] {
-		const QUrl base = m_app->start_url();
-		emit open_in_tab(m_thread.isEmpty() ? base
-		                                    : base.resolved(QUrl(m_thread + QLatin1Char('/'))));
+		emit open_in_tab(m_thread.isEmpty() ? m_app->start_url() : m_app->address(m_thread));
 	});
 	connect(m_store, &message_store::threads_changed, this, [this](const QString &site) {
 		if (site == m_app->id()) {
@@ -211,7 +213,9 @@ void messenger_window::apply_away() {
 	if (isActiveWindow()) {
 		m_leave->stop();
 		if (m_left && !m_thread.isEmpty())
-			m_host->command(QStringLiteral("open"), QJsonObject{ { QStringLiteral("thread"), m_thread } });
+			m_host->command(QStringLiteral("open"),
+			                QJsonObject{ { QStringLiteral("thread"), m_thread },
+			                             { QStringLiteral("e2ee"), m_app->encrypted(m_thread) } });
 		m_left = false;
 	} else if (!m_thread.isEmpty() && !m_left) {
 		m_leave->start();
@@ -222,12 +226,28 @@ void messenger_window::set_leave_after(int ms) {
 	m_leave->setInterval(qMax(0, ms));
 }
 
+// **A conversation the page offers no box for takes no reply from here**
+// (#site-app-send): the account's conversation with itself, measured
+// 2026-12-04, shows a notice and a Continue button instead. The window says
+// so rather than taking text it would only answer "no message box" to; what
+// the page asks is for the person to answer, in a tab.
+static const QString k_no_box = QStringLiteral(
+  "Messenger takes no reply in this conversation from here. Open in a Tab shows what it asks.");
+
 void messenger_window::set_sending(bool on) {
 	m_sending = on;
 	m_compose->setVisible(on);
 	m_note->setVisible(!on);
-	m_box->setEnabled(on && !m_thread.isEmpty() && m_out.nonce.isEmpty());
+	const bool writable = m_thread.isEmpty() || m_app->writable(m_thread);
+	m_box->setEnabled(on && !m_thread.isEmpty() && m_out.nonce.isEmpty() && writable);
 	m_send->setEnabled(m_box->isEnabled());
+	if (!writable && m_out.nonce.isEmpty()) {
+		m_send_status->setText(k_no_box);
+		m_send_status->show();
+	} else if (m_send_status->text() == k_no_box) {
+		m_send_status->clear();
+		m_send_status->hide();
+	}
 }
 
 bool messenger_window::eventFilter(QObject *watched, QEvent *e) {
@@ -393,7 +413,9 @@ void messenger_window::choose(const QString &thread) {
 	m_thread = thread;
 	const site_thread t = m_store->thread(m_app->id(), thread);
 	m_title->setText(t.title.isEmpty() ? thread : t.title);
-	m_host->command(QStringLiteral("open"), QJsonObject{ { QStringLiteral("thread"), thread } });
+	m_host->command(QStringLiteral("open"),
+	                QJsonObject{ { QStringLiteral("thread"), thread },
+	                             { QStringLiteral("e2ee"), m_app->encrypted(thread) } });
 	m_left = false;
 	refresh_lines();
 	// Chosen while the window is not the active one (a suite, a
@@ -408,8 +430,7 @@ void messenger_window::refresh_lines() {
 	                         m_lines->verticalScrollBar()->maximum();
 	m_lines->clear();
 	m_older->setEnabled(!m_thread.isEmpty());
-	m_box->setEnabled(m_sending && !m_thread.isEmpty() && m_out.nonce.isEmpty());
-	m_send->setEnabled(m_box->isEnabled());
+	set_sending(m_sending);
 	m_open->setEnabled(true);
 	if (m_thread.isEmpty())
 		return;

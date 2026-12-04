@@ -65,8 +65,15 @@ const char k_capture[] = R"JS(
     for (var i = 0; i < links.length && items.length < 500; ++i) {
       var a = links[i], id = thread_of(a.getAttribute('href'));
       if (!id) continue;
+      // **Most conversations live at an encrypted address** (measured
+      // 2026-12-04: 14 of 16 rows link to /messages/e2ee/t/<id>/). The
+      // plain address of such a chat shows an older copy that takes no
+      // reply, so where a conversation is opened by its address it is this
+      // one.
+      var e2ee = /\/e2ee\//.test(a.getAttribute('href') || '');
       if (seen[id] !== undefined) {
         if (unread_of(a)) items[seen[id]].unread = true;
+        if (e2ee) items[seen[id]].e2ee = true;
         continue;
       }
       seen[id] = items.length;
@@ -85,7 +92,7 @@ const char k_capture[] = R"JS(
       // are kept for a page that says it.
       var unread = unread_of(a);
       items.push({ id: id, title: title.slice(0, 300), snippet: snippet.slice(0, 300),
-                   time: time.slice(0, 60), unread: unread });
+                   time: time.slice(0, 60), unread: unread, e2ee: e2ee });
     }
     if (items.length) send({ kind: 'threads', items: items });
   };
@@ -176,9 +183,39 @@ const char k_capture[] = R"JS(
            text: asks ? (d.textContent || '').trim().slice(0, 300) : '' });
   };
 
+  // The open conversation's message box. Messenger's is a Lexical editor
+  // labelled "Write to <name>" (measured 2026-12-04); the stand-in's says
+  // "Message".
+  var find_box = function () {
+    var boxes = document.querySelectorAll('[role="textbox"][contenteditable="true"]');
+    var box = null;
+    for (var i = 0; i < boxes.length; ++i)
+      if (/message|write to/i.test(boxes[i].getAttribute('aria-label') || '') || !box) box = boxes[i];
+    return box;
+  };
+
+  // **Whether the open conversation takes a reply here** (measured
+  // 2026-12-04): the account's conversation with itself drew its lines and
+  // no message box at all, only a notice and a Continue button. Said as a
+  // record, so the window can say so instead of offering a box that cannot
+  // send. A box shows at once; its absence only after three seconds on the
+  // conversation, since the log is drawn before the composer.
+  var opened = { thread: '', at: 0 }, said_writable = '';
+  var composer = function () {
+    var thread = thread_of(location.pathname);
+    if (!thread || !document.querySelector('[role="log"]')) return;
+    if (opened.thread !== thread) opened = { thread: thread, at: Date.now() };
+    var w = !!find_box();
+    if (!w && Date.now() - opened.at < 3000) return setTimeout(soon, 3100 - (Date.now() - opened.at));
+    var key = thread + (w ? '+' : '-');
+    if (key === said_writable) return;
+    said_writable = key;
+    send({ kind: 'composer', thread: thread, writable: w });
+  };
+
   var scan = function () {
     timer = 0;
-    try { threads(); lines(); prompt(); } catch (e) {}
+    try { threads(); lines(); prompt(); composer(); } catch (e) {}
   };
   var soon = function () { if (!timer) timer = setTimeout(scan, 400); };
 
@@ -208,10 +245,7 @@ const char k_capture[] = R"JS(
     };
     if (!thread || !norm(text)) return done(false, 'nothing to send');
     if (thread_of(location.pathname) !== thread) return done(false, 'not open');
-    var boxes = document.querySelectorAll('[role="textbox"][contenteditable="true"]');
-    var box = null;
-    for (var i = 0; i < boxes.length; ++i)
-      if (/message/i.test(boxes[i].getAttribute('aria-label') || '') || !box) box = boxes[i];
+    var box = find_box();
     if (!box) return done(false, 'no message box');
     if (norm(box.textContent)) return done(false, 'the box already holds text');
     box.focus();
@@ -249,7 +283,7 @@ const char k_capture[] = R"JS(
               links[i].click();
               return 'clicked';
             }
-          location.assign('/messages/t/' + encodeURIComponent(id) + '/');
+          location.assign((a.e2ee ? '/messages/e2ee/t/' : '/messages/t/') + encodeURIComponent(id) + '/');
           return 'navigated';
         }
         case 'older': {
@@ -266,6 +300,7 @@ const char k_capture[] = R"JS(
         }
         case 'scan':
           last = {};
+          said_writable = '';
           scan();
           return 'scanned';
         // Back to the conversation list, closing the open conversation, so
@@ -362,6 +397,13 @@ QString messenger_app::thread_of(const QUrl &url) {
 	return m.hasMatch() ? m.captured(1) : QString();
 }
 
+QUrl messenger_app::address(const QString &thread) const {
+	const QString path = (encrypted(thread) ? QStringLiteral("/messages/e2ee/t/")
+	                                        : QStringLiteral("/messages/t/")) +
+	                     QString::fromUtf8(QUrl::toPercentEncoding(thread)) + QLatin1Char('/');
+	return start_url().resolved(QUrl(path));
+}
+
 void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 	const QString kind = record.value(QLatin1String("kind")).toString();
 	if (kind == QLatin1String("threads")) {
@@ -374,8 +416,13 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			t.snippet = field(o, "snippet");
 			t.last    = site_time::resolve(field(o, "time", 60), read_at);
 			t.unread  = o.value(QLatin1String("unread")).toBool();
-			if (!t.id.isEmpty())
-				threads << t;
+			if (t.id.isEmpty())
+				continue;
+			if (o.value(QLatin1String("e2ee")).toBool())
+				m_encrypted.insert(t.id);
+			else
+				m_encrypted.remove(t.id);
+			threads << t;
 		}
 		store()->take_threads(id(), threads);
 	} else if (kind == QLatin1String("lines")) {
@@ -444,6 +491,13 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 	} else if (kind == QLatin1String("sent")) {
 		emit sent(field(record, "nonce", 64), record.value(QLatin1String("ok")).toBool(),
 		          field(record, "why", 100));
+	} else if (kind == QLatin1String("composer")) {
+		const QString thread = field(record, "thread");
+		const bool w = record.value(QLatin1String("writable")).toBool();
+		if (!thread.isEmpty() && m_writable.value(thread, true) != w) {
+			m_writable.insert(thread, w);
+			emit writable_changed(thread, w);
+		}
 	} else if (kind == QLatin1String("prompt")) {
 		emit prompt(record.value(QLatin1String("open")).toBool(), field(record, "text"));
 	}

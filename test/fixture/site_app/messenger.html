@@ -2,7 +2,7 @@
 <!--
   A stand-in for Messenger's page, shaped after what the session that read the
   real one recorded (project.md, *Site apps*): conversations as links to
-  /messages/t/<id>/, a [role="log"] whose scrolling child holds the lines, each
+  /messages/t/<id>/ (or, encrypted, /messages/e2ee/t/<id>/), a [role="log"] whose scrolling child holds the lines, each
   line under [data-message-id] with its time in an aria-label two levels up,
   day breaks between them, emoji as images with their character as alt, and a
   virtualised list that keeps fifteen lines in the DOM and loads older ones
@@ -27,7 +27,7 @@ main { flex: 1; }
 <body>
 <nav role="navigation">
   <a href="/messages/t/100/"><img src="/avatar/ana.png" alt=""><span>Ana Lind</span><span>You: see you then &#xB7; 3h</span></a>
-  <a href="/messages/t/200/"><img src="/avatar/ben.png" alt=""><span style="font-weight:600">Ben Ek</span><span style="font-weight:600">Did you get it? &#xB7; Mon</span></a>
+  <a href="/messages/e2ee/t/200/"><img src="/avatar/ben.png" alt=""><span style="font-weight:600">Ben Ek</span><span style="font-weight:600">Did you get it? &#xB7; Mon</span></a>
 </nav>
 <main role="main">
   <video src="/media/clip.mp4" autoplay muted></video>
@@ -37,9 +37,17 @@ main { flex: 1; }
 </main>
 <script>
 (function () {
-  var m = /\/messages\/t\/([^\/]+)/.exec(location.pathname);
+  var m = /\/messages\/(?:e2ee\/)?t\/([^\/]+)/.exec(location.pathname);
   if (!m) return;
   var thread = m[1];
+  // Conversation 400 takes no reply here, as the real account's conversation
+  // with itself did (2026-12-04): its lines, a notice, a Continue button, and
+  // no message box.
+  if (thread === '400') {
+    var c = document.getElementById('box').parentNode;
+    c.innerHTML = '<span>You can\'t message or reply in this chat.</span>' +
+                  '<div role="button" aria-label="Continue">Continue</div>';
+  }
   // The conversation: day breaks and lines, oldest first.
   var items = [];
   var photo_url = '';
@@ -95,6 +103,7 @@ main { flex: 1; }
   // It listens to input events only, as an editor keeping its own state
   // does, so text put into the DOM by hand would not count.
   var composer = document.getElementById('box'), go = document.getElementById('go');
+  if (!composer) return;
   var typed = '';
   composer.addEventListener('input', function () {
     typed = composer.innerText.replace(/\s+$/, '');

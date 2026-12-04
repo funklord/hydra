@@ -268,6 +268,13 @@ int main(int argc, char **argv) {
 	check(ana.last.valid() && ana.last.how == site_time::precision::rough,
 	      "\"3h\" is a time, counted back");
 	check(ben.unread && !ana.unread, "and the unread one says so");
+	// Most real conversations live at an encrypted address (2026-12-04),
+	// whose plain twin takes no reply: the list's link says which.
+	check(messenger.encrypted("200") && !messenger.encrypted("100") &&
+	          messenger.address("200").path() == "/messages/e2ee/t/200/" &&
+	          messenger.address("100").path() == "/messages/t/100/",
+	      QString("a conversation's address is the one its link gives (%1, %2)")
+	          .arg(messenger.address("200").path(), messenger.address("100").path()));
 
 	{
 		// **Does an unshown page get frames?** Scroll events, IntersectionObserver
@@ -498,6 +505,23 @@ int main(int argc, char **argv) {
 		      QString("Sent once the line is in the conversation, outgoing, with the text (%1, %2 lines)")
 		        .arg(status ? status->text() : QString("no status")).arg(after.size() - before));
 		check(box->toPlainText().isEmpty() && box->isEnabled(), "and the box is empty and ready again");
+		// **No box on the page, no box here** (2026-12-04): the real account's
+		// conversation with itself showed a notice and Continue instead.
+		w.show_thread("400");
+		auto no_box_said = [&] {
+			for (QLabel *l : w.findChildren<QLabel *>())
+				if (l->isVisible() && l->text().startsWith("Messenger takes no reply"))
+					return true;
+			return false;
+		};
+		const bool told = wait_for([&] { return no_box_said() && !box->isEnabled() && !send->isEnabled(); },
+		                           15000);
+		check(told && host.page_url().path() == "/messages/t/400/",
+		      QString("a conversation the page offers no box for: the window says so and takes nothing (%1)")
+		        .arg(host.page_url().path()));
+		w.show_thread("100");
+		const bool back = wait_for([&] { return !no_box_said() && box->isEnabled(); }, 15000);
+		check(back, "and back in one that has a box, it is offered again");
 		w.set_sending(false);
 		box->setPlainText("not this");
 		send->click();

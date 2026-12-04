@@ -37,9 +37,12 @@ whatever you are touching.
   as Ogg for exact MPlayer chapter jumps, with hydra writing the chapter
   comments itself (*Which formats carry a tracklist*). Whether to embed
   snurra's library instead of handing it streams (*snurra is offered as a
-  player*). Messenger
-  replies and the feed's own write actions stay untried until you try them
-  (#site-app-send).
+  player*). **Where the first live Messenger reply goes** (#site-app-send):
+  the account's conversation with itself takes no reply from this browser
+  until its *Continue* is pressed, which changes the account and was not
+  done; so either a conversation the holder names, or permission to press
+  Continue there (best guess: press it -- only the holder sees that chat).
+  The feed's own write actions stay untried until you try them.
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
   wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
   Qt it was made against*, the paragraph after it).
@@ -28450,6 +28453,42 @@ rests on; its send button's label is the recorded one; and a first message to
 a conversation can raise an end-to-end-encryption PIN prompt, which the
 prompt record reports and nothing answers. The holder's first tries are the
 test of all three.
+
+**The first live try, 2026-12-04, sent nothing** (`try_send_live`, a profile
+copy, the holder's go-ahead that day). The target was the account's
+conversation with itself -- its id is the page-readable `c_user` cookie --
+so that nobody else would receive anything. Measured, as counts and shapes:
+
+- **That conversation takes no reply here.** At `/messages/t/<self>/` and at
+  `/messages/e2ee/t/<self>/` alike the page draws its two old lines and, in
+  place of a composer, a notice (its words include *can't*, *message*,
+  *reply*, *end-to-end*, *secured*) and a *Continue* button: no
+  `contenteditable` at all. Pressing Continue would change the account, so
+  it was not pressed; where the first send goes is the holder's question
+  (*Open now*).
+- **Other conversations have the composer the code assumed.** One already
+  read, opened and looked at only: one `[role=textbox][contenteditable]`, a
+  Lexical editor (`data-lexical-editor`), labelled *Write to <name>*, and no
+  send button while it is empty -- the stand-in's button also appears only
+  with text. Whether `execCommand('insertText')` takes in Lexical, and the
+  button's label once it does, stay untested: typing into another person's
+  conversation tells them someone is typing.
+- **Most conversations live at an encrypted address**: 14 of 16 list rows
+  link to `/messages/e2ee/t/<id>/`. The capture now records which, and the
+  window opens a conversation -- and *Open in a Tab* sends the person -- to
+  that address rather than the plain one, which for the self-chat was the
+  copy that takes no reply.
+
+**So the window now says when a conversation takes no reply.** The capture
+reports whether the open conversation has a message box (a `composer`
+record: a box at once, its absence only after three seconds on the
+conversation, since the log is drawn before the composer), and with sending
+on the window disables its box and says *Messenger takes no reply in this
+conversation from here. Open in a Tab shows what it asks.* -- rather than
+taking text the page could only answer *no message box* to. On the real page
+the self-chat read as taking no reply and the window said so. Tested in
+`try_site_app` against the stand-in's conversation 400, which has the
+notice and no box; with the record switched off that check fails.
 
 ### What one session learned reading these sites
 

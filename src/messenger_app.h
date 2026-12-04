@@ -4,6 +4,7 @@
 
 #include <QHash>
 #include <QImage>
+#include <QSet>
 
 // Messenger, read from its own page (project.md, *Site apps*; the holder's
 // first, 2026-12-02).
@@ -74,6 +75,9 @@ signals:
 	void sent(const QString &nonce, bool ok, const QString &why);
 	// A photo of a message arrived (#messenger-photos).
 	void photo(const QString &thread, const QString &line);
+	// Whether the open conversation has a message box on the page: the
+	// account's conversation with itself has none (#site-app-send).
+	void writable_changed(const QString &thread, bool writable);
 
 public:
 	// A message's photos as the page decrypted them, scaled: in memory only,
@@ -83,7 +87,18 @@ public:
 	}
 	static constexpr int k_photos_max = 300;
 
+	// **A conversation's own address**: the encrypted one where the list
+	// links there. The plain address of an encrypted chat shows an older
+	// copy that takes no reply (measured 2026-12-04).
+	bool encrypted(const QString &thread) const { return m_encrypted.contains(thread); }
+	QUrl address(const QString &thread) const;
+	// Whether the page last showed a message box in that conversation;
+	// true until it has been seen without one.
+	bool writable(const QString &thread) const { return m_writable.value(thread, true); }
+
 private:
 	QUrl m_base;
 	QHash<QString, QList<QImage>> m_photos;
+	QSet<QString> m_encrypted;
+	QHash<QString, bool> m_writable;
 };
