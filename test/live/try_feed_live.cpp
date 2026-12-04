@@ -283,6 +283,7 @@ public:
 	// own page is then loaded to see how its comments arrive. Never printed.
 	bool     want_story = false;
 	QUrl     story;
+	QSet<QString> comment_ids;
 
 	Q_INVOKABLE void take(const QString &name, const QString &url, const QString &text) {
 		Q_UNUSED(url)
@@ -302,6 +303,25 @@ public:
 					story = QUrl(s.link);
 					break;
 				}
+		// On a story's page: how many comments each answer holds, and how
+		// many of those no earlier answer did. Counts only; the ids stay here.
+		if (page == QLatin1String("story")) {
+			const QList<feed_comment> cs = feed_app::comments_in(text);
+			int fresh = 0, replies = 0;
+			for (const feed_comment &c : cs) {
+				fresh += !comment_ids.contains(c.id);
+				replies += c.depth > 0;
+			}
+			for (const feed_comment &c : cs)
+				comment_ids.insert(c.id);
+			if (!cs.isEmpty())
+				std::printf("  answer %s: %d comments (%d replies), %d not seen before\n",
+				            qPrintable(name.isEmpty() ? QStringLiteral("(unnamed)") : name.left(50)),
+				            int(cs.size()), replies, fresh);
+			else if (text.contains(QLatin1String("\"Comment\"")))
+				std::printf("  answer %s: holds Comment nodes the parser read none of\n",
+				            qPrintable(name.left(50)));
+		}
 		QJsonArray skeletons;
 		// GraphQL answers stream as several JSON documents, one per line.
 		for (const QString &line : text.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
@@ -516,31 +536,125 @@ int main(int argc, char **argv) {
 					break;
 			}
 			// HYDRA_FEED_ALLCOMMENTS=1: the sort menu ("Most relevant"), then
-			// its "All comments" -- the two presses that show the rest.
+			// its "All comments" -- the two presses that show the rest (holder,
+			// 2026-12-04). Pressed as a person's pointer would, since a menu
+			// item may answer pointer events rather than a bare click. Each
+			// item is printed as a letter for the words it holds, never the
+			// words: R relevant, N newest, A all comments, ? anything else.
 			if (qgetenv("HYDRA_FEED_ALLCOMMENTS") == "1") {
-				std::printf("  sort: %s\n", qPrintable(probe(v, QStringLiteral(R"JS(
+				const QString press_js = QStringLiteral(R"JS(
+				  var press = function (el) {
+				    var r = el.getBoundingClientRect();
+				    var o = { bubbles: true, cancelable: true, view: window, button: 0,
+				              clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+				    el.dispatchEvent(new PointerEvent('pointerdown', o));
+				    el.dispatchEvent(new MouseEvent('mousedown', o));
+				    el.dispatchEvent(new PointerEvent('pointerup', o));
+				    el.dispatchEvent(new MouseEvent('mouseup', o));
+				    el.dispatchEvent(new MouseEvent('click', o));
+				  };
+				)JS");
+				std::printf("  sort: %s\n", qPrintable(probe(v, press_js + QStringLiteral(R"JS(
 				  (function () {
 				    var els = document.querySelectorAll('[role="button"]');
 				    for (var i = 0; i < els.length; ++i)
-				      if (/^most relevant$/i.test((els[i].innerText || '').trim())) { els[i].click(); return 'opened'; }
+				      if (/^most relevant$/i.test((els[i].innerText || '').trim())) { press(els[i]); return 'opened'; }
 				    return 'no sort button';
 				  })()
 				)JS"))));
 				spin(3000);
-				std::printf("  menu: %s\n", qPrintable(probe(v, QStringLiteral(R"JS(
+				std::printf("  menu: %s\n", qPrintable(probe(v, press_js + QStringLiteral(R"JS(
 				  (function () {
+				    var q = function (s) { return document.querySelectorAll(s).length; };
+				    var census = 'menu ' + q('[role="menu"]') + ', menuitem ' + q('[role="menuitem"]') +
+				      ', menuitemradio ' + q('[role="menuitemradio"]') + ', option ' + q('[role="option"]') +
+				      ', dialog ' + q('[role="dialog"]');
 				    var items = document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"]');
-				    var shapes = [];
+				    var shapes = '';
+				    var all = null;
 				    for (var i = 0; i < items.length; ++i) {
-				      var t = (items[i].innerText || '').trim().split('
-')[0];
-				      shapes.push(t.replace(/[0-9]+/g, '9'));
-				      if (/^all comments$/i.test(t)) { items[i].click(); return 'chose All comments of ' + shapes.length; }
+				      var t = (items[i].innerText || '').trim().split(/\n/)[0];
+				      var k = /relevant/i.test(t) ? 'R' : /newest/i.test(t) ? 'N' : /^all comments$/i.test(t) ? 'A' : '?';
+				      shapes += k;
+				      if (k === 'A' && !all) all = items[i];
 				    }
-				    return 'menu items: ' + shapes.join(' | ');
+				    if (all) press(all);
+				    return census + '; items ' + shapes + (all ? '; pressed A' : '; no A');
 				  })()
 				)JS"))));
-				spin(6000);
+				spin(8000);
+				// Where the comments scroll: the nearest box around the last
+				// comment that scrolls by itself, else the window. And what
+				// could be pressed, printed only where every word is one of
+				// the interface's; anything else is a '?'.
+				const QString scroll_js = QStringLiteral(R"JS(
+				  (function () {
+				    var c = document.querySelectorAll('[aria-label^="Comment by"]');
+				    var box = null;
+				    for (var n = c.length - 1; n >= 0 && !box; --n)
+				      for (var e = c[n].parentElement; e && !box; e = e.parentElement) {
+				        var st = getComputedStyle(e);
+				        if (/(auto|scroll)/.test(st.overflowY) && e.scrollHeight > e.clientHeight + 50) box = e;
+				      }
+				    var boxes = 0;
+				    var ds = document.querySelectorAll('[role="dialog"] *');
+				    for (var b = 0; b < ds.length; ++b) {
+				      var sb = getComputedStyle(ds[b]);
+				      if (/(auto|scroll)/.test(sb.overflowY) && ds[b].scrollHeight > ds[b].clientHeight + 50) ++boxes;
+				    }
+				    if (box) box.scrollTop = box.scrollHeight; else window.scrollBy(0, innerHeight * 2);
+				    var ui = /^(view|see|show|hide|more|all|previous|earlier|comments?|repl(y|ies)|most|relevant|newest|of|9|write|a)$/i;
+				    var words = {};
+				    var els = document.querySelectorAll('[role="button"]');
+				    for (var i = 0; i < els.length; ++i) {
+				      var t = (els[i].innerText || '').trim().replace(/[0-9][0-9,.]*/g, '9');
+				      if (!t || t.length > 40 || !/(comment|repl|more|previous)/i.test(t)) continue;
+				      var ok = t.split(/\s+/).every(function (w) { return ui.test(w); });
+				      words[ok ? t : '?'] = (words[ok ? t : '?'] || 0) + 1;
+				    }
+				    var list = Object.keys(words).map(function (k) { return k + ' x' + words[k]; }).join(' | ');
+				    var labels = {};
+				    for (var j = 0; j < c.length; ++j) labels[c[j].getAttribute('aria-label')] = 1;
+				    // Anything at all reading "more comments" or "previous comments",
+				    // pressable or not: its tag and role.
+				    var any = [];
+				    var all = document.querySelectorAll('div, span, a');
+				    for (var k = 0; k < all.length && any.length < 6; ++k) {
+				      var x = all[k];
+				      if (x.children.length > 2) continue;
+				      var u = (x.innerText || '').trim();
+				      if (u.length < 40 && /(more|previous|earlier|all) comments/i.test(u))
+				        any.push(x.tagName + '/' + (x.getAttribute('role') || '-') + (x.closest('[role="button"]') ? '/in-button' : ''));
+				    }
+				    var dl = document.querySelectorAll('[role="dialog"]');
+				    var inside = 0;
+				    for (var m = 0; m < c.length; ++m) inside += c[m].closest('[role="dialog"]') ? 1 : 0;
+				    return (box ? 'box' + (box.closest('[role="dialog"]') ? ' in dialog' : '') : 'window') +
+				      ', ' + boxes + ' scrolling in dialogs, comments ' + c.length + ' (' + Object.keys(labels).length +
+				      ' distinct, ' + inside + ' in a dialog); ' + list + '; text: ' + (any.join(' ') || 'none');
+				  })()
+				)JS");
+				for (int i = 0; i < 3; ++i) {
+					std::printf("  scroll %d: %s\n", i + 1, qPrintable(probe(v, scroll_js)));
+					spin(4000);
+				}
+				// Replies: three "View N replies" pressed, one at a time.
+				for (int i = 0; i < 3; ++i) {
+					std::printf("  replies %d: %s\n", i + 1, qPrintable(probe(v, press_js + QStringLiteral(R"JS(
+					  (function () {
+					    var els = document.querySelectorAll('[role="button"]');
+					    for (var i = 0; i < els.length; ++i) {
+					      var t = (els[i].innerText || '').trim();
+					      if (!/^view (all )?[0-9]+ repl(y|ies)$/i.test(t) || els[i].__hydraClicked) continue;
+					      els[i].__hydraClicked = 1;
+					      press(els[i]);
+					      return 'pressed ' + t.replace(/[0-9]+/g, '9');
+					    }
+					    return 'none';
+					  })()
+					)JS"))));
+					spin(5000);
+				}
 			}
 			for (int i = 0; i < 8 && clicks == 0; ++i) {
 				probe(v, QStringLiteral("window.scrollBy(0, innerHeight * 2); 'ok'"));
@@ -569,6 +683,7 @@ int main(int argc, char **argv) {
 			            v->url().path().contains(QLatin1String("/posts/")) ? "posts"
 			            : v->url().path().contains(QLatin1String("permalink")) ? "permalink" : "other",
 			            t.responses, (long long)(t.bytes / 1024));
+			std::printf("  Comment nodes in the answers: %d\n", t.typenames.value(QStringLiteral("Comment")));
 			for (auto it = t.names.cbegin(); it != t.names.cend(); ++it)
 				std::printf("    query %-50s x%d\n", qPrintable(it.key()), it.value());
 			bridge.current = nullptr;

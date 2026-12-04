@@ -207,10 +207,72 @@ const char k_capture[] = R"JS(
 
   // **The one click the holder allowed for reading** (2026-12-03): what
   // shows a story's comments -- "N comments", "View more comments", "View
-  // all comments", "Most relevant" -- matched by its words, each pressed
-  // once; nothing else on the page.
-  var comment_words = /^(view (more|all|previous|\d+ (more|previous)) (comments?|replies)|\d[\d,.]*\s*(k\s*)?comments?|all comments)$/i;
-  var show_comments = function (c, tries) {
+  // all comments" -- matched by its words, each pressed once; nothing else
+  // on the page.
+  var comment_words = /^(view (more|all|previous|\d+ (more|previous)) (comments?|replies)|\d[\d,.]*\s*(k\s*)?comments?)$/i;
+  // **And the sort menu's "All comments"** (holder, 2026-12-04): a post's
+  // page shows the comments it judges "Most relevant", and the rest only
+  // once its sort menu is set to All comments. Measured that day: the menu
+  // holds Most relevant, Newest and All comments as [role=menuitem], and
+  // choosing the last asks CommentListComponentsRootQuery for them. Pressed
+  // as a pointer presses, down, up and click, once per page; with no menu
+  // item to choose the menu is closed again and the plain buttons tried.
+  var sort_words = /^(most relevant|newest)$/i;
+  var sorted = false;
+  var pointer_press = function (el) {
+    var r = el.getBoundingClientRect();
+    var o = { bubbles: true, cancelable: true, view: window, button: 0,
+              clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    el.dispatchEvent(new PointerEvent('pointerdown', o));
+    el.dispatchEvent(new MouseEvent('mousedown', o));
+    el.dispatchEvent(new PointerEvent('pointerup', o));
+    el.dispatchEvent(new MouseEvent('mouseup', o));
+    el.dispatchEvent(new MouseEvent('click', o));
+  };
+  // **With no button, the comments' own box is scrolled** (measured
+  // 2026-12-04): a post's page holds its comments in a dialog that scrolls
+  // by itself, and scrolling it to its end asks
+  // CommentsListComponentsPaginationQuery for ten more, three times in a
+  // row; the window's scroll reaches none of it. A scroll, not a press:
+  // nothing on the page is chosen by it.
+  var scroll_comments = function () {
+    var cs = document.querySelectorAll('[aria-label^="Comment by"]');
+    for (var n = cs.length - 1; n >= 0; --n)
+      for (var e = cs[n].parentElement; e && e !== document.body; e = e.parentElement) {
+        if (!/(auto|scroll)/.test(getComputedStyle(e).overflowY)) continue;
+        if (e.scrollTop + e.clientHeight >= e.scrollHeight - 4) continue;
+        e.scrollTop = e.scrollHeight;
+        return true;
+      }
+    return false;
+  };
+  var show_comments;
+  var sort_all = function (c) {
+    if (sorted) return false;
+    var els = document.querySelectorAll('[role="button"]');
+    var button = null;
+    for (var i = 0; i < els.length && !button; ++i)
+      if (sort_words.test((els[i].innerText || '').trim())) button = els[i];
+    if (!button) return false;
+    sorted = true;
+    pointer_press(button);
+    var pick = function (tries) {
+      var items = document.querySelectorAll('[role="menuitem"], [role="menuitemradio"]');
+      for (var j = 0; j < items.length; ++j) {
+        if (!/^all comments$/i.test((items[j].innerText || '').trim().split(/\n/)[0])) continue;
+        pointer_press(items[j]);
+        send({ kind: 'comments_asked', story: c.story, pressed: true });
+        return;
+      }
+      if (tries > 0) return setTimeout(function () { pick(tries - 1); }, 500);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      show_comments(c, 0);
+    };
+    setTimeout(function () { pick(8); }, 500);
+    return true;
+  };
+  show_comments = function (c, tries) {
+    if (sort_all(c)) return;
     var els = document.querySelectorAll('[role="button"], [role="link"], span');
     for (var i = 0; i < els.length; ++i) {
       var t = (els[i].innerText || '').trim();
@@ -219,6 +281,10 @@ const char k_capture[] = R"JS(
       if (b.__hydraPressed) continue;
       b.__hydraPressed = 1;
       b.click();
+      send({ kind: 'comments_asked', story: c.story, pressed: true });
+      return;
+    }
+    if (scroll_comments()) {
       send({ kind: 'comments_asked', story: c.story, pressed: true });
       return;
     }

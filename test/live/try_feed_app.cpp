@@ -91,6 +91,7 @@ public:
 	int pictures = 0;
 	QHash<QString, int> mutations;   // what a story page sent: react, comment
 	int comment_pages = 0;           // comment answers asked for
+	int sorted_pages = 0;            // ... on the post behind a sort menu
 	qint64 now = QDateTime::currentSecsSinceEpoch();
 
 protected:
@@ -125,6 +126,33 @@ protected:
 				       "body:'fb_api_req_friendly_name=CometNewsFeedPaginationQuery'})"
 				       ".then(function(r){return r.text();}).then(function(){busy=false;},"
 				       "function(){busy=false;});});})();</script></body></html>";
+			} else if (url.path().startsWith("/p/sorted")) {
+				// A post whose comments are behind its sort menu and in a box
+				// of their own, as the real one's are (measured 2026-12-04):
+				// "Most relevant" opens a menu of three, only its "All
+				// comments" asks for them, and then scrolling the box to its
+				// end asks for the next ones -- no button, and the window's
+				// scroll reaches nothing.
+				body = "<!doctype html><html><body><div role=\"main\"><p>the story</p>"
+				       "<div role=\"button\" id=\"sort\">Most relevant</div>"
+				       "<div id=\"list\" style=\"height:200px;overflow-y:auto\"></div>"
+				       "</div><script>"
+				       "var page=0,busy=false,sort=document.getElementById('sort'),list=document.getElementById('list');"
+				       "var ask=function(){busy=true;page++;fetch('/api/graphql/?s=1&c='+page,{method:'POST',"
+				       "body:'fb_api_req_friendly_name=CommentsListComponentsPaginationQuery'})"
+				       ".then(function(r){return r.text();}).then(function(){"
+				       "for(var i=0;i<2;i++){var a=document.createElement('div');a.setAttribute('role','article');"
+				       "a.setAttribute('aria-label','Comment by Commenter '+page+'-'+i);a.style.height='150px';"
+				       "a.textContent='comment';list.appendChild(a);}busy=false;});};"
+				       "list.addEventListener('scroll',function(){"
+				       "if(!busy&&page&&list.scrollTop+list.clientHeight>=list.scrollHeight-10)ask();});"
+				       "sort.addEventListener('click',function(){if(document.querySelector('[role=menu]'))return;"
+				       "var menu=document.createElement('div');menu.setAttribute('role','menu');"
+				       "['Most relevant\\nFriends first','Newest\\nNewest first','All comments\\nEvery comment'].forEach(function(t,i){"
+				       "var it=document.createElement('div');it.setAttribute('role','menuitem');it.innerText=t;"
+				       "it.addEventListener('click',function(){menu.remove();if(i===2){sort.textContent='All comments';ask();}});"
+				       "menu.appendChild(it);});document.body.appendChild(menu);});"
+				       "</script></body></html>";
 			} else if (url.path().startsWith("/p/")) {
 				// A story's own page, as the real one is for this purpose: a
 				// Like button and a comment box in [role=main], each sending
@@ -164,13 +192,15 @@ protected:
 				type = "image/png";
 			} else if (url.path() == "/api/graphql/" && QUrlQuery(url).hasQueryItem("c")) {
 				const int n = QUrlQuery(url).queryItemValue("c").toInt();
-				++comment_pages;
+				const bool sorted = QUrlQuery(url).hasQueryItem("s");
+				++(sorted ? sorted_pages : comment_pages);
 				QStringList edges;
 				for (int i = 0; i < 2; ++i)
-					edges << QString(R"({"cursor":null,"node":{"__typename":"Comment","id":"cm-%1-%2",)"
+					edges << QString(R"({"cursor":null,"node":{"__typename":"Comment","id":"%4-%1-%2",)"
 					                 R"("created_time":%3,"depth":0,"author":{"name":"Commenter %1-%2"},)"
 					                 R"("body":{"text":"comment %1-%2"}}})")
-					           .arg(n).arg(i).arg(now - 600 + n * 60 + i);
+					           .arg(n).arg(i).arg(now - 600 + n * 60 + i)
+					           .arg(sorted ? QStringLiteral("cs") : QStringLiteral("cm"));
 				body = QString(R"({"data":{"node":{"comment_rendering_instance_for_feed_location":)"
 				               R"({"comments":{"edges":[%1]}}}}})").arg(edges.join(',')).toUtf8();
 				type = "application/json";
@@ -519,6 +549,32 @@ int main(int argc, char **argv) {
 			const bool back = wait_for([&] { return moved.last().at(0).toString() == "favorites" &&
 			                                         host.page_url().path() == "/"; }, 20000);
 			check(back, "closed, the page goes back to the feed");
+		}
+		// **The sort menu's "All comments"** (holder, 2026-12-04): a post
+		// showing none until its menu is set so, then more on request.
+		section("comments behind the sort menu's All comments");
+		{
+			const QString story = QStringLiteral("http://127.0.0.1:%1/p/sorted-1").arg(site.serverPort());
+			QDialog *pane = w.open_comments("sorted-1", story, "Ed");
+			QListWidget *list = pane ? pane->findChild<QListWidget *>("comments") : nullptr;
+			const bool first = wait_for([&] { return list && list->count() == 2; }, 30000);
+			check(first && site.sorted_pages == 1,
+			      QString("the sort menu set to All comments, and its answer read (%1, %2 asked)")
+			        .arg(list ? list->count() : -1).arg(site.sorted_pages));
+			for (QPushButton *b : pane->findChildren<QPushButton *>())
+				if (b->text().contains("More"))
+					b->click();
+			const bool more = wait_for([&] { return list->count() == 4; }, 20000);
+			check(more && site.sorted_pages == 2,
+			      QString("then more by scrolling their box, the menu not opened again (%1, %2 asked)")
+			        .arg(list->count()).arg(site.sorted_pages));
+			QString menus;
+			host.view()->run_probe(QStringLiteral("String(document.querySelectorAll('[role=menu]').length)"),
+			                       [&menus](const QString &r) { menus = r; });
+			wait_for([&] { return !menus.isEmpty(); }, 3000);
+			check(menus == "0", QString("no menu left open (%1)").arg(menus));
+			pane->close();
+			wait_for([&] { return host.page_url().path() == "/"; }, 20000);
 		}
 
 		// **A like and a comment, against the stand-in only** (holder,

@@ -27962,9 +27962,19 @@ asked that earlier unread messages stay unread (2026-12-03; the second is
   `id`, `author.name`, `body.text`, `created_time`, `depth` (1 a reply),
   `feedback.replies_fields.total_count`, with `page_info.has_next_page`.
 - **No "View more comments" was on either page**, even after eight scrolls;
-  the buttons were "Most relevant", "Reply"s and "View 1 reply". The rest is
-  behind the sort menu's "All comments", whose items the script could not
-  reach (the menu opened; no item answered). Not chased further.
+  the buttons were "Most relevant", "Reply"s and "View 1 reply". That day's
+  note that the sort menu's items "did not answer" was the probe's own fault
+  -- a raw newline inside a JavaScript string, so it never ran.
+- **The rest, measured 2026-12-04** (the holder allowed the sort menu's All
+  comments that day; read-only, profile copy removed). The menu is
+  `[role=menu]` holding three `[role=menuitem]`: Most relevant, Newest, All
+  comments. Choosing the last asks `CommentListComponentsRootQuery`, whose
+  answer on a story saying 94 held the **same ten** the page already had. The
+  page shows the post twice, once in a `[role=dialog]`, and **the dialog's
+  comments scroll in a box of their own**: scrolling that box to its end asks
+  `CommentsListComponentsPaginationQuery` for ten more, ten new each of three
+  times, in the shape already read. The window's scroll reaches none of it,
+  which is why the eight scrolls above found nothing.
 
 So, built: Read Comments on a card's menu, or a click on its counts, opens a
 pane; the hidden page goes to the story's own page (this site's origin only),
@@ -27972,10 +27982,15 @@ its inline data and its comment answers are read with the story's id and
 kept as a conversation of their own (`comments:<id>`, newest 500), replies
 indented, the reply counts said. Load More presses what shows more comments
 -- "View more comments", "N comments", "View all comments", matched by its
-words, each once; "Most relevant" deliberately not -- and when there is
-nothing to press the pane says how many were read and that the rest are on
-Facebook's own page, behind Open in a Tab. Closing the pane sends the page
-back to the feed it was on.
+words, each once. Since 2026-12-04 the page is first set to All comments,
+once per visit -- the sort button ("Most relevant" or "Newest") and then the
+menu item, each pressed as a pointer presses (down, up, click), the menu
+closed again if the item is missing -- and with no button to press, Load More
+scrolls the comments' own box to its end, ten more each time. When there is
+nothing to press or scroll the pane says how many were read and that the rest
+are on Facebook's own page, behind Open in a Tab. Closing the pane sends the
+page back to the feed it was on. The words matched are English, as the
+measured account is; a page in another language falls back to the first ten.
 
 Tested: `test_site_app` reads a synthetic answer shaped as the measured one
 and keeps it apart from the sources; `try_feed_app` against a stand-in
@@ -27983,7 +27998,11 @@ whose comments are behind a click: two read, Load More presses once for two
 more, the sources untouched, the page back on Favorites (49 checks); with
 the hook not passing comment answers on, three checks fail. Live, through
 the app's own path (`try_feed_app_live`, `HYDRA_FEED_COMMENTS=1`): the
-counts above.
+counts above. And for the sort menu and the box (2026-12-04): a stand-in post
+whose comments come only after its menu's All comments, and then only by
+scrolling their box -- two, then four, no menu left open (`try_feed_app`, 52
+checks; with the sort step off two fail, with the scroll off one). Live, on
+the story saying 94: 10, 20, 30 read over three Load Mores.
 
 Before that, the first try: **A story's comments are not read yet, and why.** `try_feed_live` with
 `HYDRA_FEED_STORY=1` (2026-12-03, read-only, profile copy removed) loaded a
