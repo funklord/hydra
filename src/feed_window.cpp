@@ -10,6 +10,7 @@
 #include <QAction>
 #include <QDialog>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QInputDialog>
 #include <QRandomGenerator>
 #include <QMenu>
@@ -514,14 +515,23 @@ QDialog *feed_window::open_comments(const QString &story_id, const QString &stor
 	auto fill = [this, list, thread] {
 		list->clear();
 		const QLocale here;
-		for (const site_line &l : feed_app::threaded(m_store->lines(m_app->id(), thread))) {
+		const QList<site_line> lines = feed_app::threaded(m_store->lines(m_app->id(), thread));
+		// Replies already read, per comment: the note under a comment says
+		// only what is still on Facebook.
+		QHash<QString, int> read;
+		for (const site_line &l : lines)
+			read[l.extra.value(QLatin1String("parent")).toString()]++;
+		for (const site_line &l : lines) {
 			const int depth = l.extra.value(QLatin1String("depth")).toInt();
 			const int replies = l.extra.value(QLatin1String("replies")).toInt();
+			const int unread = replies - read.value(l.id);
 			QString text = (l.sender.isEmpty() ? QStringLiteral("Someone") : l.sender) +
 			               QStringLiteral(" · ") + when_text(l.when.when) + QLatin1Char('\n') + l.text;
-			if (replies > 0)
+			if (unread > 0)
 				text += QStringLiteral("\n(%1 %2 on Facebook)")
-				          .arg(replies).arg(replies == 1 ? QStringLiteral("reply") : QStringLiteral("replies"));
+				          .arg(unread == replies ? QString::number(replies)
+				                                 : QStringLiteral("%1 more").arg(unread))
+				          .arg(unread == 1 ? QStringLiteral("reply") : QStringLiteral("replies"));
 			auto *item = new QListWidgetItem(QString(depth * 4, QLatin1Char(' ')) + text, list);
 			item->setToolTip(here.toString(l.when.when, QLocale::LongFormat));
 		}

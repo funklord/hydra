@@ -28019,6 +28019,10 @@ drawn under their comments, 53 checks; with the ordering off one fails, with
 the press off two. Live, through the app: 10, then 23 with 3 replies, then 36
 with 6; on a second run all 3 replies sat under a comment that was read (the
 third Load More of that run brought nothing new, and asks again when pressed).
+The note under a comment counts only the replies not yet read -- "(2 more
+replies on Facebook)", or none once all are in (stand-in: a comment whose
+reply was read loses it, one whose was not keeps it; 54 checks, and with
+every reply counted as unread that check fails).
 
 Before that, the first try: **A story's comments are not read yet, and why.** `try_feed_live` with
 `HYDRA_FEED_STORY=1` (2026-12-03, read-only, profile copy removed) loaded a

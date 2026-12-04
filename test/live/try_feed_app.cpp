@@ -203,9 +203,11 @@ protected:
 				for (int i = 0; i < 2; ++i)
 					edges << QString(R"({"cursor":null,"node":{"__typename":"Comment","id":"%4-%1-%2",)"
 					                 R"("created_time":%3,"depth":0,"author":{"name":"Commenter %1-%2"},)"
-					                 R"("body":{"text":"comment %1-%2"}}})")
+					                 R"("body":{"text":"comment %1-%2"},%5"x":0}})")
 					           .arg(n).arg(i).arg(now - 600 + n * 60 + i)
-					           .arg(sorted ? QStringLiteral("cs") : QStringLiteral("cm"));
+					           .arg(sorted ? QStringLiteral("cs") : QStringLiteral("cm"))
+					           .arg(sorted ? QStringLiteral(R"("feedback":{"replies_fields":{"total_count":1}},)")
+					                       : QString());
 				body = QString(R"({"data":{"node":{"comment_rendering_instance_for_feed_location":)"
 				               R"({"comments":{"edges":[%1]}}}}})").arg(edges.join(',')).toUtf8();
 				type = "application/json";
@@ -592,6 +594,11 @@ int main(int argc, char **argv) {
 			        list->item(rows.indexOf("Replier 1-0"))->text().startsWith("    "),
 			      QString("replies pressed and drawn under their comments (%1 asked: %2)")
 			        .arg(site.reply_pages).arg(rows.join(" / ")));
+			const int read_one = rows.indexOf("Commenter 1-0"), unread_one = rows.indexOf("Commenter 2-0");
+			check(read_one >= 0 && unread_one >= 0 &&
+			        !list->item(read_one)->text().contains("on Facebook") &&
+			        list->item(unread_one)->text().contains("(1 reply on Facebook)"),
+			      "a comment whose reply was read no longer says it is on Facebook; one whose was not still does");
 			QString menus;
 			host.view()->run_probe(QStringLiteral("String(document.querySelectorAll('[role=menu]').length)"),
 			                       [&menus](const QString &r) { menus = r; });
