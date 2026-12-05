@@ -181,7 +181,12 @@ const char k_capture[] = R"JS(
   // rather than guessed between, since pressing the wrong one likes
   // something else. A comment's own Like is labelled the same (two drawn
   // in one post's dialog, measured that day), so what sits in a comment or
-  // a reply is not the story's.
+  // a reply is not the story's. And behind the dialog the page keeps
+  // another post drawn in main, with its own Like and comment box, marked
+  // aria-hidden (measured on five Pages' posts the same day): drawn before
+  // the dialog's own Like is, it was the only one there for a moment, and
+  // would have been pressed -- a like on a post nobody asked about. What
+  // the page hides from a reader is not the story's either.
   var only_one = function (selector, wanted) {
     var scopes = [].slice.call(document.querySelectorAll('[role="dialog"], [role="main"]'));
     var found = [];
@@ -190,6 +195,7 @@ const char k_capture[] = R"JS(
       for (var j = 0; j < els.length; ++j) {
         var r = els[j].getBoundingClientRect();
         if (els[j].closest('[aria-label^="Comment by"], [aria-label^="Reply by"]')) continue;
+        if (els[j].closest('[aria-hidden="true"]')) continue;
         if (r.width > 0 && r.height > 0 && (!wanted || wanted(els[j])) && found.indexOf(els[j]) === -1)
           found.push(els[j]);
       }
@@ -201,13 +207,21 @@ const char k_capture[] = R"JS(
       // A post's page labels its Like "React with Like to <who>'s post"
       // (measured 2026-12-05); a video's page, plain "Like". "React to
       // <who>'s post" beside it opens the picker and is never matched.
+      // Once reacted to, the same button says "Remove <reaction> <who>'s
+      // post" and the picker "Change <reaction> reaction" (measured after
+      // a Like and after a Love, 2026-12-05): pressing it would take the
+      // reaction away, so a story liked already is said to be, and one
+      // with another reaction is left as it is and said so.
+      var reacted = /^Remove (Like|Love|Care|Haha|Wow|Sad|Angry)\b/;
       var b = only_one('[role="button"][aria-label]', function (e) {
         var l = e.getAttribute('aria-label');
-        return l === 'Like' || l === 'Remove Like' || /^React with Like to .+['\u2019]s post$/.test(l);
+        return l === 'Like' || reacted.test(l) || /^React with Like to .+['\u2019]s post$/.test(l);
       });
       if (b === 'many') return finish(p, false, 'more than one Like on the page');
       if (!b) return tries > 0 ? setTimeout(function () { press(p, tries - 1); }, 1000) : finish(p, false, 'no Like button');
-      if (b.getAttribute('aria-label') === 'Remove Like' || b.getAttribute('aria-pressed') === 'true')
+      var had = reacted.exec(b.getAttribute('aria-label'));
+      if (had && had[1] !== 'Like') return finish(p, false, 'already reacted with ' + had[1] + ', left as it is');
+      if (had || b.getAttribute('aria-pressed') === 'true')
         return finish(p, true, 'already liked');
       p.pressed = true;
       sessionStorage.setItem(pending_key, JSON.stringify(p));

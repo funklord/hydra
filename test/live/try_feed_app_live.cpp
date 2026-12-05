@@ -10,9 +10,10 @@
 // scrolls them** -- what feed_app does and nothing else. No like, no click,
 // no post; nothing typed -- except with HYDRA_FEED_COMMENTS=1 (the click
 // that shows a story's comments), HYDRA_FEED_LIKE=1 (one like on one
-// Page's story) or HYDRA_FEED_COMMENT=1 (one test line under the account's
-// own post; HYDRA_FEED_COMMENT_CHECK=1 then only looks), each allowed by
-// the holder for its own run.
+// Page's story), HYDRA_FEED_REACT=1 (one Love on one Page's post) or
+// HYDRA_FEED_COMMENT=1 (one test line under the account's own post;
+// HYDRA_FEED_COMMENT_CHECK=1 then only looks), each allowed by the holder
+// for its own run.
 //
 // **What it prints: counts.** No name, no text, no id, no address beyond the
 // feed's own. The store is in memory and never written.
@@ -474,6 +475,209 @@ int main(int argc, char **argv) {
 					            qPrintable(probe(host.view(), QString::fromUtf8(k_like_probe))));
 				}
 			}
+		}
+	}
+	// **The Like's label after another reaction** (holder, 2026-12-05:
+	// "yes, measure the label after another reaction").
+	// HYDRA_FEED_REACT=1: on one Page's post not yet reacted to -- a Page's,
+	// so no person is told -- the picker beside the Like is opened and Love
+	// pressed, the way a person would; then the reaction controls' labels
+	// are printed as word shapes, the page loaded again, the app's own like
+	// asked for, and the page looked at once more: does Hydra leave the
+	// Love alone. The Love is left in place for the holder.
+	if (qgetenv("HYDRA_FEED_REACT") == "1") {
+		static const char *k_react = R"JS(
+		  (function (what) {
+		    var vocab = /^(like|liked|remove|react|reacted|reaction|reactions|change|your|to|with|a|the|post|photo|video|love|care|haha|wow|sad|angry|see|who|this|and|others|other|people|person|you|unlike|undo|s)$/i;
+		    var sh = function (t) {
+		      return String(t || '').trim().replace(/\p{L}+/gu, function (w) { return vocab.test(w) ? w.toLowerCase() : 'a'; })
+		        .replace(/[0-9]+/g, '9').slice(0, 60);
+		    };
+		    var drawn = function (e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+		    var mine = function (sel, test, anywhere) {
+		      var scopes = anywhere ? [document] : [].slice.call(document.querySelectorAll('[role="dialog"], [role="main"]'));
+		      var out = [];
+		      for (var i = 0; i < scopes.length; ++i) {
+		        var els = scopes[i].querySelectorAll(sel);
+		        for (var j = 0; j < els.length; ++j) {
+		          var e = els[j];
+		          if (e.closest('[aria-label^="Comment by"], [aria-label^="Reply by"]')) continue;
+		          if (what !== 'look' && e.closest('[aria-hidden="true"]')) continue;
+		          if (drawn(e) && test(e) && out.indexOf(e) === -1) out.push(e);
+		        }
+		      }
+		      return out;
+		    };
+		    var lab = function (e) { return e.getAttribute('aria-label') || ''; };
+		    if (what === 'look') {
+		      var t = {};
+		      mine('[role="button"][aria-label]', function (e) {
+		        return /\b(like|liked|react|reacted|reaction|love|care|haha|wow|sad|angry|unlike)\b/i.test(lab(e));
+		      }).forEach(function (e) {
+		        var d = e.closest('[role="dialog"]'), ds = [].slice.call(document.querySelectorAll('[role="dialog"]'));
+		        var r = e.getBoundingClientRect(), dr = d && d.getBoundingClientRect();
+		        var art = e.closest('[role="article"]');
+		        var k = 'label "' + sh(lab(e)) + '" pressed=' + e.getAttribute('aria-pressed') + ' words "' +
+		                sh((e.innerText || '').split('\n')[0]) + '" in ' +
+		                (d ? 'dialog ' + ds.indexOf(d) + ' (' + Math.round(dr.width) + 'x' + Math.round(dr.height) + ')' : 'main') +
+		                ' at y ' + Math.round(r.top) + (art ? ' in article "' + sh(art.getAttribute('aria-label')) + '"' : '') +
+		                ' aria-hidden-above ' + !!e.closest('[aria-hidden="true"]') + ' inert ' + !!e.closest('[inert]');
+		        t[k] = (t[k] || 0) + 1;
+		      });
+		      var o = ['    dialogs ' + document.querySelectorAll('[role="dialog"]').length];
+		      for (var k in t) o.push('    ' + t[k] + 'x ' + k);
+		      return o.join('\n');
+		    }
+		    // The story's own reaction state, the hidden post behind skipped.
+		    if (what === 'state') {
+		      var ls = mine('[role="button"][aria-label]', function (e) { return /^(React with Like to|React to|Remove|Change) /.test(lab(e)); });
+		      var fresh = ls.filter(function (e) { return /^React with Like to /.test(lab(e)); }).length;
+		      return ls.length === 2 && fresh === 1 ? 'unreacted' : 'reacted or unclear (' + ls.length + ', ' + fresh + ')';
+		    }
+		    if (what === 'picker') {
+		      var p = mine('[role="button"][aria-label]', function (e) { return /^React to .+['’]s post$/.test(lab(e)); });
+		      if (p.length !== 1) return 'picker buttons ' + p.length + ', none pressed';
+		      p[0].click();
+		      return 'picker pressed';
+		    }
+		    if (what.indexOf('love') === 0) {
+		      var l = mine('[aria-label="Love"]', function () { return true; }, true);
+		      if (l.length !== 1) return 'Love buttons ' + l.length + ', none pressed';
+		      var el = l[0];
+		      if (!window.__hydra_react_hooked) {
+		        window.__hydra_react_hooked = true;
+		        document.addEventListener('hydra-feed-acted', function (e) { window.__hydra_react_seen = e.detail; }, true);
+		      }
+		      if (what === 'love-shape') {
+		        var deep = el, depth = 0;
+		        while (deep.firstElementChild) { deep = deep.firstElementChild; ++depth; }
+		        return 'Love: ' + el.tagName.toLowerCase() + ' role=' + el.getAttribute('role') + ' tabindex=' +
+		               el.getAttribute('tabindex') + ', ' + el.querySelectorAll('*').length + ' inside, deepest ' +
+		               deep.tagName.toLowerCase() + ' at depth ' + depth;
+		      }
+		      var r = el.getBoundingClientRect(), at = { bubbles: true, cancelable: true, view: window,
+		        clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0, buttons: 1, pointerId: 1,
+		        pointerType: 'mouse', isPrimary: true };
+		      var fire = function (t, n) { t.dispatchEvent(n.indexOf('pointer') === 0 ? new PointerEvent(n, at) : new MouseEvent(n, at)); };
+		      if (what === 'love-click') el.click();
+		      if (what === 'love-inner') {
+		        var d2 = el; while (d2.firstElementChild) d2 = d2.firstElementChild;
+		        ['pointerover', 'mouseover', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(function (n) { fire(d2, n); });
+		      }
+		      if (what === 'love-pointer')
+		        ['pointerover', 'pointerenter', 'mouseover', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(function (n) { fire(el, n); });
+		      if (what === 'love-keys') {
+		        el.focus();
+		        var k = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+		        el.dispatchEvent(new KeyboardEvent('keydown', k));
+		        el.dispatchEvent(new KeyboardEvent('keypress', k));
+		        el.dispatchEvent(new KeyboardEvent('keyup', k));
+		      }
+		      return 'Love pressed';
+		    }
+		    if (what === 'seen') {
+		      var s = window.__hydra_react_seen;
+		      return s ? 'request ' + sh(s.name) + ' ok ' + s.ok : 'no reaction request seen';
+		    }
+		    return '?';
+		  })('%1')
+		)JS";
+		auto react = [&](const char *what) {
+			return probe(host.view(), QString::fromUtf8(k_react).arg(QLatin1String(what)));
+		};
+		const int before = int(moved.count());
+		host.command("source", { { "source", "pages" } });
+		wait_for([&] { return moved.count() > before && moved.last().at(0).toString() == "pages"; }, 40000);
+		spin(8000);
+		for (int i = 0; i < 6; ++i) {
+			host.command("more");
+			spin(5000);
+		}
+		std::printf("\n== react: %d Pages stories read ==\n", int(store.lines("feed", "pages").size()));
+		int tried = 0;
+		for (const site_line &l : store.lines("feed", "pages")) {
+			if (tried >= 8 || l.extra.contains("video") || !QUrl(l.link).host().endsWith(QLatin1String("facebook.com")))
+				continue;
+			++tried;
+			host.stay_awake(120000);
+			host.view()->load(QUrl(l.link));
+			spin(15000);
+			const QString first = react("look");
+			std::printf("  story %d, as loaded:\n%s\n", tried, qPrintable(first));
+			// Reacted already (by an earlier run, or by the holder): not
+			// this one.
+			// HYDRA_FEED_REACT_LOOK=1: only looked at, nothing pressed.
+			if (qgetenv("HYDRA_FEED_REACT_LOOK") == "1")
+				continue;
+			const QString state = react("state");
+			// HYDRA_FEED_REACT_ASK=1: on the first story reacted to
+			// already, only the app's own like is asked for -- which,
+			// reacted to, it must answer without pressing -- and the page
+			// looked at again.
+			if (qgetenv("HYDRA_FEED_REACT_ASK") == "1") {
+				if (!state.startsWith(QLatin1String("reacted or unclear (2, 0)")))
+					continue;
+				QSignalSpy asked(&feed, &feed_app::acted);
+				host.command("act", { { "url", l.link }, { "what", "like" }, { "nonce", "react2" } });
+				host.stay_awake(60000);
+				wait_for([&] { return !asked.isEmpty(); }, 45000);
+				std::printf("  Hydra's like on it: %s\n", asked.isEmpty() ? "no answer in 45 s" :
+				            qPrintable(QStringLiteral("ok %1, why \"%2\"").arg(int(asked.first().at(2).toBool()))
+				                         .arg(asked.first().at(3).toString())));
+				spin(5000);
+				host.stay_awake(60000);
+				host.view()->load(QUrl(l.link));
+				spin(15000);
+				std::printf("  then, page loaded again:\n%s\n", qPrintable(react("look")));
+				break;
+			}
+			if (state != QLatin1String("unreacted")) {
+				std::printf("    %s; next\n", qPrintable(state));
+				continue;
+			}
+			// Each way of pressing in turn, until the page's own reaction
+			// request is seen; the picker opened again where it closed.
+			bool loved = false;
+			for (const char *way : { "love-click", "love-inner", "love-pointer", "love-keys" }) {
+				if (react("love-shape").startsWith(QLatin1String("Love buttons"))) {
+					std::printf("    %s\n", qPrintable(react("picker")));
+					spin(3000);
+				}
+				std::printf("    %s\n    %s: %s\n", qPrintable(react("love-shape")), way, qPrintable(react(way)));
+				spin(5000);
+				const QString seen = react("seen");
+				std::printf("      %s\n", qPrintable(seen));
+				if (seen.startsWith(QLatin1String("request"))) {
+					loved = true;
+					break;
+				}
+			}
+			std::printf("  after Love, same page:\n%s\n", qPrintable(react("look")));
+			// No Love, no like either: this run measures the label after
+			// another reaction, and a like alone was measured already.
+			if (!loved) {
+				std::printf("  no way of pressing took; stopping\n");
+				break;
+			}
+			host.view()->load(QUrl(l.link));
+			spin(15000);
+			std::printf("  after Love, page loaded again:\n%s\n", qPrintable(react("look")));
+			// The app's own like, as feed_window::act asks for it.
+			QSignalSpy acted(&feed, &feed_app::acted);
+			host.command("act", { { "url", l.link }, { "what", "like" }, { "nonce", "react1" } });
+			host.stay_awake(60000);
+			wait_for([&] { return !acted.isEmpty(); }, 45000);
+			if (acted.isEmpty())
+				std::printf("  Hydra's like: no answer in 45 s\n");
+			else
+				std::printf("  Hydra's like: ok %d, why \"%s\"\n", int(acted.first().at(2).toBool()),
+				            qPrintable(acted.first().at(3).toString()));
+			spin(5000);
+			host.stay_awake(60000);
+			host.view()->load(QUrl(l.link));
+			spin(15000);
+			std::printf("  after Hydra's like, page loaded again:\n%s\n", qPrintable(react("look")));
+			break;
 		}
 	}
 	// **One comment, through the app's own path, on the account's own post**

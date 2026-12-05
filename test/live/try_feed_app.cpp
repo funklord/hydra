@@ -161,17 +161,24 @@ protected:
 			} else if (url.path().startsWith("/p/")) {
 				// A story's own page, as the real one is for this purpose
 				// (measured 2026-12-05): the post in a [role=dialog] over a
-				// [role=main] holding nothing of it but an undrawn Like, the
-				// Like labelled as a post's page labels it, beside the
+				// [role=main] holding an undrawn Like and, drawn but marked
+				// aria-hidden behind the dialog, another post with a Like of
+				// its own; the dialog's Like drawn only after three seconds
+				// (both measured 2026-12-05), labelled as a post's page
+				// labels it, beside the
 				// reaction picker's button, a
 				// comment with a Like of its own, and the dialog's Like
 				// button and comment box each sending its
 				// own request when used -- the comment box taking only
 				// beforeinput, as an editor keeping its own state does.
 				body = "<!doctype html><html><body><div role=\"main\">"
-				       "<div role=\"button\" aria-label=\"Like\" style=\"display:none\">Like</div></div>"
+				       "<div role=\"button\" aria-label=\"Like\" style=\"display:none\">Like</div>"
+				       "<div aria-hidden=\"true\"><p>another post</p>"
+				       "<div role=\"button\" aria-label=\"React with Like to Some One's post\" id=\"behind\">Like</div>"
+				       "<div role=\"textbox\" contenteditable=\"true\" aria-label=\"Write a comment\" style=\"min-height:20px\"></div></div></div>"
 				       "<div role=\"dialog\">"
-				       "<p>the story</p><div role=\"button\" aria-label=\"React with Like to A Page's post\" id=\"like\">Like</div>"
+				       "<p>the story</p><div role=\"button\" aria-label=\"React with Like to A Page's post\" id=\"like\""
+				       " style=\"display:none\">Like</div>"
 				       "<div role=\"button\" aria-label=\"React to A Page's post\" id=\"picker\">...</div>"
 				       "<div role=\"textbox\" contenteditable=\"true\" aria-label=\"Write a comment\" id=\"c\"></div>"
 				       "<div role=\"button\" id=\"show\">4 comments</div>"
@@ -194,9 +201,16 @@ protected:
 				       "show.parentNode.appendChild(m);}});});"
 				       "var tell=function(m){fetch('/api/graphql/?m='+m,{method:'POST',"
 				       "body:'fb_api_req_friendly_name='+(m==='react'?'CometUFIFeedbackReactMutation':'useCometUFICreateCommentMutation')});};"
-				       "var like=document.getElementById('like');like.addEventListener('click',function(){"
+				       // Reacted to already, as /p/liked and /p/loved say:
+				       // the button then offers to remove the reaction.
+				       "var like=document.getElementById('like');"
+				       "if(/^\\/p\\/liked/.test(location.pathname))like.setAttribute('aria-label',\"Remove Like A Page's post\");"
+				       "if(/^\\/p\\/loved/.test(location.pathname))like.setAttribute('aria-label',\"Remove Love A Page's post\");"
+				       "like.addEventListener('click',function(){"
 				       "like.setAttribute('aria-label','Remove Like');tell('react');});"
 				       "document.getElementById('picker').addEventListener('click',function(){tell('picker');});"
+				       "document.getElementById('behind').addEventListener('click',function(){tell('behind');});"
+				       "setTimeout(function(){like.style.display='';},3000);"
 				       // Like Facebook's Lexical editor (2026-12-04): text is
 				       // taken in beforeinput and drawn a moment later, and
 				       // what changes the DOM otherwise -- execCommand, which
@@ -654,6 +668,19 @@ int main(int argc, char **argv) {
 			check(liked && site.mutations.value("react") == 1 && site.mutations.value("picker") == 0,
 			      QString("Liked once the page's own request went (%1, %2 sent)")
 			        .arg(w.act_status()).arg(site.mutations.value("react")));
+			check(site.mutations.value("behind") == 0,
+			      "the post the page hides behind the dialog is never pressed, though it is drawn first");
+			wait_for([&] { return host.page_url().path() == "/"; }, 20000);
+			const bool liked_before = w.act(QStringLiteral("http://127.0.0.1:%1/p/liked-1").arg(site.serverPort()), "like") &&
+			                          wait_for([&] { return w.act_status() == "Already liked."; }, 40000);
+			check(liked_before && site.mutations.value("react") == 1,
+			      QString("a story liked already is said to be, and nothing pressed (%1)").arg(w.act_status()));
+			wait_for([&] { return host.page_url().path() == "/"; }, 20000);
+			const bool loved = w.act(QStringLiteral("http://127.0.0.1:%1/p/loved-1").arg(site.serverPort()), "like") &&
+			                   wait_for([&] { return w.act_status().startsWith("Not done"); }, 40000);
+			check(loved && w.act_status().contains("Love") && site.mutations.value("react") == 1,
+			      QString("a story with another reaction is left as it is, and that said (%1)").arg(w.act_status()));
+			wait_for([&] { return host.page_url().path() == "/"; }, 20000);
 			const bool back = wait_for([&] { return moved.last().at(0).toString() == "favorites" &&
 			                                         host.page_url().path() == "/"; }, 20000);
 			check(back, "and the page goes back to the feed it was on");

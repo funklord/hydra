@@ -28125,9 +28125,31 @@ was the same, so the hook was not the cause either. The like now takes
 the plain label or the *React with Like to …'s post* one and never the
 picker's; the stand-in uses the measured labels and its picker must stay
 unpressed. **A second like went**, on a Page's ordinary post, in 14 s.
-A story already reacted to in another way is not recognised as liked:
-its label after a reaction is unmeasured, and the Like is then not found
-rather than guessed at.
+
+**The label after a reaction, measured the same day** (holder: "yes,
+measure the label after another reaction"; driver `HYDRA_FEED_REACT=1`,
+on Pages' posts). Once reacted to, the button reads *Remove <reaction>
+<who>'s post* and the picker *Change <reaction> reaction* -- after a
+Like and after a Love alike. Pressing it would take the reaction away.
+The like now says *Already liked* for *Remove Like …*, which it had
+answered *no Like button*, and for any other reaction answers *already
+reacted with Love, left as it is* and presses nothing. Before the fix it
+already pressed nothing there (measured: a Love survived Hydra's like),
+but said the wrong thing. Facebook's picker took no bare `click()` on
+Love, nor one on its innermost element; a full pointer sequence did,
+which matters only to the driver -- Hydra never opens the picker.
+
+**The post behind the dialog.** On every Page post's page probed that
+day (five, then five more), `[role=main]` keeps another post drawn behind
+the dialog, Like and comment box included, inside `aria-hidden="true"`,
+and the dialog's own Like is drawn after it. For that moment the hidden
+post's Like was the only one, and the like would have pressed it -- a
+like on a post nobody asked about, possibly a person's; when both were
+drawn it answered *more than one Like*. What sits under `aria-hidden` is
+now skipped as well. The stand-in keeps such a post behind its dialog
+and draws its own Like three seconds late; without the skip the hidden
+one is pressed and reported *Liked.* Two more Pages' posts were liked
+and one loved while this was measured, all left in place.
 
 **The comment, tried live the same day** (holder: "yes, try the feed
 comment live"), on the account's own post only, since a comment is seen
