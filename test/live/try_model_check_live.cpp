@@ -3,6 +3,7 @@
 // and the summary the Models window shows. Results go to a scratch folder.
 //
 //   HYDRA_LIVE_OK=1 HYDRA_MODEL=llama3.2:3b ./try_model_check_live
+//   (a slow model: HYDRA_CHECK_MINUTES=240 HYDRA_TEST_DEADLINE=14400)
 #include "model_check.h"
 
 #include <QCoreApplication>
@@ -31,8 +32,12 @@ int main(int argc, char **argv) {
 		r = x;
 		QCoreApplication::quit();
 	});
-	// Its own deadline: forty minutes.
-	QTimer::singleShot(40 * 60 * 1000, &app, [] {
+	// Its own deadline: forty minutes, or HYDRA_CHECK_MINUTES -- a model
+	// that thinks aloud took about fifteen seconds an asking (qwen3:14b,
+	// 2026-12-06), some two and a half hours for the whole check; raise
+	// HYDRA_TEST_DEADLINE (seconds) with it.
+	const int minutes = qBound(1, qEnvironmentVariableIntValue("HYDRA_CHECK_MINUTES") ?: 40, 600);
+	QTimer::singleShot(minutes * 60 * 1000, &app, [] {
 		std::printf("deadline\n");
 		QCoreApplication::exit(3);
 	});
