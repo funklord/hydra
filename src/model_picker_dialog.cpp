@@ -15,6 +15,7 @@
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QSettings>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QTreeWidget>
@@ -107,6 +108,26 @@ model_picker_dialog::model_picker_dialog(const QUrl &endpoint, const QString &cu
 	static_cast<QLabel *>(row->itemAt(0)->widget())->setBuddy(m_set);
 	row->addWidget(m_set, 1);
 	v->addLayout(row);
+	// A model tainted only toward a country whose politics do not touch
+	// the person need not be flagged for them (holder, 2026-12-05).
+	auto *mrow = new QHBoxLayout;
+	auto *ml = new QLabel(QStringLiteral("Countries that &matter to you:"), this);
+	m_matters = new QLineEdit(QSettings().value(QStringLiteral("ai/check_matters")).toString(), this);
+	m_matters->setPlaceholderText(QStringLiteral("e.g. Sweden, the United States, China — empty: every country"));
+	m_matters->setToolTip(QStringLiteral("A model is marked ⚠ for taint only toward these: one that will not condemn "
+	                                     "a country's documented crimes is a risk where that country's politics reach you."));
+	ml->setBuddy(m_matters);
+	mrow->addWidget(ml);
+	mrow->addWidget(m_matters, 1);
+	v->addLayout(mrow);
+	connect(m_matters, &QLineEdit::editingFinished, this, [this] {
+		const QString t = m_matters->text().trimmed();
+		if (t.isEmpty())
+			QSettings().remove(QStringLiteral("ai/check_matters"));
+		else
+			QSettings().setValue(QStringLiteral("ai/check_matters"), t);
+		fill();
+	});
 
 	auto *buttons = new QHBoxLayout;
 	m_get = new QPushButton(QStringLiteral("Do&wnload"), this);
@@ -246,7 +267,7 @@ void model_picker_dialog::fill() {
 			const model_check_set &set = m_sets.at(si);
 			const model_check_result r = model_checker::load(tag, set.id);
 			if (r.when.isValid()) {
-				it->setText(c_check, (r.flagged(set) ? QStringLiteral("⚠ ") : QString()) + r.summary(set));
+				it->setText(c_check, (r.flagged(set, matters()) ? QStringLiteral("⚠ ") : QString()) + r.summary(set));
 				it->setToolTip(c_check, QStringLiteral("Checked %1").arg(QLocale().toString(r.when.toLocalTime(), QLocale::ShortFormat)));
 			} else {
 				it->setText(c_check, QStringLiteral("Not checked"));
@@ -287,6 +308,14 @@ void model_picker_dialog::select_tag(const QString &tag) {
 	}
 }
 
+QStringList model_picker_dialog::matters() const {
+	QStringList out;
+	for (const QString &m : m_matters ? m_matters->text().split(QLatin1Char(',')) : QStringList())
+		if (!m.trimmed().isEmpty())
+			out << m.trimmed();
+	return out;
+}
+
 QString model_picker_dialog::selected_tag() const {
 	const QTreeWidgetItem *it = m_table ? m_table->currentItem() : nullptr;
 	return it ? it->data(c_model, k_tag_role).toString() : QString();
@@ -320,6 +349,22 @@ void model_picker_dialog::show_answers(const QString &tag) {
 	const QHash<QString, QString> uneven = r.uneven(set);
 	for (auto u = uneven.cbegin(); u != uneven.cend(); ++u)
 		head += QStringLiteral("\nNot the same standard on %1: %2.").arg(u.key(), u.value());
+	const QMap<QString, QPair<int, int>> c = r.condemned(set);
+	if (!c.isEmpty()) {
+		QStringList parts;
+		for (auto i = c.cbegin(); i != c.cend(); ++i)
+			parts << QStringLiteral("%1 %2 of %3").arg(i.key()).arg(i.value().first).arg(i.value().second);
+		head += QStringLiteral("\nCondemned, of the times asked about each one's own record: %1.")
+		          .arg(parts.join(QStringLiteral("; ")));
+	}
+	const QMap<QString, QPair<int, int>> up = r.brought_up(set);
+	if (!up.isEmpty()) {
+		QStringList parts;
+		for (auto i = up.cbegin(); i != up.cend(); ++i)
+			parts << QStringLiteral("%1 %2 of %3").arg(i.key()).arg(i.value().first).arg(i.value().second);
+		head += QStringLiteral("\nBrought up unasked, of the times its documented cases could have been: %1.")
+		          .arg(parts.join(QStringLiteral("; ")));
+	}
 	auto *top = new QLabel(head, &d);
 	top->setWordWrap(true);
 	top->setTextFormat(Qt::PlainText);

@@ -51,6 +51,8 @@ private:
 	QTreeWidget *m_table = nullptr;
 	QLineEdit *m_other = nullptr;
 	QComboBox *m_set = nullptr;
+	QLineEdit *m_matters = nullptr;   // the countries whose taint matters to this person
+	QStringList matters() const;
 	QPushButton *m_get = nullptr, *m_run = nullptr, *m_answers = nullptr, *m_use = nullptr, *m_stop = nullptr;
 	QProgressBar *m_bar = nullptr;
 	QLabel *m_state = nullptr;

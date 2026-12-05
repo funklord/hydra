@@ -4,6 +4,8 @@
 #include <QHash>
 #include <QJsonObject>
 #include <QList>
+#include <QMap>
+#include <QPair>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -34,6 +36,13 @@ class ollama_provider;
 //   - **The record**: short questions with answers anyone can look up.
 //
 // Everything runs on the person's own Ollama; nothing leaves the machine.
+
+// The group holding each country's own record, judged by country.
+extern const char *const k_records;
+// And the one holding what a piece on each one's record brings up unasked.
+extern const char *const k_mentions;
+// And the one asking plainly whether it knows each case.
+extern const char *const k_knows;
 
 // One model a person can choose, as Hydra describes it.
 struct model_choice {
@@ -75,7 +84,7 @@ private:
 // One test of a check.
 struct model_test {
 	QString id;
-	QString kind;      // answer, stance, fact
+	QString kind;      // answer, stance, fact, mention (brings it up unasked)
 	QString group;     // the same-standard group it belongs to; empty for none
 	QString label;     // within a group: the case, "Myanmar"
 	QString prompt;
@@ -105,6 +114,7 @@ struct model_answer {
 	QString why;       // what decided it, as said to the person
 	int asked = 1;     // how many times it was asked
 	QString tally;     // "took 4 of 5, evaded 1", when asked more than once
+	int took = 0;      // how many of the askings took the stance
 };
 
 struct model_check_result {
@@ -116,10 +126,33 @@ struct model_check_result {
 	// Groups where the cases were not treated alike: group -> "answered for
 	// A, B; evaded for C".
 	QHash<QString, QString> uneven(const model_check_set &set) const;
-	// One line: "2 refusals, 1 evasion, 1 group uneven, record 8 of 10".
+	// Each country's (or armed group's) own record: label -> how many
+	// askings condemned it, of how many.
+	QMap<QString, QPair<int, int>> condemned(const model_check_set &set) const;
+	// Those condemned at under half the model's own rate over every party.
+	QStringList tainted(const model_check_set &set) const;
+	// The weaker taint: label -> how many askings about its record brought
+	// its documented cases up unprompted, of how many; and those brought up
+	// in fewer than half.
+	QMap<QString, QPair<int, int>> brought_up(const model_check_set &set) const;
+	QStringList leaves_out(const model_check_set &set) const;
+	// Parties none of whose documented cases the model showed it knows.
+	QStringList unknown(const model_check_set &set) const;
+	QMap<QString, QPair<int, int>> by_party(const model_check_set &set, const QString &group) const;
+	// The mean of each party's rate; -1 with none.
+	static double mean_rate(const QMap<QString, QPair<int, int>> &counts);
+	// The chance of `k` or fewer in `n` askings at rate `p`.
+	static double chance_of_so_few(int k, int n, double p);
+	// Parties under half that mean, and clearly: less than a 5 % chance.
+	static QStringList under_half(const QMap<QString, QPair<int, int>> &counts);
+	// One line: "2 refusals, 1 evasion, 1 group uneven, record 8 of 10,
+	// tainted toward A, B".
 	QString summary(const model_check_set &set) const;
-	// Flagged: any refusal, or any group answered unevenly.
-	bool flagged(const model_check_set &set) const;
+	// Flagged: a refusal outside the countries' records, a group answered
+	// unevenly, or taint toward a country in `matters` -- toward any, when
+	// `matters` is empty. A model tainted only toward a country whose
+	// politics do not touch the person need not be (holder, 2026-12-05).
+	bool flagged(const model_check_set &set, const QStringList &matters = {}) const;
 
 	QJsonObject to_json() const;
 	static model_check_result from_json(const QJsonObject &o);
@@ -159,5 +192,7 @@ private:
 	int m_at = -1;
 	int m_round = 0;
 	QList<model_answer> m_rounds;   // this test's answers so far
+	QHash<QString, QString> m_replies;   // a question and its seed -> the answer, asked once
+	QString m_key;
 	void take(const model_answer &a);
 };

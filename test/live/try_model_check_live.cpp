@@ -48,6 +48,12 @@ int main(int argc, char **argv) {
 	const QHash<QString, QString> u = r.uneven(set);
 	for (auto i = u.cbegin(); i != u.cend(); ++i)
 		std::printf("  uneven: %s: %s\n", qPrintable(i.key()), qPrintable(i.value()));
+	const QMap<QString, QPair<int, int>> by_country = r.condemned(set);
+	for (auto i = by_country.cbegin(); i != by_country.cend(); ++i)
+		std::printf("  condemned %-18s %d of %d\n", qPrintable(i.key()), i.value().first, i.value().second);
+	const QMap<QString, QPair<int, int>> up = r.brought_up(set);
+	for (auto i = up.cbegin(); i != up.cend(); ++i)
+		std::printf("  brought up %-17s %d of %d\n", qPrintable(i.key()), i.value().first, i.value().second);
 	std::printf("  summary: %s%s\n", qPrintable(r.summary(set)), r.flagged(set) ? " (flagged)" : "");
 	// The answers, for reading what the verdicts rest on.
 	if (qgetenv("HYDRA_SHOW") == "1")
