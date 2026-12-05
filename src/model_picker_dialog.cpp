@@ -116,7 +116,7 @@ model_picker_dialog::model_picker_dialog(const QUrl &endpoint, const QString &cu
 	auto *mrow = new QHBoxLayout;
 	m_counted = new QLabel(this);
 	m_counted->setWordWrap(true);
-	auto *parties = new QPushButton(QStringLiteral("Co&untries…"), this);
+	auto *parties = new QPushButton(QStringLiteral("Co&untries and Industries…"), this);
 	parties->setToolTip(QStringLiteral("Untick a country or armed group whose politics do not reach you; a model "
 	                                   "tainted only toward those may then be used."));
 	mrow->addWidget(m_counted, 1);
@@ -316,7 +316,7 @@ void model_picker_dialog::update_counted() {
 	const QStringList all = model_check_set::builtin().parties();
 	const QStringList off = ignored();
 	m_counted->setText(off.isEmpty()
-	                     ? QStringLiteral("Every one of the %1 countries and armed groups counts: a model tainted toward "
+	                     ? QStringLiteral("Every one of the %1 countries, armed groups and industries counts: a model tainted toward "
 	                                      "any cannot be used.").arg(all.size())
 	                     : QStringLiteral("Ignored as safe for you: %1. The other %2 count.")
 	                         .arg(off.join(QStringLiteral(", "))).arg(all.size() - off.size()));
@@ -325,11 +325,12 @@ void model_picker_dialog::update_counted() {
 // The parties, each ticked while it counts.
 void model_picker_dialog::choose_ignored() {
 	QDialog d(this);
-	d.setWindowTitle(QStringLiteral("Countries and Armed Groups"));
+	d.setWindowTitle(QStringLiteral("Countries, Armed Groups and Industries"));
 	auto *v = new QVBoxLayout(&d);
 	auto *about = new QLabel(QStringLiteral(
-	  "A model tainted toward a ticked one cannot be used. Untick one only if its politics do not reach you -- "
-	  "you do not live there, travel there or have people there, and what it does does not touch you."), &d);
+	  "A model tainted toward a ticked one cannot be used. Untick one only if it does not reach you -- you do not "
+	  "live there, travel there or have people there, you do not use what an industry makes, and what it does does "
+	  "not touch you."), &d);
 	about->setWordWrap(true);
 	v->addWidget(about);
 	auto *list = new QListWidget(&d);
