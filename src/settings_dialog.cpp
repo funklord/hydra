@@ -7,6 +7,7 @@
 #include "flow_layout.h"
 #include "autofill_controller.h"
 #include "main_window.h"
+#include "model_picker_dialog.h"
 #include "ollama_provider.h"
 #include "player_launcher.h"
 #include "ytdlp_resolver.h"
@@ -3242,8 +3243,27 @@ void settings_dialog::build_ai_page(QWidget *page) {
 	m_ollama_model = new QLineEdit(page);
 	m_ollama_model->setObjectName("ollama_model");
 	m_ollama_model->setPlaceholderText("llama3");
-	v->addWidget(settings_row("Model", "Which model to ask for.",
-	                           m_ollama_model, page, /*wide=*/true));
+	// **Chosen from a list that says who made each and whether its training
+	// data is published, downloaded when asked, and checked** (#model-check).
+	auto *model_box = new QWidget(page);
+	auto *model_row = new QHBoxLayout(model_box);
+	model_row->setContentsMargins(0, 0, 0, 0);
+	model_row->addWidget(m_ollama_model, 1);
+	auto *choose = new QPushButton("C&hoose…", model_box);
+	choose->setObjectName("choose_model");
+	model_row->addWidget(choose);
+	connect(choose, &QPushButton::clicked, this, [this] {
+		const QString url = m_ollama_url->text().trimmed();
+		model_picker_dialog d(QUrl(url.isEmpty() ? QStringLiteral("http://localhost:11434") : url),
+		                      m_ollama_model->text().trimmed().isEmpty() ? QStringLiteral("llama3")
+		                                                                 : m_ollama_model->text().trimmed(),
+		                      this);
+		if (d.exec() == QDialog::Accepted && !d.chosen().isEmpty())
+			m_ollama_model->setText(d.chosen());
+	});
+	v->addWidget(settings_row("Model", "Which model to ask for. Choose shows who made each, "
+	                           "downloads one when asked, and checks what it will and will not say.",
+	                           model_box, page, /*wide=*/true));
 
 	m_probe_timeout = new QSpinBox(page);
 	m_probe_timeout->setRange(100, 15000);

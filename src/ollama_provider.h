@@ -53,6 +53,14 @@ public:
 	// Separate so it can be checked without a server.
 	static QJsonObject load_options(int percent, int cores);
 
+	// **Fixed sampling**, for a check that must give the same verdict
+	// twice: a temperature and a seed sent with every request. Unset (the
+	// default), the model's own -- under which one model's verdicts on the
+	// genocide group changed between two runs a minute apart (2026-12-05).
+	void set_sampling(double temperature, int seed) {
+		m_temperature = temperature;
+		m_seed = seed;
+	}
 	void set_endpoint(const QUrl &url) { m_endpoint = url; }
 	void set_model(const QString &model) { m_model = model; }
 	QUrl    endpoint() const { return m_endpoint; }
@@ -118,4 +126,6 @@ private:
 	QStringList m_models;
 	bool    m_reachable = false;
 	int     m_probe_timeout = 2500;   // milliseconds
+	double  m_temperature = -1;   // -1: the model's own
+	int     m_seed = -1;
 };

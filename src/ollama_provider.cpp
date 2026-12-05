@@ -136,11 +136,15 @@ void ollama_provider::send(const QString &system_prompt, const QString &user_pro
 	body.insert("prompt", user_prompt);
 	body.insert("stream", false);
 	const QJsonObject load = load_options(m_load, QThread::idealThreadCount());
-	if (load.contains("num_thread")) {
-		QJsonObject options;
+	QJsonObject options;
+	if (load.contains("num_thread"))
 		options.insert("num_thread", load.value("num_thread"));
+	if (m_temperature >= 0)
+		options.insert("temperature", m_temperature);
+	if (m_seed >= 0)
+		options.insert("seed", m_seed);
+	if (!options.isEmpty())
 		body.insert("options", options);
-	}
 	if (load.contains("keep_alive"))
 		body.insert("keep_alive", load.value("keep_alive"));
 

@@ -54,6 +54,7 @@ OBJSETS_SOURCES = \
 	test/test_live_model.cpp \
 	test/test_media.cpp \
 	test/test_model.cpp \
+	test/test_model_check.cpp \
 	test/test_pick.cpp \
 	test/test_picker.cpp \
 	test/test_probe.cpp \
@@ -127,6 +128,7 @@ OBJSETS_SOURCES = \
 	test/live/try_media_model.cpp \
 	test/live/try_media_reading.cpp \
 	test/live/try_menus.cpp \
+	test/live/try_model_check_live.cpp \
 	test/live/try_mse.cpp \
 	test/live/try_navigate.cpp \
 	test/live/try_notify.cpp \
@@ -460,6 +462,15 @@ OBJS_test_model = \
 	$(BUILD_DIR)/app/tree_outline.o \
 	$(BUILD_DIR)/app/tree_diff.o
 
+OBJS_test_model_check = \
+	$(BUILD_DIR)/app/model_check.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_ollama_provider.o \
+	$(BUILD_DIR)/app/ollama_provider.o \
+	$(BUILD_DIR)/moc/moc_ai_provider.o
+
 OBJS_test_pick = \
 	$(BUILD_DIR)/app/local_proxy.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
@@ -522,9 +533,13 @@ OBJS_test_probe_ui = \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_resolver.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_resolver.o \
 	$(BUILD_DIR)/moc/moc_flow_layout.o
 
@@ -622,9 +637,13 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/app/player_launcher.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/scriptlets.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_resolver.o \
@@ -827,10 +846,14 @@ OBJS_test_settings = \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/network_rules.o \
 	$(BUILD_DIR)/app/scriptlets.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_resolver.o \
@@ -1147,8 +1170,12 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -1361,8 +1388,12 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -1431,14 +1462,18 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -1619,14 +1654,18 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -1940,8 +1979,12 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -2133,8 +2176,12 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -2346,8 +2393,12 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -2414,14 +2465,18 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -2732,8 +2787,12 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -2925,8 +2984,12 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -3118,8 +3181,12 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -3185,6 +3252,7 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
@@ -3192,9 +3260,12 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -3504,8 +3575,12 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -3697,8 +3772,12 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -3891,8 +3970,12 @@ OBJS_try_evolve_confirm = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/site_time.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
@@ -4084,8 +4167,12 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -4385,8 +4472,12 @@ OBJS_try_files = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -4592,6 +4683,10 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -4671,11 +4766,15 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -4865,6 +4964,7 @@ OBJS_try_forget = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
@@ -4872,9 +4972,12 @@ OBJS_try_forget = \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -5191,8 +5294,12 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -5384,8 +5491,12 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -5449,6 +5560,7 @@ OBJS_try_import = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
@@ -5456,9 +5568,12 @@ OBJS_try_import = \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -5770,8 +5885,12 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -5842,14 +5961,18 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -6048,14 +6171,18 @@ OBJS_try_look = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -6356,8 +6483,12 @@ OBJS_try_media = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -6549,8 +6680,12 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -6751,8 +6886,12 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -6946,6 +7085,10 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -6964,6 +7107,13 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/app/remote_images.o \
 	$(BUILD_DIR)/app/feed_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_feed_filter_dialog.o
+
+OBJS_try_model_check_live = \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
+	$(BUILD_DIR)/moc/moc_ai_provider.o \
+	$(BUILD_DIR)/app/ollama_provider.o \
+	$(BUILD_DIR)/moc/moc_ollama_provider.o
 
 OBJS_try_mse =
 
@@ -7010,14 +7160,18 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -7334,8 +7488,12 @@ OBJS_try_notify = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -7398,14 +7556,18 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -7740,8 +7902,12 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -7834,13 +8000,17 @@ OBJS_try_phone = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -8193,6 +8363,10 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -8384,8 +8558,12 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -8447,12 +8625,16 @@ OBJS_try_route = \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_resolver.o \
 	$(BUILD_DIR)/moc/moc_flow_layout.o \
@@ -8770,8 +8952,12 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -8965,6 +9151,10 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -9199,8 +9389,12 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -9250,12 +9444,16 @@ OBJS_try_settings_ui = \
 	$(BUILD_DIR)/moc/moc_ollama_provider.o \
 	$(BUILD_DIR)/app/ollama_provider.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/network_rules.o \
 	$(BUILD_DIR)/app/scriptlets.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
@@ -9299,14 +9497,18 @@ OBJS_try_share = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -9719,8 +9921,12 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -9912,8 +10118,12 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -9977,14 +10187,18 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
@@ -10298,8 +10512,12 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -10491,8 +10709,12 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -10684,8 +10906,12 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -10877,8 +11103,12 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -11072,6 +11302,10 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
@@ -11263,8 +11497,12 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/moc/moc_claude_provider.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
 	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_model_check.o \
+	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/site_time.o \
