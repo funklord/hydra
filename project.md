@@ -41,10 +41,9 @@ whatever you are touching.
   from a copy of the profile, the line reached the page and Messenger itself
   marked it *Couldn't send*. A try from the holder's own running Hydra -- the
   real device, not a copy -- is the next measurement, and it is the
-  holder's. The feed's Like went live on a Page's video (2026-12-05,
-  #site-app-feed-act); on most posts the post's own page draws only
-  loading placeholders here, so it says *no Like button*. The comment
-  stays untried until you try it.
+  holder's. The feed's Like went live on a Page's video and on a Page's
+  post (2026-12-05, #site-app-feed-act). The comment stays untried until
+  you try it.
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
   wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
   Qt it was made against*, the paragraph after it).
@@ -28114,16 +28113,21 @@ it:
   elsewhere*, and an ask older than a minute is dropped.
 - **The page sleeps five seconds after a command**, before the story's
   page has loaded (`site_app_host::stay_awake`, held until the answer, at
-  most 45 s). Measured awake and asleep: kept awake the page is visible
-  and draws its Like. Not by itself enough: see the next point.
+  most 45 s). Measured awake and asleep: kept awake the page is visible.
 
-**Still not reached: a post's own page.** A Page's ordinary post (and its
-photos) drew only loading placeholders in `[role=main]` -- two empty
-articles, 680x286, no button -- after 40 s, awake, with the diet off as
-well; only now and then did its dialog hold a Like. So a like on a video
-works and on most posts says *no Like button*, with nothing pressed. One
-post read *Love* where Like would be: a story already reacted to in
-another way is not recognised as liked yet. The comment box is untried
+**A post's Like is labelled for its post.** Probed word by word, names
+shaped away: on a post's page the button reads *React with Like to
+<who>'s post*, beside *React to <who>'s post*, which opens the reaction
+picker; only a video's page says plain *Like*. The two empty articles in
+`[role=main]` that first looked like a page that never loaded are not
+the post, which is in the dialog -- with the page hook removed the page
+was the same, so the hook was not the cause either. The like now takes
+the plain label or the *React with Like to …'s post* one and never the
+picker's; the stand-in uses the measured labels and its picker must stay
+unpressed. **A second like went**, on a Page's ordinary post, in 14 s.
+A story already reacted to in another way is not recognised as liked:
+its label after a reaction is unmeasured, and the Like is then not found
+rather than guessed at. The comment box (*Comment as <you>*) is untried
 live.
 
 ### Filtering the feed, and saying why (2026-12-03) {#feed-filter}

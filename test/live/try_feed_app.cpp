@@ -161,7 +161,9 @@ protected:
 			} else if (url.path().startsWith("/p/")) {
 				// A story's own page, as the real one is for this purpose
 				// (measured 2026-12-05): the post in a [role=dialog] over a
-				// [role=main] holding nothing of it but an undrawn Like, a
+				// [role=main] holding nothing of it but an undrawn Like, the
+				// Like labelled as a post's page labels it, beside the
+				// reaction picker's button, a
 				// comment with a Like of its own, and the dialog's Like
 				// button and comment box each sending its
 				// own request when used -- the comment box taking only
@@ -169,7 +171,8 @@ protected:
 				body = "<!doctype html><html><body><div role=\"main\">"
 				       "<div role=\"button\" aria-label=\"Like\" style=\"display:none\">Like</div></div>"
 				       "<div role=\"dialog\">"
-				       "<p>the story</p><div role=\"button\" aria-label=\"Like\" id=\"like\">Like</div>"
+				       "<p>the story</p><div role=\"button\" aria-label=\"React with Like to A Page's post\" id=\"like\">Like</div>"
+				       "<div role=\"button\" aria-label=\"React to A Page's post\" id=\"picker\">...</div>"
 				       "<div role=\"textbox\" contenteditable=\"true\" aria-label=\"Write a comment\" id=\"c\"></div>"
 				       "<div role=\"button\" id=\"show\">4 comments</div>"
 				       "<div role=\"article\" aria-label=\"Comment by Someone\">a comment"
@@ -193,6 +196,7 @@ protected:
 				       "body:'fb_api_req_friendly_name='+(m==='react'?'CometUFIFeedbackReactMutation':'useCometUFICreateCommentMutation')});};"
 				       "var like=document.getElementById('like');like.addEventListener('click',function(){"
 				       "like.setAttribute('aria-label','Remove Like');tell('react');});"
+				       "document.getElementById('picker').addEventListener('click',function(){tell('picker');});"
 				       // Like Facebook's Lexical editor (2026-12-04): text is
 				       // taken in beforeinput and drawn a moment later, and
 				       // what changes the DOM otherwise -- execCommand, which
@@ -647,7 +651,7 @@ int main(int argc, char **argv) {
 			check(w.act(story + "/", "like") && !w.act(story, "like"),
 			      "one at a time: a second while the first is on its way is not asked");
 			const bool liked = wait_for([&] { return w.act_status() == "Liked."; }, 40000);
-			check(liked && site.mutations.value("react") == 1,
+			check(liked && site.mutations.value("react") == 1 && site.mutations.value("picker") == 0,
 			      QString("Liked once the page's own request went (%1, %2 sent)")
 			        .arg(w.act_status()).arg(site.mutations.value("react")));
 			const bool back = wait_for([&] { return moved.last().at(0).toString() == "favorites" &&

@@ -126,8 +126,29 @@ static const char *k_like_probe = R"JS(
       out.push('  dialog ' + q + ': ' + Math.round(dr.width) + 'x' + Math.round(dr.height) + ', buttons ' +
                ds[q].querySelectorAll('[role="button"]').length + ', label "' + shape(ds[q].getAttribute('aria-label')) + '"');
     }
-    var known2 = /^(like|remove like|react|comment|share|send|leave a comment|write a comment|see who reacted to this|more|close|see more|follow|save|hide|actions for this post|edit|message|copy link|photos|videos|reply|most relevant|newest|all comments|view more comments|comment as .*|send this to friends or post it on your profile\.|tag|options|next|previous|close dialog|go back|menu|notifications|search|facebook|home|watch|marketplace|groups|gaming|your profile|account controls and settings)$/i;
-    var sh2 = function (t) { t = String(t || '').trim(); return known2.test(t) ? t : t.replace(/\p{L}+/gu, 'a').replace(/[0-9]+/g, '9').slice(0, 30); };
+    // Labels word by word: a word from the controls' own vocabulary is
+    // kept, any other (a name, a page) becomes "a". Nothing is shown whole.
+    var vocab = /^(like|liked|remove|react|reacted|reaction|comment|comments|share|send|leave|write|see|who|this|to|a|an|the|post|photo|video|reel|more|close|actions|for|with|love|care|haha|wow|sad|angry|as|answer|reply|replies|change|your|on|of|and|by|view|all|most|relevant|newest|options|save|hide|follow|edit|next|previous)$/i;
+    var sh2 = function (t) {
+      return String(t || '').trim().replace(/\p{L}+/gu, function (w) { return vocab.test(w) ? w.toLowerCase() : 'a'; })
+        .replace(/[0-9]+/g, '9').slice(0, 50);
+    };
+    var big = null, bigArea = 0, dls = document.querySelectorAll('[role="dialog"]');
+    for (var di = 0; di < dls.length; ++di) {
+      var dr2 = dls[di].getBoundingClientRect();
+      if (dr2.width * dr2.height > bigArea) { bigArea = dr2.width * dr2.height; big = dls[di]; }
+    }
+    if (big) {
+      var bl2 = {}, bs2 = big.querySelectorAll('[role="button"], a[aria-label], [aria-label]');
+      for (var b2 = 0; b2 < bs2.length; ++b2) {
+        var rb = bs2[b2].getBoundingClientRect();
+        var kb2 = '"' + sh2(bs2[b2].getAttribute('aria-label')) + '"/"' + sh2((bs2[b2].innerText || '').split('\n')[0]) + '"' +
+                  (rb.width > 0 ? '' : '(undrawn)');
+        bl2[kb2] = (bl2[kb2] || 0) + 1;
+      }
+      out.push('  biggest dialog ' + Math.round(big.getBoundingClientRect().width) + 'x' + Math.round(big.getBoundingClientRect().height) + ': ' +
+               Object.keys(bl2).map(function (k) { return bl2[k] + 'x' + k; }).join(' '));
+    }
     var arts = document.querySelectorAll('[role="main"] [role="article"]');
     for (var ai = 0; ai < arts.length; ++ai) {
       var bl = {}, bs = arts[ai].querySelectorAll('[role="button"], a[aria-label]');
@@ -196,6 +217,15 @@ static void report(const message_store &store, const char *source) {
 	            lines.isEmpty() ? 0.0 : (now - oldest) / 3600.0);
 }
 
+// HYDRA_FEED_NO_HOOK=1: the feed app without its page-world hook, to see
+// whether the hook is what keeps a post's page from filling in.
+struct unhooked_feed : feed_app {
+	using feed_app::feed_app;
+	QString page_hook_source() const override {
+		return qgetenv("HYDRA_FEED_NO_HOOK") == "1" ? QString() : feed_app::page_hook_source();
+	}
+};
+
 int main(int argc, char **argv) {
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	if (qgetenv("HYDRA_LIVE_OK") != "1") {
@@ -215,7 +245,7 @@ int main(int argc, char **argv) {
 	request_filter      filter(&policy);
 	qtwebengine_factory factory(&filter);
 	message_store       store;
-	feed_app            feed(&store);
+	unhooked_feed       feed(&store);
 	site_app_host       host(&factory, &feed);
 	QSignalSpy          moved(&feed, &feed_app::source_changed);
 
@@ -338,6 +368,9 @@ int main(int argc, char **argv) {
 		std::stable_partition(order.begin(), order.end(),
 		                      [](const site_line &l) { return l.extra.contains("video"); });
 		for (const site_line &l : order) {
+			// HYDRA_FEED_LIKE_POSTS=1: posts only, no videos.
+			if (qgetenv("HYDRA_FEED_LIKE_POSTS") == "1" && l.extra.contains("video"))
+				continue;
 			if (only_look || qgetenv("HYDRA_FEED_REDIRECT") == "1" || tried >= 4 || !QUrl(l.link).host().endsWith(QLatin1String("facebook.com")))
 				continue;
 			++tried;
@@ -403,7 +436,8 @@ int main(int argc, char **argv) {
 		if (!link.isEmpty() && only_look) {
 			int n = 0;
 			for (const site_line &l : store.lines("feed", "pages")) {
-				if (!QUrl(l.link).host().endsWith(QLatin1String("facebook.com")))
+				// Three posts, not videos, whose pages are the question.
+				if (n >= 3 || l.extra.contains("video") || !QUrl(l.link).host().endsWith(QLatin1String("facebook.com")))
 					continue;
 				// HYDRA_FEED_LIKE_ASLEEP=1: as the page was before
 				// stay_awake, for the control.

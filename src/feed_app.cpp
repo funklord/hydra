@@ -198,7 +198,13 @@ const char k_capture[] = R"JS(
   };
   var press = function (p, tries) {
     if (p.what === 'like') {
-      var b = only_one('[aria-label="Like"][role="button"], [aria-label="Remove Like"][role="button"]');
+      // A post's page labels its Like "React with Like to <who>'s post"
+      // (measured 2026-12-05); a video's page, plain "Like". "React to
+      // <who>'s post" beside it opens the picker and is never matched.
+      var b = only_one('[role="button"][aria-label]', function (e) {
+        var l = e.getAttribute('aria-label');
+        return l === 'Like' || l === 'Remove Like' || /^React with Like to .+['\u2019]s post$/.test(l);
+      });
       if (b === 'many') return finish(p, false, 'more than one Like on the page');
       if (!b) return tries > 0 ? setTimeout(function () { press(p, tries - 1); }, 1000) : finish(p, false, 'no Like button');
       if (b.getAttribute('aria-label') === 'Remove Like' || b.getAttribute('aria-pressed') === 'true')
