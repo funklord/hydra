@@ -1,6 +1,11 @@
 #include "feed_filter_dialog.h"
 
+#include "feed_ties.h"
+
 #include <QCheckBox>
+#include <QComboBox>
+#include <QFileDialog>
+#include <QMessageBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -8,6 +13,7 @@
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
@@ -34,10 +40,20 @@ QPlainTextEdit *list_box(const QStringList &items, const QString &name, QWidget 
 }  // namespace
 
 feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learner &learner,
-                                       const QString &model_state, QWidget *parent)
-  : QDialog(parent), m_rules(rules) {
+                                       const QString &model_state, feed_lists *lists, QWidget *parent)
+  : QDialog(parent), m_rules(rules), m_lists(lists) {
 	setWindowTitle(QStringLiteral("Feed Filters"));
-	auto *v = new QVBoxLayout(this);
+	// The sections scroll, the buttons stay: with the lists the window
+	// grew past a 1080-line screen (measured 2026-12-05, about 1300).
+	auto *outer = new QVBoxLayout(this);
+	auto *scroll = new QScrollArea(this);
+	scroll->setWidgetResizable(true);
+	scroll->setFrameShape(QFrame::NoFrame);
+	auto *content = new QWidget(scroll);
+	auto *v = new QVBoxLayout(content);
+	v->setContentsMargins(0, 0, 0, 0);
+	scroll->setWidget(content);
+	outer->addWidget(scroll, 1);
 
 	auto *mutes = new QGroupBox(QStringLiteral("Muted, one per line"), this);
 	auto *mf = new QFormLayout(mutes);
@@ -114,6 +130,49 @@ feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learn
 	kv->addLayout(push);
 	v->addWidget(kinds);
 
+	// **Lists** (#feed-ties): each as its author describes it, off until
+	// turned on, hiding or only marking what it ties.
+	if (m_lists) {
+		auto *group = new QGroupBox(QStringLiteral("Lists"), this);
+		auto *gv = new QVBoxLayout(group);
+		auto *about = new QLabel(QStringLiteral(
+		  "A list names organisations; turned on, it takes in what they own, fund or share a board "
+		  "member with, as Wikidata records it, and each story it ties says the chain."), group);
+		about->setWordWrap(true);
+		gv->addWidget(about);
+		m_list_rows_box = new QWidget(group);
+		m_list_rows_layout = new QVBoxLayout(m_list_rows_box);
+		m_list_rows_layout->setContentsMargins(0, 0, 0, 0);
+		gv->addWidget(m_list_rows_box);
+		auto *buttons = new QHBoxLayout;
+		auto *add = new QPushButton(QStringLiteral("&Add List…"), group);
+		auto *grow = new QPushButton(QStringLiteral("&Grow Again Now"), group);
+		grow->setToolTip(QStringLiteral("Ask Wikidata again for the lists turned on, rather than after a week"));
+		buttons->addWidget(add);
+		buttons->addWidget(grow);
+		buttons->addStretch(1);
+		gv->addLayout(buttons);
+		connect(add, &QPushButton::clicked, this, [this] {
+			const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Add a List"), QString(),
+			                                                  QStringLiteral("Lists (*.json)"));
+			if (path.isEmpty())
+				return;
+			QString why;
+			if (!m_lists->add_file(path, &why))
+				QMessageBox::warning(this, QStringLiteral("Add a List"),
+				                     QStringLiteral("That file is not a list: %1.").arg(why));
+		});
+		connect(grow, &QPushButton::clicked, this, [this, grow] {
+			m_grow_again = true;
+			grow->setEnabled(false);
+			grow->setText(QStringLiteral("Grown Again When You Press OK"));
+		});
+		connect(m_lists, &feed_lists::changed, this, &feed_filter_dialog::fill_lists);
+		connect(m_lists, &feed_lists::progress, this, &feed_filter_dialog::fill_lists);
+		fill_lists();
+		v->addWidget(group);
+	}
+
 	auto *learned = new QGroupBox(QStringLiteral("Show less / Show more"), this);
 	auto *lv = new QVBoxLayout(learned);
 	m_taught = new QLabel(learned);
@@ -128,8 +187,10 @@ feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learn
 	m_learn->setChecked(rules.learn);
 	lv->addWidget(m_learn);
 	auto *row = new QHBoxLayout;
-	row->addWidget(new QLabel(QStringLiteral("Hide a story when it is this &sure:"), learned));
+	auto *sure = new QLabel(QStringLiteral("Hide a story when it is this &sure:"), learned);
+	row->addWidget(sure);
 	m_threshold = new QSpinBox(learned);
+	sure->setBuddy(m_threshold);
 	m_threshold->setRange(50, 99);
 	m_threshold->setSuffix(QStringLiteral(" %"));
 	m_threshold->setValue(int(rules.learn_threshold * 100 + 0.5));
@@ -166,11 +227,79 @@ feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learn
 	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
 	connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
 	connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-	v->addWidget(buttons);
+	outer->addWidget(buttons);
+	resize(sizeHint().width() + 40, 760);
+}
+
+// The rows again, keeping what was chosen in them.
+void feed_filter_dialog::fill_lists() {
+	for (const list_row &row : std::as_const(m_list_rows)) {
+		if (row.on->isChecked())
+			m_rules.lists.insert(row.id, row.action->currentIndex() == 1 ? QStringLiteral("mark") : QStringLiteral("hide"));
+		else
+			m_rules.lists.remove(row.id);
+	}
+	m_list_rows.clear();
+	while (QLayoutItem *it = m_list_rows_layout->takeAt(0)) {
+		delete it->widget();
+		delete it;
+	}
+	const QList<feed_list> all = m_lists->available();
+	if (all.isEmpty()) {
+		auto *none = new QLabel(QStringLiteral("No lists yet. A list is a file; Add List takes one."), m_list_rows_box);
+		none->setEnabled(false);
+		m_list_rows_layout->addWidget(none);
+		return;
+	}
+	for (const feed_list &l : all) {
+		auto *row = new QWidget(m_list_rows_box);
+		auto *rv = new QVBoxLayout(row);
+		rv->setContentsMargins(0, 0, 0, 6);
+		auto *top = new QHBoxLayout;
+		list_row r;
+		r.id = l.id;
+		r.on = new QCheckBox(l.name, row);
+		r.on->setChecked(m_rules.lists.contains(l.id));
+		r.action = new QComboBox(row);
+		r.action->addItems({ QStringLiteral("Leave out what it ties"), QStringLiteral("Only mark it") });
+		r.action->setCurrentIndex(m_rules.lists.value(l.id) == QLatin1String("mark") ? 1 : 0);
+		r.action->setAccessibleName(QStringLiteral("What %1 does").arg(l.name));
+		r.action->setEnabled(r.on->isChecked());
+		connect(r.on, &QCheckBox::toggled, r.action, &QWidget::setEnabled);
+		top->addWidget(r.on);
+		top->addWidget(r.action);
+		top->addStretch(1);
+		rv->addLayout(top);
+		QString text = l.description;
+		if (!l.author.isEmpty())
+			text += (text.isEmpty() ? QString() : QStringLiteral(" ")) + QStringLiteral("By %1.").arg(l.author);
+		text += QStringLiteral(" Starts from %1, %2 step%3 out%4%5.")
+		          .arg(l.roots.size() == 1 ? QStringLiteral("1 organisation")
+		                                   : QStringLiteral("%1 organisations").arg(l.roots.size()))
+		          .arg(l.depth).arg(l.depth == 1 ? QString() : QStringLiteral("s"))
+		          .arg(l.min_share > 0 ? QStringLiteral(", stakes of %1 % or more").arg(l.min_share * 100) : QString())
+		          .arg(l.boards ? QStringLiteral(", shared board members counted") : QString());
+		auto *desc = new QLabel(text.trimmed(), row);
+		desc->setWordWrap(true);
+		desc->setTextFormat(Qt::PlainText);
+		rv->addWidget(desc);
+		auto *state = new QLabel(m_lists->state(l.id), row);
+		state->setWordWrap(true);
+		state->setEnabled(false);
+		rv->addWidget(state);
+		m_list_rows_layout->addWidget(row);
+		m_list_rows << r;
+	}
 }
 
 feed_rules feed_filter_dialog::rules() const {
 	feed_rules r = m_rules;   // the ids hidden and shown one by one stay
+	for (const list_row &row : m_list_rows) {
+		if (row.on->isChecked())
+			r.lists.insert(row.id, row.action->currentIndex() == 1 ? QStringLiteral("mark") : QStringLiteral("hide"));
+		else
+			r.lists.remove(row.id);
+	}
 	r.people = lines_of(m_people);
 	r.places = lines_of(m_places);
 	r.sites  = lines_of(m_sites);

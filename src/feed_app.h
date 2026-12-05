@@ -38,6 +38,7 @@ struct site_line;
 struct feed_story {
 	QString id;          // post_id, else the node's id
 	QString author;
+	QString author_url;  // the poster's address on Facebook, where sent (#feed-ties)
 	QString text;        // the post's own words
 	QString shared;      // a shared post: "author: text"
 	QString link;        // the post on Facebook, http(s) only

@@ -15,6 +15,7 @@
 #include "feed_app.h"
 #include "feed_cards.h"
 #include "feed_filter_dialog.h"
+#include "feed_ties.h"
 #include "feed_window.h"
 #include "message_store.h"
 #include "policy_engine.h"
@@ -26,14 +27,18 @@
 
 #include <QApplication>
 #include <QBuffer>
+#include <QCheckBox>
 #include <QDateTime>
 #include <QDialog>
+#include <QDir>
 #include <QEventLoop>
+#include <QFile>
 #include <QHash>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLabel>
 #include <QKeyEvent>
 #include <QListWidget>
 #include <QMouseEvent>
@@ -42,6 +47,7 @@
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QUrlQuery>
 #include <cstdio>
@@ -566,7 +572,7 @@ int main(int argc, char **argv) {
 			given.per_day = 3;
 			given.criteria = "politics";
 			given.hidden_ids = { "kept-id" };
-			feed_filter_dialog d(given, feed_learner(), QString(), &w);
+			feed_filter_dialog d(given, feed_learner(), QString(), nullptr, &w);
 			const feed_rules same = d.rules();
 			check(same.people == given.people && same.words == given.words && same.hide_bait &&
 			        same.per_day == 3 && same.criteria == "politics" && same.hidden_ids == given.hidden_ids,
@@ -576,6 +582,36 @@ int main(int argc, char **argv) {
 					e->setPlainText("Ann\n  Bo  \n\nAnn");
 			check(d.rules().people == QStringList({ "Ann", "Bo" }),
 			      "a list edited there: one per line, trimmed, blanks and repeats dropped");
+		}
+		// Lists (#feed-ties): one in a folder of its own, shown as its
+		// author describes it, off; turned on there, it comes back on.
+		{
+			QTemporaryDir own, grown;
+			QFile f(QDir(own.path()).filePath("holdings.json"));
+			f.open(QIODevice::WriteOnly);
+			f.write(R"({"name": "Fund holdings", "description": "What the fund holds.", "author": "Someone",
+			            "roots": ["Q1"], "follow": {"depth": 2}})");
+			f.close();
+			feed_lists lists({ own.path() }, grown.path());
+			feed_filter_dialog d(feed_rules(), feed_learner(), QString(), &lists, &w);
+			QCheckBox *on = nullptr;
+			for (QCheckBox *c : d.findChildren<QCheckBox *>())
+				if (c->text() == "Fund holdings")
+					on = c;
+			bool described = false;
+			for (QLabel *l : d.findChildren<QLabel *>())
+				described = described || (l->text().contains("What the fund holds. By Someone.") &&
+				                           l->text().contains("2 steps out"));
+			check(on && !on->isChecked() && described, "a list is shown as its author describes it, and off");
+			check(d.rules().lists.isEmpty(), "untouched, nothing is turned on");
+			if (on)
+				on->setChecked(true);
+			check(d.rules().lists.value("holdings") == "hide", "turned on there, it leaves out what it ties");
+			const QString shot = QString::fromLocal8Bit(qgetenv("HYDRA_SHOTS"));
+			if (!shot.isEmpty()) {
+				d.resize(700, 760);
+				d.grab().save(shot + "/feed-filters.png");
+			}
 		}
 
 		// **A story's comments**, behind the click the holder allowed:

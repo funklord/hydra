@@ -3,6 +3,8 @@
 #include "feed_filter.h"
 #include "site_app.h"
 
+class feed_lists;
+
 #include <QDateTime>
 #include <QWidget>
 
@@ -64,6 +66,7 @@ public:
 	// from its answers as they come. Returns the pane, owned by the window.
 	QDialog *open_comments(const QString &story_id, const QString &story_link, const QString &title);
 	feed_judge *judge() const { return m_judge; }
+	feed_lists *lists() const { return m_lists; }
 	// One-by-one ids kept past this are let go, oldest stories' first.
 	static constexpr int k_ids_max = 5000;
 
@@ -88,6 +91,7 @@ private:
 	void save_filter();
 	void story_menu(const QPoint &at);
 	void edit_filters();
+	void apply_lists();   // the lists turned on, as grown, into the filter
 
 	site_app_host *m_host;
 	feed_app      *m_app;
@@ -109,6 +113,7 @@ private:
 	QPushButton *m_filters = nullptr;
 	feed_filter  m_filter;
 	feed_judge  *m_judge = nullptr;
+	feed_lists  *m_lists = nullptr;
 	bool         m_acting = false;
 	QString      m_act_nonce;
 	QString      m_act_status;

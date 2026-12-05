@@ -565,6 +565,10 @@ feed_story story_of(const QJsonValue &node) {
 		s.id = node.toObject().value(QLatin1String("id")).toString();
 	s.author = text_at(node, { "actors.name",
 		                         "comet_sections.context_layout.story.actors.name" });
+	s.author_url = text_at(node, { "actors.url",
+		                             "comet_sections.context_layout.story.actors.url" });
+	if (!s.author_url.startsWith(QLatin1String("https://")))
+		s.author_url.clear();
 	s.text = text_at(node, { "comet_sections.content.story.message.text",
 		                       "comet_sections.content.story.comet_sections.message.story.message.text",
 		                       "message.text" });
@@ -839,6 +843,7 @@ QJsonObject feed_app::extra_of(const feed_story &s) {
 			o.insert(QLatin1String(key), v);
 	};
 	put("to", s.to);
+	put("from_url", s.author_url);
 	put("to_kind", s.to_kind);
 	put("kind", s.kind);
 	put("top", s.top_comment);

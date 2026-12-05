@@ -1138,11 +1138,20 @@ install: all ytdlp
 	 sh packaging/install-icons.sh $(DESTDIR)$(SHARE)
 	@# Debian policy 12.1: a manual page for every program in bin.
 	@install -Dm644 packaging/hydra.1 $(DESTDIR)$(SHARE)/man/man1/hydra.1
+	@# The feed's lists shipped with Hydra (#feed-ties), each off until
+	@# turned on, named by what is in packaging/feed-lists.
+	@for f in packaging/feed-lists/*.json; do [ -e "$$f" ] || continue; \
+	   install -Dm644 "$$f" $(DESTDIR)$(SHARE)/hydra/feed-lists/$$(basename "$$f") || exit 1; \
+	 done
 	@echo "installed $(TARGET) to $(DESTDIR)$(PREFIX)/bin, icons and desktop entry to $(DESTDIR)$(SHARE)"
 
 uninstall:
 	@rm -f $(DESTDIR)$(PREFIX)/bin/$(TARGET)
 	@rm -f $(DESTDIR)$(SHARE)/man/man1/hydra.1
+	@for f in packaging/feed-lists/*.json; do [ -e "$$f" ] || continue; \
+	   rm -f $(DESTDIR)$(SHARE)/hydra/feed-lists/$$(basename "$$f"); \
+	 done
+	@rmdir $(DESTDIR)$(SHARE)/hydra/feed-lists 2>/dev/null || true
 	@# The yt-dlp copy `install` put there, a directory it created whole.
 	@# Checked first: a SHARE emptied by a typo must not turn this into a
 	@# removal of /hydra or of nothing in particular.

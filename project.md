@@ -28284,6 +28284,100 @@ word-boundary guard fails two, dropping the echo fold two more.
 (2) with the reason, the rule is in the store, Show More brings one back,
 and a second post of a link folds into the first, naming who.
 
+### Lists of organisations, and what they own, fund or share a board with (2026-12-05) {#feed-ties}
+
+Status:  settled 2026-12-05
+Decides: feed-ties
+
+**The holder: lists that ship with Hydra, off until a person turns them
+on, naming organisations -- mostly corporations -- and taking in what
+ties to them**, since "at some point there will be enough things
+mentioned as they all tie together". Any tie to BlackRock or Vanguard is
+to make content "at the very least suspect", minority stakes included:
+they "can hide or hint at a board takeover", and the holder expects a
+list of that kind to clear most of the feed, which is the point.
+
+**What Hydra does with a list** (`feed_ties.h`):
+
+- **A list is a file**: a name, a description, an author, the Wikidata
+  items it starts from, any people, groups or sites it names directly,
+  and how far it is followed -- steps out (default 3, at most 6), the
+  least stake that counts (default any), whether shared board members
+  count (default yes):
+
+      { "name": "...", "description": "...", "author": "...",
+        "roots": ["Q219635", "Q849363"],
+        "people": [], "places": [], "sites": [],
+        "follow": { "depth": 3, "min_share": 0, "boards": true } }
+
+  Read from the person's own folder (`<data>/feed-lists`, where Add
+  List copies one) and the one installed beside Hydra
+  (`share/hydra/feed-lists`, filled by `make install` from
+  `packaging/feed-lists/`, which holds none yet); the person's own copy
+  of a name wins.
+- **Grown from Wikidata** when turned on and again after a week, one list
+  and one request at a time: current ownership (P127 with its stake,
+  P1830), parent and subsidiary (P749, P355), funder and sponsor (P8324,
+  P859), and companies sharing a board member (P3320); then each
+  organisation's names, official website and Facebook username. A
+  statement with an end time, or deprecated, is not followed. Kept in
+  `<data>/feed-lists/grown`.
+- **A story is tied** by its link's site (or a site above it), by its
+  poster's Facebook address -- `actors.url`, now kept with the story --
+  or name, or by the group or page it is in. **The reason gives the
+  chain, every step one a person can look up:** "A link to
+  news.example: News Site, a subsidiary of MediaCo, 7.2 % owned by
+  FundCo — on the list “...” (Wikidata)." The list is quoted by name and
+  nothing else: Hydra makes no claim of its own about it.
+- **Hidden, or only marked**, as the person sets per list; "Don't Count
+  <organisation>" on a story unties it and everything reached through
+  it.
+
+**Measured on the real Wikidata, 2026-12-05**, from BlackRock and
+Vanguard: 186 and 138 current ownership statements, 168 and 122 with a
+stake; most stakes 5--20 %. One step out: 218 organisations, 228 sites,
+155 Facebook Pages, in 4 s. **Two steps out it first reached 7,739**,
+most of them not organisations at all -- "owned by" also covers ships,
+buildings and paintings, and "sponsor" athletes -- and 502s and a
+two-minute query lost names, leaving 790 sites. So a person is not
+followed, nor anything with no site, no Page and no ties of its own, and
+a gateway error is waited out as a refusal is: then 3,765 organisations,
+2,938 sites and 1,248 Pages, complete, in 275 s -- e.g. "Shazam, owned
+by Apple Inc., 4.3 % owned by BlackRock". **A stake is often written as a percentage**
+(7.2 for 7.2 %), which put 96 of 290 at "50 % or more"; read as one, one
+is. **Board members**: 9,552 seats on 3,037 organisations recorded in
+all; none shared between a fund's own board and a company it holds --
+the funds' boards are hardly recorded -- but 212 people sit on the
+boards of 70 held companies and somewhere else, which is what the board
+step follows. The query service was limiting everyone to a request a
+minute during an outage that morning, and answered at once that
+afternoon: a refusal is waited out as it says (Retry-After), four times
+at most, and what could not be asked is said in the list's state.
+
+**Minority stakes and control, what is on the record and what is not.**
+A stake is a number; whether it carries control is in other filings.
+The free public ones that would say more are the SEC's: a holder over
+5 % files Schedule 13D when it means to influence control and 13G when
+passive, and funds report each vote they cast, director elections
+included, on Form N-PX. Not built: EDGAR asks every client for a
+contact address in its User-Agent, which would have to be the person's
+own, and it covers only US companies. The board step is the part of
+"a board takeover" Wikidata can show.
+
+**Rejected:** matching a name that only looks alike (a story from
+"MediaCorp" is not MediaCo's), and a site three or more organisations
+give as their own -- a shared host is no one's; an address on a
+platform (facebook.com/x) as a site, which would tie every link to
+Facebook. **Not done here:** a list naming people as members of a secret
+group, written or committed by this project's sessions -- said to the
+holder on 2026-12-05 (#feed-filter); the mechanism takes any list a
+person adds.
+
+Tested: `test_feed_ties` (37 checks) on canned Wikidata answers --
+dropping the platform rule, the least stake, the percentage reading or
+untying along the chain each fails its check;
+`test/live/try_feed_ties_live` grows one from the real service.
+
 ### The feed read against the person's own words, by a local model (2026-12-03) {#feed-judge}
 
 Status:  settled 2026-12-03

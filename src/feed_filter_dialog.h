@@ -5,6 +5,9 @@
 #include <QDialog>
 
 class QCheckBox;
+class QComboBox;
+class QVBoxLayout;
+class feed_lists;
 class QLabel;
 class QPlainTextEdit;
 class QSpinBox;
@@ -18,11 +21,15 @@ class feed_filter_dialog : public QDialog {
 public:
 	// `model_state`: whether the local model can read the feed, and if not
 	// why -- said beside the box its brief is written in.
+	// `lists`: the lists a person can turn on (#feed-ties); none, no such
+	// section.
 	feed_filter_dialog(const feed_rules &rules, const feed_learner &learner,
-	                   const QString &model_state = QString(), QWidget *parent = nullptr);
+	                   const QString &model_state = QString(), feed_lists *lists = nullptr,
+	                   QWidget *parent = nullptr);
 
 	feed_rules rules() const;
 	bool forget_learned() const { return m_forget; }
+	bool grow_again() const { return m_grow_again; }   // Grow Again was pressed
 
 private:
 	feed_rules m_rules;
@@ -34,5 +41,16 @@ private:
 	QSpinBox *m_threshold = nullptr;
 	QSpinBox *m_per_day = nullptr;
 	QSpinBox *m_push = nullptr, *m_push_days = nullptr;
+	struct list_row {
+		QString id;
+		QCheckBox *on = nullptr;
+		QComboBox *action = nullptr;
+	};
+	void fill_lists();
+	feed_lists *m_lists = nullptr;
+	QWidget *m_list_rows_box = nullptr;
+	QVBoxLayout *m_list_rows_layout = nullptr;
+	QList<list_row> m_list_rows;
+	bool m_grow_again = false;
 	QLabel *m_taught = nullptr;
 };

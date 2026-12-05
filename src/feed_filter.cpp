@@ -1,5 +1,7 @@
 #include "feed_filter.h"
 
+#include "feed_ties.h"
+
 #include <QJsonArray>
 #include <QRegularExpression>
 #include <QUrl>
@@ -103,6 +105,13 @@ QJsonObject feed_rules::to_json() const {
 		           { "echoes", fold_echoes }, { "learn", learn }, { "threshold", learn_threshold },
 		           { "criteria", criteria }, { "per_day", per_day },
 		           { "push", push_posters }, { "push_hours", push_hours } };
+	QJsonObject on;
+	for (auto l = lists.cbegin(); l != lists.cend(); ++l)
+		on.insert(l.key(), l.value());
+	o.insert("lists", on);
+	QStringList off(ties_off.cbegin(), ties_off.cend());
+	off.sort();
+	o.insert("ties_off", array_of(off));
 	QStringList hidden(hidden_ids.cbegin(), hidden_ids.cend()), shown(shown_ids.cbegin(), shown_ids.cend());
 	hidden.sort();
 	shown.sort();
@@ -130,6 +139,11 @@ feed_rules feed_rules::from_json(const QJsonObject &o) {
 	r.per_day = qBound(0, o.value("per_day").toInt(), 100);
 	r.push_posters = qBound(0, o.value("push").toInt(), 100);
 	r.push_hours = qBound(6, o.value("push_hours").toInt(72), 24 * 30);
+	const QJsonObject on = o.value("lists").toObject();
+	for (auto l = on.begin(); l != on.end(); ++l)
+		r.lists.insert(l.key(), l.value().toString() == QLatin1String("mark") ? QStringLiteral("mark")
+		                                                                     : QStringLiteral("hide"));
+	r.ties_off = set_of(o.value("ties_off"));
 	r.hidden_ids = set_of(o.value("hidden"));
 	r.shown_ids  = set_of(o.value("shown"));
 	return r;
@@ -533,6 +547,25 @@ QHash<QString, feed_verdict> feed_filter::judge(const QList<feed_item> &items,
 		}
 		v.reason = rule_reason(*it, &v.less);
 		v.hidden = !v.reason.isEmpty();
+		// The lists turned on: a list set to hide hides, one set to mark
+		// says so on the card; the first to match answers.
+		for (const auto &list : tie_lists) {
+			const QString action = list ? rules.lists.value(list->list.id) : QString();
+			if (action.isEmpty() || v.hidden || !v.marked.isEmpty())
+				continue;
+			QString q;
+			const QString why = list->match(*it, rules.ties_off, &q);
+			if (why.isEmpty())
+				continue;
+			v.tie = q;
+			v.tie_list = list->list.id;
+			if (action == QLatin1String("mark")) {
+				v.marked = why;
+			} else {
+				v.hidden = true;
+				v.reason = why;
+			}
+		}
 		if (!v.hidden && rules.fold_echoes) {
 			QStringList keys;
 			const QString link = canonical_link(it->extra.value(QLatin1String("link")).toObject()

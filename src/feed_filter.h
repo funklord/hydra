@@ -8,6 +8,10 @@
 #include <QString>
 #include <QStringList>
 
+#include <memory>
+
+class feed_tie_index;
+
 // What the feed leaves out, and why (project.md, #feed-filter).
 //
 // **Every story that is not shown says why**, under Filtered in the feed
@@ -38,6 +42,9 @@
 //     like this" train a small classifier on the story's words, author,
 //     group, site and kind, kept per person, which hides what it is sure of
 //     and names the three things that decided.
+//   - **Lists** (feed_ties.h): organisations a list names and what they
+//     own, fund or share a board with, from the public record; each story
+//     matched hidden or marked, the reason giving the chain.
 //   - (`feed_judge`, separately: a local model asked about the person's own
 //     criteria in plain words.)
 //
@@ -56,6 +63,8 @@ struct feed_verdict {
 	int     more_that_day = 0;   // on a shown story: its poster's others that day, folded
 	QString push;            // on a shown story: the talking point others repeated
 	int     push_folded = 0;     // ... and how many stories of it were folded
+	QString tie, tie_list;   // the organisation a list matched, and the list's id
+	QString marked;          // a list set to mark: why, shown on the card
 	double  less = 0;        // the learned filter's belief, 0..1, -1 untrained
 };
 
@@ -72,6 +81,10 @@ struct feed_rules {
 	// posters within `push_hours` folds all but the first; 0, off.
 	int push_posters = 0;
 	int push_hours = 72;
+	// Lists turned on (#feed-ties): id -> "hide" or "mark"; and the
+	// organisations the person untied.
+	QHash<QString, QString> lists;
+	QSet<QString> ties_off;
 	QString criteria;               // the local model's brief, in the person's words
 	bool learn = true;              // use what was taught, once enough was
 	double learn_threshold = 0.9;   // hide at this belief or above
@@ -120,6 +133,9 @@ public:
 	// What the local model said to leave out, for `rules.criteria`: story
 	// id -> its reason (feed_judge::hides).
 	QHash<QString, QString> model_hides;
+	// The lists turned on, grown (feed_ties.h); only those `rules.lists`
+	// names are asked.
+	QList<std::shared_ptr<const feed_tie_index>> tie_lists;
 
 	// A verdict for every story of `items`, by id. Echoes are judged within
 	// the list, oldest first.

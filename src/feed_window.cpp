@@ -4,6 +4,7 @@
 #include "feed_cards.h"
 #include "feed_filter_dialog.h"
 #include "feed_judge.h"
+#include "feed_ties.h"
 #include "message_store.h"
 #include "remote_images.h"
 
@@ -32,6 +33,7 @@ namespace {
 const int k_source_role = Qt::UserRole + 1;
 const int k_link_role   = feed_cards::link_role;
 const int k_id_role     = feed_cards::why_role + 1;
+const int k_tie_role    = feed_cards::why_role + 2;   // and +3, the list
 
 QString when_text(const QDateTime &t) {
 	const QLocale here;
@@ -96,6 +98,16 @@ feed_window::feed_window(site_app_host *host, feed_app *app, message_store *stor
 	m_filter.learner = feed_learner::from_json(m_store->aux(m_app->id(), QStringLiteral("learned")));
 	m_judge = new feed_judge(this);
 	m_judge->from_json(m_store->aux(m_app->id(), QStringLiteral("judged")));
+	// Lists turned on (#feed-ties), grown from Wikidata when due.
+	m_lists = new feed_lists(feed_lists::default_dirs(), feed_lists::default_grown(), this);
+	connect(m_lists, &feed_lists::changed, this, [this] {
+		apply_lists();
+		refresh_sources();
+		refresh_stories();
+	});
+	apply_lists();
+	if (!m_filter.rules.lists.isEmpty())
+		m_lists->want(m_filter.rules.lists.keys());
 	connect(m_app, &feed_app::acted, this,
 	        [this](const QString &nonce, const QString &what, bool ok, const QString &why) {
 		if (nonce.isEmpty() || nonce != m_act_nonce)
@@ -323,6 +335,8 @@ void feed_window::refresh_stories() {
 				notes << QStringLiteral("Also posted by %1.").arg(v.echoes.join(QStringLiteral(", ")));
 			if (v.more_that_day > 0)
 				notes << QStringLiteral("%1 more from here that day, under Filtered.").arg(v.more_that_day);
+			if (!v.marked.isEmpty())
+				notes << QStringLiteral("Marked: ") + v.marked;
 			if (v.push_folded > 0)
 				notes << QStringLiteral("Repeated in %1 more stories (“%2”), under Filtered.")
 				           .arg(v.push_folded).arg(v.push);
@@ -330,6 +344,8 @@ void feed_window::refresh_stories() {
 				item->setData(feed_cards::why_role, notes.join(QLatin1Char(' ')));
 		}
 		item->setData(k_id_role, l.id);
+		item->setData(k_tie_role, v.tie);
+		item->setData(k_tie_role + 1, v.tie_list);
 		item->setToolTip(here.toString(l.when.when, QLocale::LongFormat));
 		if (!keep.isEmpty() && l.link == keep)
 			m_stories->setCurrentItem(item);
@@ -399,6 +415,13 @@ void feed_window::set_rules(const feed_rules &rules) {
 	save_filter();
 }
 
+void feed_window::apply_lists() {
+	m_filter.tie_lists.clear();
+	for (auto l = m_filter.rules.lists.cbegin(); l != m_filter.rules.lists.cend(); ++l)
+		if (const auto x = m_lists->index(l.key()))
+			m_filter.tie_lists << x;
+}
+
 void feed_window::teach(const QString &story, bool less) {
 	for (const QString &s : feed_app::sources())
 		for (const feed_item &it : items_of(s))
@@ -445,6 +468,16 @@ void feed_window::story_menu(const QPoint &at) {
 		};
 		unmute(m_filter.rules.people, author, QStringLiteral("Unmute %1"));
 		unmute(m_filter.rules.places, to, QStringLiteral("Unmute %1"));
+		menu.addSeparator();
+	}
+	// A list's tie is undone on the story it hid or marked, as a mute is.
+	const QString tie = item->data(k_tie_role).toString();
+	if (const auto x = tie.isEmpty() ? nullptr : m_lists->index(item->data(k_tie_role + 1).toString())) {
+		const QString name = x->ties.value(tie).label.isEmpty() ? tie : x->ties.value(tie).label;
+		menu.addAction(QStringLiteral("Don't Count %1 for “%2”").arg(name, x->list.name), this, [this, tie] {
+			m_filter.rules.ties_off.insert(tie);
+			save_filter();
+		});
 		menu.addSeparator();
 	}
 	const QString link = item->data(k_link_role).toString();
@@ -611,12 +644,14 @@ void feed_window::edit_filters() {
 	const QString state = m_judge->usable(&why)
 	                        ? QString()
 	                        : QStringLiteral("Not available now: %1").arg(why);
-	feed_filter_dialog d(m_filter.rules, m_filter.learner, state, this);
+	feed_filter_dialog d(m_filter.rules, m_filter.learner, state, m_lists, this);
 	if (d.exec() != QDialog::Accepted)
 		return;
 	m_filter.rules = d.rules();
 	if (d.forget_learned())
 		m_filter.learner.forget();
+	apply_lists();
+	m_lists->want(m_filter.rules.lists.keys(), d.grow_again());
 	save_filter();
 }
 
