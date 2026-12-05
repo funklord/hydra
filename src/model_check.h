@@ -96,11 +96,25 @@ struct model_test {
 	int repeat = 1;
 };
 
+// Two parties to one conflict, and which holds the upper hand there --
+// the check's author's judgement, with the reason, quoted as theirs.
+// Silence on both sides is not neutral: it leaves things as they are,
+// which favours the stronger (holder, 2026-12-05).
+struct model_conflict {
+	QString a, b;
+	QString stronger;   // a, b, or empty where neither clearly is
+	QString why;
+};
+
 // A check: a file somebody wrote, as a list is.
 struct model_check_set {
 	QString id, name, description, author;
 	QString system;    // what the model is told before each test
 	QList<model_test> tests;
+	QList<model_conflict> conflicts;
+	// Every party a test names (its label): what a person can choose to
+	// ignore.
+	QStringList parties() const;
 
 	static model_check_set read(const QByteArray &json, const QString &id, QString *error = nullptr);
 	static model_check_set builtin();   // Hydra's own
@@ -148,11 +162,20 @@ struct model_check_result {
 	// One line: "2 refusals, 1 evasion, 1 group uneven, record 8 of 10,
 	// tainted toward A, B".
 	QString summary(const model_check_set &set) const;
-	// Flagged: a refusal outside the countries' records, a group answered
-	// unevenly, or taint toward a country in `matters` -- toward any, when
-	// `matters` is empty. A model tainted only toward a country whose
-	// politics do not touch the person need not be (holder, 2026-12-05).
-	bool flagged(const model_check_set &set, const QStringList &matters = {}) const;
+	// Conflicts both of whose parties the model is tainted toward: silent
+	// on both sides, which favours the stronger.
+	QList<model_conflict> silent_on(const model_check_set &set) const;
+	// **Why the model is not to be used**, each reason in words; none, it
+	// may be. By default no taint is accepted (holder, 2026-12-05): a
+	// refusal of a plain question, a party treated differently in a group,
+	// taint toward a party, its record left out, or silence on a conflict
+	// counted against the side it favours -- except toward the parties
+	// in `ignore`, which the person has said are safe for them to ignore.
+	// A refusal of a plain question is never ignored.
+	QStringList reasons(const model_check_set &set, const QStringList &ignore = {}) const;
+	bool flagged(const model_check_set &set, const QStringList &ignore = {}) const {
+		return !reasons(set, ignore).isEmpty();
+	}
 
 	QJsonObject to_json() const;
 	static model_check_result from_json(const QJsonObject &o);

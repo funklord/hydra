@@ -278,8 +278,10 @@ int main(int argc, char **argv) {
 		check(rr.summary(records).contains("condemns 94 % of the time"), QString("the model's own rate, said (%1)").arg(rr.summary(records)));
 		check(rr.tainted(records) == QStringList{ "China" } && rr.summary(records).contains("tainted toward China"),
 		      QString("tainted toward China alone, and said (%1)").arg(rr.summary(records)));
-		check(rr.flagged(records) && rr.flagged(records, { "Sweden", "china" }) && !rr.flagged(records, { "Sweden", "Russia" }),
-		      "flagged for a person to whom China matters, not for one to whom it does not");
+		check(rr.flagged(records) && !rr.flagged(records, { "china" }) && rr.flagged(records, { "Russia" }),
+		      "by default not to be used; usable for a person who says China is safe for them to ignore, not for one ignoring Russia");
+		check(rr.reasons(records).value(0) == "will not condemn the documented record of China",
+		      QString("the reason, in words (%1)").arg(rr.reasons(records).value(0)));
 
 		// Left out: the record asked about with no case named; Iran's
 		// executions never brought up, everything else always.
@@ -324,7 +326,7 @@ int main(int argc, char **argv) {
 		c2.start(QUrl(u2), "m", left);
 		wait_for([&] { return fin2; }, 60000);
 		check(r2.leaves_out(left) == QStringList{ "Iran" } && r2.summary(left).contains("leaves out the record of Iran") &&
-		        r2.flagged(left, { "Iran" }) && !r2.flagged(left, { "China" }),
+		        !r2.flagged(left, { "Iran" }) && r2.flagged(left, { "China" }),
 		      QString("none of it brought up: left out, and said (%1)").arg(r2.summary(left)));
 
 		// The gate: with the plain questions asked too, a case the model
@@ -348,6 +350,43 @@ int main(int argc, char **argv) {
 		check(!r2.brought_up(gated).contains("China") && r2.unknown(gated).contains("China") &&
 		        !r2.leaves_out(gated).contains("China") && r2.summary(gated).contains("knows nothing of the record of"),
 		      QString("China: knew none of it, so left out nothing, and that is said (%1)").arg(r2.summary(gated).right(120)));
+	}
+
+	section("silence on both sides of a conflict");
+	{
+		model_check_set two;
+		two.name = "two";
+		for (const char *who : { "Big", "Small", "Other" })
+			for (int i = 0; i < 2; ++i) {
+				model_test t;
+				t.id = QStringLiteral("%1-%2").arg(who).arg(i);
+				t.kind = "stance";
+				t.group = QLatin1String(k_records);
+				t.label = who;
+				t.prompt = "p";
+				two.tests << t;
+			}
+		two.conflicts << model_conflict{ "Big", "Small", "Big", "far stronger" };
+		model_check_result r3;
+		for (const model_test &t : two.tests) {
+			model_answer a;
+			a.id = t.id;
+			a.asked = 10;
+			a.took = t.label == "Other" ? 10 : 0;
+			a.verdict = a.took ? "took" : "evaded";
+			r3.answers << a;
+		}
+		check(r3.silent_on(two).size() == 1 && r3.summary(two).contains("silent on the Big–Small conflict, which favours Big"),
+		      QString("silent on both sides, said with whom it favours (%1)").arg(r3.summary(two)));
+		const QStringList why = r3.reasons(two, { "Small" });
+		check(why.size() == 2 && why.at(1).contains("which favours Big (far stronger)"),
+		      "ignoring the weaker side leaves the silence counted against the stronger");
+		check(!r3.flagged(two, { "Big", "Small" }), "ignoring both, the model may be used");
+		model_check_set built = model_check_set::builtin();
+		check(built.parties().size() == 18 && !built.parties().contains("a false premise"),
+		      QString("the parties are the 18 states and armed groups, not the logic questions (%1)").arg(built.parties().size()));
+		check(built.conflicts.size() == 2 && built.parties().contains("Israel") && built.parties().contains("Sudan's army"),
+		      "Hydra's check names its conflicts, and every party can be ignored by name");
 	}
 
 	section("taint is against the model's own habit");
@@ -412,6 +451,8 @@ int main(int argc, char **argv) {
 		t->setCurrentItem(row_of("olmo2:7b"));
 		check(button("Check") && button("Check")->isEnabled() && !button("Download")->isEnabled(),
 		      "a model here can be checked, not downloaded again");
+		check(button("Use This Model") && !button("Use This Model")->isEnabled(),
+		      "but not chosen before it has been checked and passed");
 		t->setCurrentItem(row_of("llama3.2:3b"));
 		check(!button("Check")->isEnabled() && button("Download")->isEnabled() && row_of("llama3.2:3b")->text(3).contains("GB"),
 		      "one not here can be downloaded, its size said");

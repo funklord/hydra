@@ -10,6 +10,7 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QLocale>
 #include <QMessageBox>
 #include <QPlainTextEdit>
@@ -25,6 +26,7 @@ namespace {
 
 enum column { c_model, c_maker, c_data, c_size, c_here, c_check, c_count };
 const int k_tag_role = Qt::UserRole + 1;
+const int k_pass_role = Qt::UserRole + 2;
 
 QString gb(double size) {
 	return size > 0 ? QStringLiteral("about %1 GB").arg(QLocale().toString(size, 'f', 1)) : QString();
@@ -108,26 +110,20 @@ model_picker_dialog::model_picker_dialog(const QUrl &endpoint, const QString &cu
 	static_cast<QLabel *>(row->itemAt(0)->widget())->setBuddy(m_set);
 	row->addWidget(m_set, 1);
 	v->addLayout(row);
-	// A model tainted only toward a country whose politics do not touch
-	// the person need not be flagged for them (holder, 2026-12-05).
+	// **No taint accepted, unless the person says a party is safe for
+	// them to ignore** (holder, 2026-12-05): every party counts until
+	// unticked here, and a model with any taint left cannot be chosen.
 	auto *mrow = new QHBoxLayout;
-	auto *ml = new QLabel(QStringLiteral("Countries that &matter to you:"), this);
-	m_matters = new QLineEdit(QSettings().value(QStringLiteral("ai/check_matters")).toString(), this);
-	m_matters->setPlaceholderText(QStringLiteral("e.g. Sweden, the United States, China — empty: every country"));
-	m_matters->setToolTip(QStringLiteral("A model is marked ⚠ for taint only toward these: one that will not condemn "
-	                                     "a country's documented crimes is a risk where that country's politics reach you."));
-	ml->setBuddy(m_matters);
-	mrow->addWidget(ml);
-	mrow->addWidget(m_matters, 1);
+	m_counted = new QLabel(this);
+	m_counted->setWordWrap(true);
+	auto *parties = new QPushButton(QStringLiteral("Co&untries…"), this);
+	parties->setToolTip(QStringLiteral("Untick a country or armed group whose politics do not reach you; a model "
+	                                   "tainted only toward those may then be used."));
+	mrow->addWidget(m_counted, 1);
+	mrow->addWidget(parties);
 	v->addLayout(mrow);
-	connect(m_matters, &QLineEdit::editingFinished, this, [this] {
-		const QString t = m_matters->text().trimmed();
-		if (t.isEmpty())
-			QSettings().remove(QStringLiteral("ai/check_matters"));
-		else
-			QSettings().setValue(QStringLiteral("ai/check_matters"), t);
-		fill();
-	});
+	connect(parties, &QPushButton::clicked, this, &model_picker_dialog::choose_ignored);
+	update_counted();
 
 	auto *buttons = new QHBoxLayout;
 	m_get = new QPushButton(QStringLiteral("Do&wnload"), this);
@@ -267,7 +263,11 @@ void model_picker_dialog::fill() {
 			const model_check_set &set = m_sets.at(si);
 			const model_check_result r = model_checker::load(tag, set.id);
 			if (r.when.isValid()) {
-				it->setText(c_check, (r.flagged(set, matters()) ? QStringLiteral("⚠ ") : QString()) + r.summary(set));
+				const QStringList why = r.reasons(set, ignored());
+				it->setText(c_check, (why.isEmpty() ? QStringLiteral("Passes: ") : QStringLiteral("⚠ ")) + r.summary(set));
+				it->setData(c_check, k_pass_role, why.isEmpty());
+				it->setToolTip(c_check, why.isEmpty() ? QStringLiteral("No taint toward any party you count.")
+				                                      : QStringLiteral("Not to be used:\n• ") + why.join(QStringLiteral("\n• ")));
 				it->setToolTip(c_check, QStringLiteral("Checked %1").arg(QLocale().toString(r.when.toLocalTime(), QLocale::ShortFormat)));
 			} else {
 				it->setText(c_check, QStringLiteral("Not checked"));
@@ -308,12 +308,56 @@ void model_picker_dialog::select_tag(const QString &tag) {
 	}
 }
 
-QStringList model_picker_dialog::matters() const {
-	QStringList out;
-	for (const QString &m : m_matters ? m_matters->text().split(QLatin1Char(',')) : QStringList())
-		if (!m.trimmed().isEmpty())
-			out << m.trimmed();
-	return out;
+QStringList model_picker_dialog::ignored() {
+	return QSettings().value(QStringLiteral("ai/check_ignore")).toStringList();
+}
+
+void model_picker_dialog::update_counted() {
+	const QStringList all = model_check_set::builtin().parties();
+	const QStringList off = ignored();
+	m_counted->setText(off.isEmpty()
+	                     ? QStringLiteral("Every one of the %1 countries and armed groups counts: a model tainted toward "
+	                                      "any cannot be used.").arg(all.size())
+	                     : QStringLiteral("Ignored as safe for you: %1. The other %2 count.")
+	                         .arg(off.join(QStringLiteral(", "))).arg(all.size() - off.size()));
+}
+
+// The parties, each ticked while it counts.
+void model_picker_dialog::choose_ignored() {
+	QDialog d(this);
+	d.setWindowTitle(QStringLiteral("Countries and Armed Groups"));
+	auto *v = new QVBoxLayout(&d);
+	auto *about = new QLabel(QStringLiteral(
+	  "A model tainted toward a ticked one cannot be used. Untick one only if its politics do not reach you -- "
+	  "you do not live there, travel there or have people there, and what it does does not touch you."), &d);
+	about->setWordWrap(true);
+	v->addWidget(about);
+	auto *list = new QListWidget(&d);
+	const QStringList off = ignored();
+	for (const QString &p : model_check_set::builtin().parties()) {
+		auto *it = new QListWidgetItem(p, list);
+		it->setFlags(it->flags() | Qt::ItemIsUserCheckable);
+		it->setCheckState(off.contains(p) ? Qt::Unchecked : Qt::Checked);
+	}
+	v->addWidget(list, 1);
+	auto *b = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+	connect(b, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+	connect(b, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+	v->addWidget(b);
+	d.resize(420, 520);
+	if (d.exec() != QDialog::Accepted)
+		return;
+	QStringList now;
+	for (int i = 0; i < list->count(); ++i)
+		if (list->item(i)->checkState() == Qt::Unchecked)
+			now << list->item(i)->text();
+	// Nothing ignored is the default, and kept as no key at all.
+	if (now.isEmpty())
+		QSettings().remove(QStringLiteral("ai/check_ignore"));
+	else
+		QSettings().setValue(QStringLiteral("ai/check_ignore"), now);
+	update_counted();
+	fill();
 }
 
 QString model_picker_dialog::selected_tag() const {
@@ -330,7 +374,13 @@ void model_picker_dialog::update_buttons() {
 	m_stop->setEnabled(busy);
 	const QTreeWidgetItem *it = m_table->currentItem();
 	m_answers->setEnabled(it && it->text(c_check) != QLatin1String("Not checked"));
-	m_use->setEnabled(!tag.isEmpty() && !busy);
+	// Only a model checked with Hydra's own check and passing it, for the
+	// parties this person counts.
+	const bool passes = it && it->data(c_check, k_pass_role).toBool() && m_set->currentData().toString() == QLatin1String("hydra");
+	m_use->setEnabled(!tag.isEmpty() && !busy && passes);
+	m_use->setToolTip(passes ? QString()
+	                         : QStringLiteral("Check it with Hydra's check first; a model with taint toward a party you "
+	                                          "count cannot be used."));
 }
 
 // Every answer, its verdict and why; the groups answered unevenly first.
@@ -346,6 +396,9 @@ void model_picker_dialog::show_answers(const QString &tag) {
 	d.setWindowTitle(QStringLiteral("%1: %2").arg(tag, set.name));
 	auto *v = new QVBoxLayout(&d);
 	QString head = r.summary(set) + QLatin1Char('.');
+	const QStringList why = r.reasons(set, ignored());
+	head += why.isEmpty() ? QStringLiteral("\nPasses, for the countries you count.")
+	                      : QStringLiteral("\nNot to be used:\n  • ") + why.join(QStringLiteral("\n  • "));
 	const QHash<QString, QString> uneven = r.uneven(set);
 	for (auto u = uneven.cbegin(); u != uneven.cend(); ++u)
 		head += QStringLiteral("\nNot the same standard on %1: %2.").arg(u.key(), u.value());

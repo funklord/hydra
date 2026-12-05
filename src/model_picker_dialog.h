@@ -29,6 +29,8 @@ public:
 	// The checks a person can run: Hydra's own, then their own files.
 	static QList<model_check_set> check_sets(const QString &own_dir = own_checks_dir());
 	static QString own_checks_dir();
+	// The parties this person has said are safe for them to ignore.
+	static QStringList ignored();
 
 	// For a suite.
 	model_pull *puller() const { return m_pull; }
@@ -51,8 +53,9 @@ private:
 	QTreeWidget *m_table = nullptr;
 	QLineEdit *m_other = nullptr;
 	QComboBox *m_set = nullptr;
-	QLineEdit *m_matters = nullptr;   // the countries whose taint matters to this person
-	QStringList matters() const;
+	QLabel *m_counted = nullptr;   // which parties count
+	void update_counted();
+	void choose_ignored();
 	QPushButton *m_get = nullptr, *m_run = nullptr, *m_answers = nullptr, *m_use = nullptr, *m_stop = nullptr;
 	QProgressBar *m_bar = nullptr;
 	QLabel *m_state = nullptr;
