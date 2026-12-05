@@ -42,8 +42,8 @@ whatever you are touching.
   marked it *Couldn't send*. A try from the holder's own running Hydra -- the
   real device, not a copy -- is the next measurement, and it is the
   holder's. The feed's Like went live on a Page's video and on a Page's
-  post (2026-12-05, #site-app-feed-act). The comment stays untried until
-  you try it.
+  post, and its comment on the account's own post (2026-12-05,
+  #site-app-feed-act).
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
   wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
   Qt it was made against*, the paragraph after it).
@@ -28127,8 +28127,21 @@ picker's; the stand-in uses the measured labels and its picker must stay
 unpressed. **A second like went**, on a Page's ordinary post, in 14 s.
 A story already reacted to in another way is not recognised as liked:
 its label after a reaction is unmeasured, and the Like is then not found
-rather than guessed at. The comment box (*Comment as <you>*) is untried
-live.
+rather than guessed at.
+
+**The comment, tried live the same day** (holder: "yes, try the feed
+comment live"), on the account's own post only, since a comment is seen
+under the account's name and shows its writer typing: the driver
+(`HYDRA_FEED_COMMENT=1`) reads the account's id from the `c_user` cookie,
+loads its profile, and takes the first post address in the page's data
+that is under the profile's own address or carries that id. **It went
+with no change to the app**: the line was typed into *Comment as <you>*
+by the shared `beforeinput` routine, sent with Enter, and the page's own
+comment request answered without errors in 15 s. Checked afterwards with
+nothing typed (`HYDRA_FEED_COMMENT_CHECK=1`): the test line is under the
+post once, drawn in the dialog -- a second, undrawn copy sits in the
+page's hidden duplicate of the post -- and the comment box is empty again.
+The test line stays under the post for the holder to remove.
 
 ### Filtering the feed, and saying why (2026-12-03) {#feed-filter}
 

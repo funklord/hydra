@@ -9,8 +9,10 @@
 // **What it does to the account: loads the feed's own addresses and
 // scrolls them** -- what feed_app does and nothing else. No like, no click,
 // no post; nothing typed -- except with HYDRA_FEED_COMMENTS=1 (the click
-// that shows a story's comments) or HYDRA_FEED_LIKE=1 (one like on one
-// Page's story, below), each allowed by the holder for its own run.
+// that shows a story's comments), HYDRA_FEED_LIKE=1 (one like on one
+// Page's story) or HYDRA_FEED_COMMENT=1 (one test line under the account's
+// own post; HYDRA_FEED_COMMENT_CHECK=1 then only looks), each allowed by
+// the holder for its own run.
 //
 // **What it prints: counts.** No name, no text, no id, no address beyond the
 // feed's own. The store is in memory and never written.
@@ -31,6 +33,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QHash>
 #include <QSet>
 #include <QUrlQuery>
 #include <QRegularExpression>
@@ -469,6 +472,87 @@ int main(int argc, char **argv) {
 					spin(5000);
 					std::printf("  -- after scroll %d (%s boxes) --\n%s\n", step, qPrintable(moved_boxes),
 					            qPrintable(probe(host.view(), QString::fromUtf8(k_like_probe))));
+				}
+			}
+		}
+	}
+	// **One comment, through the app's own path, on the account's own post**
+	// (holder, 2026-12-05: "yes, try the feed comment live").
+	// HYDRA_FEED_COMMENT=1: the account's own profile is loaded -- its id is
+	// the c_user cookie the page can read -- and the first post address in
+	// its data that is the account's own gets the test line, typed by the
+	// `act` command the window sends. A comment shows its writer typing and is seen under the
+	// account's name, so it goes only where the account owns the post.
+	if (qgetenv("HYDRA_FEED_COMMENT") == "1") {
+		const QString self = probe(host.view(), QStringLiteral(
+		  "(function () { var m = /(?:^|; )c_user=(\\d+)/.exec(document.cookie); return m ? m[1] : ''; })()"));
+		if (self.isEmpty() || self.startsWith('(')) {
+			std::printf("\n== comment: the account's own id is not readable: stopping ==\n");
+		} else {
+			host.stay_awake(40000);
+			host.view()->load(QUrl(QStringLiteral("https://www.facebook.com/profile.php?id=%1").arg(self)));
+			spin(20000);
+			// The profile's own address, after any move to its name, and
+			// every post address in the page's data that is under it or
+			// carries the account's id: the account's own posts, newest
+			// first as the timeline orders them. Kept here, never printed.
+			const QString at = host.page_url().path();
+			const QString found = probe(host.view(), QStringLiteral(R"JS(
+			  (function () {
+			    var self = '%1', at = '%2'.replace(/\/+$/, '');
+			    var html = document.documentElement.innerHTML.replace(/\\\//g, '/');
+			    var re = /https:\/\/www\.facebook\.com(\/[^"\s\\]*?(\/posts\/[A-Za-z0-9]+|permalink\.php\?story_fbid=[A-Za-z0-9]+&(amp;)?id=\d+))/g;
+			    var m, seen = [];
+			    while ((m = re.exec(html))) {
+			      var path = m[1].replace(/&amp;/g, '&');
+			      var own = (at.length > 1 && path.indexOf(at + '/posts/') === 0) || path.indexOf('id=' + self) !== -1;
+			      if (own && seen.indexOf(path) === -1) seen.push(path);
+			    }
+			    return seen.length + ' ' + (seen[0] || '');
+			  })()
+			)JS").arg(self, at));
+			const int count = found.section(' ', 0, 0).toInt();
+			const QString path = found.section(' ', 1);
+			std::printf("\n== comment: %d post addresses of the account's own on its profile ==\n", count);
+			if (count < 1 || !path.startsWith('/')) {
+				std::printf("  no post that is surely the account's own: nothing typed\n");
+			} else {
+				const QString link = QStringLiteral("https://www.facebook.com") + path;
+				// HYDRA_FEED_COMMENT_CHECK=1, in place of the comment: the
+				// post's page loaded and its test lines counted, nothing typed.
+				if (qgetenv("HYDRA_FEED_COMMENT_CHECK") == "1") {
+					host.stay_awake(30000);
+					host.view()->load(QUrl(link));
+					spin(20000);
+					std::printf("  test lines under the post: %s\n", qPrintable(probe(host.view(), QStringLiteral(
+					  "(function () { var n = 0, els = document.querySelectorAll('div, span');"
+					  " for (var i = 0; i < els.length; ++i) if (els[i].children.length === 0 &&"
+					  " (els[i].textContent || '').trim() === 'Hydra test comment') ++n;"
+					  " var b = document.querySelector('[role=\"textbox\"][contenteditable=\"true\"][aria-label*=\"omment\"]');"
+					  " var where = {};"
+					  " for (var j = 0; j < els.length; ++j) { var e = els[j];"
+					  "  if (e.children.length !== 0 || (e.textContent || '').trim() !== 'Hydra test comment') continue;"
+					  "  var c = e.closest('[aria-label^=\"Comment by\"]'); var r = e.getBoundingClientRect();"
+					  "  var k = (e.closest('[role=dialog]') ? 'dialog' : e.closest('[role=main]') ? 'main' : 'elsewhere') +"
+					  "   (c ? ' in a comment' : ' outside a comment') + (r.width > 0 ? ' drawn' : ' undrawn');"
+					  "  where[k] = (where[k] || 0) + 1; }"
+					  " return n + ' (' + JSON.stringify(where) + '), comments on the page ' +"
+					  "  document.querySelectorAll('[aria-label^=\"Comment by\"]').length +"
+					  "  ', comment box ' + (b ? (b.textContent.trim() ? 'holds text' : 'empty') : 'absent'); })()"))));
+				} else {
+					QSignalSpy acted(&feed, &feed_app::acted);
+					QElapsedTimer t;
+					t.start();
+					// As feed_window::act does.
+					host.command("act", { { "url", link }, { "what", "comment" },
+					                      { "text", "Hydra test comment" }, { "nonce", "live2" } });
+					host.stay_awake(45000);
+					wait_for([&] { return !acted.isEmpty(); }, 45000);
+					if (acted.isEmpty())
+						std::printf("  no answer in 45 s\n");
+					else
+						std::printf("  answer after %.1f s: ok %d, why \"%s\"\n", t.elapsed() / 1000.0,
+						            int(acted.first().at(2).toBool()), qPrintable(acted.first().at(3).toString()));
 				}
 			}
 		}
