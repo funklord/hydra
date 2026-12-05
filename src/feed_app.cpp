@@ -102,13 +102,23 @@ const char k_capture[] = R"JS(
     if (queue.length > 16) queue.shift();   // bounded while the bridge is away
     flush();
   };
+  // **Whether this is the story's page, give or take a closing slash.**
+  // Measured 2026-12-05: a video's address in the feed ends in one and its
+  // page drops it on arrival, so an exact match never pressed, and four
+  // live likes on videos got no answer at all; its comments missed the
+  // same way.
+  var here = function (at) {
+    var u = new URL(at, location.href);
+    var path = function (p) { return p.length > 1 ? p.replace(/\/+$/, '') : p; };
+    return path(u.pathname) + u.search === path(location.pathname) + location.search;
+  };
   // A story whose comments the window asked for, while its page is the one
   // open: its answers are tagged with it (#site-app-feed-comments).
   var comments_key = '__hydra_feed_comments';
   var reading = function () {
     try {
       var c = JSON.parse(sessionStorage.getItem(comments_key) || 'null');
-      return c && c.at === location.pathname + location.search ? c : null;
+      return c && here(c.at) ? c : null;
     } catch (e) { return null; }
   };
   document.addEventListener('hydra-feed', function (e) {
@@ -163,10 +173,33 @@ const char k_capture[] = R"JS(
     if (!p || !p.pressed || !d) return;
     finish(p, !!d.ok, d.ok ? '' : 'the site said no');
   }, true);
+  // **Where the story's own controls are.** Measured 2026-12-05 on a
+  // Page's story: its page draws the post in a [role=dialog] over an empty
+  // [role=main], and the one Like there is the dialog's -- the first live
+  // like found none, looking in main alone. So the dialogs are looked in
+  // too, and only what is drawn counts; more than one match is refused
+  // rather than guessed between, since pressing the wrong one likes
+  // something else. A comment's own Like is labelled the same (two drawn
+  // in one post's dialog, measured that day), so what sits in a comment or
+  // a reply is not the story's.
+  var only_one = function (selector, wanted) {
+    var scopes = [].slice.call(document.querySelectorAll('[role="dialog"], [role="main"]'));
+    var found = [];
+    for (var i = 0; i < scopes.length; ++i) {
+      var els = scopes[i].querySelectorAll(selector);
+      for (var j = 0; j < els.length; ++j) {
+        var r = els[j].getBoundingClientRect();
+        if (els[j].closest('[aria-label^="Comment by"], [aria-label^="Reply by"]')) continue;
+        if (r.width > 0 && r.height > 0 && (!wanted || wanted(els[j])) && found.indexOf(els[j]) === -1)
+          found.push(els[j]);
+      }
+    }
+    return found.length === 1 ? found[0] : found.length ? 'many' : null;
+  };
   var press = function (p, tries) {
-    var main = document.querySelector('[role="main"]') || document;
     if (p.what === 'like') {
-      var b = main.querySelector('[aria-label="Like"][role="button"], [aria-label="Remove Like"][role="button"]');
+      var b = only_one('[aria-label="Like"][role="button"], [aria-label="Remove Like"][role="button"]');
+      if (b === 'many') return finish(p, false, 'more than one Like on the page');
       if (!b) return tries > 0 ? setTimeout(function () { press(p, tries - 1); }, 1000) : finish(p, false, 'no Like button');
       if (b.getAttribute('aria-label') === 'Remove Like' || b.getAttribute('aria-pressed') === 'true')
         return finish(p, true, 'already liked');
@@ -174,10 +207,10 @@ const char k_capture[] = R"JS(
       sessionStorage.setItem(pending_key, JSON.stringify(p));
       b.click();
     } else if (p.what === 'comment') {
-      var boxes = main.querySelectorAll('[role="textbox"][contenteditable="true"]');
-      var box = null;
-      for (var i = 0; i < boxes.length && !box; ++i)
-        if (/comment/i.test(boxes[i].getAttribute('aria-label') || '')) box = boxes[i];
+      var box = only_one('[role="textbox"][contenteditable="true"]', function (e) {
+        return /comment/i.test(e.getAttribute('aria-label') || '');
+      });
+      if (box === 'many') return finish(p, false, 'more than one comment box on the page');
       if (!box) return tries > 0 ? setTimeout(function () { press(p, tries - 1); }, 1000) : finish(p, false, 'no comment box');
       if (norm(box.textContent)) return finish(p, false, 'the box already holds text');
       // Typed the editor's own way (site_typing.h): Facebook's comment
@@ -195,10 +228,16 @@ const char k_capture[] = R"JS(
     // No answer from the page in twenty seconds: said, not assumed.
     setTimeout(function () { var q = pending(); if (q && q.nonce === p.nonce) finish(q, false, 'no answer from the site'); }, 20000);
   };
+  // Landing anywhere but the story's page is said, not waited out, and an
+  // ask older than a minute is dropped unread.
   var resume = function () {
     var p = pending();
     if (!p || p.pressed) return;
-    if (location.pathname + location.search !== p.at) return;
+    if (!(Date.now() - (p.since || 0) < 60000)) {
+      try { sessionStorage.removeItem(pending_key); } catch (e) {}
+      return;
+    }
+    if (!here(p.at)) return finish(p, false, "the story's page went elsewhere");
     press(p, 15);
   };
   document.addEventListener('DOMContentLoaded', function () { setTimeout(resume, 1500); });
@@ -348,7 +387,7 @@ const char k_capture[] = R"JS(
           var c = { story: String(a.story || '').slice(0, 300), at: cu.pathname + cu.search,
                     from: source() === 'home' ? '' : source() };
           sessionStorage.setItem(comments_key, JSON.stringify(c));
-          if (location.pathname + location.search === c.at) {
+          if (here(c.at)) {
             inline();
             show_comments(c, 3);
             return 'pressing';
@@ -369,9 +408,9 @@ const char k_capture[] = R"JS(
           if (what !== 'like' && what !== 'comment') return no('not something it does');
           if (what === 'comment' && !norm(a.text)) return no('nothing to say');
           var p = { what: what, text: String(a.text || '').slice(0, 8000), nonce: String(a.nonce || ''),
-                    at: u.pathname + u.search, from: source() === 'home' ? '' : source() };
+                    at: u.pathname + u.search, from: source() === 'home' ? '' : source(), since: Date.now() };
           sessionStorage.setItem(pending_key, JSON.stringify(p));
-          if (location.pathname + location.search === p.at) { press(p, 15); return 'pressing'; }
+          if (here(p.at)) { press(p, 15); return 'pressing'; }
           location.assign(p.at);
           return 'going';
         }

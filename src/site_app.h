@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDateTime>
+#include <QDeadlineTimer>
 #include <QJsonObject>
 #include <QList>
 #include <QPair>
@@ -120,6 +121,13 @@ public:
 	// older lines. `args` is handed over as JSON; the script ignores what it
 	// does not know. Nothing happens while the page is not on the site.
 	void command(const QString &name, const QJsonObject &args = {});
+	// **Kept drawing for `ms` from now**, for a command whose work comes
+	// after a page load: an act on a story's own page (#site-app-feed-act).
+	// Measured 2026-12-05: Facebook draws a story's Like only on a page that
+	// is drawing frames, and the five seconds a command wakes the page for
+	// ran out while the story's page was still loading, so the first live
+	// like found no button. Asleep again at the next idle after that.
+	void stay_awake(int ms);
 
 	// For a suite: the view, to inspect what it loaded.
 	web_view_backend *view() const { return m_view; }
@@ -162,6 +170,7 @@ private:
 	void look();
 	int discard_delay() const;
 	class QTimer *m_idle = nullptr;
+	QDeadlineTimer m_awake_until;   // stay_awake()
 	class QTimer *m_discard = nullptr;
 	class QTimer *m_check = nullptr;
 	away_plan m_away;

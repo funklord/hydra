@@ -101,6 +101,7 @@ feed_window::feed_window(site_app_host *host, feed_app *app, message_store *stor
 		if (nonce.isEmpty() || nonce != m_act_nonce)
 			return;
 		m_act_nonce.clear();
+		m_host->stay_awake(0);
 		m_act_status = ok ? (what == QLatin1String("like") ? QStringLiteral("Liked.") : QStringLiteral("Commented."))
 		                  : QStringLiteral("Not done: %1.").arg(why);
 		if (ok && !why.isEmpty())
@@ -579,6 +580,9 @@ bool feed_window::act(const QString &story_link, const QString &what, const QStr
 	                QJsonObject{ { QStringLiteral("url"), story_link }, { QStringLiteral("what"), what },
 	                             { QStringLiteral("text"), text.left(8000) },
 	                             { QStringLiteral("nonce"), m_act_nonce } });
+	// Drawing until the answer, at most as long as the backstop below: the
+	// story's page draws its Like only while it draws at all.
+	m_host->stay_awake(45000);
 	// The page says within its own twenty seconds; this is the backstop
 	// for a page that went away meanwhile.
 	const QString nonce = m_act_nonce;

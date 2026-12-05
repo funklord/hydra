@@ -8,7 +8,9 @@
 //
 // **What it does to the account: loads the feed's own addresses and
 // scrolls them** -- what feed_app does and nothing else. No like, no click,
-// no post; nothing typed.
+// no post; nothing typed -- except with HYDRA_FEED_COMMENTS=1 (the click
+// that shows a story's comments) or HYDRA_FEED_LIKE=1 (one like on one
+// Page's story, below), each allowed by the holder for its own run.
 //
 // **What it prints: counts.** No name, no text, no id, no address beyond the
 // feed's own. The store is in memory and never written.
@@ -26,15 +28,19 @@
 #include <QApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
 #include <QSet>
+#include <QUrlQuery>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTimer>
 #include <algorithm>
 #include <cstdio>
 #include <functional>
+#include <memory>
 #include <unistd.h>
 
 static void spin(int ms) {
@@ -50,6 +56,95 @@ static bool wait_for(const std::function<bool()> &done, int ms) {
 	}
 	return done();
 }
+
+// The answer in shared ownership: a late answer must not write into a
+// finished frame (try_site_live.cpp says how that was learned).
+static QString probe(web_view_backend *v, const QString &js) {
+	struct answer { QString text; bool done = false; };
+	auto a = std::make_shared<answer>();
+	v->run_probe(js, [a](const QString &r) { a->text = r; a->done = true; });
+	if (!wait_for([a] { return a->done; }, 30000))
+		return QStringLiteral("(no answer in 30 s)");
+	return a->text;
+}
+
+// **Where a story's page keeps its Like**, read-only: every element that
+// says Like by its label or its words, counted by where it sits (main,
+// dialog, elsewhere) and its role; labels as shapes except the known
+// control words.
+static const char *k_like_probe = R"JS(
+  (function () {
+    var known = /^(like|remove like|react|comment|share|send|leave a comment|write a comment|love|care|haha|wow|sad|angry|see who reacted to this)$/i;
+    var shape = function (t) {
+      t = String(t || '').trim();
+      return known.test(t) ? t : t.replace(/\p{L}+/gu, 'a').replace(/[0-9]+/g, '9').slice(0, 40);
+    };
+    var out = [];
+    out.push('  visibility ' + document.visibilityState + ', main ' + document.querySelectorAll('[role="main"]').length + ', dialog ' +
+             document.querySelectorAll('[role="dialog"]').length + ', path shape ' +
+             shape(location.pathname.split('/').slice(0, 3).join('/')));
+    var tally = {};
+    var els = document.querySelectorAll('[aria-label], [role="button"]');
+    for (var i = 0; i < els.length; ++i) {
+      var e = els[i];
+      var lab = (e.getAttribute('aria-label') || '').trim();
+      var words = (e.innerText || '').trim().split(/\n/)[0];
+      if (!known.test(lab) && !known.test(words) && !/^like:/i.test(lab)) continue;
+      var where = e.closest('[role="dialog"]') ? 'dialog' : e.closest('[role="main"]') ? 'main' : 'elsewhere';
+      var r = e.getBoundingClientRect();
+      var k = where + ' role=' + (e.getAttribute('role') || e.tagName.toLowerCase()) + ' label="' + shape(lab) +
+              '" words="' + shape(words) + '" pressed=' + e.getAttribute('aria-pressed') +
+              (r.width > 0 ? ' shown' : ' hidden');
+      tally[k] = (tally[k] || 0) + 1;
+    }
+    for (var key in tally) out.push('  ' + tally[key] + 'x ' + key);
+    // Any element whose own words are a known control word, whatever its
+    // role: is the action bar there at all.
+    var words_tally = {};
+    var all = document.querySelectorAll('span, div, a, i');
+    for (var m = 0; m < all.length; ++m) {
+      var own = '';
+      for (var c = all[m].firstChild; c; c = c.nextSibling) if (c.nodeType === 3) own += c.nodeValue;
+      own = own.trim();
+      if (!known.test(own)) continue;
+      var host = all[m].closest('[role="button"], a, [tabindex]');
+      var wh = all[m].closest('[role="dialog"]') ? 'dialog' : all[m].closest('[role="main"]') ? 'main' : 'elsewhere';
+      var rr = all[m].getBoundingClientRect();
+      var kk = wh + ' "' + own + '" in ' + (host ? (host.getAttribute('role') || host.tagName.toLowerCase()) +
+               ' label="' + shape(host.getAttribute('aria-label')) + '"' : 'nothing pressable') +
+               (rr.width > 0 ? ' shown' : ' hidden');
+      words_tally[kk] = (words_tally[kk] || 0) + 1;
+    }
+    for (var k2 in words_tally) out.push('  words: ' + words_tally[k2] + 'x ' + k2);
+    var texts = 0;
+    for (var t = 0; t < all.length; ++t) if (all[t].childNodes.length === 1 && all[t].firstChild.nodeType === 3) ++texts;
+    out.push('  elements holding text: ' + texts + ', page height ' + document.documentElement.scrollHeight +
+             ', window ' + innerWidth + 'x' + innerHeight);
+    var ds = document.querySelectorAll('[role="dialog"]');
+    for (var q = 0; q < ds.length; ++q) {
+      var dr = ds[q].getBoundingClientRect();
+      out.push('  dialog ' + q + ': ' + Math.round(dr.width) + 'x' + Math.round(dr.height) + ', buttons ' +
+               ds[q].querySelectorAll('[role="button"]').length + ', label "' + shape(ds[q].getAttribute('aria-label')) + '"');
+    }
+    var known2 = /^(like|remove like|react|comment|share|send|leave a comment|write a comment|see who reacted to this|more|close|see more|follow|save|hide|actions for this post|edit|message|copy link|photos|videos|reply|most relevant|newest|all comments|view more comments|comment as .*|send this to friends or post it on your profile\.|tag|options|next|previous|close dialog|go back|menu|notifications|search|facebook|home|watch|marketplace|groups|gaming|your profile|account controls and settings)$/i;
+    var sh2 = function (t) { t = String(t || '').trim(); return known2.test(t) ? t : t.replace(/\p{L}+/gu, 'a').replace(/[0-9]+/g, '9').slice(0, 30); };
+    var arts = document.querySelectorAll('[role="main"] [role="article"]');
+    for (var ai = 0; ai < arts.length; ++ai) {
+      var bl = {}, bs = arts[ai].querySelectorAll('[role="button"], a[aria-label]');
+      for (var bi = 0; bi < bs.length; ++bi) {
+        var kb = '"' + sh2(bs[bi].getAttribute('aria-label')) + '"/"' + sh2((bs[bi].innerText || '').split('\n')[0]) + '"';
+        bl[kb] = (bl[kb] || 0) + 1;
+      }
+      var ar = arts[ai].getBoundingClientRect();
+      out.push('  article ' + ai + ' ' + Math.round(ar.width) + 'x' + Math.round(ar.height) + ' label "' +
+               sh2(arts[ai].getAttribute('aria-label')) + '": ' + Object.keys(bl).map(function (k) { return bl[k] + 'x' + k; }).join(' '));
+    }
+    var mn = document.querySelector('[role="main"]');
+    if (mn) out.push('  main buttons ' + mn.querySelectorAll('[role="button"]').length + ', articles ' +
+                     mn.querySelectorAll('[role="article"]').length);
+    return out.join('\n');
+  })()
+)JS";
 
 static double engine_rss_mib() {
 	QHash<int, int> parent;
@@ -133,6 +228,9 @@ int main(int argc, char **argv) {
 		host.stop();
 		return 1;
 	}
+	// HYDRA_FEED_NO_DIET=1: the page loads everything, as a tab would.
+	if (qgetenv("HYDRA_FEED_NO_DIET") == "1")
+		host.view()->set_resource_diet(0);
 	// Favorites, Friends, Everything, and Favorites again: the fourth
 	// address in one view is past where the capture tool crashed.
 	const char *tour[] = { "favorites", "friends", "all", "favorites" };
@@ -197,6 +295,147 @@ int main(int argc, char **argv) {
 				            int(std::count_if(asked.cbegin(), asked.cend(),
 				                               [](const QList<QVariant> &a) { return a.at(1).toBool(); })),
 				            int(asked.size()));
+			}
+		}
+	}
+	// **One like, through the app's own path** (holder, 2026-12-05: "yes,
+	// try the feed like live"). HYDRA_FEED_LIKE=1: the Pages feed is read,
+	// and one Page's story -- a Page's, so that no person is told of it --
+	// with the most reactions is liked by the `act` command the window
+	// sends (feed_window::act). Prints whether the page's own reaction
+	// request said it went, and whether the page came back to the feed.
+	if (qgetenv("HYDRA_FEED_LIKE") == "1") {
+		const int before = int(moved.count());
+		host.command("source", { { "source", "pages" } });
+		wait_for([&] { return moved.count() > before && moved.last().at(0).toString() == "pages"; }, 40000);
+		spin(8000);
+		for (int i = 0; i < 6; ++i) {
+			host.command("more");
+			spin(5000);
+		}
+		QString link;
+		int most = -1;
+		for (const site_line &l : store.lines("feed", "pages"))
+			if (QUrl(l.link).host().endsWith(QLatin1String("facebook.com")) && !l.extra.contains("video") &&
+			    l.extra.value("reactions").toInt() > most) {
+				link = l.link;
+				most = l.extra.value("reactions").toInt();
+			}
+		int videos = 0;
+		for (const site_line &l : store.lines("feed", "pages"))
+			videos += l.extra.contains("video");
+		std::printf("\n== like: %d Pages stories read, %d of them videos ==\n",
+		            int(store.lines("feed", "pages").size()), videos);
+		const bool only_look = qgetenv("HYDRA_FEED_LIKE_PROBE") == "1";
+		// Each Pages story in turn, until one answers that it went (or was
+		// liked already): which of a story's pages draw a Like varies
+		// (measured 2026-12-05), and a story whose page has none is refused
+		// with nothing pressed.
+		// Videos first: their pages drew a Like every time (2026-12-05),
+		// where a post's page often stayed at its loading placeholders.
+		int tried = 0;
+		QList<site_line> order = store.lines("feed", "pages");
+		std::stable_partition(order.begin(), order.end(),
+		                      [](const site_line &l) { return l.extra.contains("video"); });
+		for (const site_line &l : order) {
+			if (only_look || qgetenv("HYDRA_FEED_REDIRECT") == "1" || tried >= 4 || !QUrl(l.link).host().endsWith(QLatin1String("facebook.com")))
+				continue;
+			++tried;
+			QSignalSpy acted(&feed, &feed_app::acted);
+			const int back_before = int(moved.count());
+			QElapsedTimer t;
+			t.start();
+			// As feed_window::act does.
+			host.command("act", { { "url", l.link }, { "what", "like" }, { "nonce", "live1" } });
+			host.stay_awake(45000);
+			wait_for([&] { return !acted.isEmpty(); }, 45000);
+			bool went = false;
+			if (acted.isEmpty()) {
+				std::printf("  story %d (%s): no answer in 45 s\n", tried,
+				            l.extra.contains("video") ? "video" : l.extra.contains("photos") ? "photos" : "other");
+			} else {
+				const QList<QVariant> a = acted.first();
+				went = a.at(2).toBool();
+				std::printf("  story %d (%s): answer after %.1f s: ok %d, why \"%s\"\n", tried,
+				            l.extra.contains("video") ? "video" : l.extra.contains("photos") ? "photos" : "other",
+				            t.elapsed() / 1000.0, int(went), qPrintable(a.at(3).toString()));
+			}
+			const bool back = wait_for([&] {
+				return moved.count() > back_before && moved.last().at(0).toString() == "pages";
+			}, 30000);
+			std::printf("    back on the Pages feed: %s, state %d\n", back ? "yes" : "no", int(host.current()));
+			if (went)
+				break;
+		}
+		// HYDRA_FEED_REDIRECT=1, in place of the like: where a video's
+		// address lands, as shapes, and whether its longest number
+		// survives the move.
+		if (qgetenv("HYDRA_FEED_REDIRECT") == "1") {
+			const QRegularExpression digits(QStringLiteral("[0-9]{6,}"));
+			auto shape = [](QString t) {
+				return t.replace(QRegularExpression(QStringLiteral("\\p{L}+")), QStringLiteral("a"))
+				        .replace(QRegularExpression(QStringLiteral("[0-9]+")), QStringLiteral("9")).left(80);
+			};
+			int n = 0;
+			for (const site_line &l : store.lines("feed", "pages")) {
+				if (!l.extra.contains("video") || n >= 3)
+					continue;
+				++n;
+				const QUrl from(l.link);
+				host.stay_awake(20000);
+				host.view()->load(from);
+				spin(12000);
+				const QUrl to = host.page_url();
+				QString longest;
+				for (auto m = digits.globalMatch(from.toString()); m.hasNext();) {
+					const QString d = m.next().captured();
+					if (d.size() > longest.size())
+						longest = d;
+				}
+				std::printf("  video %d: from %s?%s to %s?%s; its longest number %s\n", n,
+				            qPrintable(shape(from.path())), qPrintable(shape(QUrlQuery(from).query().section('=', 0, 0))),
+				            qPrintable(shape(to.path())), qPrintable(shape(QUrlQuery(to).query().section('=', 0, 0))),
+				            longest.isEmpty() ? "absent" : to.toString().contains(longest) ? "kept" : "lost");
+			}
+		}
+		// HYDRA_FEED_LIKE_PROBE=1, in place of the like: the story's page
+		// loaded and its Like looked for, nothing pressed.
+		if (!link.isEmpty() && only_look) {
+			int n = 0;
+			for (const site_line &l : store.lines("feed", "pages")) {
+				if (!QUrl(l.link).host().endsWith(QLatin1String("facebook.com")))
+					continue;
+				// HYDRA_FEED_LIKE_ASLEEP=1: as the page was before
+				// stay_awake, for the control.
+				if (qgetenv("HYDRA_FEED_LIKE_ASLEEP") != "1")
+					host.stay_awake(60000);
+				host.view()->load(QUrl(l.link));
+				spin(15000);
+				std::printf("\n-- at 15 s --\n%s\n", qPrintable(probe(host.view(), QString::fromUtf8(k_like_probe))));
+				spin(25000);
+				std::printf("== like probe at 40 s, story %d (%s, %d reactions), nothing pressed, awake %d ==\n%s\n", ++n,
+				            l.extra.contains("video") ? "video" : l.extra.contains("photos") ? "photos" : "other",
+				            l.extra.value("reactions").toInt(), int(host.awake()),
+				            qPrintable(probe(host.view(), QString::fromUtf8(k_like_probe))));
+				// Then every box that scrolls, scrolled a screen further
+				// (a scroll, not a press), and looked at again.
+				for (int step = 1; step <= 2 && qgetenv("HYDRA_FEED_SCROLL") == "1"; ++step) {
+					const QString moved_boxes = probe(host.view(), QStringLiteral(R"JS(
+					  (function () {
+					    var n = 0, els = document.querySelectorAll('[role="dialog"] *, [role="main"] *');
+					    for (var i = 0; i < els.length; ++i) {
+					      var e = els[i];
+					      if (e.scrollHeight <= e.clientHeight + 4 || !/(auto|scroll)/.test(getComputedStyle(e).overflowY)) continue;
+					      e.scrollTop += e.clientHeight; ++n;
+					    }
+					    window.scrollBy(0, innerHeight);
+					    return String(n);
+					  })()
+					)JS"));
+					spin(5000);
+					std::printf("  -- after scroll %d (%s boxes) --\n%s\n", step, qPrintable(moved_boxes),
+					            qPrintable(probe(host.view(), QString::fromUtf8(k_like_probe))));
+				}
 			}
 		}
 	}

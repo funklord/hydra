@@ -41,7 +41,10 @@ whatever you are touching.
   from a copy of the profile, the line reached the page and Messenger itself
   marked it *Couldn't send*. A try from the holder's own running Hydra -- the
   real device, not a copy -- is the next measurement, and it is the
-  holder's. The feed's own write actions stay untried until you try them.
+  holder's. The feed's Like went live on a Page's video (2026-12-05,
+  #site-app-feed-act); on most posts the post's own page draws only
+  loading placeholders here, so it says *no Like button*. The comment
+  stays untried until you try it.
 - **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
   wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
   Qt it was made against*, the paragraph after it).
@@ -28088,9 +28091,40 @@ comment box each send their own request: off, nothing asked; another site's
 story refused; one like, one comment, each confirmed by its request, and the
 page back on Favorites. **Control:** with the hook not reporting the page's
 request, the like is still pressed and the window does not claim it.
-Untried on Facebook: the labels `Like` / `Remove Like`, a comment box whose
-label holds "comment", and the mutation names, all from the page as it was
-described, not measured.
+**Tried live 2026-12-05** (holder: "yes, try the feed like live"), from
+a profile copy with `try_feed_app_live` (`HYDRA_FEED_LIKE=1`), on Pages'
+stories only, so that no person is told of it. **One like went**: a Page's
+video, answered by the page's own reaction request without errors in 10 s,
+the page back on the Pages feed. Getting there took four fixes, each
+measured on the live page with nothing pressed (`HYDRA_FEED_LIKE_PROBE`,
+`HYDRA_FEED_REDIRECT`) and each with a stand-in check that fails without
+it:
+
+- **The post is in a dialog.** A story's page draws the post in a
+  `[role=dialog]` over a `[role=main]`; the Like was looked for in main
+  only. Now both, counting only what is drawn.
+- **A comment's Like is labelled the same.** Two drawn Likes in one post's
+  dialog; the one inside `[aria-label^="Comment by"]` or `"Reply by"` is
+  not the story's, and more than one match left is refused, never guessed
+  between.
+- **A video's address loses its closing slash on arrival** (`/x/9/` to
+  `/x/9`), so the exact match never pressed and four likes got no answer
+  at all. The match now ignores it, for comments too, which missed videos
+  the same way; landing anywhere else is answered *the story's page went
+  elsewhere*, and an ask older than a minute is dropped.
+- **The page sleeps five seconds after a command**, before the story's
+  page has loaded (`site_app_host::stay_awake`, held until the answer, at
+  most 45 s). Measured awake and asleep: kept awake the page is visible
+  and draws its Like. Not by itself enough: see the next point.
+
+**Still not reached: a post's own page.** A Page's ordinary post (and its
+photos) drew only loading placeholders in `[role=main]` -- two empty
+articles, 680x286, no button -- after 40 s, awake, with the diet off as
+well; only now and then did its dialog hold a Like. So a like on a video
+works and on most posts says *no Like button*, with nothing pressed. One
+post read *Love* where Like would be: a story already reacted to in
+another way is not recognised as liked yet. The comment box is untried
+live.
 
 ### Filtering the feed, and saying why (2026-12-03) {#feed-filter}
 

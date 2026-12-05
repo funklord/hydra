@@ -159,15 +159,27 @@ protected:
 				       "menu.appendChild(it);});document.body.appendChild(menu);});"
 				       "</script></body></html>";
 			} else if (url.path().startsWith("/p/")) {
-				// A story's own page, as the real one is for this purpose: a
-				// Like button and a comment box in [role=main], each sending
-				// its own request when used -- the comment box taking only
+				// A story's own page, as the real one is for this purpose
+				// (measured 2026-12-05): the post in a [role=dialog] over a
+				// [role=main] holding nothing of it but an undrawn Like, a
+				// comment with a Like of its own, and the dialog's Like
+				// button and comment box each sending its
+				// own request when used -- the comment box taking only
 				// beforeinput, as an editor keeping its own state does.
 				body = "<!doctype html><html><body><div role=\"main\">"
+				       "<div role=\"button\" aria-label=\"Like\" style=\"display:none\">Like</div></div>"
+				       "<div role=\"dialog\">"
 				       "<p>the story</p><div role=\"button\" aria-label=\"Like\" id=\"like\">Like</div>"
 				       "<div role=\"textbox\" contenteditable=\"true\" aria-label=\"Write a comment\" id=\"c\"></div>"
 				       "<div role=\"button\" id=\"show\">4 comments</div>"
+				       "<div role=\"article\" aria-label=\"Comment by Someone\">a comment"
+				       "<div role=\"button\" aria-label=\"Like\">Like</div></div>"
 				       "</div><script>"
+				       // The closing slash dropped on arrival, as a video's
+				       // page does (2026-12-05); /p/moved goes elsewhere.
+				       "if(location.pathname==='/p/moved')history.replaceState(null,'','/q/elsewhere');"
+				       "else if(/.\\/$/.test(location.pathname))"
+				       "history.replaceState(null,'',location.pathname.replace(/\\/+$/,'')+location.search);"
 				       // Comments behind a click, as on Facebook: the first
 				       // press asks for two, and a "View more comments" then
 				       // appears for the next two.
@@ -626,7 +638,13 @@ int main(int argc, char **argv) {
 			const bool refused = w.act(QStringLiteral("https://www.facebook.com/p/x"), "like") &&
 			                     wait_for([&] { return w.act_status().startsWith("Not done"); }, 10000);
 			check(refused, QString("a story on another site is refused by the page (%1)").arg(w.act_status()));
-			check(w.act(story, "like") && !w.act(story, "like"),
+			const bool moved_said = w.act(QStringLiteral("http://127.0.0.1:%1/p/moved").arg(site.serverPort()), "like") &&
+			                        wait_for([&] { return w.act_status().startsWith("Not done"); }, 30000);
+			check(moved_said && site.mutations.value("react") == 0,
+			      QString("a story whose page went elsewhere is said, nothing pressed (%1)").arg(w.act_status()));
+			wait_for([&] { return host.page_url().path() == "/"; }, 20000);
+			// Asked with the closing slash the page then drops.
+			check(w.act(story + "/", "like") && !w.act(story, "like"),
 			      "one at a time: a second while the first is on its way is not asked");
 			const bool liked = wait_for([&] { return w.act_status() == "Liked."; }, 40000);
 			check(liked && site.mutations.value("react") == 1,

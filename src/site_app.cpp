@@ -145,7 +145,12 @@ void site_app_host::wake() {
 	}
 	m_view->set_background_active(true);
 	m_holder->show();
-	m_idle->start();
+	m_idle->start(k_idle_ms);
+}
+
+void site_app_host::stay_awake(int ms) {
+	m_awake_until.setRemainingTime(qBound(0, ms, 600000));
+	wake();
 }
 
 void site_app_host::sleep() {
@@ -153,7 +158,11 @@ void site_app_host::sleep() {
 	// loading may be waiting on a frame to go on.
 	if (!m_holder || !m_view || m_state == state::loading) {
 		if (m_idle)
-			m_idle->start();
+			m_idle->start(k_idle_ms);
+		return;
+	}
+	if (!m_awake_until.hasExpired()) {
+		m_idle->start(int(qBound<qint64>(qint64(1), m_awake_until.remainingTime(), qint64(600000))));
 		return;
 	}
 	m_holder->hide();
