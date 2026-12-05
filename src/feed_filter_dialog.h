@@ -33,5 +33,6 @@ private:
 	          *m_wordless = nullptr, *m_bait = nullptr, *m_echoes = nullptr, *m_learn = nullptr;
 	QSpinBox *m_threshold = nullptr;
 	QSpinBox *m_per_day = nullptr;
+	QSpinBox *m_push = nullptr, *m_push_days = nullptr;
 	QLabel *m_taught = nullptr;
 };

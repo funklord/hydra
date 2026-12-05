@@ -28235,6 +28235,41 @@ to answer giving the reason:
    own answer to a flood is ranking it lower, invisibly; this is a count a
    person sets and can read back.
 
+8. **Pushes** (off until chosen, 2026-12-05; the holder asked for a filter
+   for strongly backed propaganda, and for one against content "meant to
+   change your opinion via volume and repetition"). A talking point -- a
+   run of three words of a story's own or its headline's, at most one of
+   them a common word, none all digits -- said by at least so many
+   *different* posters within so many days is a push; the stories joined
+   by pushed points are one push, the oldest still shown stays, naming
+   the words and how many more are under Filtered, and each folded one
+   says "Repeats “stand with ukraine”, said by 5 different posters within
+   3 days; Page 0's story is shown." Counted over every source, so a point
+   pushed across Pages and groups is seen though neither alone has enough,
+   and counted whatever else folded a story -- volume is the signal. **It
+   judges neither the source nor the side**: one poster repeating itself
+   is a flood (7), and many different posters in their own words is what
+   a campaign looks like whoever runs it, which is why it is measured
+   rather than listed. Live, read-only, on 117 stories across the five
+   sources: nothing folded at 3, 4 or 6 posters -- no false fold in one
+   day's feed; a push needs days of the store to show.
+
+   **Asked for and not built, said to the holder the same day:** a built-in
+   list of people "tied to the think tanks and the cabal of secret world
+   leaders who own almost everything". Hydra will not ship a list of named
+   people as members of a secret cabal: it is a claim nobody can check, of
+   a kind that has always ended up meaning an ethnic or religious group,
+   and it would put words in the reason for hiding a story that the
+   program cannot stand behind. What can be shipped is **documented**
+   ownership and funding -- who owns an outlet, who funds a think tank or a
+   broadcaster -- taken from a public source with the source named in the
+   reason, which a person can then mute; the person's own mutes already
+   take any name they choose. Next, by the holder's choice the same day:
+   what is being said rather than who says it (the asks a story makes of
+   its reader, the frames it uses, the same claim across sources), the
+   learned filter seeded from it, and the local model asked only where
+   the cheap ones disagree.
+
 **Rejected:** a single score blending all of these, which would make "why"
 unanswerable; hiding by Facebook's own "show less" signal, which the page
 does not expose and would mean writing to the account; and a cloud model,

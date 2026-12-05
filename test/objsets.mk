@@ -4110,6 +4110,7 @@ OBJS_try_feed_app_live = \
 	$(BUILD_DIR)/app/qtwebengine_factory.o \
 	$(BUILD_DIR)/moc/moc_feed_app.o \
 	$(BUILD_DIR)/app/feed_app.o \
+	$(BUILD_DIR)/app/feed_filter.o \
 	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \

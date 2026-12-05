@@ -101,7 +101,8 @@ QJsonObject feed_rules::to_json() const {
 		           { "reels", hide_reels }, { "events", hide_events }, { "shares", hide_shares },
 		           { "links", hide_links }, { "wordless", hide_wordless }, { "bait", hide_bait },
 		           { "echoes", fold_echoes }, { "learn", learn }, { "threshold", learn_threshold },
-		           { "criteria", criteria }, { "per_day", per_day } };
+		           { "criteria", criteria }, { "per_day", per_day },
+		           { "push", push_posters }, { "push_hours", push_hours } };
 	QStringList hidden(hidden_ids.cbegin(), hidden_ids.cend()), shown(shown_ids.cbegin(), shown_ids.cend());
 	hidden.sort();
 	shown.sort();
@@ -127,6 +128,8 @@ feed_rules feed_rules::from_json(const QJsonObject &o) {
 	r.learn_threshold = qBound(0.5, o.value("threshold").toDouble(0.9), 0.999);
 	r.criteria = o.value("criteria").toString().left(2000);
 	r.per_day = qBound(0, o.value("per_day").toInt(), 100);
+	r.push_posters = qBound(0, o.value("push").toInt(), 100);
+	r.push_hours = qBound(6, o.value("push_hours").toInt(72), 24 * 30);
 	r.hidden_ids = set_of(o.value("hidden"));
 	r.shown_ids  = set_of(o.value("shown"));
 	return r;
@@ -398,7 +401,37 @@ double feed_filter::resemblance(const QString &a, const QString &b) {
 
 // --- judging ----------------------------------------------------------------
 
-QHash<QString, feed_verdict> feed_filter::judge(const QList<feed_item> &items) const {
+// A story's talking points: every run of three words of its own and its
+// link's headline, folded, with at most one of the three a common word or
+// shorter than three letters -- "stand with ukraine" is one, "it is a" is
+// not -- and none of them all digits.
+QStringList feed_filter::talking_points(const feed_item &item) {
+	const QString title = item.extra.value(QLatin1String("link")).toObject()
+	                          .value(QLatin1String("title")).toString();
+	QSet<QString> out;
+	for (const QString &part : { own_words(item.text), title }) {
+		const QStringList w = words_of(fold(part));
+		for (int i = 0; i + 2 < w.size(); ++i) {
+			int weak = 0;
+			bool number = false;
+			for (int k = i; k < i + 3; ++k) {
+				weak += w.at(k).size() < 3 || stop_words().contains(w.at(k));
+				bool digits = true;
+				for (const QChar c : w.at(k))
+					digits = digits && c.isDigit();
+				number = number || digits;
+			}
+			if (weak <= 1 && !number)
+				out.insert(w.at(i) + QLatin1Char(' ') + w.at(i + 1) + QLatin1Char(' ') + w.at(i + 2));
+		}
+	}
+	QStringList l(out.cbegin(), out.cend());
+	l.sort();
+	return l;
+}
+
+QHash<QString, feed_verdict> feed_filter::judge(const QList<feed_item> &items,
+                                                const QList<feed_item> &context) const {
 	QHash<QString, feed_verdict> out;
 	QList<QRegularExpression> words;
 	for (const QString &w : rules.words) {
@@ -562,6 +595,106 @@ QHash<QString, feed_verdict> feed_filter::judge(const QList<feed_item> &items) c
 		// Keep echoes recorded for this story by others judged earlier.
 		v.echoes = out.value(it->id).echoes;
 		out.insert(it->id, v);
+	}
+
+	// **Pushes**: a talking point from at least `push_posters` different
+	// posters within `push_hours`, counted over every source (`context`),
+	// whatever was folded already -- volume is the signal, so an echo or a
+	// muted poster still counts. The stories that share pushed points are
+	// one push; its oldest story still shown stays, naming the point, and
+	// the others shown are folded into it.
+	if (rules.push_posters > 1) {
+		QHash<QString, const feed_item *> all;
+		for (const feed_item &it : context)
+			all.insert(it.id, &it);
+		for (const feed_item &it : items)
+			all.insert(it.id, &it);
+		QList<const feed_item *> by_time(all.cbegin(), all.cend());
+		std::stable_sort(by_time.begin(), by_time.end(), [](const feed_item *a, const feed_item *b) {
+			return a->when != b->when ? a->when < b->when : a->id < b->id;
+		});
+		QHash<QString, QList<const feed_item *>> users;   // point -> stories, oldest first
+		QHash<QString, QStringList> points_of;
+		for (const feed_item *it : std::as_const(by_time)) {
+			if (it->author.isEmpty())
+				continue;
+			const QStringList points = talking_points(*it);
+			points_of.insert(it->id, points);
+			for (const QString &p : points)
+				users[p] << it;
+		}
+		// The stories inside any window of push_hours holding enough
+		// different posters, per point.
+		const qint64 span = qint64(rules.push_hours) * 3600;
+		QHash<QString, QSet<QString>> pushed;   // point -> story ids
+		QHash<QString, int> posters_of;         // point -> most different posters in one window
+		for (auto u = users.cbegin(); u != users.cend(); ++u) {
+			const QList<const feed_item *> &list = u.value();
+			if (list.size() < rules.push_posters)
+				continue;
+			for (int i = 0, j = 0; i < list.size(); ++i) {
+				while (j < list.size() && list.at(i)->when.secsTo(list.at(j)->when) <= span)
+					++j;
+				QSet<QString> who;
+				for (int k = i; k < j; ++k)
+					who.insert(fold(list.at(k)->author));
+				if (who.size() < rules.push_posters)
+					continue;
+				posters_of[u.key()] = std::max(posters_of.value(u.key()), int(who.size()));
+				for (int k = i; k < j; ++k)
+					pushed[u.key()].insert(list.at(k)->id);
+			}
+		}
+		// One push per group of stories joined by pushed points.
+		QHash<QString, QString> parent;
+		auto root = [&parent](QString r) {
+			while (parent.contains(r))
+				r = parent.value(r);
+			return r;
+		};
+		for (auto p = pushed.cbegin(); p != pushed.cend(); ++p) {
+			QString one;
+			for (const QString &id : p.value()) {
+				if (one.isEmpty()) {
+					one = id;
+					continue;
+				}
+				const QString a = root(one), b = root(id);
+				if (a != b)
+					parent.insert(b, a);
+			}
+		}
+		const QString within = rules.push_hours == 24 ? QStringLiteral("a day")
+		  : rules.push_hours % 24 == 0 ? QStringLiteral("%1 days").arg(rules.push_hours / 24)
+		  : QStringLiteral("%1 hours").arg(rules.push_hours);
+		QHash<QString, const feed_item *> kept;   // push root -> its story shown
+		for (const feed_item *it : std::as_const(order)) {
+			feed_verdict &v = out[it->id];
+			if (v.hidden || rules.shown_ids.contains(it->id))
+				continue;
+			// The point of it most said, here.
+			QString point;
+			int most = 0;
+			for (const QString &p : points_of.value(it->id))
+				if (pushed.value(p).contains(it->id) && posters_of.value(p) > most) {
+					point = p;
+					most = posters_of.value(p);
+				}
+			if (point.isEmpty())
+				continue;
+			const QString r = root(it->id);
+			const feed_item *first = kept.value(r);
+			if (!first) {
+				kept.insert(r, it);
+				v.push = point;
+				continue;
+			}
+			v.hidden = true;
+			v.reason = QStringLiteral("Repeats “%1”, said by %2 different posters within %3; %4's story is shown.")
+			             .arg(point).arg(most).arg(within)
+			             .arg(first->author.isEmpty() ? QStringLiteral("another") : first->author);
+			++out[first->id].push_folded;
+		}
 	}
 
 	// **Floods**, last, over what is still shown: per poster and day, the

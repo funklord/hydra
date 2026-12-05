@@ -323,6 +323,9 @@ void feed_window::refresh_stories() {
 				notes << QStringLiteral("Also posted by %1.").arg(v.echoes.join(QStringLiteral(", ")));
 			if (v.more_that_day > 0)
 				notes << QStringLiteral("%1 more from here that day, under Filtered.").arg(v.more_that_day);
+			if (v.push_folded > 0)
+				notes << QStringLiteral("Repeated in %1 more stories (“%2”), under Filtered.")
+				           .arg(v.push_folded).arg(v.push);
 			if (!notes.isEmpty())
 				item->setData(feed_cards::why_role, notes.join(QLatin1Char(' ')));
 		}
@@ -354,7 +357,14 @@ QList<feed_item> feed_window::items_of(const QString &source) const {
 
 QHash<QString, feed_verdict> feed_window::judged(const QString &source) {
 	m_filter.model_hides = m_judge->hides(m_filter.rules.criteria);
-	return m_filter.judge(items_of(source));
+	// Every other source counts towards a push (#feed-filter): a talking
+	// point repeated across Pages and groups is seen in neither alone.
+	QList<feed_item> context;
+	if (m_filter.rules.push_posters > 1)
+		for (const QString &s : feed_app::sources())
+			if (s != source)
+				context << items_of(s);
+	return m_filter.judge(items_of(source), context);
 }
 
 void feed_window::set_ai(ai_provider *ai) {

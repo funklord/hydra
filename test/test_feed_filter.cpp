@@ -202,6 +202,67 @@ int main(int argc, char **argv) {
 		check(feed_rules::from_json(fl.rules.to_json()).per_day == 2, "and the limit is kept");
 	}
 
+	section("pushes: the same words from many posters, shown once");
+	{
+		feed_filter fl;
+		QList<feed_item> items, others;
+		// Five Pages saying the same thing in their own words, over two
+		// days; and a sixth a fortnight later.
+		const char *said[] = {
+			"Today we stand with ukraine against the unprovoked invasion, says the minister.",
+			"Leaders gather in Brussels. We stand with ukraine, they said, after the unprovoked invasion.",
+			"Opinion: why we must stand with ukraine after the unprovoked invasion",
+			"Another aid package: the unprovoked invasion continues, and so does support.",
+			"Concert tonight in Malmo to stand with ukraine, tickets at the door",
+		};
+		for (int i = 0; i < 5; ++i)
+			items << story(QString("p%1").arg(i), QString("Page %1").arg(i), said[i], 600 * i);
+		items << story("late", "Page 9", "We stand with ukraine, still.", 60 * 24 * 14);
+		// Friends saying different things; one Page saying it three times.
+		items << story("f1", "Ann", "The garden is finally green again after the rain", 30);
+		items << story("f2", "Bo", "Anyone know a good plumber in the north of town", 90);
+		for (int i = 0; i < 5; ++i)
+			items << story(QString("s%1").arg(i), "Same Page", "Big sale on winter tyres this week only", 100 + i);
+		QHash<QString, feed_verdict> v = fl.judge(items);
+		int shown = 0;
+		for (const feed_verdict &x : v)
+			shown += !x.hidden;
+		check(shown == int(items.size()), "off, as it is until chosen: everything shown");
+		fl.rules.push_posters = 4;
+		v = fl.judge(items);
+		check(!v["p0"].hidden && v["p0"].push == "stand with ukraine",
+		      QString("on: the first to say it is shown, naming the words (%1)").arg(v["p0"].push));
+		check(v["p1"].hidden && v["p2"].hidden && v["p4"].hidden,
+		      "the others repeating it within three days are folded");
+		check(v["p3"].hidden && v["p3"].reason.contains("unprovoked invasion"),
+		      QString("one sharing only another of its points is the same push (%1)").arg(v["p3"].reason));
+		check(v["p1"].reason.contains("said by 4 different posters within 3 days") && v["p1"].reason.contains("Page 0"),
+		      QString("each folded one says why and whose is shown (%1)").arg(v["p1"].reason));
+		check(v["p0"].push_folded == 4, QString("and the shown one how many (%1)").arg(v["p0"].push_folded));
+		check(!v["late"].hidden, "a fortnight later is not the same push");
+		check(!v["f1"].hidden && !v["f2"].hidden, "friends saying their own things are left alone");
+		check(!v["s0"].hidden && !v["s1"].hidden && !v["s2"].hidden,
+		      "one poster saying it five times is a flood, not a push");
+		fl.rules.push_posters = 6;
+		check(!fl.judge(items)["p1"].hidden, "fewer posters than asked for: nothing folded");
+		// Counted over the other sources too.
+		fl.rules.push_posters = 4;
+		QList<feed_item> two = { items.at(0), items.at(1) };
+		for (int i = 2; i < 5; ++i)
+			others << items.at(i);
+		check(!fl.judge(two)["p1"].hidden, "two in this source alone are not a push");
+		const QHash<QString, feed_verdict> with = fl.judge(two, others);
+		check(with["p1"].hidden && !with["p0"].hidden && !with.contains("p2"),
+		      "with the other sources counted they are, and only this source's stories are judged");
+		fl.rules.shown_ids.insert("p2");
+		check(!fl.judge(items)["p2"].hidden, "Show Anyway beats it");
+		fl.rules.push_hours = 24;
+		const feed_rules back = feed_rules::from_json(fl.rules.to_json());
+		check(back.push_posters == 4 && back.push_hours == 24, "and the setting is kept");
+		check(feed_filter::talking_points(story("t", "x", "it is a cat")).isEmpty(),
+		      "runs of common words are no talking point");
+	}
+
 	section("engagement bait, named");
 	{
 		const bait_report a = feed_filter::bait("Type AMEN if you agree! Share this before it's deleted");

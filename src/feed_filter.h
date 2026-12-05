@@ -14,7 +14,7 @@
 // window, where one click brings it back: a filter that hides silently is
 // one nobody can correct, and the ones that learn are wrong at first.
 //
-// Five methods, each its own reason:
+// The methods, each its own reason:
 //
 //   - **The person's own rules**: people, groups or pages, and sites muted;
 //     words and phrases, matched as whole words with case and accents
@@ -29,6 +29,11 @@
 //     named in the reason.
 //   - **Floods**: at most so many stories a day from one person or group,
 //     the newest shown and the rest folded, the shown one saying how many.
+//   - **Pushes**: the same talking point -- a run of three words -- from
+//     many different posters within a few days, in words that are not
+//     copies of each other: the first shown, the rest folded, the reason
+//     naming the words and how many said them. Volume and repetition, not
+//     who said it or what side it is on.
 //   - **What the person taught it**: "Show less like this" and "Show more
 //     like this" train a small classifier on the story's words, author,
 //     group, site and kind, kept per person, which hides what it is sure of
@@ -49,6 +54,8 @@ struct feed_verdict {
 	QString echo_of;         // folded into this story's id
 	QStringList echoes;      // on a shown story: who else said the same
 	int     more_that_day = 0;   // on a shown story: its poster's others that day, folded
+	QString push;            // on a shown story: the talking point others repeated
+	int     push_folded = 0;     // ... and how many stories of it were folded
 	double  less = 0;        // the learned filter's belief, 0..1, -1 untrained
 };
 
@@ -61,6 +68,10 @@ struct feed_rules {
 	// Flood control: at most this many stories a day from one person -- or
 	// one group, for a story posted in one -- the newest shown; 0, no limit.
 	int per_day = 0;
+	// Pushes: a run of three words from at least this many different
+	// posters within `push_hours` folds all but the first; 0, off.
+	int push_posters = 0;
+	int push_hours = 72;
 	QString criteria;               // the local model's brief, in the person's words
 	bool learn = true;              // use what was taught, once enough was
 	double learn_threshold = 0.9;   // hide at this belief or above
@@ -112,7 +123,10 @@ public:
 
 	// A verdict for every story of `items`, by id. Echoes are judged within
 	// the list, oldest first.
-	QHash<QString, feed_verdict> judge(const QList<feed_item> &items) const;
+	// `context`: stories from the feed's other sources, counted for pushes
+	// and not judged.
+	QHash<QString, feed_verdict> judge(const QList<feed_item> &items,
+	                                   const QList<feed_item> &context = {}) const;
 
 	// The pieces, public for a suite.
 	static QString fold(const QString &s);              // lower case, accents off, spaces one
@@ -123,6 +137,7 @@ public:
 	static bool word_match(const QString &folded_text, const QString &pattern);
 	static QString domain_of(const feed_item &item);
 	static QString kind_of(const feed_item &item);       // reel, event, share, link, wordless, ""
+	static QStringList talking_points(const feed_item &item);   // its three-word runs, folded
 
 	static constexpr double k_echo_resemblance = 0.8;
 	static constexpr int k_echo_words_min = 12;

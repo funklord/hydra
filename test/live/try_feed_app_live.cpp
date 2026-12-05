@@ -21,6 +21,7 @@
 // Refuses without HYDRA_LIVE_OK=1, and needs the profile copy at
 //   ~/.qttest/share/try_feed_app_live/QtWebEngine/hydra
 #include "feed_app.h"
+#include "feed_filter.h"
 #include "message_store.h"
 #include "policy_engine.h"
 #include "qtwebengine_factory.h"
@@ -287,6 +288,69 @@ int main(int argc, char **argv) {
 		            engine_rss_mib(), feed.ads_dropped());
 		for (const char *s : { "favorites", "friends", "all" })
 			report(store, s);
+	}
+	// **How much a push would fold, on the real feed** (#feed-filter),
+	// read-only. HYDRA_FEED_PUSH=1: Groups and Pages read as well, every
+	// source judged with the others as context, at three settings. Counts
+	// only: no words, no names.
+	if (qgetenv("HYDRA_FEED_PUSH") == "1") {
+		for (const char *src : { "groups", "pages" }) {
+			const int before = int(moved.count());
+			host.command("source", { { "source", src } });
+			wait_for([&] { return moved.count() > before && moved.last().at(0).toString() == src; }, 40000);
+			spin(8000);
+			for (int i = 0; i < 4; ++i) {
+				host.command("more");
+				spin(5000);
+			}
+		}
+		auto items_of = [&](const QString &source) {
+			QList<feed_item> out;
+			for (const site_line &l : store.lines("feed", source)) {
+				feed_item it;
+				it.id = l.id;
+				it.source = source;
+				it.author = l.sender;
+				it.text = l.text;
+				it.link = l.link;
+				it.extra = l.extra;
+				it.when = l.when.when;
+				out << it;
+			}
+			return out;
+		};
+		std::printf("\n== pushes on the real feed ==\n");
+		for (const int posters : { 3, 4, 6 }) {
+			feed_filter fl;
+			fl.rules.fold_echoes = false;
+			fl.rules.push_posters = posters;
+			for (const QString &source : feed_app::sources()) {
+				QList<feed_item> context;
+				for (const QString &o : feed_app::sources())
+					if (o != source)
+						context << items_of(o);
+				const QList<feed_item> mine = items_of(source);
+				const QHash<QString, feed_verdict> v = fl.judge(mine, context);
+				int folded = 0, pushes = 0, biggest = 0;
+				QStringList sizes;
+				for (const feed_item &it : mine) {
+					const feed_verdict &x = v.value(it.id);
+					folded += x.hidden && x.reason.startsWith(QLatin1String("Repeats"));
+					if (x.push_folded > 0) {
+						++pushes;
+						biggest = qMax(biggest, x.push_folded);
+						// The point's shape: its words' lengths only.
+						QStringList lens;
+						for (const QString &w : x.push.split(' '))
+							lens << QString::number(w.size());
+						sizes << QStringLiteral("%1 folded, words %2").arg(x.push_folded).arg(lens.join('-'));
+					}
+				}
+				std::printf("  %d posters, %-9s %3d stories, %2d folded in %d pushes%s%s\n", posters, qPrintable(source),
+				            int(mine.size()), folded, pushes, sizes.isEmpty() ? "" : ": ",
+				            qPrintable(sizes.join(QStringLiteral("; "))));
+			}
+		}
 	}
 	// **A story's comments, through the app's own path** (holder,
 	// 2026-12-03: the View comments click is allowed). HYDRA_FEED_COMMENTS=1:

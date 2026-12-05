@@ -87,6 +87,31 @@ feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learn
 	flood->addWidget(new QLabel(QStringLiteral("stories a day from one person or group, the newest"), kinds));
 	flood->addStretch(1);
 	kv->addLayout(flood);
+	// Pushes (#feed-filter): the same three words from many posters.
+	auto *push = new QHBoxLayout;
+	push->addWidget(new QLabel(QStringLiteral("Show once what"), kinds));
+	m_push = new QSpinBox(kinds);
+	m_push->setRange(0, 50);
+	m_push->setSpecialValueText(QStringLiteral("(off)"));
+	m_push->setValue(rules.push_posters > 1 ? rules.push_posters : 0);
+	m_push->setAccessibleName(QStringLiteral("Different posters repeating the same words"));
+	// One poster repeating itself is a flood, not a push: 1 is skipped.
+	connect(m_push, &QSpinBox::valueChanged, this, [this, last = m_push->value()](int n) mutable {
+		if (n == 1)
+			m_push->setValue(last > 1 ? 0 : 2);
+		else
+			last = n;
+	});
+	push->addWidget(m_push);
+	push->addWidget(new QLabel(QStringLiteral("or more different posters repeat within"), kinds));
+	m_push_days = new QSpinBox(kinds);
+	m_push_days->setRange(1, 30);
+	m_push_days->setSuffix(QStringLiteral(" days"));
+	m_push_days->setValue(qMax(1, rules.push_hours / 24));
+	m_push_days->setAccessibleName(QStringLiteral("Days to count repeats over"));
+	push->addWidget(m_push_days);
+	push->addStretch(1);
+	kv->addLayout(push);
 	v->addWidget(kinds);
 
 	auto *learned = new QGroupBox(QStringLiteral("Show less / Show more"), this);
@@ -161,5 +186,7 @@ feed_rules feed_filter_dialog::rules() const {
 	r.learn_threshold = m_threshold->value() / 100.0;
 	r.criteria = m_criteria->toPlainText().trimmed().left(2000);
 	r.per_day = m_per_day->value();
+	r.push_posters = m_push->value() > 1 ? m_push->value() : 0;
+	r.push_hours = m_push_days->value() * 24;
 	return r;
 }
