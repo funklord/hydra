@@ -1466,6 +1466,65 @@ int main(int argc, char **argv) {
 		      "an action not last, no selector first, unclosed, and unsafe CSS are refused");
 	}
 
+	section("a restyling rule, :style(), is read from a trusted list and loads nothing");
+	{
+		// Medium's sign-up cover (#style-rules): the cover hidden is half of
+		// it; a page that locked its own scroll stays locked without this.
+		const QString list =
+		  "[Adblock Plus 2.0]\n"
+		  "site.example##body,html:style(overflow: auto !important; height: auto !important)\n"
+		  "site.example##.wall\n"
+		  "site.example##div:style(background: url(https://x.example/?q))\n"
+		  "site.example##div:style(color: red; @import x)\n"
+		  "site.example##div:style(not a declaration)\n"
+		  "site.example##div:style()\n"
+		  "site.example##div:has-text(Sign up):style(display: block)\n"
+		  "##body:style(overflow: auto !important)\n";
+		const subscription_read trusted = filter_subscription::read(list, 0, true);
+		QStringList texts;
+		for (const filter_rule &r : trusted.rules)
+			texts << r.text;
+		const QStringList wanted = {
+			"site.example##body,html:style(overflow: auto !important; height: auto !important)",
+			"site.example##.wall" };
+		check(texts == wanted,
+		      "trusted: the restyling rule and the hiding one are kept, and nothing else: " +
+		        texts.join(" | "));
+		check(trusted.unsafe == 4,
+		      QString("a url(), an @import, no declaration and an empty one are unsafe (%1)")
+		        .arg(trusted.unsafe));
+		check(trusted.generic.isEmpty() && trusted.procedural.isEmpty(),
+		      "a generic one is not a generic rule, and over :has-text() it is not procedural");
+		const subscription_read added = filter_subscription::read(list, 0, false);
+		int restyling = 0;
+		for (const filter_rule &r : added.rules)
+			restyling += r.text.contains(":style(");
+		check(restyling == 0 && added.needs_trust >= 5,
+		      QString("from a list added by address: none kept, %1 waiting on trust")
+		        .arg(added.needs_trust));
+
+		QString base, declarations;
+		check(filter_list::split_style("a.b:not(.c):style(color: red)", &base, &declarations) &&
+		        base == "a.b:not(.c)" && declarations == "color: red" &&
+		        !filter_list::split_style("div.style", nullptr, nullptr) &&
+		        !filter_list::split_style(":style(x)", nullptr, nullptr),
+		      "split at the last :style(, which must close the selector and follow one");
+		check(filter_list::why_selector_unsafe("div:style(color: red):style(x: y)") != QString() &&
+		        filter_list::why_selector_unsafe("div{x}:style(color: red)") != QString() &&
+		        filter_list::why_selector_unsafe("div:style(color: red)").isEmpty() &&
+		        filter_list::why_selector_unsafe("div:style(width: calc(100% - 2px))").isEmpty() &&
+		        filter_list::why_selector_unsafe("div:style(background: IMAGE-SET(x))") != QString() &&
+		        filter_list::why_selector_unsafe("div:style(color: red;})") != QString(),
+		      "two of them, an unsafe selector, a loader in capitals and a brace are refused; "
+		      "calc() is not a loader");
+
+		// What reaches the page: the cosmetic script's own split, the same.
+		const QString script = cosmetic_filters::script_source();
+		check(script.contains("lastIndexOf(':style(')") &&
+		        script.contains("s.slice(0, at) + '{' + s.slice(at + 7, -1) + '}'"),
+		      "the page script turns one into its declarations, not display:none");
+	}
+
 	section("a list's procedural rules are kept with their scope, and refused unscoped");
 	{
 		const subscription_read rep = filter_subscription::read(
@@ -1483,8 +1542,12 @@ int main(int argc, char **argv) {
 		      "the scoped ## and #?# rules, each with its scope");
 		check(rep.generic.isEmpty(),
 		      "the unscoped one is not taken as a generic CSS selector: " + rep.generic.join(" | "));
-		check(rep.rules.size() == 1 && rep.accepted == 3 && rep.unsupported == 2,
-		      QString("the plain rule stays a rule; two refused (accepted %1, unsupported %2)")
+		// The :style() one over plain CSS is a restyling rule now, kept from
+		// a trusted list (#style-rules); the unscoped procedural one is
+		// still refused.
+		check(rep.rules.size() == 2 && rep.accepted == 4 && rep.unsupported == 1,
+		      QString("the plain rule and the restyling one are rules; one refused "
+		              "(accepted %1, unsupported %2)")
 		        .arg(rep.accepted).arg(rep.unsupported));
 	}
 

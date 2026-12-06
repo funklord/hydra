@@ -14499,6 +14499,40 @@ Teams fixes; claiming the engine's true version without the token, measured
 to fail the same way. **Not done:** Android, where the System WebView is
 another engine with its own string (deferred with the port).
 
+## Restyling rules, `:style()`, for scroll-locked covers (2026-12-06) {#style-rules}
+
+Status:  settled 2026-12-06
+Decides: style-rules
+
+**A cover hidden leaves the page it covered still locked**: a sign-up wall
+sets `overflow: hidden` on the body, so hiding the wall shows an article
+that will not scroll. The lists answer with uBlock's restyling rule,
+`site##body:style(overflow: auto !important)` -- 564 of them in Fanboy's
+Annoyance List, 89 in uBlock's own filters -- and this build refused every
+one (*procedural rules*, above: "declarations of the list's choosing").
+**Read now, as a cosmetic rule**, and the page script inserts the
+declarations instead of `display: none`.
+
+The refusal's reason was what `why_selector_unsafe` keeps out of a
+stylesheet: an `@import` from somebody's server, a `background: url(...)`
+on an attribute selector that sends a page's contents away. So the check
+grows a half for the declarations (`why_style_unsafe`): property-and-value
+pairs only, no braces, `@`, backslash, comment or angle bracket, and
+**nothing that loads** -- `url(`, `image(`, `image-set(`, `cross-fade(`,
+`element(`, `src(`, `attr(`, `expression(`, `-moz-binding`, `behavior`, in
+any case. uBlock refuses `url(` for the same reason. Every route a rule
+takes to a page already passes `why_selector_unsafe`, so the person's own
+rules and an investigation's trials are held to it too.
+
+**From a trusted list only**: the declarations are still the list's
+choosing -- a list could lay a box over a page -- so a list added by
+address gets them as it gets trusted scriptlets, counted as waiting on
+trust. The shipped lists are trusted. Refused still: one with no site
+(a stylesheet for the web; uBlock runs none either), one over a
+procedural selector, two in one rule. Tested: `test_subscription` (the
+reading and the refusals), `try_procedural` (on a real page: the body's
+lock lifted, the cover gone, a `url()` rule never reaching the page).
+
 ## Medium's sign-up cover, and an annoyance list shipped (2026-12-06) {#annoyance-list}
 
 Status:  settled 2026-12-06
@@ -41995,7 +42029,9 @@ that filter or move the set: `has-text`, `upward`, `has`, `not`,
 a DOM change at most every 150 ms, because what they select is usually
 rendered late. A rule hides with an inline `display: none !important`.
 
-**Refused on purpose: `:style()` (707 lines) and `:others()` (66)**, with
+**Refused on purpose: `:style()` (707 lines) and `:others()` (66)** --
+`:style()` over plain CSS since read, from a trusted list
+(#style-rules) -- with
 the reason named in the count. `:style()` writes declarations of the list's
 choosing, which is the CSS `why_selector_unsafe` exists to keep out of a
 cosmetic rule; `:others()` hides everything but its target. Unscoped

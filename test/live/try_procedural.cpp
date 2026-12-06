@@ -39,7 +39,7 @@ static void spin(int ms) {
 }
 
 static const char k_page[] = R"HTML(<!doctype html>
-<html><head><style>#pb1::before{content:"AD"}</style></head><body class="no-scroll keep">
+<html><head><style>#pb1::before{content:"AD"}</style></head><body class="no-scroll keep" style="overflow:hidden">
 <div class="post" id="flip">Sponsored, for now</div>
 <div class="pb" id="pb1">pseudo</div><div class="pb" id="pb2">pseudo</div>
 <div class="post" id="p1">Sponsored content</div>
@@ -51,6 +51,8 @@ static const char k_page[] = R"HTML(<!doctype html>
 <div class="wall" id="wall">Subscribe to read</div>
 <div class="m" id="fx" style="position:fixed;top:0">fixed</div>
 <div class="m" id="st">static</div>
+<div class="cover" id="cv" style="position:fixed;inset:0;background:#888">Sign up to read</div>
+<div class="cover2" id="cv2" style="color:rgb(1, 2, 3)">left alone</div>
 <div class="n" id="n1">keep me</div>
 <div class="n" id="n2">drop me</div>
 <div data-ad="1" id="xp">xpath</div>
@@ -126,6 +128,16 @@ int main(int argc, char *argv[]) {
 	view->apply_settings(view_settings());
 
 	filter_list own;
+	// **A restyling rule**, as a list writes one for a scroll-locked cover
+	// (#style-rules): the lock lifted and the cover hidden, and a rule
+	// that loads something left out by the check before it reaches here.
+	for (const char *text : { "news.example##body:style(overflow: auto !important)",
+	                          "news.example##div.cover:style(display: none !important; color: red)",
+	                          "news.example##div.cover2:style(background: url(https://x.example/))" }) {
+		filter_rule r;
+		check(filter_list::parse_rule(QString::fromLatin1(text), &r), QString("reads: %1").arg(text));
+		own.add(r);
+	}
 	auto *cosmetic = new cosmetic_filters(&own, &policy, view);
 	cosmetic->set_generic(&generic);
 	cosmetic->set_page_host("news.example");
@@ -145,13 +157,15 @@ int main(int argc, char *argv[]) {
 	view->run_probe(QStringLiteral(R"JS(
 (function () {
   var ids = ['p1','p2','late','w','w2','a1','a2','wall','fx','st','n1','n2','xp','xq',
-             'ma1','ma2','after1','after2','pg1','pg2','pg3','flip','pb1','pb2'];
+             'ma1','ma2','after1','after2','pg1','pg2','pg3','flip','pb1','pb2','cv','cv2'];
   var r = {};
   ids.forEach(function (id) {
     var e = document.getElementById(id);
     r[id] = !e ? 'gone' : getComputedStyle(e).display === 'none' ? 'hidden' : 'shown';
   });
   r.body = document.body.className;
+  r.overflow = getComputedStyle(document.body).overflowY;
+  r.cv2_background = getComputedStyle(document.getElementById('cv2')).backgroundImage;
   r.flip_before = document.body.getAttribute('data-flip-before');
   r.srcset = document.getElementById('img').hasAttribute('srcset') ? 'kept' : 'removed';
   return JSON.stringify(r);
@@ -183,6 +197,12 @@ int main(int argc, char *argv[]) {
 	      "matches-css with its pseudo-element named first, as uBlock writes it");
 	check(out.contains("\"body\":\"keep\""), "remove-class takes one class and leaves the other");
 	check(is("srcset", "removed"), "remove-attr");
+
+	section("a restyling rule restyles, and one that loads is kept off the page");
+	check(out.contains("\"overflow\":\"auto\""), "the page's own scroll lock is lifted");
+	check(is("cv", "hidden"), "and the cover, restyled to nothing, is gone from view");
+	check(is("cv2", "shown") && out.contains("\"cv2_background\":\"none\""),
+	      "the one with a url() never reached the page");
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail == 0 ? 0 : 1;

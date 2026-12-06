@@ -383,6 +383,14 @@ subscription_read read(const QString &text, int previous_rules,
 		if (t.startsWith(QLatin1String("##")) && !t.startsWith(QLatin1String("##+js")) &&
 		    !t.startsWith(QLatin1String("##^"))) {
 			const QString sel = t.mid(2).trimmed();
+			// **A restyling rule is site-specific or nothing**: on every
+			// page it would be a stylesheet for the web, and uBlock does not
+			// run a generic one either.
+			if (filter_list::split_style(sel, nullptr, nullptr)) {
+				++rep.lines;
+				++rep.unsupported;
+				return true;
+			}
 			if (sel.isEmpty() || !filter_list::why_selector_unsafe(sel).isEmpty()) {
 				++rep.lines;
 				++rep.unsafe;
@@ -459,6 +467,22 @@ subscription_read read(const QString &text, int previous_rules,
 		if (scope.contains(QLatin1Char('#')) || sel.startsWith(QLatin1String("+js")) ||
 		    sel.startsWith(QLatin1Char('^')))
 			return false;
+		// **A restyling rule over plain CSS is a cosmetic rule**
+		// (`filter_list::split_style`), read below like any other -- from a
+		// list the person trusts. Its declarations are the list's choosing,
+		// checked to load nothing but still more than hiding, so a list
+		// added by address gets them as it gets the trusted scriptlets:
+		// counted, and kept out until it is trusted (#style-rules).
+		QString restyled;
+		if (width == 2 && filter_list::split_style(sel, &restyled, nullptr) &&
+		    !procedural_cosmetic::is_procedural(restyled)) {
+			// Unscoped, it goes on to be refused as a generic one.
+			if (trusted || scope.isEmpty())
+				return false;
+			++rep.lines;
+			++rep.needs_trust;
+			return true;
+		}
 		if (width == 2 && !procedural_cosmetic::is_procedural(sel))
 			return false;
 		++rep.lines;

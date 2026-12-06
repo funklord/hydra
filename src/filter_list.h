@@ -163,6 +163,19 @@ public:
 	// Empty means safe; otherwise the reason.
 	static QString why_selector_unsafe(const QString &selector);
 
+	// **`selector:style(declarations)`, uBlock Origin's restyling rule**:
+	// the elements get those declarations instead of being hidden. Lists
+	// use it for what hiding cannot do -- a page that locks its own scroll
+	// under a sign-up cover needs `body:style(overflow: auto !important)`
+	// as well as the cover hidden (Fanboy's Annoyance List has 564). Split
+	// at the last `:style(`, which must close the selector; false when the
+	// selector is not one. `why_selector_unsafe` checks both halves, so
+	// every route a rule takes to a page checks a restyling one too.
+	static bool split_style(const QString &selector, QString *base, QString *declarations);
+	// The declarations' half of that check: property-and-value pairs and
+	// nothing that loads anything. Empty means safe.
+	static QString why_style_unsafe(const QString &declarations);
+
 	// **Whether a rule's site scope covers this host**, where the scope is a
 	// list: `a.example,b.example##.ad` names two sites, and `~host` excludes
 	// one. Each entry is the host or a parent of it. A scope of exclusions

@@ -486,9 +486,14 @@ QString cosmetic_filters::script_source() {
         while (el.sheet && el.sheet.cssRules.length)
           el.sheet.deleteRule(0);
         for (var i = 0; i < sel.length; i++) {
+          // `selector:style(declarations)` restyles instead of hiding
+          // (`filter_list::split_style`, which has checked both halves).
+          var s = sel[i], at = s.lastIndexOf(':style(');
+          var rule = at > 0 && s.charAt(s.length - 1) === ')'
+            ? s.slice(0, at) + '{' + s.slice(at + 7, -1) + '}'
+            : s + '{display:none !important}';
           try {
-            el.sheet.insertRule(sel[i] + '{display:none !important}',
-                                el.sheet.cssRules.length);
+            el.sheet.insertRule(rule, el.sheet.cssRules.length);
           } catch (e) { /* the engine refused it; the others still apply */ }
         }
       };

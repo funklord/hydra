@@ -6,6 +6,7 @@
 #include <QWriteLocker>
 
 #include <QFile>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 #include <QTextStream>
@@ -195,10 +196,64 @@ bool filter_list::scope_matches(const QString &scope, const QString &host) {
 	return hit;
 }
 
+bool filter_list::split_style(const QString &selector, QString *base, QString *declarations) {
+	const QString v = selector.trimmed();
+	const int at = v.lastIndexOf(QLatin1String(":style("));
+	if (at <= 0 || !v.endsWith(QLatin1Char(')')))
+		return false;
+	if (base)
+		*base = v.left(at).trimmed();
+	if (declarations)
+		*declarations = v.mid(at + 7, v.size() - at - 8).trimmed();
+	return true;
+}
+
+QString filter_list::why_style_unsafe(const QString &declarations) {
+	const QString d = declarations.trimmed();
+	if (d.isEmpty())
+		return QStringLiteral("a :style() with nothing in it");
+	if (d.size() > 300)
+		return QStringLiteral("a :style() absurdly long");
+	// The selector's own refusals, less `;`, which separates declarations
+	// here; and `<` and `>`, which no declaration a list writes needs.
+	for (const QChar c : d) {
+		if (c == '{' || c == '}' || c == '@' || c == '\\' || c == '<' || c == '>')
+			return QString("a :style() cannot contain \"%1\"").arg(c);
+		if (c.category() == QChar::Other_Control)
+			return QStringLiteral("a :style() cannot contain control characters");
+	}
+	if (d.contains(QLatin1String("/*")) || d.contains(QLatin1String("*/")))
+		return QStringLiteral("a :style() cannot contain a comment");
+	// **Nothing that fetches.** A declaration that loads a resource -- a
+	// background `url(...)` on an attribute selector -- can send what a
+	// page holds to somebody else's server, which is more than styling.
+	// uBlock refuses `url(` for the same reason; the other loaders are its
+	// relatives, and the old engines' script hooks are refused by name.
+	static const QRegularExpression loads(
+	  QStringLiteral("(?:url|image|image-set|-webkit-image-set|cross-fade|element|"
+	                 "expression|src|attr)\\s*\\(|-moz-binding|behavior\\s*:"),
+	  QRegularExpression::CaseInsensitiveOption);
+	if (loads.match(d).hasMatch())
+		return QStringLiteral("a :style() cannot load anything");
+	static const QRegularExpression declaration(
+	  QStringLiteral("^\\s*-{0,2}[a-zA-Z][a-zA-Z0-9-]*\\s*:[^:]+$"));
+	for (const QString &one : d.split(QLatin1Char(';'), Qt::SkipEmptyParts))
+		if (!one.trimmed().isEmpty() && !declaration.match(one).hasMatch())
+			return QString("\"%1\" is not a declaration").arg(one.trimmed().left(60));
+	return QString();
+}
+
 QString filter_list::why_selector_unsafe(const QString &selector) {
 	const QString v = selector.trimmed();
 	if (v.isEmpty())
 		return QStringLiteral("empty selector");
+	QString base, declarations;
+	if (split_style(v, &base, &declarations)) {
+		if (split_style(base, nullptr, nullptr))
+			return QStringLiteral("two :style() in one rule");
+		const QString bad = why_style_unsafe(declarations);
+		return bad.isEmpty() ? why_selector_unsafe(base) : bad;
+	}
 	// The same ceiling `site_rules::why_unsafe` uses, and for the same reason:
 	// a rule nobody can read is a rule nobody reviewed.
 	if (v.size() > 200)

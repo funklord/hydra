@@ -18,11 +18,12 @@
 // removed, or a named attribute or class taken off. Pure, so a rule's
 // reading is tested without a page.
 //
-// **Not read: `:style()`** (708 lines), which sets declarations of the
-// list's choosing rather than hiding -- the CSS this tree refuses from
-// cosmetic rules on purpose (`filter_list::why_selector_unsafe`) -- and
-// `:others()`, which hides everything else on the page. Both are refused
-// with their reason, not dropped.
+// **Not read here: `:style()`**, which sets declarations rather than
+// hiding. Over plain CSS it is an ordinary cosmetic rule now, read from a
+// trusted list and checked to load nothing (`filter_list::split_style`,
+// #style-rules); over a procedural selector it is refused, and so is
+// `:others()`, which hides everything else on the page. Both with their
+// reason, not dropped.
 namespace procedural_cosmetic {
 
 struct rule {
