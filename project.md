@@ -14499,6 +14499,29 @@ Teams fixes; claiming the engine's true version without the token, measured
 to fail the same way. **Not done:** Android, where the System WebView is
 another engine with its own string (deferred with the port).
 
+## The page scan sees covers, and the model is told how to lift a lock (2026-12-06) {#cover-probe}
+
+Status:  settled 2026-12-06
+Decides: cover-probe
+
+**The holder's Medium report named ten small boxes and not the grey
+sign-up cover it was filed about.** `ad_probe` looked for players, ad-named
+elements, ad hosts' frames and ad labels, and a cover is none of those, so
+neither the report nor the model working on it was told the cover was
+there. It now reports **covers**: fixed or sticky elements, visible,
+taking pointer events, over at least 40 % of the window, outermost of a
+nested run, with their size, share and the first 80 characters they say;
+and **the top page's own scroll lock** (`overflow: hidden` or `clip` on
+`html` or `body`), which hiding the cover does not undo. Left alone,
+measured in `try_adprobe`: a fixed header, a full-window layer at opacity
+0 -- Medium had one -- and one that passes clicks through.
+
+**The investigation's instructions** say how a cover goes: hidden like any
+element, and the lock lifted with a restyling rule (#style-rules),
+`site##body:style(overflow: auto !important)`. `try_investigate` serves a
+sign-up wall over a locked page with `HYDRA_PAGE=cover`, for a run against
+a real model.
+
 ## Restyling rules, `:style()`, for scroll-locked covers (2026-12-06) {#style-rules}
 
 Status:  settled 2026-12-06

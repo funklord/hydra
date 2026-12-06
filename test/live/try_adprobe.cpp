@@ -253,6 +253,42 @@ int main(int argc, char *argv[]) {
 		      QString("and the ad inside is found, with the frame it is in (%1)").arg(said));
 	}
 
+	section("a cover over the window, and the page's own scroll lock");
+	{
+		// Medium's sign-up wall, in shape (#cover-probe): a fixed grey sheet
+		// over the whole window holding a box that says what it wants, the
+		// body's scroll locked under it. Beside it the shapes it must not
+		// be: a fixed header (too small), a fixed full-window layer nobody
+		// can see or click (Medium had one, opacity 0), and a sticky bar.
+		bool ok = false;
+		const ad_probe::findings f = probe(view, dir, "cover.html",
+		  QString("<html><body style=\"overflow:hidden\">%1"
+		          "<header style=\"position:fixed;top:0;left:0;right:0;height:60px\">Site</header>"
+		          "<div style=\"position:fixed;inset:0;opacity:0\">invisible</div>"
+		          "<div style=\"position:fixed;inset:0;pointer-events:none\">passes clicks</div>"
+		          "<div class=\"wall\" style=\"position:fixed;inset:0;background:#888;z-index:500\">"
+		          "<div class=\"box\" style=\"position:fixed;top:30%;left:30%;width:40%;height:40%\">"
+		          "Sign up to read the rest</div></div>"
+		          "<p>The story.</p></body></html>").arg(k_style), &ok);
+		check(ok && f.covers.size() == 1,
+		      QString("one cover, the outermost (%1)").arg(f.covers.join(" | ")));
+		check(!f.covers.isEmpty() && f.covers.first().contains("div.wall") &&
+		        f.covers.first().contains("over 100 %") &&
+		        f.covers.first().contains("Sign up to read the rest"),
+		      "named, with its share of the window and what it says");
+		check(f.locked == "body overflow hidden", QString("the lock is seen (%1)").arg(f.locked));
+		const QStringList d = ad_probe::describe(f);
+		check(d.join("\n").contains("cover: div.wall") &&
+		        d.join("\n").contains("scroll: the page has locked its own scrolling"),
+		      "and the report says both: " + d.join(" | "));
+
+		const ad_probe::findings none = probe(view, dir, "uncovered.html",
+		  QString("<html><body>%1<header style=\"position:fixed;top:0;left:0;right:0;height:60px\">"
+		          "Site</header><p>The story.</p></body></html>").arg(k_style), &ok);
+		check(ok && none.empty(), "a fixed header on a page that scrolls is nothing: " +
+		        ad_probe::describe(none).join(" | "));
+	}
+
 	section("described with the decisive finding first");
 	{
 		ad_probe::findings f;

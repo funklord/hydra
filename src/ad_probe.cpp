@@ -157,6 +157,50 @@ const char *k_script = R"JS(
 		}
 	} catch (e) {}
 
+	// **Covers**: something fixed over most of the window -- a sign-up
+	// wall, a newsletter box, a "turn off your ad blocker" sheet. Not an
+	// ad by name, so none of the above sees one, and it was the one thing
+	// the holder's Medium report was about while the report named ten
+	// small boxes. Fixed or sticky, visible, taking pointer events, over at
+	// least 40 % of the window; the outermost of a nested run. With what it
+	// says, briefly, since "Sign up to read" is what tells a cover from a
+	// player gone full screen -- and whether the page has locked its own
+	// scroll, which hiding the cover alone does not undo.
+	out.covers = [];
+	try {
+		var vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+		var fixed = [];
+		var every = document.body ? document.body.getElementsByTagName('*') : [];
+		for (var c = 0; c < every.length && c < MAX_NODES; c++) {
+			var ce = every[c], cs = window.getComputedStyle(ce);
+			if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+			if (cs.pointerEvents === 'none' || ce.tagName === 'VIDEO') continue;
+			var cr = visible(ce);
+			if (!cr) continue;
+			var w = Math.max(0, Math.min(cr.right, vw) - Math.max(cr.left, 0));
+			var h = Math.max(0, Math.min(cr.bottom, vh) - Math.max(cr.top, 0));
+			var share = (w * h) / (vw * vh);
+			if (share < 0.4) continue;
+			var inside = false;
+			for (var q = 0; q < fixed.length; q++)
+				if (fixed[q].contains(ce)) inside = true;
+			if (inside) continue;
+			fixed.push(ce);
+			if (out.covers.length >= MAX_EACH) break;
+			var says = String(ce.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+			out.covers.push({ at: selector(ce), size: size(cr),
+			                  share: Math.round(share * 100), z: cs.zIndex, says: says });
+		}
+		var locked = [];
+		[document.documentElement, document.body].forEach(function (e) {
+			if (!e) return;
+			var o = window.getComputedStyle(e).overflowY;
+			if (o === 'hidden' || o === 'clip')
+				locked.push(e.tagName.toLowerCase() + ' overflow ' + o);
+		});
+		out.locked = locked.join(', ');
+	} catch (e) {}
+
 	out.scanned = seen;
 	return JSON.stringify(out);
 })()
@@ -285,6 +329,14 @@ bool parse(const QString &json, findings *out) {
 	f.labels = strings(o.value("labels").toArray(), [](const QJsonObject &e) {
 		return QString("\"%1\" shown at %2").arg(s(e, "text"), s(e, "at"));
 	});
+	f.covers = strings(o.value("covers").toArray(), [](const QJsonObject &e) {
+		const QString says = s(e, "says");
+		return QString("%1, %2, over %3 % of the window%4")
+		    .arg(s(e, "at"), s(e, "size"))
+		    .arg(e.value("share").toInt())
+		    .arg(says.isEmpty() ? QString() : QString(", saying \"%1\"").arg(says));
+	});
+	f.locked = s(o, "locked");
 	if (out)
 		*out = f;
 	return true;
@@ -304,6 +356,10 @@ void add(findings *into, const findings &frame, const QString &frame_host,
 	copy(&into->elements, frame.elements);
 	copy(&into->frames, frame.frames);
 	copy(&into->labels, frame.labels);
+	copy(&into->covers, frame.covers);
+	// Only the top document's lock is the page's scroll.
+	if (main_frame && into->locked.isEmpty())
+		into->locked = frame.locked;
 }
 
 QString tells_source() {
@@ -329,6 +385,10 @@ QStringList describe(const findings &f) {
 		out << "frame: " + fr;
 	for (const QString &e : f.elements)
 		out << "element: " + e;
+	for (const QString &c : f.covers)
+		out << "cover: " + c;
+	if (!f.locked.isEmpty())
+		out << "scroll: the page has locked its own scrolling (" + f.locked + ")";
 	return out;
 }
 

@@ -24,9 +24,11 @@ struct findings {
 	QStringList elements;   // visible ad-named elements, with a selector
 	QStringList frames;     // visible frames from an ad-serving host
 	QStringList labels;     // visible text that labels an ad
+	QStringList covers;     // something fixed over most of the window
+	QString     locked;     // the top page's own scroll lock, if it set one
 	bool empty() const {
 		return players.isEmpty() && elements.isEmpty() && frames.isEmpty() &&
-		       labels.isEmpty();
+		       labels.isEmpty() && covers.isEmpty() && locked.isEmpty();
 	}
 };
 

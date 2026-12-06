@@ -14,6 +14,8 @@
 // localhost:11434 instead of the script -- the first run of it against a
 // model, which the scripted runs cannot be -- answering yes to anything it
 // asks, and prints what it did. It needs the model pulled and the server up.
+// With HYDRA_PAGE=cover the page is a sign-up wall over a scroll-locked
+// article rather than an ad slot, and a kept answer must lift the lock too.
 //
 // Offline and contained: the page and the model are local servers, and HOME
 // and the XDG directories are a temporary directory, so neither the real
@@ -71,6 +73,9 @@ public:
 	QStringList prompts;
 	QList<QJsonObject> bodies;   // every /api/generate request, whole
 	int pages = 0;
+	// HYDRA_PAGE=cover: a sign-up wall over a scroll-locked page instead
+	// of the ad slot (#cover-probe), for the real-model run.
+	bool cover = false;
 protected:
 	void incomingConnection(qintptr fd) override {
 		auto *s = new QTcpSocket(this);
@@ -112,6 +117,15 @@ private:
 			o.insert("response", r);
 			send(s, "application/json",
 			     QJsonDocument(o).toJson(QJsonDocument::Compact));
+		} else if (cover) {
+			++pages;
+			send(s, "text/html",
+			     "<!doctype html><html><body style=\"overflow:hidden\">"
+			     "<p style=\"width:400px;height:3000px\">The story.</p>"
+			     "<div class=\"signup-wall\" style=\"position:fixed;inset:0;"
+			     "background:rgba(80,80,80,.9);z-index:500\"><div class=\"box\">"
+			     "Create an account to read the full story</div></div>"
+			     "</body></html>");
 		} else {
 			++pages;
 			send(s, "text/html",
@@ -188,6 +202,7 @@ int main(int argc, char *argv[]) {
 	QApplication app(argc, argv);
 
 	local_server srv;
+	srv.cover = qEnvironmentVariable("HYDRA_PAGE") == QLatin1String("cover");
 	if (!srv.listen(QHostAddress::LocalHost, 0)) {
 		std::printf("no local server\n");
 		return 1;
@@ -241,7 +256,7 @@ int main(int argc, char *argv[]) {
 		std::printf("no tab or no button\n");
 		return 1;
 	}
-	check(!seen(view).isEmpty(), QString("the ad slot is visible to begin with "
+	check(!seen(view).isEmpty(), QString("the ad slot or the cover is visible to begin with "
 	                                     "(%1)").arg(seen(view).join("; ")));
 
 	if (qEnvironmentVariableIsSet("HYDRA_REAL_MODEL")) {
@@ -314,7 +329,10 @@ int main(int argc, char *argv[]) {
 			for (const QString &f : QDir(out).entryList(QDir::Files))
 				std::printf("  profile: %s (%lld)\n", qPrintable(f),
 				            (long long)QFileInfo(out + "/" + f).size());
-			check(kept.contains("ad-slot"), "Keep puts the rule in the person's own list");
+			check(kept.contains(srv.cover ? "signup-wall" : "ad-slot"),
+			      "Keep puts the rule in the person's own list");
+			if (srv.cover)
+				check(kept.contains(":style("), "and the scroll lock lifted with it");
 			check(seen(view).isEmpty(), "and with it kept, the page stays clean");
 		}
 		d->close();
