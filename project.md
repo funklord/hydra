@@ -28666,6 +28666,17 @@ Measured on made-up stories (no one's posts) with the prompt as built,
 election call, a bike for sale, a birthday, a tax bill, a hike -- judged
 right, all six, as bare JSON in the asked shape.
 
+**Only a model that passed Hydra's check, and by default only as a
+tiebreaker** (2026-12-06, the holder's choices of the day before). The
+model reads the feed only once it passes #model-check for the parties the
+person counts. And it is asked only about stories the cheap filters are
+unsure of (`feed_filter::unsure`): shown, yet leaned on -- the learned
+filter past even but short of sure, a sign of pressure or bait short of
+its bar, a list that only marks. A story nothing leans on is not sent; a
+setting asks about every story as before. A model is slow on a CPU and
+has slants of its own (#model-check measured them); asked only where the
+readable filters disagree with themselves, it sees a few stories a day.
+
 Tested in `test_feed_filter` with a fake model: a model not on this machine
 is refused and sent nothing (removing the refusal fails both checks); eight
 stories go as six and two, newest first, with the brief; the one it hides

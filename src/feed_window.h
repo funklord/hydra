@@ -92,6 +92,7 @@ private:
 	void story_menu(const QPoint &at);
 	void edit_filters();
 	void apply_lists();   // the lists turned on, as grown, into the filter
+	QList<feed_item> for_judge(const QString &source);
 
 	site_app_host *m_host;
 	feed_app      *m_app;

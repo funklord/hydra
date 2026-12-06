@@ -90,6 +90,9 @@ struct feed_rules {
 	QHash<QString, QString> lists;
 	QSet<QString> ties_off;
 	QString criteria;               // the local model's brief, in the person's words
+	// The model asked about every story, not only those the other filters
+	// are unsure of (holder, 2026-12-05: the model as a tiebreaker).
+	bool judge_all = false;
 	bool learn = true;              // use what was taught, once enough was
 	double learn_threshold = 0.9;   // hide at this belief or above
 	QSet<QString> hidden_ids, shown_ids;
@@ -157,6 +160,11 @@ public:
 	// the stock frames that carry it, in either direction; `bait` true
 	// when there is enough of it (two of a kind, or one of each).
 	static bait_report pressure(const QString &text);
+	// **Where the cheap filters are unsure**, and only there is the local
+	// model asked unless `judge_all`: shown, yet leaned on -- the learned
+	// filter past even but short of sure, a sign of pressure or bait short
+	// of their bar, or a list that only marks.
+	static bool unsure(const feed_item &item, const feed_verdict &v, const feed_rules &rules);
 	static QString canonical_link(const QString &url);  // tracking parameters off
 	static double resemblance(const QString &a, const QString &b);   // 0..1, word triples
 	static bool word_match(const QString &folded_text, const QString &pattern);

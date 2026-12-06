@@ -102,7 +102,7 @@ QJsonObject feed_rules::to_json() const {
 		           { "sites", array_of(sites) }, { "words", array_of(words) },
 		           { "reels", hide_reels }, { "events", hide_events }, { "shares", hide_shares },
 		           { "links", hide_links }, { "wordless", hide_wordless }, { "bait", hide_bait },
-		           { "pressure", hide_pressure },
+		           { "pressure", hide_pressure }, { "judge_all", judge_all },
 		           { "echoes", fold_echoes }, { "learn", learn }, { "threshold", learn_threshold },
 		           { "criteria", criteria }, { "per_day", per_day },
 		           { "push", push_posters }, { "push_hours", push_hours } };
@@ -134,6 +134,7 @@ feed_rules feed_rules::from_json(const QJsonObject &o) {
 	r.hide_wordless = o.value("wordless").toBool();
 	r.hide_bait     = o.value("bait").toBool();
 	r.hide_pressure = o.value("pressure").toBool();
+	r.judge_all     = o.value("judge_all").toBool();
 	r.fold_echoes   = o.value("echoes").toBool(true);
 	r.learn         = o.value("learn").toBool(true);
 	r.learn_threshold = qBound(0.5, o.value("threshold").toDouble(0.9), 0.999);
@@ -387,6 +388,18 @@ bait_report feed_filter::pressure(const QString &text) {
 	}
 	r.bait = asks >= 2 || (asks >= 1 && frames >= 1) || frames >= 3;
 	return r;
+}
+
+bool feed_filter::unsure(const feed_item &item, const feed_verdict &v, const feed_rules &rules) {
+	if (v.hidden)
+		return false;
+	if (v.less >= 0.5 && v.less < rules.learn_threshold)
+		return true;
+	if (!v.marked.isEmpty())
+		return true;
+	const QString title = item.extra.value(QLatin1String("link")).toObject().value(QLatin1String("title")).toString();
+	const QString text = item.text + QLatin1Char('\n') + title;
+	return !pressure(text).triggers.isEmpty() || !bait(text).triggers.isEmpty();
 }
 
 bait_report feed_filter::bait(const QString &text) {

@@ -303,7 +303,7 @@ void feed_window::refresh_stories() {
 	});
 	// The person's own words, read by the local model as stories are seen.
 	if (!left_out)
-		m_judge->want(items_of(m_source), m_filter.rules.criteria);
+		m_judge->want(for_judge(m_source), m_filter.rules.criteria);
 	// A favourite's story, met again under Friends or Everything, is marked.
 	QSet<QString> favourite;
 	if (m_source != QLatin1String("favorites"))
@@ -386,7 +386,21 @@ QHash<QString, feed_verdict> feed_window::judged(const QString &source) {
 void feed_window::set_ai(ai_provider *ai) {
 	m_judge->set_ai(ai);
 	if (!m_source.isEmpty() && m_source != QLatin1String(k_filtered))
-		m_judge->want(items_of(m_source), m_filter.rules.criteria);
+		m_judge->want(for_judge(m_source), m_filter.rules.criteria);
+}
+
+// The stories the model is asked about: all of them, or -- the default --
+// those the cheap filters are unsure of (#feed-judge).
+QList<feed_item> feed_window::for_judge(const QString &source) {
+	const QList<feed_item> all = items_of(source);
+	if (m_filter.rules.judge_all || m_filter.rules.criteria.trimmed().isEmpty())
+		return all;
+	const QHash<QString, feed_verdict> v = judged(source);
+	QList<feed_item> out;
+	for (const feed_item &it : all)
+		if (feed_filter::unsure(it, v.value(it.id), m_filter.rules))
+			out << it;
+	return out;
 }
 
 void feed_window::save_filter() {

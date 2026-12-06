@@ -218,6 +218,10 @@ feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learn
 	m_criteria->setTabChangesFocus(true);
 	m_criteria->setFixedHeight(m_criteria->fontMetrics().lineSpacing() * 3 + 12);
 	jv->addWidget(m_criteria);
+	m_judge_all = new QCheckBox(QStringLiteral("Ask it about &every story -- otherwise only those the other filters "
+	                                           "are unsure of"), judge);
+	m_judge_all->setChecked(rules.judge_all);
+	jv->addWidget(m_judge_all);
 	auto *state = new QLabel(model_state.isEmpty()
 	                           ? QStringLiteral("Each story is read on this machine; nothing is sent "
 	                                            "anywhere. Empty: off.")
@@ -318,6 +322,7 @@ feed_rules feed_filter_dialog::rules() const {
 	r.learn         = m_learn->isChecked();
 	r.learn_threshold = m_threshold->value() / 100.0;
 	r.criteria = m_criteria->toPlainText().trimmed().left(2000);
+	r.judge_all = m_judge_all->isChecked();
 	r.per_day = m_per_day->value();
 	r.push_posters = m_push->value() > 1 ? m_push->value() : 0;
 	r.push_hours = m_push_days->value() * 24;

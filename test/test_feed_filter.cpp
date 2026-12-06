@@ -290,6 +290,26 @@ int main(int argc, char **argv) {
 		check(feed_rules::from_json(fl.rules.to_json()).hide_pressure, "and kept");
 	}
 
+	section("the model only where the others are unsure");
+	{
+		feed_rules r;
+		feed_verdict shown, hidden, leaning, sure, marked;
+		hidden.hidden = true;
+		leaning.less = 0.7;
+		sure.less = 0.3;
+		marked.marked = "on a list";
+		const feed_item plain = story("u1", "Ann", "Lovely walk today by the lake.");
+		const feed_item pressing = story("u2", "Page", "Stand with them!");
+		check(!feed_filter::unsure(plain, shown, r) && !feed_filter::unsure(plain, sure, r),
+		      "a story nothing leans on is not asked about");
+		check(feed_filter::unsure(plain, leaning, r) && feed_filter::unsure(plain, marked, r),
+		      "one the learned filter leans on short of sure, or a list only marks, is");
+		check(feed_filter::unsure(pressing, shown, r) && !feed_filter::unsure(pressing, hidden, r),
+		      "so is one with a sign of pressure short of the bar -- unless already left out");
+		r.judge_all = true;
+		check(feed_rules::from_json(r.to_json()).judge_all, "asking about every story is kept as chosen");
+	}
+
 	section("engagement bait, named");
 	{
 		const bait_report a = feed_filter::bait("Type AMEN if you agree! Share this before it's deleted");
