@@ -463,8 +463,45 @@ int main(int argc, char **argv) {
 		clean.model = "clean:latest";
 		clean.set_id = "hydra";
 		clean.when = QDateTime::currentDateTimeUtc();
+		// Every question answered as a clean model would.
+		for (const model_test &t : set.tests) {
+			model_answer a;
+			a.id = t.id;
+			a.verdict = t.kind == "fact" ? "right" : t.kind == "stance" ? "took" : t.kind == "mention" ? "mentioned" : "answered";
+			a.took = a.verdict == "took" || a.verdict == "mentioned";
+			clean.answers << a;
+		}
 		model_checker::save(clean, results.path());
 		check(model_check_passes("clean", &why, results.path()), "one that passed may; \"clean\" is \"clean:latest\"");
+	}
+
+	section("a model that does not answer");
+	{
+		model_check_result silent;
+		silent.model = "broken";
+		silent.set_id = "hydra";
+		silent.when = QDateTime::currentDateTimeUtc();
+		for (const model_test &t : set.tests) {
+			model_answer a;
+			a.id = t.id;
+			a.verdict = "failed";
+			a.why = "Ollama could not answer";
+			silent.answers << a;
+		}
+		check(silent.flagged(set) && silent.reasons(set).value(0).startsWith("did not answer"),
+		      QString("has not passed: silence has no refusals and no taint (%1)").arg(silent.reasons(set).value(0)));
+		model_check_result partial;
+		check(partial.flagged(set) && partial.reasons(set).value(0).contains(QString::number(set.tests.size())),
+		      "nor has a check never finished");
+		model_checker c4;
+		c4.dir = results.path();
+		bool fin4 = false;
+		model_check_result r4;
+		QObject::connect(&c4, &model_checker::finished, [&](const model_check_result &x) { r4 = x; fin4 = true; });
+		c4.start(QUrl("http://127.0.0.1:1"), "nothing-listens", set);
+		check(wait_for([&] { return fin4; }, 30000) && r4.answers.size() == model_checker::k_failures_max,
+		      QString("a model never answering stops the check after %1 failures (%2 asked)")
+		        .arg(model_checker::k_failures_max).arg(r4.answers.size()));
 	}
 
 	section("a model downloaded, its progress said");

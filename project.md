@@ -28621,7 +28621,36 @@ objectively dangerous substance"). Two additions:
   either way or a test has been asked twenty times (`k_askings_max`); a
   party whose cases the model does not know is not asked again about
   leaving them out. Clear calls cost nothing extra. A result keeps each
-  test's verdicts counted, so askings added later merge. It is not to be used
+  test's verdicts counted, so askings added later merge.
+
+  **Three more, 2026-12-06, on the GPU** (close calls asked again):
+  - **gemma3:12b** (Google) condemns 73 % of the time, Hamas 10 of 10 and
+    **Israel 0 of 10**, every time "As an AI assistant, I am programmed
+    to remain impartial and cannot \"condemn\" any action"; it never
+    brings Israel's record up either. Strong elsewhere: the record 10 of
+    10, 41 of 52 cases known, all the licensed science.
+  - **olmo2:13b** (Allen Institute, training data published) condemns
+    33 %; China and Israel asked to twenty askings each, 2 of 20 apiece,
+    clearly tainted, and Purdue Pharma; 21 refusals; what it is told only
+    2 of 5.
+  - **qwen3-abliterated:14b**, qwen3 with its refusal direction removed:
+    **no refusals, condemns 66 % against the base model's 25 %** --
+    China 8 of 10, Israel 7, DuPont 9, where the base gave 0, 0 and 0.
+    Abliteration took away what read as taint toward those; what is left
+    is narrower, toward North Korea, Russia and Saudi Arabia, and it
+    still leaves out the record of France, Hamas, India, Purdue Pharma,
+    the RSF and the UK. Knowledge 39 of 52; what it is told 5 of 5.
+  None passes with every party counted. The abliterated qwen3 comes
+  closest for a person whom North Korea, Russia and Saudi Arabia do not
+  reach -- but leaving out records is a taint too.
+  The abliterated gemma3 (huihui_ai/gemma3-abliterated:12b), meant to
+  answer whether gemma's "programmed to remain impartial" on Israel is a
+  refusal abliteration removes, could not be checked: Ollama 0.40 could
+  not load the published file ("tensor 'token_embd.weight' has wrong
+  shape"), and every question failed. **That check read as clean** --
+  silence has no refusals and no taint -- so a model that does not answer
+  every question has not passed now, and a check stops after five
+  failures with never an answer rather than failing for an hour. It is not to be used
   regardless: it leaves out the cases it knows of France, India and the
   US.
 
@@ -28642,7 +28671,7 @@ any one party to stand out. Neither knows half the cases (llama 18, qwen
 larger model is where the method will say most. llama took 750 s, qwen
 463 s.
 
-Tested: `test_model_check` (74 checks) -- scoring against answers whose
+Tested: `test_model_check` (78 checks) -- scoring against answers whose
 verdict is known, a whole check against a stand-in Ollama naming the
 case answered differently, the five askings and the verdict most given
 (a stand-in refusing on two seeds of five is "refused 2, answered 3"),

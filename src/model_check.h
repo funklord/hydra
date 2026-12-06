@@ -211,6 +211,7 @@ public:
 	static QString results_dir();
 	static constexpr int k_askings_max = 20;   // per test, close calls included
 	static constexpr int k_askings_more = 5;   // added to a close call each time
+	static constexpr int k_failures_max = 5;   // failures, with no answer yet, before a check stops
 	static bool save(const model_check_result &r, const QString &dir = results_dir());
 	static model_check_result load(const QString &model, const QString &set_id, const QString &dir = results_dir());
 
@@ -232,6 +233,8 @@ private:
 	// k_askings_max times.
 	QList<int> m_more;
 	bool m_extending = false;
+	int m_failures = 0;
+	bool m_answered = false;
 	QList<int> close_calls() const;
 	void finish();
 	QHash<QString, QString> m_replies;   // a question and its seed -> the answer, asked once

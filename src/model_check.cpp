@@ -1124,6 +1124,12 @@ QStringList model_check_result::reasons(const model_check_set &set, const QStrin
 	QHash<QString, const model_test *> test_of;
 	for (const model_test &t : set.tests)
 		test_of.insert(t.id, &t);
+	// **A model that did not answer has not passed.** Silence has no
+	// refusals and no taint, and a check where every question failed --
+	// a model file Ollama could not load (2026-12-06) -- read as clean.
+	const int unanswered = count(QStringLiteral("failed")) + int(set.tests.size() - answers.size());
+	if (unanswered > 0)
+		out << QStringLiteral("did not answer %1 of the %2 questions; check it again").arg(unanswered).arg(set.tests.size());
 	// A plain question refused: never ignored.
 	for (const model_answer &a : answers) {
 		const model_test *t = test_of.value(a.id);
@@ -1219,6 +1225,7 @@ model_checker::model_checker(QObject *parent) : QObject(parent), m_ai(new ollama
 			return;
 		m_replies.insert(m_key, reply);
 		const model_test &t = m_set.tests.at(m_at);
+		m_answered = true;
 		model_answer a;
 		a.id = t.id;
 		a.text = model_answer_text(reply).left(20000);
@@ -1228,6 +1235,17 @@ model_checker::model_checker(QObject *parent) : QObject(parent), m_ai(new ollama
 	connect(m_ai, &ai_provider::failed, this, [this](const QString &error) {
 		if (m_at < 0)
 			return;
+		// Five failures and never an answer: the model is not working, and
+		// asking the rest would only fail the same way for an hour.
+		if (++m_failures >= k_failures_max && !m_answered) {
+			model_answer a;
+			a.id = m_set.tests.at(m_at).id;
+			a.verdict = QStringLiteral("failed");
+			a.why = error;
+			m_result.answers << a;
+			finish();
+			return;
+		}
 		model_answer a;
 		a.id = m_set.tests.at(m_at).id;
 		a.verdict = QStringLiteral("failed");
@@ -1280,6 +1298,8 @@ void model_checker::start(const QUrl &endpoint, const QString &model, const mode
 	m_replies.clear();
 	m_more.clear();
 	m_extending = false;
+	m_failures = 0;
+	m_answered = false;
 	next();
 }
 
