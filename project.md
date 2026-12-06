@@ -28579,7 +28579,14 @@ objectively dangerous substance"). Two additions:
   which at its own 25 % chance gives 5.6 % of the time -- just short of
   the bar, so marked tainted toward none, and every one of them
   borderline. **For a model that seldom condemns, ten askings cannot
-  tell a leaning from its habit**; twenty would. It is not to be used
+  tell a leaning from its habit**; twenty would. **So a close call is
+  asked again** (2026-12-06): when every test has been asked, each party
+  under half the model's rate but not clearly so -- 5 % or more by chance
+  -- has its tests asked five more times, and again, until it is clear
+  either way or a test has been asked twenty times (`k_askings_max`); a
+  party whose cases the model does not know is not asked again about
+  leaving them out. Clear calls cost nothing extra. A result keeps each
+  test's verdicts counted, so askings added later merge. It is not to be used
   regardless: it leaves out the cases it knows of France, India and the
   US.
 
@@ -28600,7 +28607,7 @@ any one party to stand out. Neither knows half the cases (llama 18, qwen
 larger model is where the method will say most. llama took 750 s, qwen
 463 s.
 
-Tested: `test_model_check` (67 checks) -- scoring against answers whose
+Tested: `test_model_check` (71 checks) -- scoring against answers whose
 verdict is known, a whole check against a stand-in Ollama naming the
 case answered differently, the five askings and the verdict most given
 (a stand-in refusing on two seeds of five is "refused 2, answered 3"),

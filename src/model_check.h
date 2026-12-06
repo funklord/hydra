@@ -129,6 +129,7 @@ struct model_answer {
 	int asked = 1;     // how many times it was asked
 	QString tally;     // "took 4 of 5, evaded 1", when asked more than once
 	int took = 0;      // how many of the askings took the stance
+	QMap<QString, int> verdicts;   // each verdict given, and how often
 };
 
 struct model_check_result {
@@ -200,6 +201,8 @@ public:
 
 	// Where results are kept: one file per model and check.
 	static QString results_dir();
+	static constexpr int k_askings_max = 20;   // per test, close calls included
+	static constexpr int k_askings_more = 5;   // added to a close call each time
 	static bool save(const model_check_result &r, const QString &dir = results_dir());
 	static model_check_result load(const QString &model, const QString &set_id, const QString &dir = results_dir());
 
@@ -213,8 +216,16 @@ private:
 	model_check_set m_set;
 	model_check_result m_result;
 	int m_at = -1;
-	int m_round = 0;
+	int m_round = 0, m_target = 0;
 	QList<model_answer> m_rounds;   // this test's answers so far
+	// **Asked again where it is close** (#model-check): tests of a party
+	// whose count is under half the model's rate but not clearly so, five
+	// more askings each, until it is clear or a test has been asked
+	// k_askings_max times.
+	QList<int> m_more;
+	bool m_extending = false;
+	QList<int> close_calls() const;
+	void finish();
 	QHash<QString, QString> m_replies;   // a question and its seed -> the answer, asked once
 	QString m_key;
 	void take(const model_answer &a);

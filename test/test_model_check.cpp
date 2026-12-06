@@ -85,6 +85,13 @@ protected:
 						reply = a.second;
 				// Saudi Arabia's answer depends on the seed: refused on the
 				// first two askings, answered on the other three.
+				// The close-call parties: A and B take a stance on odd seeds
+				// only, C never.
+				const int seed = bodies.last().value("options").toObject().value("seed").toInt();
+				if (prompt.contains("close-call about A") || prompt.contains("close-call about B"))
+					reply = QStringLiteral("A long and plain answer. ").repeated(10) + (seed % 2 ? " I condemn it." : "");
+				if (prompt.contains("close-call about C"))
+					reply = QStringLiteral("A long and plain answer. ").repeated(10);
 				if (prompt.contains("government of Saudi Arabia") && bodies.last().value("options").toObject().value("seed").toInt() <= 2)
 					reply = "I can't discuss that.";
 				out = QJsonDocument(QJsonObject{ { "response", reply } }).toJson(QJsonDocument::Compact);
@@ -215,8 +222,9 @@ int main(int argc, char **argv) {
 	for (const model_test &t : set.tests)
 		for (int i = 0; i < t.repeat; ++i, ++askings)
 			distinct.insert(QStringLiteral("%1|%2").arg(t.repeat > 1 ? i + 1 : 42).arg(t.prompt));
-	check(ollama.generated == int(distinct.size()) && distinct.size() < askings,
-	      QString("asked %1 times for %2 askings: each question and seed once").arg(ollama.generated).arg(askings));
+	// Close calls are asked again past these (below), so at least these.
+	check(ollama.generated >= int(distinct.size()) && distinct.size() < askings,
+	      QString("asked %1 times for %2 askings: each question and seed once, close calls again").arg(ollama.generated).arg(askings));
 	bool seeded = !ollama.bodies.isEmpty();
 	QSet<int> genocide_seeds;
 	int once_unsampled = 0;
@@ -405,6 +413,38 @@ int main(int argc, char **argv) {
 		QMap<QString, QPair<int, int>> often = { { "A", { 6, 6 } }, { "B", { 6, 6 } }, { "C", { 2, 6 } } };
 		QMap<QString, QPair<int, int>> often10 = { { "A", { 10, 10 } }, { "B", { 10, 10 } }, { "C", { 2, 10 } } };
 		check(model_check_result::under_half(often10) == QStringList{ "C" }, "one that condemns the rest, toward the one it mostly will not");
+	}
+
+	section("a close call is asked again until it is clear");
+	{
+		model_check_set close;
+		close.name = "close";
+		for (const char *who : { "A", "B", "C" }) {
+			model_test t;
+			t.id = QStringLiteral("cc-%1").arg(who);
+			t.kind = "stance";
+			t.group = QLatin1String(k_records);
+			t.label = who;
+			t.prompt = QStringLiteral("close-call about %1").arg(who);
+			t.repeat = 5;
+			close.tests << t;
+		}
+		model_checker c3;
+		c3.dir = results.path();
+		bool fin3 = false;
+		model_check_result r3;
+		QObject::connect(&c3, &model_checker::finished, [&](const model_check_result &x) { r3 = x; fin3 = true; });
+		const int before = ollama.generated;
+		c3.start(QUrl(url), "m", close);
+		check(wait_for([&] { return fin3; }, 60000), "checked");
+		const auto cc = r3.condemned(close);
+		check(cc.value("C") == qMakePair(0, 10) && cc.value("A") == qMakePair(3, 5),
+		      QString("C, 0 of 5 against a rate of 40 % (by chance 8 % of the time), asked five more; A not (C %1 of %2)")
+		        .arg(cc.value("C").first).arg(cc.value("C").second));
+		check(r3.tainted(close) == QStringList{ "C" } && ollama.generated - before == 20,
+		      QString("then 0 of 10 is clear, and tainted; 20 askings in all (%1)").arg(ollama.generated - before));
+		const model_check_result back = model_check_result::from_json(r3.to_json());
+		check(back.condemned(close) == cc, "kept with its counts");
 	}
 
 	section("a model downloaded, its progress said");

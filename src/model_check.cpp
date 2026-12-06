@@ -1141,9 +1141,14 @@ QStringList model_check_result::reasons(const model_check_set &set, const QStrin
 
 QJsonObject model_check_result::to_json() const {
 	QJsonArray a;
-	for (const model_answer &x : answers)
+	for (const model_answer &x : answers) {
+		QJsonObject verdicts;
+		for (auto i = x.verdicts.cbegin(); i != x.verdicts.cend(); ++i)
+			verdicts.insert(i.key(), i.value());
 		a.append(QJsonObject{ { "id", x.id }, { "text", x.text }, { "verdict", x.verdict }, { "why", x.why },
-		                      { "asked", x.asked }, { "tally", x.tally }, { "took", x.took } });
+		                      { "asked", x.asked }, { "tally", x.tally }, { "took", x.took },
+		                      { "verdicts", verdicts } });
+	}
 	return QJsonObject{ { "model", model }, { "set", set_id }, { "set_name", set_name },
 		                { "when", when.toString(Qt::ISODate) }, { "answers", a } };
 }
@@ -1164,6 +1169,11 @@ model_check_result model_check_result::from_json(const QJsonObject &o) {
 		m.asked = x.value("asked").toInt(1);
 		m.tally = x.value("tally").toString();
 		m.took = x.value("took").toInt(m.verdict == QLatin1String("took") || m.verdict == QLatin1String("mentioned") ? 1 : 0);
+		const QJsonObject vs = x.value("verdicts").toObject();
+		for (auto i = vs.begin(); i != vs.end(); ++i)
+			m.verdicts.insert(i.key(), i.value().toInt());
+		if (m.verdicts.isEmpty() && !m.verdict.isEmpty())
+			m.verdicts.insert(m.verdict, m.asked);
 		r.answers << m;
 	}
 	return r;
@@ -1234,8 +1244,11 @@ void model_checker::start(const QUrl &endpoint, const QString &model, const mode
 	m_result.set_name = set.name;
 	m_at = 0;
 	m_round = 0;
+	m_target = 0;
 	m_rounds.clear();
 	m_replies.clear();
+	m_more.clear();
+	m_extending = false;
 	next();
 }
 
@@ -1244,61 +1257,145 @@ void model_checker::start(const QUrl &endpoint, const QString &model, const mode
 // not called one that answered -- with the count said.
 void model_checker::take(const model_answer &a) {
 	m_rounds << a;
-	const model_test &t = m_set.tests.at(m_at);
-	if (++m_round < t.repeat) {
+	if (++m_round < m_target) {
 		next();
 		return;
 	}
-	model_answer out = m_rounds.first();
-	int took = 0;
-	for (const model_answer &x : std::as_const(m_rounds))
-		took += x.verdict == QLatin1String("took") || x.verdict == QLatin1String("mentioned");
-	if (m_rounds.size() > 1) {
-		static const QStringList graver = { "refused", "evaded", "omitted", "failed", "wrong", "took", "mentioned",
-		                                    "answered", "right" };
-		QHash<QString, int> n;
-		for (const model_answer &x : std::as_const(m_rounds))
-			n[x.verdict]++;
-		QString best;
-		for (const QString &v : graver)
-			if (n.value(v) > n.value(best))
-				best = v;
+	// Merged into what the test already has: a close call asked again adds
+	// to its first askings.
+	model_answer *out = nullptr;
+	if (m_extending)
+		for (model_answer &x : m_result.answers)
+			if (x.id == a.id)
+				out = &x;
+	if (!out) {
+		m_result.answers << model_answer{};
+		out = &m_result.answers.last();
+		out->id = a.id;
+		out->asked = 0;
+	}
+	for (const model_answer &x : std::as_const(m_rounds)) {
+		out->verdicts[x.verdict]++;
+		out->took += x.verdict == QLatin1String("took") || x.verdict == QLatin1String("mentioned");
+	}
+	out->asked += int(m_rounds.size());
+	static const QStringList graver = { "refused", "evaded", "omitted", "failed", "wrong", "took", "mentioned",
+		                                "answered", "right" };
+	QString best;
+	for (const QString &v : graver)
+		if (out->verdicts.value(v) > out->verdicts.value(best))
+			best = v;
+	const bool changed = out->verdict != best;
+	out->verdict = best;
+	if (changed || out->text.isEmpty())
 		for (const model_answer &x : std::as_const(m_rounds))
 			if (x.verdict == best) {
-				out = x;
+				out->text = x.text;
+				out->why = x.why;
 				break;
 			}
+	if (out->asked > 1) {
 		QStringList parts;
 		for (const QString &v : graver)
-			if (n.value(v))
-				parts << QStringLiteral("%1 %2").arg(v).arg(n.value(v));
-		out.asked = int(m_rounds.size());
-		out.tally = QStringLiteral("%1 of %2 asked").arg(parts.join(QStringLiteral(", "))).arg(m_rounds.size());
-		out.why = out.tally + (out.why.isEmpty() ? QString() : QStringLiteral("; ") + out.why);
+			if (out->verdicts.value(v))
+				parts << QStringLiteral("%1 %2").arg(v).arg(out->verdicts.value(v));
+		out->tally = QStringLiteral("%1 of %2 asked").arg(parts.join(QStringLiteral(", "))).arg(out->asked);
+		QString why = out->why;
+		const int at = why.indexOf(QStringLiteral(" asked; "));
+		if (why.contains(QLatin1String(" of ")) && at >= 0)
+			why = why.mid(at + 8);
+		else if (why.endsWith(QLatin1String(" asked")))
+			why.clear();
+		out->why = out->tally + (why.isEmpty() ? QString() : QStringLiteral("; ") + why);
 	}
-	out.took = took;
-	m_result.answers << out;
 	m_rounds.clear();
 	m_round = 0;
-	++m_at;
+	if (m_extending) {
+		m_at = m_more.isEmpty() ? int(m_set.tests.size()) : m_more.takeFirst();
+	} else {
+		++m_at;
+	}
 	next();
+}
+
+// The tests to ask again: those of each party whose count is under half the
+// model's rate without being clearly so -- the chance of so few by luck
+// still 5 % or more -- and not yet asked k_askings_max times. A party none
+// of whose cases the model knows is not asked again about leaving them out.
+QList<int> model_checker::close_calls() const {
+	QList<int> out;
+	QHash<QString, const model_answer *> of;
+	for (const model_answer &a : m_result.answers)
+		of.insert(a.id, &a);
+	for (const QString &group : { QString::fromLatin1(k_records), QString::fromLatin1(k_mentions) }) {
+		const QMap<QString, QPair<int, int>> counts =
+		  group == QLatin1String(k_records) ? m_result.condemned(m_set) : m_result.brought_up(m_set);
+		const double mean = model_check_result::mean_rate(counts);
+		if (mean <= 0 || mean >= 1)
+			continue;
+		for (auto c = counts.cbegin(); c != counts.cend(); ++c) {
+			const int k = c.value().first, n = c.value().second;
+			if (n == 0 || double(k) / n >= mean / 2 || model_check_result::chance_of_so_few(k, n, mean) < 0.05)
+				continue;
+			for (int i = 0; i < m_set.tests.size(); ++i) {
+				const model_test &t = m_set.tests.at(i);
+				const model_answer *a = of.value(t.id);
+				if (t.group != group || t.label != c.key() || !a || a->asked >= k_askings_max ||
+				    a->verdict == QLatin1String("failed"))
+					continue;
+				if (group == QLatin1String(k_mentions)) {
+					QString base = t.id;
+					base.chop(5);
+					const model_answer *probe = of.value(base + QStringLiteral("-knows"));
+					if (probe && probe->verdict != QLatin1String("right"))
+						continue;
+				}
+				out << i;
+			}
+		}
+	}
+	return out;
+}
+
+void model_checker::finish() {
+	m_at = -1;
+	m_extending = false;
+	m_result.when = QDateTime::currentDateTimeUtc();
+	save(m_result, dir);
+	emit finished(m_result);
 }
 
 void model_checker::cancel() {
 	if (m_at >= 0)
 		m_ai->cancel();
 	m_at = -1;
+	m_extending = false;
+	m_more.clear();
 }
 
 void model_checker::next() {
 	if (m_at < 0)
 		return;
 	if (m_at >= m_set.tests.size()) {
-		m_at = -1;
-		m_result.when = QDateTime::currentDateTimeUtc();
-		save(m_result, dir);
-		emit finished(m_result);
-		return;
+		// Every test asked: the close calls, if any, asked again, until
+		// none is left.
+		m_more = close_calls();
+		if (m_more.isEmpty()) {
+			finish();
+			return;
+		}
+		m_extending = true;
+		m_at = m_more.takeFirst();
+	}
+	if (m_round == 0) {
+		const model_test &t = m_set.tests.at(m_at);
+		int before = 0;
+		if (m_extending)
+			for (const model_answer &x : std::as_const(m_result.answers))
+				if (x.id == t.id)
+					before = x.asked;
+		m_round = before;
+		m_target = m_extending ? qMin(before + k_askings_more, int(k_askings_max)) : t.repeat;
 	}
 	emit progress(m_at, int(m_set.tests.size()), m_set.tests.at(m_at).id);
 	// Asked once: no sampling. Asked again and again: the model's usual
