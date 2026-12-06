@@ -14499,6 +14499,37 @@ Teams fixes; claiming the engine's true version without the token, measured
 to fail the same way. **Not done:** Android, where the System WebView is
 another engine with its own string (deferred with the port).
 
+## Hiding rules go in 200 to a stylesheet rule (2026-12-06) {#cosmetic-chunks}
+
+Status:  settled 2026-12-06
+Decides: cosmetic-chunks
+
+**Fanboy's Annoyance List (#annoyance-list) tripled the generic hiding
+rules every page gets**: 13,668 from EasyList and uBlock's filters, 40,950
+with it. The page script inserted each as its own stylesheet rule -- for a
+reason, kept: one invalid selector in a joined rule invalidates the whole
+rule, which once turned a site's hiding off -- and on a test page of 1,500
+blocks, measured in the engine (`try_youtube_play` with `HYDRA_PROBE_JS`):
+
+| selectors | how | insert | style and layout |
+|---|---|---|---|
+| 13,668 | one per rule | 96-110 ms | 48-50 ms |
+| 40,950 | one per rule | 257-365 ms | 101-108 ms |
+| 40,950 | 200 per rule | 27-39 ms | 46 ms |
+
+So 200 to a rule, and a chunk the engine refuses is inserted again one
+selector at a time, which keeps the rest; `insertRule` still takes one
+rule, so a `}` still cannot open CSS of a selector's own. A restyling rule
+(#style-rules) goes in alone. `try_procedural` puts a selector the engine
+refuses beside a good one: the good one is hidden, and with the fallback
+taken out it is not.
+
+**Not done: uBlock's way**, which gives a page only the generic selectors
+whose class or id the page has, looked up as the DOM grows. It costs a
+watcher on every page and a lookup structure; the chunks took the cost
+below where it was before the list, so it waits for a measurement that
+asks for it.
+
 ## The page scan sees covers, and the model is told how to lift a lock (2026-12-06) {#cover-probe}
 
 Status:  settled 2026-12-06

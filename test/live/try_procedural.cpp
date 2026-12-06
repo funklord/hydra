@@ -53,6 +53,7 @@ static const char k_page[] = R"HTML(<!doctype html>
 <div class="m" id="st">static</div>
 <div class="cover" id="cv" style="position:fixed;inset:0;background:#888">Sign up to read</div>
 <div class="cover2" id="cv2" style="color:rgb(1, 2, 3)">left alone</div>
+<div class="plain-ad" id="pa">plain</div><div class="plain-ok" id="po">plain</div>
 <div class="n" id="n1">keep me</div>
 <div class="n" id="n2">drop me</div>
 <div data-ad="1" id="xp">xpath</div>
@@ -133,7 +134,11 @@ int main(int argc, char *argv[]) {
 	// that loads something left out by the check before it reaches here.
 	for (const char *text : { "news.example##body:style(overflow: auto !important)",
 	                          "news.example##div.cover:style(display: none !important; color: red)",
-	                          "news.example##div.cover2:style(background: url(https://x.example/))" }) {
+	                          "news.example##div.cover2:style(background: url(https://x.example/))",
+	                          // A selector the engine refuses, in the same chunk
+	                          // as a good one (#cosmetic-chunks).
+	                          "news.example##div:no-such-pseudo(x)",
+	                          "news.example##div.plain-ad" }) {
 		filter_rule r;
 		check(filter_list::parse_rule(QString::fromLatin1(text), &r), QString("reads: %1").arg(text));
 		own.add(r);
@@ -157,7 +162,7 @@ int main(int argc, char *argv[]) {
 	view->run_probe(QStringLiteral(R"JS(
 (function () {
   var ids = ['p1','p2','late','w','w2','a1','a2','wall','fx','st','n1','n2','xp','xq',
-             'ma1','ma2','after1','after2','pg1','pg2','pg3','flip','pb1','pb2','cv','cv2'];
+             'ma1','ma2','after1','after2','pg1','pg2','pg3','flip','pb1','pb2','cv','cv2','pa','po'];
   var r = {};
   ids.forEach(function (id) {
     var e = document.getElementById(id);
@@ -203,6 +208,8 @@ int main(int argc, char *argv[]) {
 	check(is("cv", "hidden"), "and the cover, restyled to nothing, is gone from view");
 	check(is("cv2", "shown") && out.contains("\"cv2_background\":\"none\""),
 	      "the one with a url() never reached the page");
+	check(is("pa", "hidden") && is("po", "shown"),
+	      "a selector the engine refuses does not take the good one in its chunk with it");
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail == 0 ? 0 : 1;

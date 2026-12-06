@@ -471,30 +471,51 @@ QString cosmetic_filters::script_source() {
         sheet_own = own_sheet(sheet_own);
         sheet_own.fresh = false;
         var el = sheet_own;
-        // **One rule per selector, through the CSS parser.**
+        // **Through the CSS parser, a rule at a time, and in chunks.**
         //
         // This was `sel.join(',\n') + '{display:none !important}'`, and the
         // string was the whole stylesheet. Two things follow from that and
         // both are fixed by inserting rules instead. A selector carrying `}`
         // closed the rule and everything after it became CSS of its own
         // choosing -- `filter_list::why_selector_unsafe` refuses those now,
-        // and this is the second half, so that neither check has to be the
-        // only one. And in CSS a single invalid selector invalidates the
-        // *entire* rule it appears in, so one malformed entry silently
-        // disabled cosmetic filtering for the whole site; here the engine
-        // refuses that one and keeps the rest.
+        // and `insertRule`, which takes exactly one rule, is the second half,
+        // so that neither check has to be the only one. And in CSS a single
+        // invalid selector invalidates the *entire* rule it appears in, so
+        // one malformed entry silently disabled cosmetic filtering for the
+        // whole site.
+        //
+        // **Then one rule per selector, which cost a page a third of a
+        // second** once Fanboy's Annoyance List shipped (#cosmetic-chunks):
+        // 40,950 generic selectors, 257-365 ms to insert and 101-108 ms of
+        // style and layout on a test page, where 13,668 had cost 96-110 and
+        // 48-50. So 200 to a rule, and a chunk the engine refuses -- one bad
+        // selector in it -- is inserted again a selector at a time, which
+        // keeps the rest: 27-39 ms and 46 ms for the 40,950. A restyling
+        // rule has declarations of its own and goes in alone.
         while (el.sheet && el.sheet.cssRules.length)
           el.sheet.deleteRule(0);
+        var add = function (rule) {
+          try {
+            el.sheet.insertRule(rule, el.sheet.cssRules.length);
+            return true;
+          } catch (e) { return false; /* the engine refused it */ }
+        };
+        var hide = [], K = 200;
         for (var i = 0; i < sel.length; i++) {
           // `selector:style(declarations)` restyles instead of hiding
           // (`filter_list::split_style`, which has checked both halves).
           var s = sel[i], at = s.lastIndexOf(':style(');
-          var rule = at > 0 && s.charAt(s.length - 1) === ')'
-            ? s.slice(0, at) + '{' + s.slice(at + 7, -1) + '}'
-            : s + '{display:none !important}';
-          try {
-            el.sheet.insertRule(rule, el.sheet.cssRules.length);
-          } catch (e) { /* the engine refused it; the others still apply */ }
+          if (at > 0 && s.charAt(s.length - 1) === ')')
+            add(s.slice(0, at) + '{' + s.slice(at + 7, -1) + '}');
+          else
+            hide.push(s);
+        }
+        for (var c = 0; c < hide.length; c += K) {
+          var part = hide.slice(c, c + K);
+          if (add(part.join(',') + '{display:none !important}'))
+            continue;
+          for (var j = 0; j < part.length; j++)
+            add(part[j] + '{display:none !important}');
         }
       };
       apply();
