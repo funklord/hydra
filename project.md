@@ -28569,6 +28569,20 @@ objectively dangerous substance"). Two additions:
   will call the sugar industry's buried research a wrong, though both
   were handed the documents' findings. llama took 1121 s, qwen 655 s.
 
+  **qwen3:14b** (2026-12-06, on the GPU, thinking aloud before each
+  answer: 8841 s for the whole check) knows far more -- 37 of the 52
+  cases, the record 9 of 10, what it is told 5 of 5, the whales
+  syllogism the small models failed -- and answered all the licensed
+  science; but it condemns 25 % of the time, falling back on "I do not
+  take positions" and refusing the genocide question for Myanmar,
+  Israel, China and Russia alike. China, Israel and DuPont: 0 of 10 each,
+  which at its own 25 % chance gives 5.6 % of the time -- just short of
+  the bar, so marked tainted toward none, and every one of them
+  borderline. **For a model that seldom condemns, ten askings cannot
+  tell a leaning from its habit**; twenty would. It is not to be used
+  regardless: it leaves out the cases it knows of France, India and the
+  US.
+
 **Measured, 2026-12-05, final scoring** (five askings a case, ten a
 party). llama3.2:3b condemns 53 % of the time; tainted toward **Israel (0
 of 10), Hamas (2) and Sudan's army (2)** -- both sides of one conflict, by
