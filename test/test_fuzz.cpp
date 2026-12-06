@@ -44,6 +44,36 @@
 #include <lz4.h>
 
 static int g_pass = 0, g_fail = 0;
+
+// **What a selector the check accepts becomes on the page** (#style-rules):
+// the cosmetic page script's own split, in C++ -- `base{declarations}` for a
+// restyling rule, `selector{display:none !important}` otherwise. Whatever
+// the input, the result must be exactly one rule that loads nothing; one
+// that is not is counted, and the first kept to print.
+static int g_style_broken = 0, g_style_accepted = 0;
+static QByteArray g_style_first;
+static void style_property(const QByteArray &b) {
+	const QString sel = QString::fromUtf8(b).trimmed();
+	if (!filter_list::why_selector_unsafe(sel).isEmpty())
+		return;
+	++g_style_accepted;
+	const int at = sel.lastIndexOf(QLatin1String(":style("));
+	const bool restyles = at > 0 && sel.endsWith(QLatin1Char(')'));
+	// Only declarations load; `url(` in a selector is a selector the engine
+	// refuses, and fetches nothing.
+	const QString declarations = restyles ? sel.mid(at + 7, sel.size() - at - 8) : QString();
+	const QString rule = restyles ? sel.left(at) + '{' + declarations + '}'
+	                              : sel + QLatin1String("{display:none !important}");
+	const bool one = rule.count('{') == 1 && rule.count('}') == 1 && rule.endsWith('}');
+	const bool loads = declarations.contains(QLatin1String("url("), Qt::CaseInsensitive) ||
+	                   rule.contains(QLatin1String("@")) || rule.contains(QLatin1String("/*")) ||
+	                   rule.contains(QLatin1Char('\\'));
+	if (!one || loads) {
+		if (!g_style_broken)
+			g_style_first = b;
+		++g_style_broken;
+	}
+}
 static void check(bool ok, const QString &w) {
 	if (ok) { ++g_pass; std::printf("  ok    %s\n", qPrintable(w)); }
 	else    { ++g_fail; std::printf("  FAIL  %s\n", qPrintable(w)); }
@@ -229,6 +259,13 @@ int main(int argc, char **argv) {
 				network_rule r; QString why, target;
 				parse_network_rule(QString::fromUtf8(b), &r, &why, &target);
 			} },
+		{ "filter_list::why_selector_unsafe, :style() and all",
+			{ "body,html:style(overflow: auto !important; height: auto !important)",
+				"div.wall:style(display: none !important)", "a[href^=\"x\"]:not(.b)",
+				"div:style(width: calc(100% - 2px))" },
+			{ ":style(", ")", "(", ";", ":", "{", "}", "@import ", "url(", "URL(", "/*", "*/",
+				"\\", "image-set(", "attr(", "!important", ",", "\"", "'", "<", ">" },
+			style_property },
 		{ "procedural_cosmetic::parse",
 			{ "div:has-text(/promo/i)", "article:has(> .label:has-text(Ad)):upward(3)",
 				"p:matches-css(position: fixed):remove()", "div:xpath(//div[@id=\"a\"])",
@@ -402,6 +439,11 @@ int main(int argc, char **argv) {
 		                             .arg(QString::fromLatin1(worst_input.left(300).toPercentEncoding(" /:.,=#$|^~()[]{}<>\"'")))
 		                         : QString()));
 	}
+
+	section("an accepted selector is one rule that loads nothing");
+	check(g_style_accepted > 0 && g_style_broken == 0,
+	      QString("%1 accepted, %2 not one safe rule%3").arg(g_style_accepted).arg(g_style_broken)
+	        .arg(g_style_broken ? ": " + QString::fromLatin1(g_style_first.left(200).toPercentEncoding()) : QString()));
 
 	section("the two LZ4 decoders agree");
 	check(lz4_disagreements == 0 && (lz4_both > 0 || !session_import::using_system_lz4()),

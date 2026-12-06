@@ -14613,6 +14613,10 @@ trust. The shipped lists are trusted. Refused still: one with no site
 procedural selector, two in one rule. Tested: `test_subscription` (the
 reading and the refusals), `try_procedural` (on a real page: the body's
 lock lifted, the cover gone, a `url()` rule never reaching the page).
+`test_fuzz` mutates restyling selectors and holds the check to a property
+rather than to returning: whatever it accepts, the page script's split
+makes exactly one rule whose declarations load nothing -- 3.1 million
+accepted in 20 s, none broken; with `url` taken out of the loaders, 4,640.
 
 ## Medium's sign-up cover, and an annoyance list shipped (2026-12-06) {#annoyance-list}
 
