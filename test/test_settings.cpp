@@ -2286,6 +2286,10 @@ int main(int argc, char **argv) {
 		        !user_agent::wants_engine_name("notyoutube.com") && !user_agent::wants_engine_name("youtube.com.evil.example") &&
 		        !user_agent::wants_engine_name("www.google.com"),
 		      "nobody else is, a look-alike host included");
+		const QString shim = user_agent::engine_name_shim("Mozilla/5.0 (X11) QtWebEngine/6.10.2 Chrome/134.0.0.0 it's");
+		check(shim.contains("youtube\\.com|youtube-nocookie\\.com") && shim.contains("QtWebEngine/6.10.2") &&
+		        shim.contains("it\\'s") && !shim.contains("%1"),
+		      "the page-side half answers only in YouTube's frames, with the engine's string quoted safely");
 
 		// **The System WebView's own string, which is a different shape and the
 		// one the phone actually sends.** The Qt-flavoured Android string above

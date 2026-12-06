@@ -14482,8 +14482,14 @@ engine is served the whole video.
 own `User-Agent` on every request from a YouTube page or to youtube.com,
 youtube-nocookie.com, youtu.be, ytimg.com and googlevideo.com -- an embedded
 player's frame included, since its document is a request to youtube.com.
-**The header alone is enough**; the page's `navigator.userAgent` keeps the
-corrected string. Everywhere else keeps it too, for the bank and Teams that
+**The header alone served the watch page; an embedded player -- YouTube in
+another site's page -- stopped after a minute all the same** (measured, the
+driver with `HYDRA_YT_EMBED`), since it reads `navigator.userAgent` itself.
+So in a frame whose host is YouTube's, and only there, the page is told the
+engine's string too (`user_agent::engine_name_shim`, main world, every
+frame); the embedding page keeps the corrected one. Measured: the embed
+played two minutes on, 249 s loaded; the page around it read Chrome/156,
+the player QtWebEngine/6.10.2. Everywhere else keeps it too, for the bank and Teams that
 refused the token (the sections either side). Measured with the person's
 lists and the fingerprint noise on: six minutes played, two minutes buffered
 ahead throughout.

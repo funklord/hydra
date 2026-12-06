@@ -5202,6 +5202,10 @@ web_view_backend *main_window::ensure_view(node *n, bool load_now) {
 		view->set_script_bridge(m_mse, mse_tap::bridge_name());
 		view->inject_script("hydra-mse-relay", mse_tap::relay_source());
 		view->inject_main_world_script("hydra-mse-hook", mse_tap::hook_source());
+		// YouTube told the engine's name in its own frames (#youtube-engine-name).
+		if (m_factory && !m_factory->engine_user_agent().isEmpty())
+			view->inject_main_world_script("hydra-engine-name",
+			                               user_agent::engine_name_shim(m_factory->engine_user_agent()));
 		inject_scriptlets(view);
 		// **Sponsor segments: a bridge, a relay in this frame and a worker in
 		// every frame.** The worker needs the DOM of the frame the player is

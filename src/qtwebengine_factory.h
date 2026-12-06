@@ -25,6 +25,7 @@ public:
 
 	web_view_backend *create_view(QWidget *parent) override;
 	QString user_agent() const override;
+	QString engine_user_agent() const override { return m_engine_user_agent; }
 	void set_external_url_handler(external_url_handler fn) override;
 	void set_download_handler(download_note fn) override;
 	void set_download_divert(download_divert fn) override;

@@ -58,6 +58,31 @@ inline bool wants_engine_name(const QString &host) {
 	return false;
 }
 
+// **And inside YouTube's frames, the page sees it too.** The header alone
+// served the watch page, but an embedded player -- YouTube in another site's
+// page -- reads `navigator.userAgent` itself and stopped after a minute the
+// same way (measured, try_youtube_play with HYDRA_YT_EMBED). So in a frame
+// whose host is YouTube's, and nowhere else, the page's own question gets the
+// engine's string. Main world, every frame, at document creation.
+inline QString engine_name_shim(const QString &engine_ua) {
+	QString quoted = engine_ua;
+	quoted.replace(QLatin1Char('\\'), QLatin1String("\\\\")).replace(QLatin1Char('\''), QLatin1String("\\'"));
+	return QStringLiteral(R"JS(
+(function () {
+  if (!/(^|\.)(youtube\.com|youtube-nocookie\.com)$/.test(location.hostname)) return;
+  var ua = '%1';
+  var swap = function (name, value) {
+    var d = Object.getOwnPropertyDescriptor(Navigator.prototype, name);
+    if (!d || typeof d.get !== 'function' || typeof Proxy !== 'function') return;
+    var get = new Proxy(d.get, { apply: function () { return value; } });
+    try { Object.defineProperty(Navigator.prototype, name, { get: get, configurable: true, enumerable: d.enumerable }); } catch (e) {}
+  };
+  swap('userAgent', ua);
+  swap('appVersion', ua.replace(/^Mozilla\//, ''));
+})();
+)JS").arg(quoted);
+}
+
 // The Chrome major to claim. **It has to be maintained**: nothing here can
 // work out what today's Chrome is, and a number left alone for two years
 // recreates the bug this exists to fix. It was: 140 was still here at 2026-11,

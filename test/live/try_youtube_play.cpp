@@ -31,7 +31,11 @@
 #include <QRegularExpression>
 #include <QTimer>
 #include <QUrlQuery>
+#include <QWebEngineFrame>
 #include <QWebEnginePage>
+#include <QHostAddress>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QWebEngineProfile>
 #include <QWebEngineClientHints>
 #include <QWebEngineView>
@@ -115,6 +119,29 @@ static const char *k_start = R"JS(
 	return 'asked to play';
 })()
 )JS";
+
+// HYDRA_YT_EMBED=<video id>: a page of another site, served here, with the
+// video in an embedded player -- the frame the samples are read from.
+class embed_server : public QTcpServer {
+public:
+	QByteArray page;
+	QString start() {
+		return listen(QHostAddress::LocalHost, 0) ? QStringLiteral("http://127.0.0.1:%1/").arg(serverPort()) : QString();
+	}
+protected:
+	void incomingConnection(qintptr fd) override {
+		auto *s = new QTcpSocket(this);
+		s->setSocketDescriptor(fd);
+		connect(s, &QTcpSocket::disconnected, s, &QObject::deleteLater);
+		connect(s, &QTcpSocket::readyRead, this, [this, s] {
+			s->readAll();
+			s->write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: " + QByteArray::number(page.size()) +
+			         "\r\nConnection: close\r\n\r\n" + page);
+			s->flush();
+			s->disconnectFromHost();
+		});
+	}
+};
 
 int main(int argc, char *argv[]) {
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -242,7 +269,16 @@ int main(int argc, char *argv[]) {
 		if (!e->placeholderText().isEmpty()) { bar = e; break; }
 	if (!bar)
 		return 1;
-	bar->setText(watch);
+	embed_server embed;
+	const QString embed_id = QString::fromLocal8Bit(qgetenv("HYDRA_YT_EMBED"));
+	if (!embed_id.isEmpty()) {
+		embed.page = "<!doctype html><title>An article</title><p>An article with a video.</p>"
+		             "<iframe width=640 height=360 referrerpolicy=strict-origin-when-cross-origin allow=autoplay "
+		             "src=\"https://www.youtube-nocookie.com/embed/" + embed_id.toLatin1() + "?autoplay=1&mute=1\"></iframe>";
+		bar->setText(embed.start());
+	} else {
+		bar->setText(watch);
+	}
 	QMetaObject::invokeMethod(bar, "returnPressed");
 	spin(12000);
 
@@ -253,18 +289,42 @@ int main(int argc, char *argv[]) {
 		std::printf("no visible view\n");
 		return 1;
 	}
-	auto ask = [view](const char *js) {
+	auto ask = [view, &embed_id](const char *js) {
 		QString said;
 		bool done = false;
-		view->page()->runJavaScript(QString::fromLatin1(js), [&](const QVariant &r) {
+		auto take = [&](const QVariant &r) {
 			said = r.toString();
 			done = true;
-		});
+		};
+		// Embedded: the player's own frame.
+		bool asked = false;
+		if (!embed_id.isEmpty())
+			for (QWebEngineFrame f : view->page()->mainFrame().children())
+				if (f.url().host().contains(QLatin1String("youtube"))) {
+					f.runJavaScript(QString::fromLatin1(js), take);
+					asked = true;
+					break;
+				}
+		if (!embed_id.isEmpty() && !asked)
+			return QStringLiteral("(no player frame)");
+		if (!asked)
+			view->page()->runJavaScript(QString::fromLatin1(js), take);
 		for (int i = 0; i < 100 && !done; ++i)
 			spin(50);
 		return done ? said : QStringLiteral("(no answer)");
 	};
 	std::printf("%s\n", qPrintable(ask(k_start)));
+	// What each frame is told the browser is: YouTube's the engine's own,
+	// any other the corrected string (#youtube-engine-name).
+	{
+		QString top;
+		bool done = false;
+		view->page()->runJavaScript(QStringLiteral("navigator.userAgent"), [&](const QVariant &r) { top = r.toString(); done = true; });
+		for (int i = 0; i < 100 && !done; ++i)
+			spin(50);
+		std::printf("page's navigator.userAgent: %s\n", qPrintable(top));
+		std::printf("player's navigator.userAgent: %s\n", qPrintable(ask("navigator.userAgent")));
+	}
 	std::printf("refused while loading:\n");
 	for (const QString &r : log.refused)
 		std::printf("        refused %s\n", qPrintable(r));

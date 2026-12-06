@@ -45,6 +45,9 @@ public:
 	// the transport's default, which is at least honest about being a
 	// library.
 	virtual QString user_agent() const { return QString(); }
+	// The engine's own string, before Hydra corrected it: what YouTube must
+	// see (user_agent::wants_engine_name). Empty where there is none.
+	virtual QString engine_user_agent() const { return QString(); }
 
 	// **The cookies the page carried, for a `Cookie` header the CDN expects.**
 	// A naked stream URL frequently answers 403 because the CDN wants the same
