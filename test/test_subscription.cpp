@@ -1409,6 +1409,54 @@ int main(int argc, char **argv) {
 		      "and an entity covers the site under any suffix");
 	}
 
+	section("a page is handed the same selectors from the sealed generic list");
+	{
+		// #cosmetic-chunks: the generic half comes from JSON written once.
+		// Whatever the path, a page must get exactly what selectors() says.
+		generic_cosmetics g;
+		g.selectors = QStringList({ ".ad-slot", "div[id^=\"gpt\"]", ".both" });
+		g.add_exception("lifted.example", ".ad-slot");
+		g.generichide.insert("quiet.example");
+		g.elemhide.insert("bare.example");
+		filter_list own;
+		for (const char *text : { "news.example##.mine", "news.example##.both",
+		                          "lifted.example##.mine" }) {
+			filter_rule r;
+			filter_list::parse_rule(QString::fromLatin1(text), &r);
+			own.add(r);
+		}
+		policy_engine pol;
+		auto same = [&](const QString &host, bool sealed) {
+			generic_cosmetics use = g;
+			if (sealed)
+				use.seal();
+			cosmetic_filters page(&own, &pol);
+			page.set_generic(&use);
+			page.set_page_host(host);
+			QSet<QString> got;
+			for (const QJsonValue &v : QJsonDocument::fromJson(page.selectors_json().toUtf8()).array())
+				got.insert(v.toString());
+			const QStringList want = page.selectors();
+			return got == QSet<QString>(want.begin(), want.end()) &&
+			       (want.isEmpty() || !got.isEmpty());
+		};
+		bool all = true;
+		const QStringList hosts = { "news.example", "www.lifted.example", "quiet.example",
+		                            "bare.example", "other.example" };
+		for (const QString &host : hosts) {
+			all = all && same(host, true);
+			all = all && same(host, false);
+		}
+		check(all, "sealed or not; whole, lifted, generic hiding off, all hiding off");
+		generic_cosmetics sealed = g;
+		sealed.seal();
+		check(sealed.whole_on("news.example") && !sealed.whole_on("www.lifted.example") &&
+		        !sealed.whole_on("quiet.example") && !sealed.whole_on("bare.example") &&
+		        sealed.items_json == "\".ad-slot\",\"div[id^=\\\"gpt\\\"]\",\".both\"",
+		      "and the fast path is taken only where nothing is lifted: " +
+		        QString::fromUtf8(sealed.items_json));
+	}
+
 	section("a procedural selector is read into steps, and :style() is refused");
 	{
 		using namespace procedural_cosmetic;

@@ -14524,6 +14524,17 @@ rule, so a `}` still cannot open CSS of a selector's own. A restyling rule
 refuses beside a good one: the good one is hidden, and with the fallback
 taken out it is not.
 
+**And the list was written out again for every frame of every load.**
+The page script asks the bridge for its selectors as JSON, and with 40,950
+generic ones that took 49-63 ms on the main thread each time (14.5 ms with
+13,668) -- the same text for nearly every page. `generic_cosmetics::seal`
+writes them once when the lists are read, and a page on a host with
+nothing lifted gets its few scoped rules written as before with that text
+spliced on: 0.6-0.7 ms, the same 804,074 characters (`try_list_read` with
+`HYDRA_TIME_GENERIC`). A host with an exception, or with generic hiding
+off, takes the long way; `test_subscription` checks that both ways hand a
+page the same set on each kind of host.
+
 **Not done: uBlock's way**, which gives a page only the generic selectors
 whose class or id the page has, looked up as the DOM grows. It costs a
 watcher on every page and a lookup structure; the chunks took the cost

@@ -66,6 +66,17 @@ struct generic_cosmetics {
 	// The procedural rules whose scope matches `host`, minus those excepted
 	// on it or a parent, as the page script reads them. None under `$elemhide`.
 	QJsonArray procedural_for(const QString &host) const;
+
+	// **The selectors already written as JSON**, once, by `seal` when the
+	// lists are read: every page on a host with nothing lifted gets all of
+	// them, and writing 40,950 of them out again for every frame of every
+	// load cost 49 ms on the main thread (#cosmetic-chunks). Comma-separated
+	// array items, no brackets; empty until sealed.
+	QByteArray items_json;
+	void seal();
+	// Whether a page on `host` gets every selector, unchanged: hiding on,
+	// nothing lifted there. `for_host` is then `selectors`.
+	bool whole_on(const QString &host) const;
 };
 
 class cosmetic_filters : public QObject {

@@ -7600,6 +7600,7 @@ int main_window::load_subscriptions() {
 	// selector another list brought.
 	for (const auto &e : lifted)
 		generic.add_exception(e.first, e.second);
+	generic.seal();
 	m_generic = generic;
 	// **The person's own list carries scriptlets too, and did not before.**
 	// `m_scriptlets` was filled from subscriptions alone, so somebody who

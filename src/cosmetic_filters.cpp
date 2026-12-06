@@ -41,6 +41,26 @@ bool generic_cosmetics::covers(const QSet<QString> &hosts, const QString &host) 
 	}
 }
 
+void generic_cosmetics::seal() {
+	QByteArray json = QJsonDocument(QJsonArray::fromStringList(selectors)).toJson(QJsonDocument::Compact);
+	// "[...]" less its brackets.
+	items_json = json.size() >= 2 ? json.mid(1, json.size() - 2) : QByteArray();
+}
+
+bool generic_cosmetics::whole_on(const QString &host) const {
+	if (host.isEmpty() || covers(generichide, host) || covers(elemhide, host))
+		return false;
+	QString h = host.toLower();
+	for (;;) {
+		if (excepted.contains(h))
+			return false;
+		const int dot = h.indexOf(QLatin1Char('.'));
+		if (dot < 0)
+			return true;
+		h = h.mid(dot + 1);
+	}
+}
+
 QStringList generic_cosmetics::for_host(const QString &host) const {
 	if (host.isEmpty() || covers(generichide, host) || covers(elemhide, host))
 		return {};
@@ -169,6 +189,32 @@ QStringList cosmetic_filters::selectors_for(const filter_list *list,
 }
 
 QString cosmetic_filters::selectors_json() const {
+	// **The generic half from what `seal` wrote** where a page gets it
+	// whole, which is nearly every page (#cosmetic-chunks); the rest -- the
+	// lists' scoped rules, the person's own, a trial -- is a few dozen and
+	// written as before. A selector in both is in the array twice, which
+	// hides nothing twice. Anything else takes the long way.
+	const bool generic_here = m_generic && !m_host.isEmpty() &&
+	                          !(m_policy && m_policy->is_allowed(policy::feature::ads, m_host));
+	if (generic_here && !m_generic->items_json.isEmpty() && m_generic->whole_on(m_host)) {
+		QStringList own;
+		QSet<QString> seen;
+		for (const QStringList &more : { selectors_for(m_list, m_host, m_policy),
+		                                 selectors_for(m_subscribed, m_host, m_policy),
+		                                 selectors_for(m_trial, m_host) })
+			for (const QString &s : more)
+				if (!seen.contains(s)) {
+					seen.insert(s);
+					own << s;
+				}
+		QByteArray json = QJsonDocument(QJsonArray::fromStringList(own)).toJson(QJsonDocument::Compact);
+		json.chop(1);                    // "]"
+		if (!own.isEmpty())
+			json += ',';
+		json += m_generic->items_json;
+		json += ']';
+		return QString::fromUtf8(json);
+	}
 	QJsonArray arr;
 	for (const QString &s : selectors())
 		arr.append(s);

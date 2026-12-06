@@ -932,6 +932,7 @@ OBJS_test_subscription = \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/moc/moc_cosmetic_filters.o \
 	$(BUILD_DIR)/app/scriptlets.o \
 	$(BUILD_DIR)/app/site_rules.o \
 	$(BUILD_DIR)/app/policy.o
@@ -6129,14 +6130,16 @@ OBJS_try_keepass = \
 	$(BUILD_DIR)/app/keepass_protocol.o
 
 OBJS_try_list_read = \
+	$(BUILD_DIR)/app/policy_engine.o \
+	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/moc/moc_cosmetic_filters.o \
 	$(BUILD_DIR)/app/network_rules.o \
 	$(BUILD_DIR)/app/scriptlets.o \
 	$(BUILD_DIR)/app/site_rules.o \
 	$(BUILD_DIR)/app/filter_list.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
-	$(BUILD_DIR)/app/policy_engine.o \
-	$(BUILD_DIR)/moc/moc_policy_engine.o \
 	$(BUILD_DIR)/app/policy.o
 
 OBJS_try_lock = \
