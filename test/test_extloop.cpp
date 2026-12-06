@@ -320,7 +320,8 @@ int main(int argc, char **argv) {
 			    "a proposal returning the init segment cannot be accepted");
 			QLabel *verdict = dlg.findChild<QLabel *>("verdict");
 			check(verdict && verdict->text().contains("cf-master"),
-			    "and the reason points at the playlist instead");
+			    "and the reason points at the playlist instead: " +
+			        (verdict ? verdict->text().left(300) : QString("(no verdict)")));
 
 			// The same dialog, the same probes, the answer that is right: this must
 			// not have become a rule that refuses everything on a stream host.

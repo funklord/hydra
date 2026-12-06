@@ -851,8 +851,15 @@ void extractor_dialog::confirm_by_fetching() {
 	say("Reviewed and validated. Checking what that address "
 	                   "actually serves…");
 
-	m_probe->probe(picked, ctx, [this, picked](const probe_result &r) {
-		if (m_verdict.result.url != picked)
+	// **By the turn as well as the address.** The address alone let a
+	// confirmation for the proposal found without a model land after Send
+	// had cleared the result for the next one -- the old verdict still
+	// named that address -- so the window said "Confirmed as HLS" about a
+	// proposal it had not judged yet. Every time under ASan, where the
+	// timing falls that way (test_extloop).
+	const int turn = m_judging;
+	m_probe->probe(picked, ctx, [this, picked, turn](const probe_result &r) {
+		if (m_judging != turn || m_verdict.result.url != picked)
 			return;                       // a newer proposal has overtaken this
 		QString note;
 		if (!r.reached) {

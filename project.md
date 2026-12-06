@@ -7958,6 +7958,15 @@ only warning, in a project that claims a warning-clean build a few sections up.
 
 ### The intermittent suite failure, explained on its third appearance
 
+**A second race in the same dialog, found by the sanitizer (2026-12-07).**
+Under `make test-sanitize` the check *the reason points at the playlist*
+failed 3 of 3, the verdict reading only "Confirmed as HLS". The fetch
+confirming the proposal found without a model was guarded by its address
+alone, and the old verdict still named that address after Send cleared
+the result for the next proposal -- so the confirmation landed in the
+empty label before the next verdict. Guarded by the judging turn too now;
+3 of 3 pass under the sanitizer, and the check prints the verdict it read.
+
 `test_extloop` failed three times today under `make test`, always on the first
 run after a source change, never reproducible afterwards. It looked like a build
 problem and was nothing of the sort.
