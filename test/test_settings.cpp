@@ -2275,6 +2275,18 @@ int main(int argc, char **argv) {
 		check(dout.contains("Linux; Android 10; K") && dout.contains("Mobile"),
 		      "an Android string keeps its platform and its Mobile token");
 
+		// **YouTube is told the engine's own name** (2026-12-06): called plain
+		// Chrome, it served a minute of video and then nothing. Only its hosts
+		// -- the banks and Teams that refused the token keep the corrected one.
+		check(user_agent::wants_engine_name("www.youtube.com") && user_agent::wants_engine_name("youtube.com") &&
+		        user_agent::wants_engine_name("rr4---sn-q4fl6ndl.googlevideo.com") &&
+		        user_agent::wants_engine_name("www.youtube-nocookie.com") && user_agent::wants_engine_name("i.ytimg.com"),
+		      "YouTube, its embeds and its video servers are told the engine's name");
+		check(!user_agent::wants_engine_name("seb.se") && !user_agent::wants_engine_name("teams.microsoft.com") &&
+		        !user_agent::wants_engine_name("notyoutube.com") && !user_agent::wants_engine_name("youtube.com.evil.example") &&
+		        !user_agent::wants_engine_name("www.google.com"),
+		      "nobody else is, a look-alike host included");
+
 		// **The System WebView's own string, which is a different shape and the
 		// one the phone actually sends.** The Qt-flavoured Android string above
 		// never reaches a page on Android: there is no Qt WebEngine there, so

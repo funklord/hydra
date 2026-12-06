@@ -17,6 +17,12 @@
 #include <QTimer>
 #include <cstdio>
 
+// From test/Makefile; a build that does not pass it (fmake's eject) finds
+// the tree from test/, as test_site_app does.
+#ifndef HYDRA_SRC_DIR
+#define HYDRA_SRC_DIR "../src"
+#endif
+
 static int g_pass = 0, g_fail = 0;
 static void check(bool ok, const QString &w) {
 	if (ok) { ++g_pass; std::printf("  ok    %s\n", qPrintable(w)); }

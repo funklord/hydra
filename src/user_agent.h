@@ -41,6 +41,23 @@
 // project builds against. The routes tried and refused are in project.md.
 namespace user_agent {
 
+// **Where the engine's own name has to be said** (2026-12-06): YouTube
+// streams a video to a browser calling itself plain Chrome only once the
+// page's attestation (BotGuard) has vouched for it, and that fails inside
+// Qt WebEngine -- the player got the first minute and then nothing, "Something
+// went wrong" (measured: test/live/try_youtube_play). Named QtWebEngine, the
+// same engine is served the whole video. So YouTube and its video servers
+// are told the truth; everywhere else keeps the corrected string, for the
+// banks and Teams that turned the token away.
+inline bool wants_engine_name(const QString &host) {
+	for (const char *d : { "youtube.com", "youtube-nocookie.com", "googlevideo.com", "youtu.be", "ytimg.com" }) {
+		const QLatin1String dom(d);
+		if (host == dom || host.endsWith(QLatin1Char('.') + dom))
+			return true;
+	}
+	return false;
+}
+
 // The Chrome major to claim. **It has to be maintained**: nothing here can
 // work out what today's Chrome is, and a number left alone for two years
 // recreates the bug this exists to fix. It was: 140 was still here at 2026-11,

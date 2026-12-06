@@ -1,6 +1,7 @@
 #include "qtwebengine_interceptor.h"
 #include "request_filter.h"
 #include "qtwebengine_factory.h"
+#include "user_agent.h"
 
 #include <QWebEngineUrlRequestInfo>
 
@@ -76,6 +77,9 @@ void qtwebengine_interceptor::interceptRequest(QWebEngineUrlRequestInfo &info) {
 	}
 	if (d.strip_referer)
 		info.setHttpHeader(QByteArray("Referer"), QByteArray());
+	if (!m_engine_ua.isEmpty() &&
+	    (user_agent::wants_engine_name(ctx.site_host) || user_agent::wants_engine_name(ctx.request_host)))
+		info.setHttpHeader(QByteArray("User-Agent"), m_engine_ua);
 	// **A page or a frame arriving with a tracker's parameters** goes to the
 	// address without them (`request_filter::clean_navigation`). A redirect
 	// is asked about again, and the clean address has nothing left to take.

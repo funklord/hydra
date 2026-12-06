@@ -79,6 +79,7 @@ private:
 	QWebEngineProfile  *m_profile     = nullptr;
 	request_filter     *m_filter      = nullptr;
 	qtwebengine_interceptor *m_interceptor = nullptr;
+	QString m_engine_user_agent;   // Qt's own string, before user_agent::corrected
 	magnet_scheme_handler   *m_scheme_handler = nullptr;
 	resource_scheme_handler *m_resource_handler = nullptr;
 	external_url_handler     m_external;

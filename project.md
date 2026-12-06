@@ -14453,6 +14453,46 @@ reveals *where you are* in the middle of the three that move you around. It is
 first now. Verified on the device by the accessibility tree, which reads the
 toolbar left to right: the button is at x=5 and Back has moved to x=74.
 
+## YouTube stopped after a minute, and the user agent is why (2026-12-06) {#youtube-engine-name}
+
+Status:  settled 2026-12-06
+Decides: youtube-engine-name
+
+**Reported by the holder: "Hydra is failing to play youtube videos in the
+browser past a certain point."** Reproduced by `test/live/try_youtube_play`,
+which plays a ten-minute video in the real window and samples it every ten
+seconds: the first minute came, then YouTube's video servers answered every
+request "200" with 423 bytes -- its streaming protocol saying there is nothing
+more for this player -- and at 35 to 45 s the player gave up, "Something went
+wrong. Refresh or try again later."
+
+**Bisected, one layer at a time, each a run of the driver:** without the
+person's lists, the same; with exact machine details (no #fingerprint-noise),
+the same; without the MSE hook, the same; with the engine's own user agent and
+client hints, **plays on**. Then the two halves apart: Hydra's string with the
+engine's hints fails; the engine's string with Hydra's hints plays; Hydra's
+string claiming the true Chrome 134, fails; the engine's string claiming
+Chrome 156, plays. **The one thing that decides is the `QtWebEngine/` token**:
+called plain Chrome, YouTube streams only once the page's attestation (BotGuard)
+has vouched for it, and that does not hold inside Qt WebEngine; named, the same
+engine is served the whole video.
+
+**So YouTube is told the engine's name, and nobody else is**
+(`user_agent::wants_engine_name`): the request interceptor sends the engine's
+own `User-Agent` on every request from a YouTube page or to youtube.com,
+youtube-nocookie.com, youtu.be, ytimg.com and googlevideo.com -- an embedded
+player's frame included, since its document is a request to youtube.com.
+**The header alone is enough**; the page's `navigator.userAgent` keeps the
+corrected string. Everywhere else keeps it too, for the bank and Teams that
+refused the token (the sections either side). Measured with the person's
+lists and the fingerprint noise on: six minutes played, two minutes buffered
+ahead throughout.
+
+**Rejected:** keeping the token for every site, which undoes the bank and
+Teams fixes; claiming the engine's true version without the token, measured
+to fail the same way. **Not done:** Android, where the System WebView is
+another engine with its own string (deferred with the port).
+
 ## Teams refused the phone, and the user agent is why again
 
 Reported from the handset: `teams.microsoft.com` answers **"your browser isn't

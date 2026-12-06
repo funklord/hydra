@@ -21,8 +21,13 @@ public:
 	// download request does not say how it was fetched, and this does.
 	bool was_posted(const QUrl &url) const { return m_posted.contains(url); }
 
+	// The engine's own user agent, sent in place of the corrected one where
+	// a site needs to see the engine named (user_agent::wants_engine_name).
+	void set_engine_user_agent(const QByteArray &ua) { m_engine_ua = ua; }
+
 private:
 	request_filter *m_filter;
 	// Bounded by forgetting: only the moment after a form is sent matters.
 	QSet<QUrl>      m_posted;
+	QByteArray      m_engine_ua;
 };

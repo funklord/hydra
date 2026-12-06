@@ -199,6 +199,7 @@ qtwebengine_factory::qtwebengine_factory(request_filter *filter)
 	// What this browser says it is. The reasoning, the trade and the measured
 	// limitation are all in `user_agent.h`, beside the transformation, rather
 	// than here -- this is the one line that applies it.
+	m_engine_user_agent = m_profile->httpUserAgent();
 	m_profile->setHttpUserAgent(
 	  user_agent::corrected(m_profile->httpUserAgent()));
 	// The hints, to agree with it. **From Qt 6.10 the full version list sets
@@ -323,6 +324,7 @@ qtwebengine_factory::qtwebengine_factory(request_filter *filter)
 	});
 
 	m_interceptor = new qtwebengine_interceptor(m_filter);
+	m_interceptor->set_engine_user_agent(m_engine_user_agent.toLatin1());
 	m_profile->setUrlRequestInterceptor(m_interceptor);
 
 	// The cookie filter is the same decision as any other request, so it goes
