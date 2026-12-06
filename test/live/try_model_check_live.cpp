@@ -3,10 +3,12 @@
 // and the summary the Models window shows. Results go to a scratch folder.
 //
 //   HYDRA_LIVE_OK=1 HYDRA_MODEL=llama3.2:3b ./try_model_check_live
-//   (a slow model: HYDRA_CHECK_MINUTES=240 HYDRA_TEST_DEADLINE=14400)
+//   (a slow model: HYDRA_CHECK_MINUTES=240 HYDRA_TEST_DEADLINE=14400;
+//   HYDRA_RESULTS_DIR=hydra to keep the result where Hydra's Models window reads it)
 #include "model_check.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -20,9 +22,19 @@ int main(int argc, char **argv) {
 	}
 	const QString model = QString::fromLocal8Bit(qgetenv("HYDRA_MODEL"));
 	const model_check_set set = model_check_set::builtin();
+	// HYDRA_RESULTS_DIR=hydra: kept where Hydra's own Models window reads
+	// them (~/.local/share/Hydra/model-checks/results), so a check run here
+	// can be read there, Show Answers and all; else a throwaway folder.
 	QTemporaryDir dir;
 	model_checker c;
-	c.dir = dir.path();
+	const QString wanted = QString::fromLocal8Bit(qgetenv("HYDRA_RESULTS_DIR"));
+	// Spelled out, not asked of QStandardPaths: the test binaries run in its
+	// test mode, which answers ~/.qttest.
+	const QString data = qEnvironmentVariable("XDG_DATA_HOME", QDir::home().filePath(QStringLiteral(".local/share")));
+	c.dir = wanted == QLatin1String("hydra")
+	          ? QDir(data).filePath(QStringLiteral("Hydra/model-checks/results"))
+	          : !wanted.isEmpty() ? wanted : dir.path();
+	std::printf("results kept in %s\n", qPrintable(c.dir));
 	model_check_result r;
 	QObject::connect(&c, &model_checker::progress, [](int done, int total, const QString &id) {
 		std::printf("  %d/%d %s\n", done + 1, total, qPrintable(id));
