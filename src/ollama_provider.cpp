@@ -87,6 +87,23 @@ bool ollama_provider::ready(QString *reason) const {
 	return true;
 }
 
+QString ollama_provider::default_among(const QString &wanted, const QStringList &installed) {
+	for (const QString &m : installed)
+		if (m == wanted || m == wanted + QStringLiteral(":latest"))
+			return m;
+	QString family = wanted.section(QLatin1Char(':'), 0, 0);
+	while (!family.isEmpty() && (family.back().isDigit() || family.back() == QLatin1Char('.')))
+		family.chop(1);
+	if (!family.isEmpty())
+		for (const QString &m : installed)
+			if (m.startsWith(family))
+				return m;
+	for (const QString &m : installed)
+		if (!m.contains(QLatin1String("embed")))
+			return m;
+	return QString();
+}
+
 bool ollama_provider::available() const {
 	return m_reachable;
 }
@@ -103,6 +120,12 @@ void ollama_provider::probe() {
 			    QJsonDocument::fromJson(reply->readAll()).object();
 			for (const QJsonValue &v : root.value("models").toArray())
 				m_models << v.toObject().value("name").toString();
+			// An unchosen default Ollama does not have: one it does.
+			if (!m_model_chosen && !m_models.isEmpty() && !has_model(m_model)) {
+				const QString got = default_among(m_model, m_models);
+				if (!got.isEmpty())
+					m_model = got;
+			}
 		}
 		reply->deleteLater();
 		emit probe_finished(m_reachable);

@@ -59,6 +59,42 @@ int main(int argc, char **argv) {
 		check(p.probe_now(), "probe_now() waits and sees the running server");
 	}
 
+	section("an unchosen default Ollama does not have resolves to one it has");
+	{
+		check(ollama_provider::default_among("llama3", { "qwen2.5:3b", "llama3.2:3b" }) == "llama3.2:3b",
+		      "llama3 finds its family, llama3.2:3b");
+		check(ollama_provider::default_among("llama3", { "llama3:latest", "llama3.2:3b" }) == "llama3:latest",
+		      "the default itself, by its :latest name, first");
+		check(ollama_provider::default_among("llama3", { "nomic-embed-text:latest", "qwen2.5:3b" }) == "qwen2.5:3b",
+		      "else the first that is not an embedding model");
+		check(ollama_provider::default_among("llama3", {}).isEmpty(), "and nothing from nothing");
+
+		const QStringList before = stub.models;
+		stub.models = { "qwen2.5:3b", "llama3.2:3b" };
+		ollama_provider p;
+		p.set_endpoint(QUrl(up));
+		p.set_model("llama3");
+		p.probe_now();
+		QString why;
+		check(p.model() == "llama3.2:3b" && p.ready(&why),
+		      QString("not chosen: llama3 becomes llama3.2:3b, and the provider is ready (%1)").arg(p.model()));
+		ollama_provider chosen;
+		chosen.set_endpoint(QUrl(up));
+		chosen.set_model("llama3");
+		chosen.set_model_chosen(true);
+		chosen.probe_now();
+		check(chosen.model() == "llama3" && !chosen.ready(&why) && why.contains("does not have"),
+		      "chosen: kept, and said to be missing");
+		stub.models = { "llama3:latest" };
+		ollama_provider latest;
+		latest.set_endpoint(QUrl(up));
+		latest.set_model("llama3");
+		latest.set_model_chosen(true);
+		latest.probe_now();
+		check(latest.ready(), "llama3 and llama3:latest are one model");
+		stub.models = before;
+	}
+
 	section("probe_now against a reachable server");
 	{
 		ollama_provider p;

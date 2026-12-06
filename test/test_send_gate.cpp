@@ -69,6 +69,9 @@ int main(int argc, char **argv) {
 		ollama_provider p;
 		p.set_endpoint(endpoint);
 		p.set_model("llama3");
+		// Named by the person: a chosen model is said to be missing, never
+		// replaced (#model-default).
+		p.set_model_chosen(true);
 		check(p.probe_now(), "reachable");
 		QString why;
 		check(p.ready(&why), "ready(), so Send is offered");
@@ -81,6 +84,9 @@ int main(int argc, char **argv) {
 		ollama_provider p;
 		p.set_endpoint(endpoint);
 		p.set_model("llama3");
+		// Named by the person: a chosen model is said to be missing, never
+		// replaced (#model-default).
+		p.set_model_chosen(true);
 		check(p.probe_now(), "still reachable -- this is the case that fooled us");
 		check(p.available(), "available() is true: the backend is fine");
 		QString why;
@@ -97,6 +103,9 @@ int main(int argc, char **argv) {
 		ollama_provider p;
 		p.set_endpoint(QUrl("http://127.0.0.1:9"));
 		p.set_model("llama3");
+		// Named by the person: a chosen model is said to be missing, never
+		// replaced (#model-default).
+		p.set_model_chosen(true);
 		check(!p.probe_now(), "unreachable");
 		QString why;
 		check(!p.ready(&why), "not ready");
@@ -111,6 +120,9 @@ int main(int argc, char **argv) {
 		ollama_provider p;
 		p.set_endpoint(endpoint);
 		p.set_model("llama3");
+		// Named by the person: a chosen model is said to be missing, never
+		// replaced (#model-default).
+		p.set_model_chosen(true);
 		check(!p.ready(), "before a probe it is not ready, because it is not reachable");
 		server.names = {};                      // answers, but lists nothing
 		check(p.probe_now(), "now reachable, with an empty list");
@@ -128,6 +140,9 @@ int main(int argc, char **argv) {
 		// in Settings.
 		ollama_provider p;
 		p.set_model("llama3");
+		// Named by the person: a chosen model is said to be missing, never
+		// replaced (#model-default).
+		p.set_model_chosen(true);
 
 		p.set_endpoint(QUrl("http://localhost:11434"));
 		check(!p.is_external(), "localhost is this machine");
@@ -170,6 +185,9 @@ int main(int argc, char **argv) {
 		ollama_provider p;
 		p.set_endpoint(endpoint);
 		p.set_model("llama3");
+		// Named by the person: a chosen model is said to be missing, never
+		// replaced (#model-default).
+		p.set_model_chosen(true);
 		p.probe_now();
 		QPushButton send("&Send");
 		gate_send(&send, &p);

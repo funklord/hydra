@@ -8502,8 +8502,10 @@ ai_provider *main_window::routine_ai(QObject *owner, QString *why) {
 	// local model stays what the larger jobs asked for.
 	if (auto *local = qobject_cast<ollama_provider *>(ai)) {
 		const QString model = settings_store::routine_ollama_model();
-		if (!model.isEmpty())
+		if (!model.isEmpty()) {
 			local->set_model(model);
+			local->set_model_chosen(true);
+		}
 	}
 	return ai;
 }
@@ -10028,8 +10030,10 @@ void main_window::open_feed() {
 		auto *local = new ollama_provider(w);
 		settings_store::load_into(nullptr, nullptr, nullptr, local, nullptr);
 		const QString model = settings_store::routine_ollama_model();
-		if (!model.isEmpty())
+		if (!model.isEmpty()) {
 			local->set_model(model);
+			local->set_model_chosen(true);
+		}
 		local->set_load(settings_store::ai_load());
 		connect(local, &ollama_provider::probe_finished, w, [w, local](bool) { w->set_ai(local); });
 		local->probe();

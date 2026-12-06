@@ -63,6 +63,18 @@ public:
 	}
 	void set_endpoint(const QUrl &url) { m_endpoint = url; }
 	void set_model(const QString &model) { m_model = model; }
+	// **Whether the person chose the model**, or Hydra's default stands. An
+	// unchosen default that Ollama does not have is replaced, when the server
+	// answers, by one it has (`default_among`): the holder's "this page
+	// annoys me" stopped at "does not have llama3" on a machine holding
+	// llama3.2:3b, qwen and three more (2026-12-06). A chosen one is never
+	// replaced -- it is said to be missing instead.
+	void set_model_chosen(bool chosen) { m_model_chosen = chosen; }
+	// The model an unchosen default resolves to among `installed`: the default
+	// itself (with or without ":latest"), else the first of its family
+	// ("llama3" finds "llama3.2:3b"), else the first that is not an embedding
+	// model; empty when there is none.
+	static QString default_among(const QString &wanted, const QStringList &installed);
 	QUrl    endpoint() const { return m_endpoint; }
 	QString model() const { return m_model; }
 
@@ -76,7 +88,11 @@ public:
 	// so a caller must ask `available()` first to tell "not installed" from
 	// "not asked yet".
 	QStringList models() const { return m_models; }
-	bool has_model(const QString &name) const { return m_models.contains(name); }
+	// "llama3" and "llama3:latest" are one model, as Ollama has it.
+	bool has_model(const QString &name) const {
+		return m_models.contains(name) || m_models.contains(name + QStringLiteral(":latest")) ||
+		       (name.endsWith(QLatin1String(":latest")) && m_models.contains(name.chopped(7)));
+	}
 
 	// Reachable, and the configured model is one the server actually has.
 	//
@@ -123,6 +139,7 @@ private:
 	QUrl    m_endpoint = QUrl("http://localhost:11434");
 	int     m_load = 100;
 	QString m_model    = "llama3";
+	bool    m_model_chosen = false;
 	QStringList m_models;
 	bool    m_reachable = false;
 	int     m_probe_timeout = 2500;   // milliseconds

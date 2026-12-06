@@ -28755,6 +28755,29 @@ model's thinking, or reading "I do not condemn" as a stance, each fails
 its check. `test/live/try_model_check_live` checks a model on the local
 Ollama.
 
+### An unchosen default model resolves to one Ollama has (2026-12-06) {#model-default}
+
+Status:  settled 2026-12-06
+Decides: model-default
+
+**Reported by the holder: Medium "cannot be cleaned up as it can't find
+llama3".** The "this page annoys me" investigation asks the local model, and
+Hydra's default model is `llama3`, which this machine's Ollama does not hold
+-- it has `llama3.2:3b`, `qwen2.5:3b` and four larger ones -- so the provider
+answered, rightly, "Ollama is running but does not have llama3", and nobody
+had ever chosen a model (`ai/ollama_model` absent from the settings file).
+
+**A default nobody chose follows what is there; a choice is kept.** When the
+server answers, an unchosen default it does not have becomes the first it
+has of the same family ("llama3" finds `llama3.2:3b`), else the first that is
+not an embedding model (`ollama_provider::default_among`). A model the
+person named -- in Settings or as the routine model -- is never replaced, and
+is still said to be missing, which is a choice's honest answer. As a
+setting's file records choices, not values: the absence of the key is the
+choice to follow the default, and the default's meaning moves with the
+machine. `has_model` also takes
+"llama3" and "llama3:latest" as one, as Ollama does.
+
 ### The feed read against the person's own words, by a local model (2026-12-03) {#feed-judge}
 
 Status:  settled 2026-12-03

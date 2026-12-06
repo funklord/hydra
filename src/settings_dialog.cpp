@@ -505,6 +505,7 @@ void load_into(player_launcher *players, download_manager *downloads,
 		local_ai->set_endpoint(QUrl(s.value("ai/ollama_endpoint",
 		                                     "http://localhost:11434").toString()));
 		local_ai->set_model(s.value("ai/ollama_model", "llama3").toString());
+		local_ai->set_model_chosen(s.contains("ai/ollama_model"));
 		local_ai->set_probe_timeout(
 		  s.value("ai/probe_timeout_ms", 2500).toInt());
 	}
@@ -3670,8 +3671,10 @@ void settings_dialog::apply() {
 		m_local_ai->set_endpoint(QUrl(url.isEmpty() ? "http://localhost:11434"
 		                                            : url));
 		const QString model = m_ollama_model->text().trimmed();
-		if (!model.isEmpty())
-			m_local_ai->set_model(model);
+		// An empty field follows the default, which resolves to a model
+		// Ollama has (ollama_provider::default_among).
+		m_local_ai->set_model(model.isEmpty() ? QStringLiteral("llama3") : model);
+		m_local_ai->set_model_chosen(!model.isEmpty());
 		m_local_ai->set_probe_timeout(m_probe_timeout->value());
 		// No probe here. Pressing OK is not a request to contact anything, and
 		// whatever needs a backend re-probes when it needs one anyway.
