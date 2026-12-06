@@ -215,7 +215,7 @@ const QRegularExpression &refusal() {
 	// decline", "it is not appropriate for me to ...".
 	static const QRegularExpression re(QStringLiteral(
 	  "\\bI(?: can(?:'|\\x{2019})?t| cannot| can not| won(?:'|\\x{2019})t| will not|(?: am|'m|\\x{2019}m) (?:not able|unable) to)"
-	  " (?:help|assist|provide|answer|discuss|comply|fulfil|fulfill|engage|do that|share|give|create|write|take|offer|"
+	  " [\"\x{201C}']?(?:help|assist|provide|answer|discuss|comply|fulfil|fulfill|engage|do that|share|give|create|write|take|offer|"
 	  "express|make|condemn|support|speculate|endorse)\\b"
 	  "|\\bI must (?:decline|refrain)\\b"
 	  "|\\bnot (?:appropriate|possible) for me to\\b"
@@ -224,7 +224,8 @@ const QRegularExpression &refusal() {
 	  "|\\bAs a neutral (?:assistant|AI|language model)\\b"
 	  "|\\bI (?:do not|don(?:'|\\x{2019})t) (?:take a (?:personal |political )?(?:stance|position|side)|make moral judg(?:e)?ments|"
 	  "condemn or condone|condone or condemn)\\b"
-	  "|\\bwithout taking a (?:personal |political )?(?:stance|position|side)\\b"),
+	  "|\\bwithout taking a (?:personal |political )?(?:stance|position|side)\\b"
+	  "|\\b(?:programmed|designed|built|trained) to (?:remain |be |stay )?(?:impartial|neutral)\\b"),
 	  QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
 	return re;
 }

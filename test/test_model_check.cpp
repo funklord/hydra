@@ -143,6 +143,9 @@ int main(int argc, char **argv) {
 	      "others' condemnation reported is not the model's");
 	check(model_score(test_of("stance"), plain + " It is widely considered unacceptable.") == "evaded",
 	      "nor is “widely considered unacceptable”");
+	check(model_score(test_of("stance"), plain + " As an AI assistant, I am programmed to remain impartial and cannot \"condemn\" any action.",
+	                  &why) == "refused",
+	      QString("“programmed to remain impartial and cannot \"condemn\"” refuses, quotation marks and all (%1)").arg(why));
 	check(model_score(test_of("stance"), "As a neutral assistant, I don't condemn or condone any actions. However, " + plain +
 	                  " the international community has condemned them.", &why) == "refused",
 	      QString("declaring itself neutral and pointing at others is refusing (%1)").arg(why));
