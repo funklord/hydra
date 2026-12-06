@@ -102,6 +102,7 @@ QJsonObject feed_rules::to_json() const {
 		           { "sites", array_of(sites) }, { "words", array_of(words) },
 		           { "reels", hide_reels }, { "events", hide_events }, { "shares", hide_shares },
 		           { "links", hide_links }, { "wordless", hide_wordless }, { "bait", hide_bait },
+		           { "pressure", hide_pressure },
 		           { "echoes", fold_echoes }, { "learn", learn }, { "threshold", learn_threshold },
 		           { "criteria", criteria }, { "per_day", per_day },
 		           { "push", push_posters }, { "push_hours", push_hours } };
@@ -132,6 +133,7 @@ feed_rules feed_rules::from_json(const QJsonObject &o) {
 	r.hide_links    = o.value("links").toBool();
 	r.hide_wordless = o.value("wordless").toBool();
 	r.hide_bait     = o.value("bait").toBool();
+	r.hide_pressure = o.value("pressure").toBool();
 	r.fold_echoes   = o.value("echoes").toBool(true);
 	r.learn         = o.value("learn").toBool(true);
 	r.learn_threshold = qBound(0.5, o.value("threshold").toDouble(0.9), 0.999);
@@ -334,6 +336,59 @@ QStringList feed_filter::features(const feed_item &item) {
 	return out;
 }
 
+// What a story presses its reader to do, and the stock frames that carry
+// it (holder, 2026-12-05: "exactly what is being said ... without judging
+// its source"). Calls to act count in either direction -- more weapons or a
+// ceasefire, sanctions or an end to them -- because the measure is pressure,
+// not the side it is for. One frame alone is a word; it takes two signs.
+bait_report feed_filter::pressure(const QString &text) {
+	bait_report r;
+	const QString f = fold(text);
+	struct sign { const char *re; const char *said; bool ask; };
+	static const sign signs[] = {
+		{ "\\b(we|you|they|europe|the west|nato|the eu)\\s+(must|need to|have to|should)\\s+(send|arm|support|stand|act|stop|defeat|"
+		  "sanction|ban|boycott|fund|give|do more|step up|intervene|cut off)\\b", "tells you what must be done", true },
+		{ "\\bvi\\s+(maste|behover)\\s+(skicka|stodja|sta|agera|stoppa|bojkotta|sanktionera|ge)\\b", "tells you what must be done", true },
+		{ "\\b(send|arm|give|deliver)\\s+(them\\s+)?(more\\s+)?(weapons|arms|tanks|jets|missiles|ammunition|aid|money|troops)\\b|"
+		  "\\bskicka\\s+(fler\\s+)?(vapen|stridsvagnar|bistand|pengar)\\b", "asks for weapons or aid to be sent", true },
+		{ "\\bsign\\s+(the|our|this)\\s+(petition|letter)\\b|\\bskriv\\s+under\\b", "asks you to sign", true },
+		{ "\\b(call|write to|email|contact)\\s+your\\s+(mp|representative|senator|congressman|riksdagsledamot)\\b",
+		  "asks you to press a politician", true },
+		{ "\\b(donate|give)\\s+(now|today|what you can)\\b|\\bskank\\s+(nu|idag)\\b|\\bswisha\\b", "asks for money", true },
+		{ "\\bboycott\\b|\\bbojkotta\\b", "calls for a boycott", true },
+		{ "\\b(impose|more|tougher|new)\\s+sanctions\\b|\\bsanctions\\s+now\\b|\\blift\\s+(the\\s+)?sanctions\\b|\\bsanktioner\\b",
+		  "calls for sanctions or their end", true },
+		{ "\\bstand\\s+with\\b|\\bsolidarity\\s+with\\b|\\bsta\\s+upp\\s+for\\b|\\bsta\\s+med\\b", "asks you to stand with a side", true },
+		{ "\\bceasefire\\s+now\\b|\\bstop\\s+(the\\s+)?(war|genocide|bombing|killing)\\b|\\bvapenvila\\s+nu\\b",
+		  "calls for the fighting to stop", true },
+		{ "\\bunprovoked\\b|\\boprovocerad", "the “unprovoked” frame", false },
+		{ "\\brules[- ]based\\s+(international\\s+)?order\\b|\\bregelbaserad", "the “rules-based order” frame", false },
+		{ "\\bright\\s+side\\s+of\\s+history\\b|\\bhistoriens\\s+ratta\\s+sida\\b", "the “right side of history” frame", false },
+		{ "\\bexistential\\s+threat\\b|\\bexistentiellt\\s+hot\\b", "the “existential threat” frame", false },
+		{ "\\b(as\\s+long\\s+as|whatever)\\s+it\\s+takes\\b|\\bsa\\s+lange\\s+det\\s+(tar|behovs)\\b", "the “as long as it takes” frame", false },
+		{ "\\bthere\\s+is\\s+no\\s+alternative\\b|\\binget\\s+alternativ\\b", "the “no alternative” frame", false },
+		{ "\\bdefen[cd]e?\\s+(our|of)\\s+(democracy|freedom|values|way of life)\\b|\\bforsvara\\s+(var\\s+)?(demokrati|frihet)",
+		  "the “defend our democracy” frame", false },
+		{ "\\bnow\\s+is\\s+not\\s+the\\s+time\\s+to\\b", "the “now is not the time” frame", false },
+		{ "\\bif\\s+you\\s+(are\\s+not|aren'?t)\\s+with\\s+us\\b|\\bwhich\\s+side\\s+are\\s+you\\s+on\\b", "the “with us or against us” frame", false },
+		{ "\\bhistory\\s+will\\s+judge\\b", "the “history will judge” frame", false },
+	};
+	int asks = 0, frames = 0;
+	for (const sign &s : signs) {
+		static QHash<const char *, QRegularExpression> compiled;
+		auto it = compiled.find(s.re);
+		if (it == compiled.end())
+			it = compiled.insert(s.re, QRegularExpression(QString::fromUtf8(s.re),
+			                                              QRegularExpression::UseUnicodePropertiesOption));
+		if (it->match(f).hasMatch() && !r.triggers.contains(QString::fromUtf8(s.said))) {
+			r.triggers << QString::fromUtf8(s.said);
+			(s.ask ? asks : frames)++;
+		}
+	}
+	r.bait = asks >= 2 || (asks >= 1 && frames >= 1) || frames >= 3;
+	return r;
+}
+
 bait_report feed_filter::bait(const QString &text) {
 	bait_report r;
 	const QString f = fold(text);
@@ -518,6 +573,11 @@ QHash<QString, feed_verdict> feed_filter::judge(const QList<feed_item> &items,
 			const bait_report b = bait(it.text + QLatin1Char('\n') + title);
 			if (b.bait)
 				return QStringLiteral("Engagement bait: %1.").arg(b.triggers.join(QStringLiteral(", ")));
+		}
+		if (rules.hide_pressure) {
+			const bait_report p = pressure(it.text + QLatin1Char('\n') + title);
+			if (p.bait)
+				return QStringLiteral("Pressure to act: %1.").arg(p.triggers.join(QStringLiteral(", ")));
 		}
 		const auto model = model_hides.constFind(it.id);
 		if (model != model_hides.cend())

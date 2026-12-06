@@ -89,6 +89,9 @@ feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learn
 	                 rules.hide_wordless);
 	m_bait     = box(QStringLiteral("Engagement &bait: \"comment YES\", \"share if\", \"tag a friend\""),
 	                 rules.hide_bait);
+	m_pressure = box(QStringLiteral("Pressure to ac&t: calls to send, sign, sanction or stand with a side, "
+	                                "with stock frames like \"unprovoked\""),
+	                 rules.hide_pressure);
 	m_echoes   = box(QStringLiteral("E&choes: show a link, a shared post or a chain post once, "
 	                                "naming who else posted it"),
 	                 rules.fold_echoes);
@@ -310,6 +313,7 @@ feed_rules feed_filter_dialog::rules() const {
 	r.hide_links    = m_links->isChecked();
 	r.hide_wordless = m_wordless->isChecked();
 	r.hide_bait     = m_bait->isChecked();
+	r.hide_pressure = m_pressure->isChecked();
 	r.fold_echoes   = m_echoes->isChecked();
 	r.learn         = m_learn->isChecked();
 	r.learn_threshold = m_threshold->value() / 100.0;

@@ -37,7 +37,7 @@ private:
 	QPlainTextEdit *m_people = nullptr, *m_places = nullptr, *m_sites = nullptr, *m_words = nullptr,
 	               *m_criteria = nullptr;
 	QCheckBox *m_reels = nullptr, *m_events = nullptr, *m_shares = nullptr, *m_links = nullptr,
-	          *m_wordless = nullptr, *m_bait = nullptr, *m_echoes = nullptr, *m_learn = nullptr;
+	          *m_wordless = nullptr, *m_bait = nullptr, *m_pressure = nullptr, *m_echoes = nullptr, *m_learn = nullptr;
 	QSpinBox *m_threshold = nullptr;
 	QSpinBox *m_per_day = nullptr;
 	QSpinBox *m_push = nullptr, *m_push_days = nullptr;

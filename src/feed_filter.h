@@ -31,6 +31,10 @@ class feed_tie_index;
 //     can answer", "tagga en van" -- the patterns a post uses to be pushed
 //     by the site's ranking rather than read, in English and Swedish, each
 //     named in the reason.
+//   - **Pressure to act**: what a story asks of its reader -- send weapons
+//     or aid, sign, sanction, boycott, donate, stand with a side, a
+//     ceasefire now -- and the stock frames that carry it ("unprovoked",
+//     "the right side of history"), named; what is said, not who says it.
 //   - **Floods**: at most so many stories a day from one person or group,
 //     the newest shown and the rest folded, the shown one saying how many.
 //   - **Pushes**: the same talking point -- a run of three words -- from
@@ -72,7 +76,7 @@ struct feed_verdict {
 struct feed_rules {
 	QStringList people, places, sites, words;
 	bool hide_reels = false, hide_events = false, hide_shares = false,
-	     hide_links = false, hide_wordless = false, hide_bait = false;
+	     hide_links = false, hide_wordless = false, hide_bait = false, hide_pressure = false;
 	bool fold_echoes = true;
 	// Flood control: at most this many stories a day from one person -- or
 	// one group, for a story posted in one -- the newest shown; 0, no limit.
@@ -148,6 +152,11 @@ public:
 	static QString fold(const QString &s);              // lower case, accents off, spaces one
 	static QStringList features(const feed_item &item); // what the learner counts
 	static bait_report bait(const QString &text);
+	// **Pressure to act** (#feed-filter): what a story asks of its reader
+	// -- send, sign, sanction, boycott, donate, stand with a side -- and
+	// the stock frames that carry it, in either direction; `bait` true
+	// when there is enough of it (two of a kind, or one of each).
+	static bait_report pressure(const QString &text);
 	static QString canonical_link(const QString &url);  // tracking parameters off
 	static double resemblance(const QString &a, const QString &b);   // 0..1, word triples
 	static bool word_match(const QString &folded_text, const QString &pattern);

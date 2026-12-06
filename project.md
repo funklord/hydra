@@ -28270,6 +28270,21 @@ to answer giving the reason:
    learned filter seeded from it, and the local model asked only where
    the cheap ones disagree.
 
+9. **Pressure to act** (off until chosen, 2026-12-06; the holder's "a more
+   important factor is exactly what is being said ... without judging its
+   source"). What a story presses its reader to do -- send weapons or aid,
+   sign, press a politician, donate, boycott, sanction or end sanctions,
+   stand with a side, stop the fighting -- and the stock frames that carry
+   it ("unprovoked", "rules-based order", "the right side of history", "as
+   long as it takes", "with us or against us"), in English and Swedish.
+   **Either direction counts alike**: a ceasefire demanded presses as
+   hard as more weapons demanded, because the measure is the pressure, not
+   its side. Two asks, an ask and a frame, or three frames; one frame
+   alone is a word ("the minister called it unprovoked"), and news of a
+   petition asks nothing. The reason names what it found. On the real
+   feed, read-only, 2026-12-06: 0 of 135 stories, not one sign met --
+   nothing wrongly left out, and nothing there to find.
+
 **Rejected:** a single score blending all of these, which would make "why"
 unanswerable; hiding by Facebook's own "show less" signal, which the page
 does not expose and would mean writing to the account; and a cloud model,

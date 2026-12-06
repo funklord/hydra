@@ -263,6 +263,33 @@ int main(int argc, char **argv) {
 		      "runs of common words are no talking point");
 	}
 
+	section("pressure to act, named, in either direction");
+	{
+		struct c { const char *text; bool pressed; const char *why; };
+		const c cases[] = {
+			{ "We must send more weapons now -- this unprovoked war will not stop itself.", true, "weapons and a frame" },
+			{ "Ceasefire now! Call your MP today and tell them to stop the bombing.", true, "the other direction, two asks" },
+			{ "Vi maste skicka fler vapen. Sta upp for Ukraina!", true, "in Swedish" },
+			{ "Stand with them, as long as it takes, on the right side of history.", true, "an ask and frames" },
+			{ "The petition was signed by 2,000 people, the council said on Tuesday.", false, "news of a petition asks nothing" },
+			{ "Russia's invasion was unprovoked, the minister said.", false, "one frame alone is a word" },
+			{ "Grandma's apple cake: two eggs, sugar and patience.", false, "a recipe" },
+		};
+		for (const c &x : cases) {
+			const bait_report p = feed_filter::pressure(x.text);
+			check(p.bait == x.pressed, QString("%1 (%2)").arg(x.why, p.triggers.join(", ")));
+		}
+		feed_filter fl;
+		QList<feed_item> items = { story("p1", "Page", "We must send more weapons now -- this unprovoked war will not stop itself."),
+		                           story("p2", "Ann", "Lovely walk today.") };
+		check(!fl.judge(items)["p1"].hidden, "off, as it is until chosen");
+		fl.rules.hide_pressure = true;
+		const auto v = fl.judge(items);
+		check(v["p1"].hidden && v["p1"].reason.startsWith("Pressure to act: tells you what must be done") && !v["p2"].hidden,
+		      QString("on: left out, saying what it presses for (%1)").arg(v["p1"].reason));
+		check(feed_rules::from_json(fl.rules.to_json()).hide_pressure, "and kept");
+	}
+
 	section("engagement bait, named");
 	{
 		const bait_report a = feed_filter::bait("Type AMEN if you agree! Share this before it's deleted");

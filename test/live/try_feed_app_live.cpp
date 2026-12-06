@@ -319,6 +319,23 @@ int main(int argc, char **argv) {
 			}
 			return out;
 		};
+		// Pressure to act, the same stories: how many it would leave out,
+		// and what it named, counted -- not the stories.
+		{
+			int stories = 0, pressed = 0;
+			QHash<QString, int> named;
+			for (const QString &source : feed_app::sources())
+				for (const feed_item &it : items_of(source)) {
+					++stories;
+					const bait_report p = feed_filter::pressure(it.text);
+					pressed += p.bait;
+					for (const QString &t : p.triggers)
+						++named[t];
+				}
+			std::printf("\n== pressure to act on the real feed: %d of %d stories ==\n", pressed, stories);
+			for (auto n = named.cbegin(); n != named.cend(); ++n)
+				std::printf("  %3d x %s\n", n.value(), qPrintable(n.key()));
+		}
 		std::printf("\n== pushes on the real feed ==\n");
 		for (const int posters : { 3, 4, 6 }) {
 			feed_filter fl;
