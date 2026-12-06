@@ -653,6 +653,14 @@ QList<subscription> default_subscriptions() {
 		   "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt" },
 		{ "uBlock filters - Unbreak",
 		   "https://ublockorigin.github.io/uAssets/filters/unbreak.txt" },
+		// **Sign-up walls and the like** (2026-12-06): the holder's Medium
+		// article sat under a grey "sign up" cover that no list here touched.
+		// This is uBlock Origin's own pick for that, in its flavour: the copy
+		// at easylist.to leaves out the `+js` rules, and Medium's is one
+		// (`aeld, scroll`, the listener that raises the wall). Read through
+		// this parser that day: 49017 rules in use, 2805 scriptlets.
+		{ "Fanboy's Annoyance List",
+		   "https://secure.fanboy.co.nz/fanboy-annoyance_ubo.txt" },
 	};
 	QList<subscription> out;
 	for (const seed &s : seeds) {

@@ -259,7 +259,14 @@ int main(int argc, char *argv[]) {
 		std::printf("user agent: %s\n", qPrintable(factory.profile()->httpUserAgent()));
 	}
 	main_window window(&factory, &policy, &filter);
-	window.resize(1280, 800);
+	// HYDRA_WINDOW=<w>x<h>: a window of the caller's size.
+	{
+		const QStringList wh = QString::fromLocal8Bit(qgetenv("HYDRA_WINDOW")).split('x');
+		if (wh.size() == 2)
+			window.resize(wh.at(0).toInt(), wh.at(1).toInt());
+		else
+			window.resize(1280, 800);
+	}
 	window.load_tree(dir + "/tree.txt");
 	window.show();
 	spin(1500);
@@ -313,6 +320,31 @@ int main(int argc, char *argv[]) {
 			spin(50);
 		return done ? said : QStringLiteral("(no answer)");
 	};
+	// HYDRA_PROBE_JS=<file>: any page, a script of the caller's run in it
+	// once loaded and its answer printed -- for looking at what covers a
+	// page the holder reported.
+	if (!qEnvironmentVariableIsEmpty("HYDRA_PROBE_JS")) {
+		QFile js(QString::fromLocal8Bit(qgetenv("HYDRA_PROBE_JS")));
+		js.open(QIODevice::ReadOnly);
+		const QByteArray src = js.readAll();
+		std::printf("%s\n", qPrintable(ask(src.constData())));
+		// And again after scrolling a few screens, where covers tend to come.
+		ask("window.scrollBy(0, innerHeight * 3), 'scrolled'");
+		spin(6000);
+		std::printf("-- after scrolling --\n%s\n", qPrintable(ask(src.constData())));
+		// HYDRA_SHOT=<file.png>: then wait, go further down, and keep a
+		// picture of the window as it stands.
+		if (!qEnvironmentVariableIsEmpty("HYDRA_SHOT")) {
+			spin(15000);
+			ask("window.scrollBy(0, innerHeight * 4), 'scrolled'");
+			spin(6000);
+			std::printf("-- later, further down --\n%s\n", qPrintable(ask(src.constData())));
+			window.grab().save(QString::fromLocal8Bit(qgetenv("HYDRA_SHOT")));
+		}
+		window.close();
+		spin(300);
+		return 0;
+	}
 	std::printf("%s\n", qPrintable(ask(k_start)));
 	// What each frame is told the browser is: YouTube's the engine's own,
 	// any other the corrected string (#youtube-engine-name).

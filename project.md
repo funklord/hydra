@@ -14499,6 +14499,33 @@ Teams fixes; claiming the engine's true version without the token, measured
 to fail the same way. **Not done:** Android, where the System WebView is
 another engine with its own string (deferred with the port).
 
+## Medium's sign-up cover, and an annoyance list shipped (2026-12-06) {#annoyance-list}
+
+Status:  settled 2026-12-06
+Decides: annoyance-list
+
+**Reported by the holder: a full-page grey overlay on a Medium article asking
+to sign up**, the article itself already in the page beneath it. None of the
+six shipped lists names it; uBlock Origin's annoyance pick, Fanboy's
+Annoyance List, has three Medium rules -- `medium.com##+js(aeld, scroll)`,
+which removes the scroll listener that raises the wall, and two hiding
+rules. **So the list ships** (`default_subscriptions`), offered once to an
+existing profile on its next start like every list shipped after it. In
+uBlock's flavour (`fanboy-annoyance_ubo.txt`): the copy at easylist.to is the
+Adblock Plus one and leaves the `+js` rules out, Medium's among them. Read
+through this parser before shipping (`test/live/try_list_read`): 49017 rules
+in use, 2805 scriptlets, the Medium scriptlet and rules kept.
+
+**Not seen working on the page itself:** the wall did not rise in the test
+window, in a fresh profile or a copy of the holder's, at 1280 or 1920 wide,
+before or after scrolling (`try_youtube_play` with `HYDRA_PROBE_JS`,
+`HYDRA_WINDOW`, `HYDRA_SHOT`), and the fourth load met Cloudflare's "verify
+you are human", so no more were made. The holder's own page is the test.
+
+**A paywall is not this.** A member-only story Medium sells is not
+unlocked; what goes is a cover over text already sent, which is what the
+shield does to any nag.
+
 ## Back while a slow page loads (2026-12-06) {#back-while-loading}
 
 Status:  settled 2026-12-06

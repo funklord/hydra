@@ -122,6 +122,7 @@ OBJSETS_SOURCES = \
 	test/live/try_import.cpp \
 	test/live/try_investigate.cpp \
 	test/live/try_keepass.cpp \
+	test/live/try_list_read.cpp \
 	test/live/try_lock.cpp \
 	test/live/try_look.cpp \
 	test/live/try_media.cpp \
@@ -502,8 +503,8 @@ OBJS_test_picker = \
 
 OBJS_test_probe = \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
-	$(BUILD_DIR)/moc/moc_ollama_provider.o \
-	$(BUILD_DIR)/app/ollama_provider.o
+	$(BUILD_DIR)/app/ollama_provider.o \
+	$(BUILD_DIR)/moc/moc_ollama_provider.o
 
 OBJS_test_probe_ui = \
 	$(BUILD_DIR)/app/filter_list.o \
@@ -6123,6 +6124,17 @@ OBJS_try_keepass = \
 	$(BUILD_DIR)/app/credential_store.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/keepass_protocol.o
+
+OBJS_try_list_read = \
+	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/network_rules.o \
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/site_rules.o \
+	$(BUILD_DIR)/app/filter_list.o \
+	$(BUILD_DIR)/app/procedural_cosmetic.o \
+	$(BUILD_DIR)/app/policy_engine.o \
+	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/app/policy.o
 
 OBJS_try_lock = \
 	$(BUILD_DIR)/app/main_window.o \
