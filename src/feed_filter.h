@@ -89,6 +89,11 @@ struct feed_rules {
 	// organisations the person untied.
 	QHash<QString, QString> lists;
 	QSet<QString> ties_off;
+	// What a list leaves out also teaches Show Less, once a story (holder,
+	// 2026-12-05: seed the learned filter from the lists); the stories so
+	// taught.
+	bool lists_teach = true;
+	QSet<QString> taught_ids;
 	QString criteria;               // the local model's brief, in the person's words
 	// The model asked about every story, not only those the other filters
 	// are unsure of (holder, 2026-12-05: the model as a tiebreaker).

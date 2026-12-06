@@ -543,6 +543,31 @@ int main(int argc, char **argv) {
 			r.people.clear();
 			r.shown_ids.clear();
 			w.set_rules(r);
+			// A list's leaving out teaches Show Less, once a story
+			// (#feed-ties): Ed named on a list, Ed's stories left out.
+			{
+				QDir().mkpath(feed_lists::default_dirs().first());
+				QFile lf(QDir(feed_lists::default_dirs().first()).filePath("ed-list.json"));
+				lf.open(QIODevice::WriteOnly);
+				lf.write(R"({"name": "Ed's list", "people": ["Ed"]})");
+				lf.close();
+				const int before = w.filter().learner.examples(true);
+				feed_rules lr = w.filter().rules;
+				lr.lists.insert("ed-list", "hide");
+				w.set_rules(lr);
+				w.lists()->want({ "ed-list" });
+				wait_for([&] { return w.filter().rules.taught_ids.size() >= 2; }, 10000);
+				const int taught = w.filter().learner.examples(true) - before;
+				check(taught >= 2 && w.filter().rules.taught_ids.size() == taught,
+				      QString("each story the list leaves out taught Show Less once (%1)").arg(taught));
+				w.set_rules(w.filter().rules);
+				spin(300);
+				check(w.filter().learner.examples(true) - before == taught, "and not again when drawn again");
+				lr = w.filter().rules;
+				lr.lists.clear();
+				w.set_rules(lr);
+				QFile::remove(lf.fileName());
+			}
 			sources->setCurrentRow(0);
 			spin(200);
 			site_line echo;

@@ -93,6 +93,7 @@ private:
 	void edit_filters();
 	void apply_lists();   // the lists turned on, as grown, into the filter
 	QList<feed_item> for_judge(const QString &source);
+	void teach_from_lists(const QString &source, const QHash<QString, feed_verdict> &verdicts);
 
 	site_app_host *m_host;
 	feed_app      *m_app;

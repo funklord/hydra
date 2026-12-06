@@ -113,6 +113,10 @@ QJsonObject feed_rules::to_json() const {
 	QStringList off(ties_off.cbegin(), ties_off.cend());
 	off.sort();
 	o.insert("ties_off", array_of(off));
+	o.insert("lists_teach", lists_teach);
+	QStringList taught(taught_ids.cbegin(), taught_ids.cend());
+	taught.sort();
+	o.insert("taught", array_of(taught));
 	QStringList hidden(hidden_ids.cbegin(), hidden_ids.cend()), shown(shown_ids.cbegin(), shown_ids.cend());
 	hidden.sort();
 	shown.sort();
@@ -147,6 +151,8 @@ feed_rules feed_rules::from_json(const QJsonObject &o) {
 		r.lists.insert(l.key(), l.value().toString() == QLatin1String("mark") ? QStringLiteral("mark")
 		                                                                     : QStringLiteral("hide"));
 	r.ties_off = set_of(o.value("ties_off"));
+	r.lists_teach = o.value("lists_teach").toBool(true);
+	r.taught_ids = set_of(o.value("taught"));
 	r.hidden_ids = set_of(o.value("hidden"));
 	r.shown_ids  = set_of(o.value("shown"));
 	return r;

@@ -28379,6 +28379,16 @@ contact address in its User-Agent, which would have to be the person's
 own, and it covers only US companies. The board step is the part of
 "a board takeover" Wikidata can show.
 
+**What a list leaves out teaches Show Less** (2026-12-06, the holder's
+"sounds good" to seeding the learned filter from the lists): each story
+a list hides counts once as one asked for less of (`taught_ids`), so the
+learned filter learns the shape of what the lists catch and leaves out
+its like sooner -- stories from the same outlets' syndication, the same
+talking points from posters no list names. The cost is the learned
+filter's usual one: it may lean on a word the lists' stories share with a
+friend's post, and says so in the reason, where Show More corrects it.
+On by default while a list is on; Filters turns it off.
+
 **Rejected:** matching a name that only looks alike (a story from
 "MediaCorp" is not MediaCo's), and a site three or more organisations
 give as their own -- a shared host is no one's; an address on a

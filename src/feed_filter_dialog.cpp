@@ -147,6 +147,11 @@ feed_filter_dialog::feed_filter_dialog(const feed_rules &rules, const feed_learn
 		m_list_rows_layout = new QVBoxLayout(m_list_rows_box);
 		m_list_rows_layout->setContentsMargins(0, 0, 0, 0);
 		gv->addWidget(m_list_rows_box);
+		m_lists_teach = new QCheckBox(QStringLiteral("Let what the lists lea&ve out teach Show Less"), group);
+		m_lists_teach->setToolTip(QStringLiteral("Each story a list leaves out counts once as one you asked for less of, "
+		                                         "so stories like it are left out sooner."));
+		m_lists_teach->setChecked(rules.lists_teach);
+		gv->addWidget(m_lists_teach);
 		auto *buttons = new QHBoxLayout;
 		auto *add = new QPushButton(QStringLiteral("&Add List…"), group);
 		auto *grow = new QPushButton(QStringLiteral("&Grow Again Now"), group);
@@ -323,6 +328,8 @@ feed_rules feed_filter_dialog::rules() const {
 	r.learn_threshold = m_threshold->value() / 100.0;
 	r.criteria = m_criteria->toPlainText().trimmed().left(2000);
 	r.judge_all = m_judge_all->isChecked();
+	if (m_lists_teach)
+		r.lists_teach = m_lists_teach->isChecked();
 	r.per_day = m_per_day->value();
 	r.push_posters = m_push->value() > 1 ? m_push->value() : 0;
 	r.push_hours = m_push_days->value() * 24;

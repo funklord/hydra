@@ -260,6 +260,7 @@ void feed_window::refresh_sources() {
 		// The source on screen counts against the look it was opened with.
 		const QDateTime since = s == m_source ? m_since : seen_until(s);
 		const QHash<QString, feed_verdict> verdicts = judged(s);
+		teach_from_lists(s, verdicts);
 		int fresh = 0;
 		for (const site_line &l : m_store->lines(m_app->id(), s)) {
 			if (verdicts.value(l.id).hidden) {
@@ -418,10 +419,33 @@ void feed_window::save_filter() {
 	};
 	prune(m_filter.rules.hidden_ids);
 	prune(m_filter.rules.shown_ids);
+	prune(m_filter.rules.taught_ids);
 	m_store->set_aux(m_app->id(), QStringLiteral("filter"), m_filter.rules.to_json());
 	m_store->set_aux(m_app->id(), QStringLiteral("learned"), m_filter.learner.to_json());
 	refresh_sources();
 	refresh_stories();
+}
+
+// **A list's leaving out teaches Show Less**, once a story: the learned
+// filter then knows the shape of what the lists catch, and hides its like
+// sooner (holder, 2026-12-05). Kept without redrawing -- this runs while
+// drawing.
+void feed_window::teach_from_lists(const QString &source, const QHash<QString, feed_verdict> &verdicts) {
+	if (!m_filter.rules.lists_teach || m_filter.rules.lists.isEmpty())
+		return;
+	bool taught = false;
+	for (const feed_item &it : items_of(source)) {
+		const feed_verdict v = verdicts.value(it.id);
+		if (!v.hidden || v.tie_list.isEmpty() || m_filter.rules.taught_ids.contains(it.id))
+			continue;
+		m_filter.learner.teach(it, true);
+		m_filter.rules.taught_ids.insert(it.id);
+		taught = true;
+	}
+	if (!taught)
+		return;
+	m_store->set_aux(m_app->id(), QStringLiteral("filter"), m_filter.rules.to_json());
+	m_store->set_aux(m_app->id(), QStringLiteral("learned"), m_filter.learner.to_json());
 }
 
 void feed_window::set_rules(const feed_rules &rules) {
