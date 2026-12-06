@@ -282,6 +282,16 @@ int main(int argc, char *argv[]) {
 		        d.join("\n").contains("scroll: the page has locked its own scrolling"),
 		      "and the report says both: " + d.join(" | "));
 
+		check(ad_probe::cover_rules(f, "news.example") ==
+		        QStringList({ "news.example##div.wall",
+		                      "news.example##body:style(overflow: auto !important)" }),
+		      "the rules to take it away: " + ad_probe::cover_rules(f, "news.example").join(" | "));
+		ad_probe::findings odd;
+		odd.cover_at = QStringList({ "div", "div.\\31 x" });
+		odd.locked_at = QStringList({ "body" });
+		check(ad_probe::cover_rules(odd, "news.example").isEmpty(),
+		      "a bare tag or an escaped name makes no rule, and a lock alone none either");
+
 		const ad_probe::findings none = probe(view, dir, "uncovered.html",
 		  QString("<html><body>%1<header style=\"position:fixed;top:0;left:0;right:0;height:60px\">"
 		          "Site</header><p>The story.</p></body></html>").arg(k_style), &ok);

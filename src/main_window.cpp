@@ -3046,6 +3046,11 @@ void main_window::file_annoyance(web_view_backend *view, const QUrl &page,
 	QPointer<web_view_backend> tab(view);
 	connect(dlg, &annoyed_dialog::ai_start_requested, this,
 	         [this, dlg, tab, ev] { start_investigation(dlg, tab, ev); });
+	dlg->offer_cover(ad_probe::cover_rules(found, host));
+	connect(dlg, &annoyed_dialog::cover_requested, this,
+	         [this, dlg, tab, host](const QStringList &rules) {
+		remove_cover(dlg, tab, host, rules);
+	});
 	dlg->show();
 }
 
@@ -3099,18 +3104,11 @@ void main_window::start_investigation(annoyed_dialog *dlg,
 		dlg->ai_finished(solved, summary, inv->trial_rules());
 	});
 	connect(dlg, &annoyed_dialog::ai_stop_requested, inv, &investigation::stop);
-	connect(dlg, &annoyed_dialog::discard_requested, hands, [dlg, hands] {
-		hands->end();
-		dlg->log_line("done", "Discarded; the page is reloaded without them.");
-	});
-	connect(dlg, &annoyed_dialog::keep_requested, this,
-	         [this, dlg, hands](const QStringList &rules) {
-		keep_investigated_rules(rules);
-		hands->end();
-		dlg->log_line("done", QString("Kept %1 rule(s) for this site.")
-		                          .arg(rules.size()));
-	});
-	connect(dlg, &annoyed_dialog::point_requested, this, [this, view, dlg] {
+	wire_trial_ending(dlg, hands);
+	// Received by the run, as Keep is (`wire_trial_ending`): with the window
+	// as receiver every Work On It Again added one, and a second run's
+	// question started the picker twice.
+	connect(dlg, &annoyed_dialog::point_requested, hands, [this, view, dlg] {
 		// **The picker works on the tab in front, so this one is brought
 		// there.** It said to switch back and then began picking anyway, on
 		// whichever tab was in front -- and the view was a raw pointer, so a
@@ -3134,6 +3132,75 @@ void main_window::start_investigation(annoyed_dialog *dlg,
 		m_picker->begin(view->url().toString());
 	});
 	inv->start();
+}
+
+// Keep and Discard for whatever is in trial on the tab.
+//
+// **Received by `hands`, not by the window**: Keep was connected with the
+// window as its receiver and `hands` captured raw, so after Work On It
+// Again -- which deletes the first run's `hands` -- the first connection
+// was still there and Keep called into a deleted object. With `hands` as
+// the receiver a connection goes with the run it belongs to.
+void main_window::wire_trial_ending(annoyed_dialog *dlg, tab_investigation *hands) {
+	connect(dlg, &annoyed_dialog::discard_requested, hands, [dlg, hands] {
+		hands->end();
+		dlg->log_line("done", "Discarded; the page is reloaded without them.");
+	});
+	connect(dlg, &annoyed_dialog::keep_requested, hands,
+	         [this, dlg, hands](const QStringList &rules) {
+		keep_investigated_rules(rules);
+		hands->end();
+		dlg->log_line("done", QString("Kept %1 rule(s) for this site.")
+		                          .arg(rules.size()));
+	});
+}
+
+// **A cover taken away with no model** (#cover-probe): the rules
+// `ad_probe::cover_rules` made from the report go into trial on the tab as
+// an investigation's would, the page is looked at again, and the window
+// offers them to keep or discard. For a person with no model set up, which
+// is when the holder met Medium's sign-up wall.
+void main_window::remove_cover(annoyed_dialog *dlg, web_view_backend *view,
+                               const QString &host, const QStringList &rules) {
+	if (m_investigation && m_investigation->running())
+		m_investigation->stop();
+	if (!view) {
+		dlg->log_line("error", "The tab this was about has been closed.");
+		dlg->ai_finished(false, QStringLiteral("the tab is gone"), {});
+		return;
+	}
+	delete dlg->findChild<investigation *>();
+	delete dlg->findChild<tab_investigation *>();
+	QList<filter_rule> parsed;
+	QStringList tried;
+	for (const QString &text : rules) {
+		filter_rule r;
+		if (filter_list::parse_rule(text, &r)) {
+			parsed << r;
+			tried << text;
+		}
+	}
+	auto *hands = new tab_investigation(view, m_filter, host, dlg);
+	wire_trial_ending(dlg, hands);
+	for (const QString &t : tried)
+		dlg->log_line("trial", "In trial: " + t);
+	dlg->expecting("the page to reload", 5);
+	QPointer<annoyed_dialog> win(dlg);
+	hands->trial(parsed, {}, [win, tried](const QStringList &seen) {
+		if (!win)
+			return;
+		QStringList left;
+		for (const QString &line : seen)
+			if (line.startsWith(QLatin1String("cover: ")) ||
+			    line.startsWith(QLatin1String("scroll: ")))
+				left << line;
+		for (const QString &line : left)
+			win->log_line("step", "Still there: " + line);
+		win->ai_finished(left.isEmpty(),
+		                 left.isEmpty() ? QStringLiteral("the cover is gone and the page scrolls")
+		                                : QStringLiteral("something still covers the page"),
+		                 tried);
+	});
 }
 
 // Into the person's own list, as rules accepted from filter evolution go, and

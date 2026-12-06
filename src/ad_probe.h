@@ -26,6 +26,8 @@ struct findings {
 	QStringList labels;     // visible text that labels an ad
 	QStringList covers;     // something fixed over most of the window
 	QString     locked;     // the top page's own scroll lock, if it set one
+	QStringList cover_at;   // the top page's covers, as selectors
+	QStringList locked_at;  // "html" and/or "body", whichever is locked
 	bool empty() const {
 		return players.isEmpty() && elements.isEmpty() && frames.isEmpty() &&
 		       labels.isEmpty() && covers.isEmpty() && locked.isEmpty();
@@ -57,6 +59,13 @@ QStringList describe(const findings &f);
 // that hands back its source, a global or element named for this browser,
 // and on YouTube the "Ad blockers are not allowed" wall and the request
 // identity the player is sending. Empty when there is nothing to say.
+// **Rules that take the covers away without a model** (#cover-probe):
+// `host##selector` for each of the top page's covers named by an id or a
+// class, and, with at least one, `host##body:style(overflow: auto
+// !important)` for each locked element. Empty when there is nothing a rule
+// can safely name.
+QStringList cover_rules(const findings &f, const QString &host);
+
 QString tells_source();
 QStringList parse_tells(const QString &json);
 

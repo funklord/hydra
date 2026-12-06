@@ -28,6 +28,7 @@ namespace ad_probe { struct findings; }
 struct media_reading;
 struct resolved_media;
 class annoyed_dialog;
+class tab_investigation;
 class investigation;
 struct investigation_evidence;
 class tab_tree_view;
@@ -338,6 +339,9 @@ private slots:
 	void start_investigation(annoyed_dialog *dlg, web_view_backend *view,
 	                         const investigation_evidence &ev);
 	void keep_investigated_rules(const QStringList &rules);
+	void wire_trial_ending(annoyed_dialog *dlg, tab_investigation *hands);
+	void remove_cover(annoyed_dialog *dlg, web_view_backend *view,
+	                  const QString &host, const QStringList &rules);
 	// Tools -> Media -> Recent Readings.
 	void open_readings();
 	// yt-dlp's streams listed once what they are has been read: named from

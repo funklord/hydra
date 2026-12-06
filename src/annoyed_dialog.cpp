@@ -304,6 +304,18 @@ void annoyed_dialog::build_ai(QVBoxLayout *box) {
 	m_ai_stop = new QPushButton("S&top", this);
 	m_ai_stop->setObjectName("ai_stop");
 	m_ai_stop->setEnabled(false);
+	m_cover = new QPushButton("&Remove the Cover", this);
+	m_cover->setObjectName("cover_start");
+	m_cover->setToolTip("Hides what covers the page and lets it scroll again, "
+	                    "on this tab only, with no AI. Nothing is kept unless "
+	                    "you keep it.");
+	m_cover->hide();
+	connect(m_cover, &QPushButton::clicked, this, [this] {
+		m_cover->setEnabled(false);
+		m_ai_start->setEnabled(false);
+		emit cover_requested(m_cover_rules);
+	});
+	row->addWidget(m_cover);
 	row->addWidget(m_ai_start);
 	row->addWidget(m_ai_stop);
 	row->addStretch(1);
@@ -445,8 +457,15 @@ void annoyed_dialog::set_load(int percent) {
 }
 
 void annoyed_dialog::set_ai(bool ready, const QString &note) {
+	m_ai_ready = ready;
 	m_ai_note->setText(note);
 	m_ai_start->setEnabled(ready);
+}
+
+void annoyed_dialog::offer_cover(const QStringList &rules) {
+	m_cover_rules = rules;
+	m_cover->setVisible(!rules.isEmpty());
+	m_cover->setEnabled(!rules.isEmpty());
 }
 
 void annoyed_dialog::log_line(const QString &kind, const QString &text) {
@@ -520,8 +539,11 @@ void annoyed_dialog::ai_finished(bool solved, const QString &summary,
 	m_waiting_for.clear();
 	m_question->hide();
 	m_ai_stop->setEnabled(false);
-	m_ai_start->setEnabled(true);
+	// Again only if it could be started at all: a cover removed with no
+	// model set up ends here too, and Work On It stays what set_ai said.
+	m_ai_start->setEnabled(m_ai_ready);
 	m_ai_start->setText("&Work On It Again");
+	m_cover->setEnabled(!m_cover_rules.isEmpty());
 	m_rules = rules;
 	m_ai_status->setText(QString("%1: %2").arg(solved ? "Solved" : "Not solved",
 	                                            summary));

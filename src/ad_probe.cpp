@@ -1,5 +1,7 @@
 #include "ad_probe.h"
 
+#include "filter_list.h"
+
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -192,11 +194,14 @@ const char *k_script = R"JS(
 			                  share: Math.round(share * 100), z: cs.zIndex, says: says });
 		}
 		var locked = [];
+		out.locked_at = [];
 		[document.documentElement, document.body].forEach(function (e) {
 			if (!e) return;
 			var o = window.getComputedStyle(e).overflowY;
-			if (o === 'hidden' || o === 'clip')
+			if (o === 'hidden' || o === 'clip') {
 				locked.push(e.tagName.toLowerCase() + ' overflow ' + o);
+				out.locked_at.push(e.tagName.toLowerCase());
+			}
 		});
 		out.locked = locked.join(', ');
 	} catch (e) {}
@@ -337,6 +342,10 @@ bool parse(const QString &json, findings *out) {
 		    .arg(says.isEmpty() ? QString() : QString(", saying \"%1\"").arg(says));
 	});
 	f.locked = s(o, "locked");
+	for (const QJsonValue &v : o.value("covers").toArray())
+		f.cover_at << v.toObject().value("at").toString();
+	for (const QJsonValue &v : o.value("locked_at").toArray())
+		f.locked_at << v.toString();
 	if (out)
 		*out = f;
 	return true;
@@ -357,9 +366,39 @@ void add(findings *into, const findings &frame, const QString &frame_host,
 	copy(&into->frames, frame.frames);
 	copy(&into->labels, frame.labels);
 	copy(&into->covers, frame.covers);
-	// Only the top document's lock is the page's scroll.
-	if (main_frame && into->locked.isEmpty())
+	// Only the top document's lock is the page's scroll, and only its
+	// covers can be ruled on under the page's own site.
+	if (main_frame && into->locked.isEmpty()) {
 		into->locked = frame.locked;
+		into->locked_at = frame.locked_at;
+	}
+	if (main_frame)
+		into->cover_at << frame.cover_at;
+}
+
+QStringList cover_rules(const findings &f, const QString &host) {
+	QStringList out;
+	if (host.isEmpty())
+		return out;
+	for (const QString &at : f.cover_at) {
+		// Named by an id or a class, or not at all: a bare tag would hide
+		// every element of its kind, and an escaped name (a class opening
+		// with a digit) is refused by the selector check anyway.
+		if (!at.contains(QLatin1Char('#')) && !at.contains(QLatin1Char('.')))
+			continue;
+		if (!filter_list::why_selector_unsafe(at).isEmpty())
+			continue;
+		out << host + QLatin1String("##") + at;
+	}
+	// The lock only with a cover to lift it from: a page locked for some
+	// other reason -- a full-screen app, a slideshow -- is its own business.
+	if (out.isEmpty())
+		return out;
+	for (const QString &tag : f.locked_at)
+		if (tag == QLatin1String("html") || tag == QLatin1String("body"))
+			out << host + QLatin1String("##") + tag +
+			       QLatin1String(":style(overflow: auto !important)");
+	return out;
 }
 
 QString tells_source() {

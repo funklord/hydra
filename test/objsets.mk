@@ -186,6 +186,9 @@ OBJS_test_annoyance = \
 	$(BUILD_DIR)/app/ad_probe.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
+	$(BUILD_DIR)/app/filter_list.o \
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/site_rules.o \
 	$(BUILD_DIR)/app/empty_state.o \
 	$(BUILD_DIR)/app/media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
@@ -1209,13 +1212,13 @@ OBJS_try_adprobe = \
 	$(BUILD_DIR)/app/qtwebengine_factory.o \
 	$(BUILD_DIR)/app/ad_probe.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/app/filter_list.o \
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/site_rules.o \
 	$(BUILD_DIR)/app/qtwebengine_view.o \
 	$(BUILD_DIR)/app/network_rules.o \
 	$(BUILD_DIR)/app/qtwebengine_interceptor.o \
 	$(BUILD_DIR)/moc/moc_qtwebengine_interceptor.o \
-	$(BUILD_DIR)/app/filter_list.o \
-	$(BUILD_DIR)/app/scriptlets.o \
-	$(BUILD_DIR)/app/site_rules.o \
 	$(BUILD_DIR)/app/scheme_rules.o \
 	$(BUILD_DIR)/app/webauth_dialog.o \
 	$(BUILD_DIR)/moc/moc_webauth_dialog.o \
@@ -5930,13 +5933,13 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/app/qtwebengine_factory.o \
 	$(BUILD_DIR)/app/ad_probe.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/app/filter_list.o \
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/site_rules.o \
 	$(BUILD_DIR)/app/qtwebengine_view.o \
 	$(BUILD_DIR)/app/network_rules.o \
 	$(BUILD_DIR)/app/qtwebengine_interceptor.o \
 	$(BUILD_DIR)/moc/moc_qtwebengine_interceptor.o \
-	$(BUILD_DIR)/app/filter_list.o \
-	$(BUILD_DIR)/app/scriptlets.o \
-	$(BUILD_DIR)/app/site_rules.o \
 	$(BUILD_DIR)/app/scheme_rules.o \
 	$(BUILD_DIR)/app/webauth_dialog.o \
 	$(BUILD_DIR)/moc/moc_webauth_dialog.o \
@@ -8344,6 +8347,7 @@ OBJS_try_phone = \
 	$(BUILD_DIR)/moc/moc_feed_filter_dialog.o
 
 OBJS_try_procedural = \
+	$(BUILD_DIR)/app/filter_list.o \
 	$(BUILD_DIR)/app/policy_engine.o \
 	$(BUILD_DIR)/app/request_filter.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
@@ -8356,15 +8360,14 @@ OBJS_try_procedural = \
 	$(BUILD_DIR)/app/network_rules.o \
 	$(BUILD_DIR)/app/qtwebengine_interceptor.o \
 	$(BUILD_DIR)/moc/moc_qtwebengine_interceptor.o \
-	$(BUILD_DIR)/app/filter_list.o \
-	$(BUILD_DIR)/app/scriptlets.o \
-	$(BUILD_DIR)/app/site_rules.o \
 	$(BUILD_DIR)/app/scheme_rules.o \
+	$(BUILD_DIR)/app/scriptlets.o \
 	$(BUILD_DIR)/app/webauth_dialog.o \
 	$(BUILD_DIR)/moc/moc_webauth_dialog.o \
 	$(BUILD_DIR)/moc/moc_qtwebengine_view.o \
 	$(BUILD_DIR)/app/fingerprint_noise.o \
-	$(BUILD_DIR)/app/policy.o
+	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/app/site_rules.o
 
 OBJS_try_prune = \
 	$(BUILD_DIR)/app/scriptlets.o \

@@ -259,6 +259,48 @@ int main(int argc, char *argv[]) {
 	check(!seen(view).isEmpty(), QString("the ad slot or the cover is visible to begin with "
 	                                     "(%1)").arg(seen(view).join("; ")));
 
+	if (srv.cover && !qEnvironmentVariableIsSet("HYDRA_REAL_MODEL")) {
+		section("a cover is taken away with no model");
+		annoyed->trigger();
+		annoyed_dialog *d = nullptr;
+		until([&] { return (d = open_window()) != nullptr; }, 8000);
+		QPushButton *cover = d ? d->findChild<QPushButton *>("cover_start") : nullptr;
+		check(cover && cover->isVisible() && cover->isEnabled(), "Remove the Cover is offered");
+		if (!cover)
+			return 1;
+		// Twice, then Keep: the second run deletes the first one's hands,
+		// and Keep used to call into them (#cover-probe).
+		for (int round = 0; round < 2; ++round) {
+			cover->click();
+			// Disabled while it runs, enabled again when it has finished.
+			until([&] { return cover->isEnabled() && button(d, "Keep") != nullptr; }, 30000);
+		}
+		QStringList offered;
+		if (auto *rules = d->findChild<QListWidget *>("result_rules"))
+			for (int i = 0; i < rules->count(); ++i)
+				offered << rules->item(i)->text();
+		std::printf("  offered: %s\n", qPrintable(offered.join(", ")));
+		check(offered.size() == 2 && offered.first().endsWith("##div.signup-wall") &&
+		        offered.last().endsWith("##body:style(overflow: auto !important)"),
+		      "the wall hidden and the body's lock lifted");
+		check(seen(view).isEmpty(), "in trial, nothing covers the page: " + seen(view).join("; "));
+		check(srv.prompts.isEmpty(), "and no model was asked");
+		if (QPushButton *keep = button(d, "Keep"))
+			keep->click();
+		spin(4000);
+		QFile own(out + "/filters-ai.txt");
+		own.open(QIODevice::ReadOnly);
+		const QString kept = QString::fromUtf8(own.readAll());
+		check(kept.contains("##div.signup-wall") && kept.contains("##body:style("),
+		      "Keep puts both in the person's own list, once: " +
+		        QString::number(kept.count("##div.signup-wall")));
+		check(kept.count("##div.signup-wall") == 1, "kept once, by the run in front");
+		check(seen(view).isEmpty(), "and kept, the page stays clean");
+		d->close();
+		std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
+		return g_fail ? 1 : 0;
+	}
+
 	if (qEnvironmentVariableIsSet("HYDRA_REAL_MODEL")) {
 		section("a real model works on the page");
 		annoyed->trigger();

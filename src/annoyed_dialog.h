@@ -70,12 +70,17 @@ public:
 	                 const QStringList &rules);
 	// The load knob's position, 10 to 100, without emitting.
 	void set_load(int percent);
+	// **Rules that take a cover away with no model** (#cover-probe): shown
+	// as a Remove the Cover button beside Work On It, which asks for these
+	// to be tried on the tab. Empty hides it.
+	void offer_cover(const QStringList &rules);
 
 signals:
 	// A tool was chosen; the window is closing. `recorded` when closed
 	// without one.
 	void chose(annoyed_dialog::action a);
 	void ai_start_requested();
+	void cover_requested(const QStringList &rules);
 	void ai_stop_requested();
 	void point_requested();
 	void keep_requested(const QStringList &rules);
@@ -119,6 +124,9 @@ private:
 	QLabel      *m_ai_note = nullptr;
 	QPushButton *m_ai_start = nullptr;
 	QPushButton *m_ai_stop = nullptr;
+	QPushButton *m_cover = nullptr;
+	QStringList  m_cover_rules;
+	bool         m_ai_ready = false;
 	QLabel      *m_ai_status = nullptr;
 	QListWidget *m_ai_log = nullptr;
 	QWidget     *m_question = nullptr;

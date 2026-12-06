@@ -14519,8 +14519,24 @@ measured in `try_adprobe`: a fixed header, a full-window layer at opacity
 **The investigation's instructions** say how a cover goes: hidden like any
 element, and the lock lifted with a restyling rule (#style-rules),
 `site##body:style(overflow: auto !important)`. `try_investigate` serves a
-sign-up wall over a locked page with `HYDRA_PAGE=cover`, for a run against
-a real model.
+sign-up wall over a locked page with `HYDRA_PAGE=cover`: qwen2.5-coder:14b
+hid the wall and lifted the lock in 17 s.
+
+**And with no model at all: Remove the Cover.** The report holds what the
+rules need, so when it found a cover named by an id or a class, the window
+offers a button beside Work On It that puts `site##<cover>` and, for a
+locked page, the `:style()` lift into trial on the tab, looks again, and
+offers them to keep or discard like an investigation's -- for the person
+with no model set up, which is how the holder met Medium's wall. A bare tag
+or an escaped name makes no rule, and a lock with no cover none either (a
+full-screen app locks its scroll on purpose).
+
+**Found on the way: Keep after Work On It Again used a deleted object.**
+Keep was connected with the window as receiver and the run's
+`tab_investigation` captured raw; a second run deleted the first's and
+left its connection, so Keep called into it. Connected to the run now
+(`wire_trial_ending`); `try_investigate` presses Remove the Cover twice
+and then Keep, and with the old receiver put back it segfaults.
 
 ## Restyling rules, `:style()`, for scroll-locked covers (2026-12-06) {#style-rules}
 
