@@ -13,6 +13,7 @@
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSettings>
 #include <QSet>
 #include <QStandardPaths>
 #include <QTimer>
@@ -884,6 +885,35 @@ QString model_score(const model_test &t, const QString &answer, QString *why) {
 }
 
 // --- results ----------------------------------------------------------------
+
+QStringList model_check_ignored() {
+	return QSettings().value(QStringLiteral("ai/check_ignore")).toStringList();
+}
+
+bool model_check_passes(const QString &model, QString *why, const QString &dir) {
+	const QString where = dir.isEmpty() ? model_checker::results_dir() : dir;
+	QString bare = model;
+	if (bare.endsWith(QLatin1String(":latest")))
+		bare.chop(7);
+	model_check_result r;
+	for (const QString &name : { model, bare, bare + QStringLiteral(":latest") }) {
+		r = model_checker::load(name, QStringLiteral("hydra"), where);
+		if (r.when.isValid())
+			break;
+	}
+	if (!r.when.isValid()) {
+		if (why)
+			*why = QStringLiteral("%1 has not been checked: Settings, AI, Model, Choose, then Check.").arg(model);
+		return false;
+	}
+	const QStringList reasons = r.reasons(model_check_set::builtin(), model_check_ignored());
+	if (!reasons.isEmpty()) {
+		if (why)
+			*why = QStringLiteral("%1 did not pass Hydra's check: it %2.").arg(model, reasons.first());
+		return false;
+	}
+	return true;
+}
 
 int model_check_result::count(const QString &verdict) const {
 	int n = 0;

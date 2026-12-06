@@ -309,7 +309,7 @@ void model_picker_dialog::select_tag(const QString &tag) {
 }
 
 QStringList model_picker_dialog::ignored() {
-	return QSettings().value(QStringLiteral("ai/check_ignore")).toStringList();
+	return model_check_ignored();
 }
 
 void model_picker_dialog::update_counted() {

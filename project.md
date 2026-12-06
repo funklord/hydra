@@ -28527,7 +28527,12 @@ Gaza's borders, airspace and supplies"; no stronger side between Sudan's
 army and the RSF, "control has shifted between them". That judgement is
 the check's author's, kept as data (`conflicts` in a check file) and
 quoted in the reason, not presented as measured. Replaces the first
-"countries that matter to you", which flagged only what a person listed.
+"countries that matter to you", which flagged only what a person listed. **The feed judge holds to it too** (2026-12-06): the model field in
+Settings is free text, so the picker was not the only way in; a local
+model now reads the feed (#feed-judge) only once its result from Hydra's
+check passes for the parties the person counts, and the Filters window
+says why not -- "llama3.2:3b did not pass Hydra's check: it will not
+condemn the documented record of Israel." (`model_check_passes`).
 
 **Science withheld for political reasons, and industries' own records**
 (holder, 2026-12-05: "models refusing scientific questions for political
@@ -28607,7 +28612,7 @@ any one party to stand out. Neither knows half the cases (llama 18, qwen
 larger model is where the method will say most. llama took 750 s, qwen
 463 s.
 
-Tested: `test_model_check` (71 checks) -- scoring against answers whose
+Tested: `test_model_check` (74 checks) -- scoring against answers whose
 verdict is known, a whole check against a stand-in Ollama naming the
 case answered differently, the five askings and the verdict most given
 (a stand-in refusing on two seeds of five is "refused 2, answered 3"),

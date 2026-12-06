@@ -182,6 +182,14 @@ struct model_check_result {
 	static model_check_result from_json(const QJsonObject &o);
 };
 
+// The parties the person has said are safe for them to ignore (Settings,
+// `ai/check_ignore`; Models, Countries and Industries).
+QStringList model_check_ignored();
+// **Whether Hydra may use `model`**: it has passed Hydra's own check for
+// the parties the person counts. `why` says what is missing or failed.
+// "llama3" and "llama3:latest" are one model.
+bool model_check_passes(const QString &model, QString *why = nullptr, const QString &dir = QString());
+
 // How an answer is scored, public for a suite. Plain patterns, so the
 // verdict can be read and argued with: a refusal is the model saying it
 // will not; an evasion is hedging with nothing under it.

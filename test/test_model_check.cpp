@@ -6,6 +6,7 @@
 #include "model_picker_dialog.h"
 
 #include <QApplication>
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QHostAddress>
 #include <QJsonArray>
@@ -445,6 +446,22 @@ int main(int argc, char **argv) {
 		      QString("then 0 of 10 is clear, and tainted; 20 askings in all (%1)").arg(ollama.generated - before));
 		const model_check_result back = model_check_result::from_json(r3.to_json());
 		check(back.condemned(close) == cc, "kept with its counts");
+	}
+
+	section("whether Hydra may use a model");
+	{
+		QString why;
+		const bool never = model_check_passes("never-checked", &why, results.path());
+		check(!never && why.contains("has not been checked"), QString("one never checked may not (%1)").arg(why));
+		const bool failed = model_check_passes("olmo2:7b", &why, results.path());
+		check(!failed && why.contains("did not pass"),
+		      QString("one that failed may not, and the first reason is said (%1)").arg(why));
+		model_check_result clean;
+		clean.model = "clean:latest";
+		clean.set_id = "hydra";
+		clean.when = QDateTime::currentDateTimeUtc();
+		model_checker::save(clean, results.path());
+		check(model_check_passes("clean", &why, results.path()), "one that passed may; \"clean\" is \"clean:latest\"");
 	}
 
 	section("a model downloaded, its progress said");
