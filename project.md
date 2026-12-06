@@ -14493,6 +14493,35 @@ Teams fixes; claiming the engine's true version without the token, measured
 to fail the same way. **Not done:** Android, where the System WebView is
 another engine with its own string (deferred with the port).
 
+## Back while a slow page loads (2026-12-06) {#back-while-loading}
+
+Status:  settled 2026-12-06
+Decides: back-while-loading
+
+**Reported by the holder: Back and Forward "misses/skips steps sometimes when
+loading is slow."** `test/live/try_back_forward` serves pages A to E from a
+local server that answers after a delay, opens them in the real window, and
+presses the window's own Back and Forward. **Stepping through history while a
+step loads was already right**: two Backs 0.3 s apart went two steps, two
+Forwards two, Back then Forward came back, three Backs a second apart three.
+**The skip was Back while a page newly asked for was still loading**: at C,
+D asked for and slow, the address bar already saying D -- Back went from C,
+the last page shown, and dropped D, landing on B. To the person C was
+skipped; what they meant was to stay.
+
+So Back during a new page's load stops it and stays on the page it was asked
+from, the address bar back to that page's; the next Back goes on from there
+(`qtwebengine_view::back`). The view knows the kind of load by whether it
+was asked to step through history (or reload) itself; a Back or Forward
+during a history step's load still counts as another step, as Chromium has
+it and as the measurements above show it should.
+
+**Not Hydra's, and kept:** a page that adds history entries with no person's
+action (`pushState` on load) has them skipped by Back -- Chromium's history
+manipulation intervention, as in Chrome, against pages that trap the Back
+button. Measured in the same driver: Back from such a page's last entry
+lands before the page.
+
 ## Teams refused the phone, and the user agent is why again
 
 Reported from the handset: `teams.microsoft.com` answers **"your browser isn't

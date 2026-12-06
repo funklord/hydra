@@ -142,6 +142,10 @@ private:
 	// window.print(), which a page may do in a loop, and Qt warns and drops a
 	// second QWebEngineView::print() while the first is unfinished.
 	bool m_printing = false;
+	// Which kind of load is under way, for back(): a page newly asked for,
+	// or a step through history (or a reload) this view was asked to take.
+	bool m_new_page_loading = false;
+	bool m_history_step_asked = false;
 	// **Owned here rather than by the lambda that waits for the printer.**
 	// `printFinished` deletes it on the ordinary path, and that path does not
 	// run when this object dies first -- the connection is made with `this` as

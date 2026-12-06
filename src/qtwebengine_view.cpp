@@ -462,8 +462,12 @@ qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
 	connect(m_view, &QWebEngineView::loadStarted, this, [this] {
 		m_view->page()->setBackgroundColor(
 		  m_view->palette().color(QPalette::Base));
+		// A page newly asked for, or a step through history (back()).
+		m_new_page_loading = !m_history_step_asked;
+		m_history_step_asked = false;
 		emit load_progress(0);
 	});
+	connect(m_view, &QWebEngineView::loadFinished, this, [this](bool) { m_new_page_loading = false; });
 	// The UA default, not the palette: a page that states no colours expects
 	// black on white, and choosing otherwise for it is the thing that made
 	// the simpler fix unacceptable.
@@ -1035,19 +1039,37 @@ void qtwebengine_view::load(const QUrl &url) {
 	m_view->setUrl(url);
 }
 
+// **Back while a page newly asked for is still loading stops it** (the
+// holder, 2026-12-06: Back "misses/skips steps sometimes when loading is
+// slow"). Chromium goes back from the last page shown and drops the one
+// still coming, so at C, with D asked for and slow, Back landed on B --
+// measured in test/live/try_back_forward. What the person means is to stay
+// where they were, so the load is stopped and the page they asked from
+// stays; the next Back goes on from there. A Back or Forward pressed while a
+// history step is still loading counts as another step, as Chromium has it,
+// and that is why the view remembers which kind of load it is in.
 void qtwebengine_view::back() {
+	if (m_new_page_loading) {
+		m_new_page_loading = false;
+		m_view->stop();
+		return;
+	}
+	m_history_step_asked = true;
 	m_view->triggerPageAction(QWebEnginePage::Back);
 }
 
 void qtwebengine_view::forward() {
+	m_history_step_asked = true;
 	m_view->triggerPageAction(QWebEnginePage::Forward);
 }
 
 void qtwebengine_view::reload() {
+	m_history_step_asked = true;
 	m_view->triggerPageAction(QWebEnginePage::Reload);
 }
 
 void qtwebengine_view::reload_bypass_cache() {
+	m_history_step_asked = true;
 	m_view->triggerPageAction(QWebEnginePage::ReloadAndBypassCache);
 }
 
