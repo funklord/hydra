@@ -1,0 +1,7 @@
+{
+  "name": "Held by the largest asset managers",
+  "description": "BlackRock and The Vanguard Group, and what Wikidata records them as owning (with the stake), funding or sponsoring, the subsidiaries of those, and companies sharing a board member with them, followed two steps out. Every tie is a Wikidata statement, named in the reason.",
+  "author": "Hydra, at the holder's request (2026-12-05)",
+  "roots": ["Q219635", "Q849363"],
+  "follow": { "depth": 2, "min_share": 0, "boards": true }
+}

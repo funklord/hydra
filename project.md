@@ -28328,8 +28328,13 @@ list of that kind to clear most of the feed, which is the point.
   Read from the person's own folder (`<data>/feed-lists`, where Add
   List copies one) and the one installed beside Hydra
   (`share/hydra/feed-lists`, filled by `make install` from
-  `packaging/feed-lists/`, which holds none yet); the person's own copy
-  of a name wins.
+  `packaging/feed-lists/`); the person's own copy of a name wins. One
+  ships (2026-12-06): **"Held by the largest asset managers"** --
+  BlackRock and Vanguard, two steps out, the holder's "any tie to
+  BlackRock and Vanguard is to consider the content at the very least
+  suspect" as the record states it; off until turned on, and every list
+  shipped is read by `test_feed_ties`. The holder's own wider list is
+  theirs to add beside it.
 - **Grown from Wikidata** when turned on and again after a week, one list
   and one request at a time: current ownership (P127 with its stake,
   P1830), parent and subsidiary (P749, P355), funder and sponsor (P8324,

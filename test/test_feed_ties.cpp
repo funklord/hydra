@@ -224,6 +224,23 @@ int main(int argc, char **argv) {
 	const feed_rules back = feed_rules::from_json(fl.rules.to_json());
 	check(back.lists.value("test") == "mark" && back.ties_off.contains("Q2"), "and both are kept");
 
+	section("the lists shipped with Hydra read");
+	{
+		const QDir shipped(QString::fromUtf8(HYDRA_SRC_DIR "/../packaging/feed-lists"));
+		const QStringList files = shipped.entryList({ "*.json" }, QDir::Files);
+		bool all = !files.isEmpty();
+		for (const QString &f : files) {
+			QFile in(shipped.filePath(f));
+			in.open(QIODevice::ReadOnly);
+			QString why;
+			const feed_list l = feed_list::read(in.readAll(), f.chopped(5), &why);
+			all = all && !l.name.isEmpty() && !l.roots.isEmpty();
+			if (l.name.isEmpty())
+				std::printf("  %s: %s\n", qPrintable(f), qPrintable(why));
+		}
+		check(all, QString("every list in packaging/feed-lists reads, with roots (%1)").arg(files.join(", ")));
+	}
+
 	section("kept, and grown again only when due");
 	{
 		const feed_tie_index again = feed_tie_index::from_json(x.to_json());
