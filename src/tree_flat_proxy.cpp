@@ -151,6 +151,21 @@ bool tree_flat_proxy::hasChildren(const QModelIndex &parent) const {
 	return !parent.isValid() && !m_rows.isEmpty();
 }
 
+QVariant tree_flat_proxy::data(const QModelIndex &index, int role) const {
+	if (role != Qt::ToolTipRole)
+		return QAbstractProxyModel::data(index, role);
+	const QModelIndex source = mapToSource(index);
+	if (!source.isValid())
+		return QVariant();
+	QStringList path;
+	for (QModelIndex p = source.parent(); p.isValid(); p = p.parent())
+		path.prepend(p.data(tab_tree_model::title_role).toString());
+	const QString url = source.data(tab_tree_model::url_role).toString();
+	return path.isEmpty() ? url
+	                      : url + QLatin1Char('\n') + QStringLiteral("in ") +
+	                          path.join(QStringLiteral(" \u203a "));
+}
+
 Qt::ItemFlags tree_flat_proxy::flags(const QModelIndex &index) const {
 	// Selectable and nothing more: a drag or an edit here would have to mean
 	// something in the tree, and in a flat list it has no place to say what.

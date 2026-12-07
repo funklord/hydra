@@ -51,6 +51,9 @@ public:
 	int columnCount(const QModelIndex &parent = QModelIndex()) const override;
 	bool hasChildren(const QModelIndex &parent = QModelIndex()) const override;
 	Qt::ItemFlags flags(const QModelIndex &index) const override;
+	// The tooltip says where the tab lives, which the flat list took away:
+	// its address, and the folders above it.
+	QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
 
 private:
 	void rebuild();

@@ -264,6 +264,16 @@ int main(int argc, char **argv) {
 		check(seen == QStringList({ "Loose page", "Zebra notes", "Music", "Apple docs" }),
 		      QString("the four tabs, newest seen first, folders gone and nesting "
 		               "dissolved (%1)").arg(seen.join(", ")));
+		{
+			int zebra_row = -1;
+			for (int r = 0; r < flat.rowCount(); ++r)
+				if (flat.index(r, 0).data(tab_tree_model::title_role).toString() == "Zebra notes")
+					zebra_row = r;
+			const QString tip = flat.index(zebra_row, 0).data(Qt::ToolTipRole).toString();
+			check(tip.startsWith("https://z.example/notes") && tip.contains("in Work"),
+			      QString("a row's tooltip gives its address and folder (%1)")
+			          .arg(QString(tip).replace('\n', " / ")));
+		}
 		check(flat.mapToSource(flat.index(0, 0)).isValid() &&
 		          model.node_for_index(flat.mapToSource(flat.index(0, 0))) != nullptr,
 		      "a row maps back to the node in the tree");
