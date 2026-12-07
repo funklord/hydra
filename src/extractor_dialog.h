@@ -6,6 +6,8 @@
 #include <QPointer>
 #include <QHash>
 
+#include <memory>
+
 class QLabel;
 class QPlainTextEdit;
 class QPushButton;
@@ -88,7 +90,14 @@ public:
 	// failure arrives as "no stream found" with the reason invisible. Passing
 	// null explicitly is what lets this set the note; leaving it uncalled looks
 	// the same from in here and says nothing.
-	void use_helpers(helper_host *helpers);
+	//
+	// **`keep` owns what `helpers` stands on**, and a judgement holds it until
+	// it ends. A judgement runs on its own thread, and closing the dialog does
+	// not stop it: exec() returns, the caller's helper host, allowlist and
+	// fetcher went out of scope, and a script still inside a fetch -- up to
+	// the budget's ten-second deadline -- carried on into freed memory. Held
+	// here, they are released on this thread once the last judgement is done.
+	void use_helpers(helper_host *helpers, std::shared_ptr<void> keep = {});
 
 private:
 	void build_ui();
@@ -114,6 +123,7 @@ private:
 	ai_provider       *m_provider = nullptr;
 	stream_probe      *m_probe    = nullptr;
 	helper_host       *m_helpers  = nullptr;
+	std::shared_ptr<void> m_helpers_keep;
 	QString            m_site;
 	// What the last refused attempt was, and why. Fed back into the next
 	// payload: the gate's refusals name exactly what to change, and until now

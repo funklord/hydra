@@ -18,7 +18,9 @@
 #include <QTimer>
 #include <QThread>
 #include <QElapsedTimer>
+#include <atomic>
 #include <functional>
+#include <memory>
 #include <cstdio>
 
 static int g_pass = 0, g_fail = 0;
@@ -543,6 +545,68 @@ int main(int argc, char **argv) {
 		check(ticked >= 0 && judged >= 0 && ticked < judged,
 		      QString("and it fired while the script was running, not after "
 		               "(%1 ms vs %2 ms)").arg(ticked).arg(judged));
+	}
+
+	// **A judgement outlives the dialog, and what it stands on has to.**
+	// Closing the dialog while a script sat inside a fetch returned exec(),
+	// and the shell's helper host, allowlist and fetcher -- on its stack --
+	// were freed under the judging thread. The bundle is shared now: the
+	// fetch must still find it alive, and it must be let go once the
+	// judgement ends rather than leak.
+	section("closing the dialog mid-judgement leaves the helpers alive until it ends");
+	{
+		extractor_signals sig;
+		request_context c;
+		c.url = QUrl("https://cdn.example/v4/abc/cf-master.177.txt?k=UCp");
+		c.site_host = "site.example";
+		c.request_host = c.url.host();
+		c.kind = resource_kind::other;
+		sig.on_request(c, request_decision{});
+
+		static std::atomic<bool> gone{false}, fetching{false}, saw_gone{false},
+		                         fetched{false};
+		struct bundle {
+			helper_allowlist allow;
+			std::unique_ptr<helper_host> host;
+			~bundle() { gone = true; }
+		};
+		auto slow = [](const QUrl &, qint64, int) -> fetch_result {
+			fetching = true;
+			QThread::msleep(500);
+			saw_gone = gone.load();
+			fetched = true;
+			fetch_result r;
+			r.reached = true; r.status = 200;
+			r.content_type = "application/vnd.apple.mpegurl";
+			r.body = "#EXTM3U\n#EXT-X-ENDLIST\n";
+			return r;
+		};
+		auto b = std::make_shared<bundle>();
+		b->allow.observe(sig.evidence_for("site.example"));
+		b->host = std::make_unique<helper_host>(&b->allow, slow, helper_budget{});
+
+		extractor_store store;
+		stub_provider prov;
+		prov.reply =
+		  "extract = function (page, requests) {"
+		  "  hydra.text(requests[0].url);"
+		  "  return { url: requests[0].url, kind: 'hls' };"
+		  "};";
+		auto *dlg = new extractor_dialog(&sig, &store, &prov, "site.example",
+		                                 QUrl("https://site.example/watch/1"));
+		dlg->use_helpers(b->host.get(), b);
+		dlg->show();
+		spin(150);
+		button(dlg, "Send")->click();
+		check(wait_for([&] { return fetching.load(); }, 5000),
+		      "the script is inside its fetch");
+		delete dlg;      // what exec() returning and the stack unwinding did
+		b.reset();
+		check(!gone, "closing the dialog does not free what the judgement is using");
+		check(wait_for([&] { return gone.load(); }, 8000),
+		      "and it is let go once the judgement ends");
+		check(wait_for([&] { return fetched.load(); }, 8000) && !saw_gone,
+		      "the fetch never saw it freed");
 	}
 
 	section("a script that overreaches shows why, and is refused");

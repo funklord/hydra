@@ -290,8 +290,9 @@ QString extractor_dialog::transcript_text(const QList<helper_call> &calls) {
 	return lines.join('\n');
 }
 
-void extractor_dialog::use_helpers(helper_host *helpers) {
+void extractor_dialog::use_helpers(helper_host *helpers, std::shared_ptr<void> keep) {
 	m_helpers = helpers;
+	m_helpers_keep = std::move(keep);
 	if (!m_tier_note)
 		return;
 	// **Says what the script can do, not why.** The dialog cannot see the
@@ -652,6 +653,10 @@ void extractor_dialog::on_reply(const QString &text) {
 	const QUrl     page = m_page;
 	const auto     ev   = m_evidence;
 	helper_host   *hs   = m_helpers;
+	// What `hs` stands on, held by the judgement and not only by the dialog:
+	// see `use_helpers`. Released in the lambda handed back to this thread,
+	// so a fetcher's QThread is never torn down from the judging one.
+	std::shared_ptr<void> keep = m_helpers_keep;
 	// Copied, not referenced: this is read on the judging thread while the probe
 	// callbacks that fill it run on this one.
 	const QSet<QString> manifests = m_manifests;
@@ -660,13 +665,16 @@ void extractor_dialog::on_reply(const QString &text) {
 	// can still be on the judging thread when somebody presses Send.
 	const int turn = ++m_judging;
 
-	QThread *t = QThread::create([src, page, ev, hs, manifests, self, turn] {
+	QThread *t = QThread::create([src, page, ev, hs, manifests, self, turn,
+	                               keep = std::move(keep)]() mutable {
 		const extractor_verdict v =
 		  site_extractor::check(src, page, ev, hs, &manifests);
 		// Back to the UI thread, and only if the dialog is still there. A
 		// closed dialog leaves this to find a null QPointer and stop, rather
-		// than writing into freed widgets.
-		QMetaObject::invokeMethod(qApp, [self, v, turn] {
+		// than writing into freed widgets. `keep` goes with it, so the last
+		// reference is dropped there.
+		QMetaObject::invokeMethod(qApp, [self, v, turn, keep = std::move(keep)]() mutable {
+			keep.reset();
 			if (self && self->m_judging == turn)
 				self->on_judged(v);
 		}, Qt::QueuedConnection);

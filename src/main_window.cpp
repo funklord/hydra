@@ -8964,25 +8964,30 @@ void main_window::learn_this_site() {
 	// it. `extractor_fetch` defaults to block, so on an ordinary site the
 	// script gets no `hydra` at all and cannot tell the surface exists.
 	//
-	// Both live on the stack beside the modal dialog on purpose: a helper_host
-	// must outlive the run it was handed to, and the run cannot outlive an
-	// exec() that has not returned.
-	std::unique_ptr<network_fetcher> fetcher;
-	std::unique_ptr<helper_allowlist> allow;
-	std::unique_ptr<helper_host> helpers;
+	// **Owned by the judgement as well as by this call.** They used to live on
+	// the stack beside the modal dialog, on the reasoning that the run could
+	// not outlive an exec() that had not returned -- but the run is on its own
+	// thread, and closing the dialog mid-judgement returned exec() while a
+	// script sat inside a fetch, so the three were freed under it. Shared, the
+	// last reference goes when the last judgement ends (`use_helpers`).
+	struct helper_tier {
+		std::unique_ptr<network_fetcher> fetcher;
+		helper_allowlist allow;
+		std::unique_ptr<helper_host> helpers;
+	};
 	if (m_policy && m_policy->is_allowed(policy::feature::extractor_fetch, host)) {
+		auto tier = std::make_shared<helper_tier>();
 		// A helper fetch is the browser asking on the page's behalf, so it
 		// says what the browser says.
-		fetcher = std::make_unique<network_fetcher>(page_context(v));
-		allow   = std::make_unique<helper_allowlist>();
+		tier->fetcher = std::make_unique<network_fetcher>(page_context(v));
 		// **The page's own host, which decides whether a local address is
 		// followable.** A page on `localhost` or a LAN box legitimately has its
 		// content there; a public page reaching loopback through this tier
 		// would be probing the machine. See `helper_allowlist::allows`.
-		allow->set_page_host(host);
-		allow->observe(m_ex_signals->evidence_for(host));
-		helpers = std::make_unique<helper_host>(allow.get(), fetcher->as_function(),
-		                                         helper_budget{});
+		tier->allow.set_page_host(host);
+		tier->allow.observe(m_ex_signals->evidence_for(host));
+		tier->helpers = std::make_unique<helper_host>(
+		  &tier->allow, tier->fetcher->as_function(), helper_budget{});
 		// The same ranking the content-type probe uses, handed to the script so
 		// its budget is spent where the answer usually is rather than on
 		// whatever the page happened to request first.
@@ -8990,8 +8995,8 @@ void main_window::learn_this_site() {
 		for (const evidence_request &r : extractor_dialog::candidates(
 		         m_ex_signals->evidence_for(host), v->url(), helper_budget{}.max_calls))
 			ranked << r.url.toString();
-		helpers->set_candidates(ranked);
-		dlg.use_helpers(helpers.get());
+		tier->helpers->set_candidates(ranked);
+		dlg.use_helpers(tier->helpers.get(), tier);
 	} else {
 		// **Said explicitly, because the dialog cannot tell this apart from not
 		// having been told.** `extractor_fetch` defaults to block, so this is

@@ -25001,6 +25001,21 @@ code change was made. Making a helper fetch asynchronous changes how that
 dialog works and is the copyright holder's call, not something to fold into
 a commit about another subsystem.
 
+**Since then the judgement moved to a thread of its own, and that opened a
+use-after-free** (found 2026-12-07 in a concurrency pass). The freeze above
+is gone -- `extractor_dialog::on_reply` judges on a `QThread::create` -- but
+the helper host, its allowlist and the fetcher still lived on the shell's
+stack beside the modal dialog, on the reasoning that the run could not
+outlive an `exec()` that had not returned. It could: closing the dialog
+while a script sat inside a fetch returned `exec()`, the stack unwound, and
+the judging thread carried on into the freed three for up to the budget's
+deadline. They are one shared bundle now, handed to `use_helpers` as a
+keep-alive that every judgement holds and releases on the GUI thread, so the
+fetcher's own `QThread` is never torn down from the judging one.
+`test_extloop` closes a dialog mid-fetch and drops the caller's reference:
+the fetch still finds the bundle alive, and it is let go when the judgement
+ends; with the judgement not holding it, both checks fail.
+
 **The offline suites are UB-clean under sanitizers, which narrows this.**
 Swept 2026-09-17 with `-fsanitize=address,undefined`: test_rotation (325),
 test_crypto (30), test_extractor (171), test_model (229), test_tree (68) and
