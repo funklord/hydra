@@ -4663,7 +4663,24 @@ sec 9.4 gives the reorganizer, since writing an order is a reorganization.
 **Refused while a search is up**: a hidden row has no place in the order on
 screen, and keeping it would mean guessing one.
 
-Still not built from sec 5.3: filters by node type, tag or policy state.
+**Show: All tabs / Open tabs / Not yet opened** is sec 5.3's filter by node
+type, under Sort. Open counts a suspended tab, which is an open tab whose
+view was freed and is in the strip. A folder stays while it holds something
+shown, as with the search, and its own name does not keep it when a kind is
+asked for. It composes with the search, narrows the flat list too, and is
+saved in `view.ini` as `show`. Keep is refused under it, as under a search.
+
+**A save made while filtering kept the filter's folds, and this predates
+Show.** A search expands every folder and holds the folds to give back
+afterwards, but `save_view_state` read the expansion on screen -- so a save
+timer that fired mid-search wrote every folder as open, and the next start
+opened them all. Unnoticed because the search is not saved and the hold
+gives the folds back within the session. A saved Show would have made it
+every start, so `tab_tree_view::folds_to_keep` answers with the held set
+while one is held; `test_rotation` fails without it (it saved `f2,t2`
+where `f1` was open). Measured by undoing the fix, not assumed.
+
+Still not built from sec 5.3: filters by tag or by policy state.
 
 ## The profile forgot everything, and nothing meant it to
 

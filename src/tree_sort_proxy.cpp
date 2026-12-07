@@ -35,6 +35,29 @@ void tree_sort_proxy::set_sort_mode(sort_mode mode) {
 	}
 }
 
+bool tree_sort_proxy::kind_matches(shown which, int node_type) {
+	const auto t = static_cast<::node_type>(node_type);
+	switch (which) {
+		case shown::all:      return true;
+		case shown::open:
+			return t == ::node_type::open_tab || t == ::node_type::suspended_tab;
+		case shown::unopened: return t == ::node_type::unopened_tab;
+	}
+	return true;
+}
+
+void tree_sort_proxy::set_shown(shown which) {
+	if (which == m_shown)
+		return;
+	m_shown = which;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+	beginFilterChange();
+	endFilterChange();
+#else
+	invalidateFilter();
+#endif
+}
+
 void tree_sort_proxy::set_search_text(const QString &text) {
 	m_search = text.trimmed();
 	// `invalidateFilter()` is deprecated from 6.9 in favour of a begin/end pair,
@@ -72,13 +95,18 @@ bool tree_sort_proxy::lessThan(const QModelIndex &left, const QModelIndex &right
 }
 
 bool tree_sort_proxy::node_matches(const QModelIndex &source_index) const {
-	if (m_search.isEmpty())
+	if (m_search.isEmpty() && m_shown == shown::all)
 		return true;
 	node *n = static_cast<node *>(source_index.internalPointer());
 	if (!n)
 		return false;
-	if (n->title.contains(m_search, Qt::CaseInsensitive) ||
-	    n->url.contains(m_search, Qt::CaseInsensitive))
+	// A folder is never a kind of tab, so with a kind chosen it stays only
+	// for what it holds; a tab must be the kind, and then match the search.
+	const bool kind = m_shown == shown::all ||
+	                  (!n->is_folder() && kind_matches(m_shown, int(n->type)));
+	if (kind && (m_search.isEmpty() ||
+	             n->title.contains(m_search, Qt::CaseInsensitive) ||
+	             n->url.contains(m_search, Qt::CaseInsensitive)))
 		return true;
 	// Keep a node if any descendant matches (so parents of hits stay visible).
 	const int rows = sourceModel()->rowCount(source_index);
@@ -89,7 +117,7 @@ bool tree_sort_proxy::node_matches(const QModelIndex &source_index) const {
 }
 
 bool tree_sort_proxy::filterAcceptsRow(int row, const QModelIndex &parent) const {
-	if (m_search.isEmpty())
+	if (m_search.isEmpty() && m_shown == shown::all)
 		return true;
 	return node_matches(sourceModel()->index(row, 0, parent));
 }

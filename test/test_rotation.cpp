@@ -2305,6 +2305,66 @@ int main(int argc, char **argv) {
 		             floor.width(), floor.height());
 	}
 
+	section("Show narrows the tree, and a save made meanwhile keeps your folds");
+	{
+		QTemporaryDir scratch;
+		const QString dir = scratch.path();
+		const QString tree = dir + "/tree.txt";
+		{
+			QFile f(tree);
+			f.open(QIODevice::WriteOnly | QIODevice::Text);
+			f.write("- [f1] folder | Kept open\n"
+			        "  - [t1] unopened_tab | One | https://one.example/\n"
+			        "- [f2] folder | Kept shut\n"
+			        "  - [t2] unopened_tab | Two | https://two.example/\n");
+		}
+		{
+			QSettings v(dir + "/view.ini", QSettings::IniFormat);
+			v.setValue("open_folders", "f1");
+			v.sync();
+		}
+		{
+			main_window w(&factory, &policy, &filter);
+			check(w.load_tree(tree), "a tree with one folder open and one shut");
+			w.show();
+			spin(200);
+			const auto shown = [&](const char *id) {
+				node *n = w.m_model->node_by_id(id);
+				return n && w.m_proxy->mapFromSource(w.m_model->index_for_node(n)).isValid();
+			};
+			// Loading a tree opens its first tab, so One is open and Two is not.
+			w.m_show_box->setCurrentIndex(1);   // open tabs
+			spin(50);
+			check(shown("t1") && shown("f1") && !shown("t2") && !shown("f2"),
+			      "Open tabs shows the open one and its folder only");
+			w.m_show_box->setCurrentIndex(2);   // not yet opened
+			spin(50);
+			check(!shown("t1") && shown("t2") && shown("f2"),
+			      "and Not yet opened the other");
+			w.m_view_timer->start(0);
+			spin(100);
+		}
+		QSettings v(dir + "/view.ini", QSettings::IniFormat);
+		check(v.value("open_folders").toString() == "f1",
+		      QString("the save made while filtered kept the folds as left (%1)")
+		          .arg(v.value("open_folders").toString()));
+		check(v.value("show").toInt() == 2, "and the Show choice itself");
+		{
+			main_window back(&factory, &policy, &filter);
+			back.load_tree(tree);
+			back.show();
+			spin(200);
+			check(back.m_show_box->currentIndex() == 2, "which comes back");
+			back.m_show_box->setCurrentIndex(0);
+			spin(50);
+			node *shut = back.m_model->node_by_id("f2");
+			node *open = back.m_model->node_by_id("f1");
+			check(back.m_tree->isExpanded(back.m_proxy->mapFromSource(back.m_model->index_for_node(open))) &&
+			          !back.m_tree->isExpanded(back.m_proxy->mapFromSource(back.m_model->index_for_node(shut))),
+			      "and All gives back the folder open and the folder shut");
+		}
+	}
+
 	section("a dragged drawer width comes back the width it was");
 
 	// **The round trip nothing covered.** The width is written by

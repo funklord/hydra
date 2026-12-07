@@ -206,6 +206,13 @@ public:
 	// not overwrite the state the first one saved.
 	void hold_folds_for_search();
 	void release_folds_after_search();
+	// The folds as the person left them: the held set while a search or a
+	// Show filter has everything expanded, else what is open now. What a
+	// saved view.ini should record, since the expansion a filter makes is
+	// the filter's, not theirs.
+	QStringList folds_to_keep() const {
+		return m_folds_held ? m_pre_search_ids : expanded_ids();
+	}
 
 	// **Reveal these rows and the folders above them, and nothing else.**
 	// `show_node` is the single-row version and also moves the selection;

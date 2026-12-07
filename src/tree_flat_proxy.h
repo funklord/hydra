@@ -32,6 +32,8 @@ public:
 
 	void setSourceModel(QAbstractItemModel *source) override;
 	void set_search_text(const QString &text);
+	// The tree's Show choice, `tree_sort_proxy::shown` as an int.
+	void set_shown(int which);
 
 	QModelIndex mapToSource(const QModelIndex &proxy) const override;
 	QModelIndex mapFromSource(const QModelIndex &source) const override;
@@ -53,4 +55,5 @@ private:
 	QHash<const void *, int>     m_row_of; // source internalPointer -> row
 	QList<QMetaObject::Connection> m_wired;
 	QString m_search;
+	int     m_shown = 0;
 };

@@ -1638,6 +1638,40 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	sort_row->addWidget(m_keep_order);
 	side->addLayout(sort_row);
 
+	// **Which kind of tab to show** (architecture sec 5.3): a tree holding
+	// hundreds of filed links and a handful of open pages answers "what do I
+	// have open" only through this. Applies to the flat list too.
+	QHBoxLayout *show_row = new QHBoxLayout;
+	show_row->setContentsMargins(0, 0, 0, 0);
+	show_row->setSpacing(4);
+	show_row->addWidget(new QLabel("Show:", sidebar));
+	m_show_box = new QComboBox(sidebar);
+	m_show_box->setAccessibleName("Show which tabs");
+	m_show_box->addItem("All tabs");
+	m_show_box->addItem("Open tabs");
+	m_show_box->addItem("Not yet opened");
+	connect(m_show_box, &QComboBox::currentIndexChanged, this, [this](int i) {
+		if (i < 0 || i > 2)
+			i = 0;
+		const bool filtered = i != 0 ||
+		                      (m_search && !m_search->text().trimmed().isEmpty());
+		// Held before the filter moves, as the search does, and the same
+		// hold: the folds come back only once neither is narrowing the tree.
+		if (filtered)
+			m_tree->hold_folds_for_search();
+		m_proxy->set_shown(static_cast<tree_sort_proxy::shown>(i));
+		if (m_flat_proxy)
+			m_flat_proxy->set_shown(i);
+		if (filtered)
+			m_tree->expandAll();
+		else
+			m_tree->release_folds_after_search();
+		refresh_placeholder_text();
+	});
+	connect(m_show_box, &QComboBox::currentIndexChanged, this, &main_window::save_view_soon);
+	show_row->addWidget(m_show_box, 1);
+	side->addLayout(show_row);
+
 	side->addWidget(m_tree, 1);
 	m_flat = new QListView(sidebar);
 	m_flat->setAccessibleName("Every tab");
@@ -8272,9 +8306,10 @@ void main_window::keep_sorted_order() {
 		return;
 	// A search hides rows, and a hidden row has no place in the order on
 	// screen; keeping it would mean guessing where it goes.
-	if (m_search && !m_search->text().trimmed().isEmpty()) {
-		m_status->showMessage("Clear the search first: the rows it hides "
-		                      "have no place in this order.", 6000);
+	if ((m_search && !m_search->text().trimmed().isEmpty()) ||
+	    m_proxy->shown_kind() != tree_sort_proxy::shown::all) {
+		m_status->showMessage("Show every tab, with no search, first: the rows "
+		                      "a filter hides have no place in this order.", 6000);
 		return;
 	}
 	QHash<node *, QList<node *>> orders;
@@ -8301,7 +8336,11 @@ void main_window::on_search_changed(const QString &text) {
 	// **Held BEFORE the proxy is told**, because the hold reads which rows are
 	// expanded and a filter that has already hidden them answers for a
 	// different tree.
-	if (!text.trimmed().isEmpty())
+	// The Show choice narrows the tree too, and shares this hold: the folds
+	// come back only once neither is filtering.
+	const bool filtered = !text.trimmed().isEmpty() ||
+	                      m_proxy->shown_kind() != tree_sort_proxy::shown::all;
+	if (filtered)
 		m_tree->hold_folds_for_search();
 	m_proxy->set_search_text(text);
 	if (m_flat_proxy)
@@ -8310,7 +8349,7 @@ void main_window::on_search_changed(const QString &text) {
 	// hold above is taken once per search, so every later keystroke keeps the
 	// state the first one saved rather than recording the expanded tree the
 	// previous keystroke produced.
-	if (!text.trimmed().isEmpty())
+	if (filtered)
 		m_tree->expandAll();
 	else
 		m_tree->release_folds_after_search();
@@ -9914,40 +9953,16 @@ void main_window::on_policy_changed() {
 	}
 }
 
-namespace {
-
-// The folders somebody has open, by node id.
-//
-// **Ids, not row numbers.** A row number is a position in a tree that reorders
-// itself -- sorting changes it, and so does anything that adds a sibling -- so
-// a saved row would restore the wrong folder as soon as the shape moved. An id
-// is "short, opaque, stable for the node's lifetime" by `node.h`'s own
-// promise, which is exactly the property this needs.
-void collect_open_folders(const tab_tree_model *model,
-                           const QSortFilterProxyModel *proxy,
-                           const QTreeView *view, node *n, QStringList &out) {
-	for (node *c : n->children) {
-		if (!c->is_folder())
-			continue;
-		// Through the proxy, because the view knows nothing else. `isExpanded`
-		// takes the index the *view* uses, and handing it a source index is the
-		// kind of mistake that reads as "no folders were open" rather than as
-		// an error.
-		const QModelIndex idx = proxy->mapFromSource(model->index_for_node(c));
-		if (idx.isValid() && view->isExpanded(idx))
-			out << c->id;
-		collect_open_folders(model, proxy, view, c, out);
-	}
-}
-
-}  // namespace
-
 void main_window::save_view_state() const {
 	if (m_view_path.isEmpty() || !m_model || !m_tree || !m_proxy)
 		return;
 	QSettings v(m_view_path, QSettings::IniFormat);
-	QStringList open;
-	collect_open_folders(m_model, m_proxy, m_tree, m_model->root(), open);
+	// The open folders, by node id. **Ids, not row numbers**: a row number
+	// is a position in a tree that reorders itself, so a saved row would
+	// restore the wrong folder as soon as the shape moved. And while a
+	// search or the Show choice has everything expanded, the folds held for
+	// afterwards are the ones worth keeping, not the filter's.
+	const QStringList open = m_tree->folds_to_keep();
 	v.setValue("open_folders", open.join(QLatin1Char(',')));
 	if (node *n = selected_node())
 		v.setValue("current", n->id);
@@ -9959,6 +9974,8 @@ void main_window::save_view_state() const {
 	v.setValue("geometry", QString::fromLatin1(saveGeometry().toBase64()));
 	if (m_sort_box)
 		v.setValue("sort", m_sort_box->currentIndex());
+	if (m_show_box)
+		v.setValue("show", m_show_box->currentIndex());
 	// Only meaningful for a window wide enough to have a pane; a drawer always
 	// starts closed. Written unconditionally so a window that was narrow at
 	// the end does not lose what it had when it was wide.
@@ -10015,6 +10032,14 @@ void main_window::restore_view_state() {
 		const QModelIndex idx = m_proxy->mapFromSource(m_model->index_for_node(n));
 		if (idx.isValid())
 			m_tree->setExpanded(idx, true);
+	}
+	// **After the folds**, because choosing a kind holds the folds and
+	// expands everything: before, it would hold the tree the restore was
+	// about to replace.
+	if (m_show_box) {
+		const int show = v.value("show", 0).toInt();
+		if (show >= 0 && show < m_show_box->count())
+			m_show_box->setCurrentIndex(show);
 	}
 
 	// And the tab that was in front. Activated rather than merely selected: a

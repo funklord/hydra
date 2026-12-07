@@ -342,6 +342,62 @@ int main(int argc, char **argv) {
 		holds(model, "keeping a sorted order");
 	}
 
+	section("show one kind of tab, in the tree and in the flat list (sec 5.3)");
+	{
+		tree_sort_proxy proxy;
+		proxy.setSourceModel(&model);
+		tree_flat_proxy flat;
+		flat.setSourceModel(&model);
+		node *music = model.node_by_id("a3");
+		music->type = node_type::open_tab;
+		model.refresh_node(music);
+
+		proxy.set_shown(tree_sort_proxy::shown::open);
+		check(visible(&proxy) == QStringList({ "Play", "Music" }),
+		      QString("open tabs: the open one and its folder only (%1)")
+		          .arg(visible(&proxy).join(", ")));
+		flat.set_shown(int(tree_sort_proxy::shown::open));
+		check(visible(&flat) == QStringList({ "Music" }),
+		      QString("and the flat list agrees (%1)").arg(visible(&flat).join(", ")));
+
+		music->type = node_type::suspended_tab;
+		model.refresh_node(music);
+		check(visible(&proxy).contains("Music") && flat.rowCount() == 1,
+		      "a suspended tab counts as open, as it is in the strip");
+
+		proxy.set_shown(tree_sort_proxy::shown::unopened);
+		const QStringList unopened = visible(&proxy);
+		check(!unopened.contains("Music") && !unopened.contains("Play") &&
+		          unopened.contains("Loose page") && unopened.contains("Work"),
+		      QString("not yet opened: the rest, and an emptied folder goes (%1)")
+		          .arg(unopened.join(", ")));
+		proxy.set_search_text("zebra");
+		check(visible(&proxy) == QStringList({ "Work", "Zebra notes" }),
+		      QString("and it composes with the search (%1)").arg(visible(&proxy).join(", ")));
+		proxy.set_search_text("Work");
+		check(visible(&proxy).isEmpty(),
+		      "a folder's own name does not show it when a kind of tab is asked for");
+
+		// A tab opened while only unopened ones are shown leaves the flat list.
+		flat.set_shown(int(tree_sort_proxy::shown::unopened));
+		const int before = flat.rowCount();
+		node *loose = model.node_by_id("a4");
+		loose->type = node_type::open_tab;
+		model.refresh_node(loose);
+		check(flat.rowCount() == before - 1,
+		      QString("a tab opened leaves the not-yet-opened list (%1 -> %2)")
+		          .arg(before).arg(flat.rowCount()));
+
+		loose->type = node_type::unopened_tab;
+		music->type = node_type::unopened_tab;
+		model.refresh_node(loose);
+		model.refresh_node(music);
+		proxy.set_search_text("");
+		proxy.set_shown(tree_sort_proxy::shown::all);
+		check(visible(&proxy).size() == 6, "and All shows the whole tree again");
+		holds(model, "show one kind of tab");
+	}
+
 	section("search keeps a hit's ancestors, or the hit is invisible");
 	{
 		tree_sort_proxy proxy;

@@ -811,6 +811,7 @@ public:
 	QString m_typed;                     // the field as seen, composition included
 	QComboBox       *m_sort_box = nullptr;
 	QToolButton     *m_keep_order = nullptr;
+	QComboBox       *m_show_box = nullptr;
 	QString          m_view_path;   // view.ini, beside the tree and the policy
 	QLineEdit       *m_search   = nullptr;
 

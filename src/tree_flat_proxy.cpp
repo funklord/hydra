@@ -1,5 +1,6 @@
 #include "tree_flat_proxy.h"
 #include "tab_tree_model.h"
+#include "tree_sort_proxy.h"
 #include "node.h"
 
 tree_flat_proxy::tree_flat_proxy(QObject *parent) : QAbstractProxyModel(parent) {}
@@ -37,7 +38,17 @@ void tree_flat_proxy::set_search_text(const QString &text) {
 	rebuild();
 }
 
+void tree_flat_proxy::set_shown(int which) {
+	if (which == m_shown)
+		return;
+	m_shown = which;
+	rebuild();
+}
+
 bool tree_flat_proxy::matches(const QModelIndex &source) const {
+	if (!tree_sort_proxy::kind_matches(static_cast<tree_sort_proxy::shown>(m_shown),
+	                                   source.data(tab_tree_model::node_type_role).toInt()))
+		return false;
 	if (m_search.isEmpty())
 		return true;
 	return source.data(tab_tree_model::title_role).toString()
@@ -78,22 +89,16 @@ void tree_flat_proxy::forward_changes(const QModelIndex &top_left,
 	if (!top_left.isValid())
 		return;
 	const QModelIndex parent = top_left.parent();
-	// A title or address that changed may move a row in or out of a search;
-	// that is a change of which rows exist, so it rebuilds.
-	const bool searched = !m_search.isEmpty() &&
-	  (roles.isEmpty() || roles.contains(Qt::DisplayRole) ||
-	   roles.contains(tab_tree_model::title_role) ||
-	   roles.contains(tab_tree_model::url_role));
-	if (searched || roles.isEmpty() || roles.contains(tab_tree_model::node_type_role)) {
-		// A tab that became a folder, or the reverse, is a change of shape too.
-		bool shape = searched;
-		for (int r = top_left.row(); !shape && r <= bottom_right.row(); ++r) {
-			const QModelIndex at = sourceModel()->index(r, 0, parent);
-			const bool folder = at.data(tab_tree_model::node_type_role).toInt() ==
-			                    static_cast<int>(node_type::folder);
-			shape = folder == m_row_of.contains(at.internalPointer());
-		}
-		if (shape) {
+	// **Whether a row now belongs in the list is asked again**, since a
+	// title can enter or leave a search, a tab can open or close while one
+	// kind is shown, and a tab can become a folder. Only a row whose answer
+	// changed rebuilds; the rest -- a title arriving, a look at a tab -- is
+	// forwarded, so the list is not reset under somebody reading it.
+	for (int r = top_left.row(); r <= bottom_right.row(); ++r) {
+		const QModelIndex at = sourceModel()->index(r, 0, parent);
+		const bool folder = at.data(tab_tree_model::node_type_role).toInt() ==
+		                    static_cast<int>(node_type::folder);
+		if ((!folder && matches(at)) != m_row_of.contains(at.internalPointer())) {
 			rebuild();
 			return;
 		}
