@@ -4,6 +4,10 @@
 
 namespace {
 
+// **The largest byte count a range may name.** No file is 2^62 bytes, and
+// below it an offset plus a length still fits a qint64.
+constexpr qint64 k_largest_range = qint64(1) << 62;
+
 // Attribute lists look like BANDWIDTH=123,RESOLUTION=1x2,CODECS="a,b" -- the
 // quoted value can contain commas, so a plain split on ',' is wrong.
 QHash<QString, QString> parse_attributes(const QString &s) {
@@ -126,7 +130,8 @@ hls_playlist parse(const QByteArray &text, const QUrl &base) {
 					len = raw.section('@', 0, 0).trimmed().toLongLong(&len_ok);
 					const QString at = raw.section('@', 1, 1).trimmed();
 					off = at.isEmpty() ? 0 : at.toLongLong(&off_ok);
-					if (!len_ok || !off_ok || len <= 0) {
+					if (!len_ok || !off_ok || len <= 0 || off < 0 ||
+					    len > k_largest_range || off > k_largest_range) {
 						if (out.error.isEmpty())
 							out.error = "an EXT-X-MAP byte range that cannot be "
 							             "read (" + raw + ")";
@@ -214,7 +219,11 @@ hls_playlist parse(const QByteArray &text, const QUrl &base) {
 			const qint64 len = v.section('@', 0, 0).trimmed().toLongLong(&len_ok);
 			const qint64 at =
 			  off.isEmpty() ? -1 : off.trimmed().toLongLong(&off_ok);
-			if (!len_ok || !off_ok || len <= 0 || (!off.isEmpty() && at < 0)) {
+			// Nor a number no file has: the next segment's offset is this
+			// one's plus its length, and 2^63-1 made that a signed overflow
+			// in a manifest any site can write.
+			if (!len_ok || !off_ok || len <= 0 || (!off.isEmpty() && at < 0) ||
+			    len > k_largest_range || at > k_largest_range) {
 				if (out.error.isEmpty())
 					out.error = QStringLiteral("byte range not understood: %1")
 					              .arg(line.trimmed());
@@ -268,8 +277,19 @@ hls_playlist parse(const QByteArray &text, const QUrl &base) {
 			if (seg.byte_length > 0 && seg.byte_offset < 0 && !out.segments.isEmpty()) {
 				const hls_segment &prev = out.segments.last();
 				if (prev.byte_length > 0 && prev.byte_offset >= 0 &&
-				    prev.url == seg.url)
+				    prev.url == seg.url) {
+					// Each part is bounded, but a chain of them adds up: a
+					// thousand ranges of 2^62 run past any qint64.
+					if (prev.byte_offset > k_largest_range - prev.byte_length) {
+						if (out.error.isEmpty())
+							out.error = QStringLiteral("byte ranges run past any file");
+						have_duration  = false;
+						pending_offset = -1;
+						pending_length = -1;
+						continue;
+					}
 					seg.byte_offset = prev.byte_offset + prev.byte_length;
+				}
 			}
 			out.segments.push_back(seg);
 			have_duration  = false;

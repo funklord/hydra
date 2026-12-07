@@ -205,6 +205,31 @@ int main(int argc, char **argv) {
 		check(br.error.contains("abc@def"),
 		      "naming the line, which is the only thing that can be acted on");
 
+		// **A number no file has is refused, and so is a chain that adds up
+		// past one.** A segment with no offset starts at the previous one's
+		// offset plus its length, and 2^63-1 -- in a manifest any site writes
+		// -- made that sum a signed overflow.
+		const hls_playlist huge = hls::parse(
+		  "#EXTM3U\n#EXT-X-BYTERANGE:9223372036854775807@9223372036854775807\n"
+		  "#EXTINF:4,\none.ts\n#EXT-X-BYTERANGE:10\n#EXTINF:4,\none.ts\n"
+		  "#EXT-X-ENDLIST\n", base);
+		check(!huge.error.isEmpty(),
+		      QString("a byte range past any file is refused (%1)").arg(huge.error));
+		const hls_playlist chain = hls::parse(
+		  "#EXTM3U\n#EXT-X-BYTERANGE:4611686018427387904@0\n#EXTINF:4,\none.ts\n"
+		  "#EXT-X-BYTERANGE:4611686018427387904\n#EXTINF:4,\none.ts\n"
+		  "#EXT-X-BYTERANGE:4611686018427387904\n#EXTINF:4,\none.ts\n"
+		  "#EXT-X-ENDLIST\n", base);
+		check(!chain.error.isEmpty() && chain.segments.size() == 2 &&
+		          chain.segments.value(1).byte_offset == 4611686018427387904LL,
+		      QString("and ranges that add up past one stop there (%1, %2 segments)")
+		          .arg(chain.error).arg(chain.segments.size()));
+		const hls_playlist map = hls::parse(
+		  "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\",BYTERANGE=\"9223372036854775807@0\"\n"
+		  "#EXTINF:4,\none.m4s\n#EXT-X-ENDLIST\n", base);
+		check(!map.error.isEmpty(),
+		      QString("as is an initialisation range past any file (%1)").arg(map.error));
+
 		// Each shape that used to come out as zero, and zero is the value that
 		// means something else.
 		for (const QByteArray &spec : { QByteArray("#EXT-X-BYTERANGE:0\n"),

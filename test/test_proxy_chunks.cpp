@@ -149,6 +149,15 @@ int main(int argc, char **argv) {
 		const answer whole = play(via, QByteArray());
 		check(whole.body == up.body() && whole.head.startsWith("HTTP/1.1 200"),
 		      "no Range gets the whole stream as a 200");
+
+		// **A start no stream has goes as the player wrote it.** `pos +
+		// chunk - 1` is worked out for every range, and 2^63-1 made it a
+		// signed overflow, which wrapped to a negative end in what was asked.
+		up.asked.clear();
+		(void)play(via, "bytes=9223372036854775807-", 5000);
+		check(up.asked.value(0) == "bytes=9223372036854775807-",
+		      QString("an absurd start is passed on unchanged (%1)")
+		          .arg(QString::fromLatin1(up.asked.join(", "))));
 	}
 
 	// **Only as fast as the player takes it.** A player that stops reading

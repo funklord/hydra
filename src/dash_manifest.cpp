@@ -1,5 +1,7 @@
 #include "dash_manifest.h"
 
+#include <limits>
+
 #include <QRegularExpression>
 #include <QStringList>
 #include <QXmlStreamReader>
@@ -169,6 +171,19 @@ struct level {
 // refused rather than built, because the alternative is a loop whose length a
 // remote file chose.
 constexpr qint64 k_segment_ceiling = 100000;
+constexpr qint64 k_int_most = std::numeric_limits<int>::max();
+
+// **Sums and products of the manifest's numbers, checked.** Every count and
+// time here is a number a site wrote, and `t += d`, `start + i` and `i * d`
+// on 2^63-1 were signed overflows. Checked rather than bounded at reading,
+// because a live stream's times are legitimately large -- epoch seconds in a
+// 90 kHz timescale are 2^47 -- and what is wrong is only the overflow.
+bool checked_add(qint64 a, qint64 b, qint64 *out) {
+	return !__builtin_add_overflow(a, b, out);
+}
+bool checked_mul(qint64 a, qint64 b, qint64 *out) {
+	return !__builtin_mul_overflow(a, b, out);
+}
 
 // The whole of the addressing, in one place, because which of the four modes a
 // Representation uses is a property of the document and not of the code path
@@ -243,8 +258,11 @@ void build_segments(const level &l, dash_representation *rep, Refuse refuse) {
 						return;
 					}
 					rep->segments.push_back(l.base.resolved(QUrl(s)));
-					++number;
-					t += e.duration;
+					if (!checked_add(number, 1, &number) ||
+					    !checked_add(t, e.duration, &t)) {
+						refuse("a SegmentTimeline counts past any number");
+						return;
+					}
 				}
 			}
 			return;
@@ -277,9 +295,14 @@ void build_segments(const level &l, dash_representation *rep, Refuse refuse) {
 			// still has a last, shorter one.
 			const qint64 count = qint64(std::ceil(exact));
 			for (qint64 i = 0; i < count; ++i) {
+				qint64 number = 0, time = 0;
+				if (!checked_add(l.tmpl.start_number, i, &number) ||
+				    !checked_mul(i, l.tmpl.duration, &time)) {
+					refuse("a SegmentTemplate counts past any number");
+					return;
+				}
 				const QString s =
-				  expand(l.tmpl.media, l.id, l.bandwidth,
-				          l.tmpl.start_number + i, i * l.tmpl.duration, &ok);
+				  expand(l.tmpl.media, l.id, l.bandwidth, number, time, &ok);
 				if (!ok) {
 					refuse("a media template uses an identifier this does not "
 					        "implement");
@@ -327,14 +350,17 @@ dash_manifest parse(const QByteArray &xml, const QUrl &base) {
 
 	// The element currently collecting a SegmentTimeline, so `<S>` knows which
 	// template to append to.
+	// `most`: the largest the field may be, so one read into an `int` --
+	// width, height, bandwidth, @r -- cannot be given more than an int holds.
 	auto read_number = [&refuse](const QXmlStreamAttributes &a, const char *name,
-	                              qint64 fallback, bool *ok) -> qint64 {
+	                              qint64 fallback, bool *ok,
+	                              qint64 most = std::numeric_limits<qint64>::max()) -> qint64 {
 		*ok = true;
 		if (!a.hasAttribute(QLatin1String(name)))
 			return fallback;
 		bool good = false;
 		const qint64 v = a.value(QLatin1String(name)).toLongLong(&good);
-		if (!good) {
+		if (!good || v > most || v < -most) {
 			*ok = false;
 			refuse(QString("%1 is not a number in this manifest").arg(name));
 			return fallback;
@@ -397,9 +423,9 @@ dash_manifest parse(const QByteArray &xml, const QUrl &base) {
 					l.codecs = a.value("codecs").toString();
 				bool ok = true;
 				if (a.hasAttribute("width"))
-					l.width = int(read_number(a, "width", l.width, &ok));
+					l.width = int(read_number(a, "width", l.width, &ok, k_int_most));
 				if (a.hasAttribute("height"))
-					l.height = int(read_number(a, "height", l.height, &ok));
+					l.height = int(read_number(a, "height", l.height, &ok, k_int_most));
 				// Identity, which the templates below interpolate. Read here
 				// because a pull parser cannot go back for it at the end
 				// element, and inherited so an AdaptationSet stating a
@@ -407,7 +433,7 @@ dash_manifest parse(const QByteArray &xml, const QUrl &base) {
 				if (a.hasAttribute("id"))
 					l.id = a.value("id").toString();
 				if (a.hasAttribute("bandwidth"))
-					l.bandwidth = int(read_number(a, "bandwidth", l.bandwidth, &ok));
+					l.bandwidth = int(read_number(a, "bandwidth", l.bandwidth, &ok, k_int_most));
 				continue;
 			}
 
@@ -445,15 +471,19 @@ dash_manifest parse(const QByteArray &xml, const QUrl &base) {
 				timeline_entry e;
 				bool ok = true;
 				// @t is optional after the first: the previous entry's end.
-				const qint64 previous_end =
-				  t.timeline.isEmpty()
-				    ? 0
-				    : t.timeline.last().start +
-				        t.timeline.last().duration *
-				          (t.timeline.last().repeat + 1);
+				qint64 previous_end = 0;
+				if (!t.timeline.isEmpty()) {
+					const timeline_entry &last = t.timeline.last();
+					qint64 span = 0;
+					if (!checked_mul(last.duration, qint64(last.repeat) + 1, &span) ||
+					    !checked_add(last.start, span, &previous_end)) {
+						refuse("a SegmentTimeline counts past any number");
+						continue;
+					}
+				}
 				e.start    = read_number(a, "t", previous_end, &ok);
 				e.duration = read_number(a, "d", 0, &ok);
-				e.repeat   = int(read_number(a, "r", 0, &ok));
+				e.repeat   = int(read_number(a, "r", 0, &ok, k_int_most));
 				if (e.duration <= 0)
 					refuse("a SegmentTimeline entry has no usable duration");
 				t.timeline.push_back(e);

@@ -2430,6 +2430,14 @@ int main(int argc, char **argv) {
 		check(header_value(junk, "Content-Range").isEmpty(),
 		      "and no Content-Range is claimed for a range nobody asked for");
 
+		// A negative number in a range is not a range: a suffix of the most
+		// negative qint64 made the size arithmetic a signed overflow, which
+		// on x86 wrapped to the whole file served as 206 bytes 0-999.
+		const QByteArray negative = fetch(url, "bytes=--9223372036854775808");
+		check(status_of(negative) == 200 && body_of(negative).size() == 1000,
+		      QString("a negative range is ignored, not wrapped round (%1, %2 bytes)")
+		          .arg(status_of(negative)).arg(body_of(negative).size()));
+
 		const QByteArray half_junk = fetch(url, "bytes=100-nonsense");
 		check(status_of(half_junk) == 200 && body_of(half_junk).size() == 1000,
 		      QString("and half a range is the same answer (%1, %2 bytes)")

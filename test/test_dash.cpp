@@ -116,6 +116,43 @@ int main(int argc, char **argv) {
 		          .arg(r.segments.value(1).toString()));
 	}
 
+	// **A number no manifest can count to is refused, not wrapped round.**
+	// Times and numbers are added and multiplied from what a site wrote, and
+	// 2^63-1 made each of these a signed overflow.
+	section("a manifest that counts past any number is refused");
+	{
+		const auto manifest = [](const char *tmpl) {
+			return QByteArray("<?xml version=\"1.0\"?>\n"
+			                  "<MPD mediaPresentationDuration=\"PT6S\"><Period>\n"
+			                  "  <AdaptationSet mimeType=\"video/mp4\">\n    ") + tmpl +
+			       "\n    <Representation id=\"v\" bandwidth=\"1\"/>\n"
+			       "  </AdaptationSet>\n</Period></MPD>\n";
+		};
+		const struct { const char *what, *tmpl; } cases[] = {
+			{ "a timeline time",
+			  "<SegmentTemplate timescale=\"1\" media=\"t/$Time$.m4s\"><SegmentTimeline>"
+			  "<S t=\"9223372036854775000\" d=\"1000\" r=\"2\"/></SegmentTimeline></SegmentTemplate>" },
+			{ "a timeline's implied start",
+			  "<SegmentTemplate timescale=\"1\" media=\"t/$Time$.m4s\"><SegmentTimeline>"
+			  "<S t=\"0\" d=\"9223372036854775807\" r=\"2\"/><S d=\"1\"/></SegmentTimeline></SegmentTemplate>" },
+			{ "a start number",
+			  "<SegmentTemplate timescale=\"1\" duration=\"2\" startNumber=\"9223372036854775807\" "
+			  "media=\"n/$Number$.m4s\"/>" },
+			{ "a template time",
+			  "<SegmentTemplate timescale=\"4611686018427387904\" duration=\"4611686018427387904\" "
+			  "media=\"t/$Time$.m4s\"/>" },
+			{ "an @r past an int",
+			  "<SegmentTemplate timescale=\"1\" media=\"t/$Time$.m4s\"><SegmentTimeline>"
+			  "<S t=\"0\" d=\"1\" r=\"4294967296\"/></SegmentTimeline></SegmentTemplate>" },
+		};
+		for (const auto &c : cases) {
+			const dash_manifest m = dash::parse(manifest(c.tmpl), base);
+			check(!m.error.isEmpty(),
+			      QString("%1 past any number is refused (%2)")
+			          .arg(QString::fromLatin1(c.what), m.error));
+		}
+	}
+
 	section("a template with a duration: the count is arithmetic");
 	{
 		// Seven seconds of two-second segments is four, not three: the last one

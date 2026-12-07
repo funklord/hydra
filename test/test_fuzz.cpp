@@ -324,7 +324,8 @@ int main(int argc, char **argv) {
 				"#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXT-X-MEDIA-SEQUENCE:7\n"
 				"#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\",IV=0x00000000000000000000000000000001\n"
 				"#EXTINF:9.97,\nseg7.ts\n#EXT-X-BYTERANGE:1000@200\n#EXTINF:10,\nseg8.ts\n#EXT-X-ENDLIST\n" },
-			{ "#EXTINF:", "#EXT-X-STREAM-INF:", "#EXT-X-KEY:", "#EXT-X-MAP:", "#EXT-X-BYTERANGE:",
+			{ "9223372036854775807", "4611686018427387904", "-9223372036854775808",
+			  "#EXTINF:", "#EXT-X-STREAM-INF:", "#EXT-X-KEY:", "#EXT-X-MAP:", "#EXT-X-BYTERANGE:",
 				"METHOD=", "URI=\"", "\"", ",", "@", "\n", "BANDWIDTH=", "-1", "999999999999999" },
 			[base](const QByteArray &b) { hls::parse(b, base); }, false },
 		{ "dash::parse",
@@ -334,7 +335,8 @@ int main(int argc, char **argv) {
 				"<BaseURL>v1/</BaseURL><SegmentTemplate media=\"$RepresentationID$/$Number%05d$.m4s\" "
 				"initialization=\"$RepresentationID$/init.mp4\" duration=\"4\" timescale=\"1\" "
 				"startNumber=\"1\"/></Representation></AdaptationSet></Period></MPD>" },
-			{ "<", ">", "</", "\"", "$Number$", "$Time$", "%0", "d$", "<SegmentTimeline>",
+			{ "9223372036854775807", "4611686018427387904", "-9223372036854775808",
+			  "<", ">", "</", "\"", "$Number$", "$Time$", "%0", "d$", "<SegmentTimeline>",
 				"<S t=\"0\" d=\"4\" r=\"-1\"/>", "duration=\"", "timescale=\"0\"", "PT", "H", "M", "S" },
 			[base](const QByteArray &b) { dash::parse(b, base); }, false },
 		{ "agent_fetch::read",

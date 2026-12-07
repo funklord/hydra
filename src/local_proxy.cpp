@@ -236,7 +236,10 @@ void local_proxy::serve_file(QTcpSocket *client, const entry &e,
 			bool a_ok = true, b_ok = true;
 			const qint64 from = a.isEmpty() ? 0 : a.toLongLong(&a_ok);
 			const qint64 to   = b.isEmpty() ? 0 : b.toLongLong(&b_ok);
-			if (a_ok && b_ok && !(a.isEmpty() && b.isEmpty())) {
+			// **And no negative number**: `b` can carry one ("bytes=--5"),
+			// and a suffix of the most negative qint64 made `size - to` a
+			// signed overflow. Unreadable, so ignored, like the junk above.
+			if (a_ok && b_ok && from >= 0 && to >= 0 && !(a.isEmpty() && b.isEmpty())) {
 				if (!a.isEmpty()) {
 					start = from;
 					if (!b.isEmpty())
@@ -626,14 +629,21 @@ void local_proxy::fetch_chunked(QTcpSocket *client, const entry &e,
 		const int dash = spec.indexOf('-');
 		bool ok = dash > 0;
 		const qint64 from = ok ? spec.left(dash).toLongLong(&ok) : 0;
-		if (!ok || spec.contains(',')) {
+		bool has_end = false;
+		const qint64 to = spec.mid(dash + 1).toLongLong(&has_end);
+		// **Numbers the chunk arithmetic can carry, or the single-request
+		// way.** `pos + chunk - 1` is computed for every range, and a start
+		// of 2^63-1 made it a signed overflow; no stream is 2^62 bytes long,
+		// so past that, and an end before the start, the request goes as the
+		// player wrote it and the server answers it.
+		constexpr qint64 k_largest = qint64(1) << 62;
+		if (!ok || spec.contains(',') || from < 0 || from > k_largest ||
+		    (has_end && (to < from || to > k_largest))) {
 			fetch_upstream(client, e, e.upstream, head, 0);
 			return;
 		}
 		st->ranged = true;
 		st->pos    = from;
-		bool has_end = false;
-		const qint64 to = spec.mid(dash + 1).toLongLong(&has_end);
 		st->last = has_end ? to : -1;
 	}
 	next_range(client, st);

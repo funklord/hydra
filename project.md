@@ -25061,6 +25061,30 @@ sweep: with it, the old conversion stops `test_assembly` with "1e+300 is
 outside the range of representable values of type 'long long int'", and
 every suite is clean (60 of 60, same day).
 
+**The next lens from it: a number off the network reaching integer
+arithmetic.** Three more, each a signed overflow UBSan names once a test
+reaches it, and each fixed where the number is read:
+
+- **The local proxy's `Range`.** `bytes=--9223372036854775808` made the
+  suffix arithmetic `size - to` overflow, and `bytes=9223372036854775807-`
+  made the chunked path's `pos + chunk - 1` do it. A negative value is an
+  unreadable header now, ignored as RFC 7233 says; a chunked start past 2^62
+  or an end before the start goes as the player wrote it.
+- **HLS byte ranges.** A segment with no offset starts at the previous one's
+  offset plus its length, in a manifest any site writes. A length or offset
+  past 2^62 is refused like an unreadable one, `EXT-X-MAP`'s too, and a
+  chain whose sum would pass it stops with an error.
+- **DASH templates.** `t += d`, `startNumber + i`, `i * duration` and the
+  implied start `t + d * (r + 1)` are checked sums and products now
+  (`__builtin_*_overflow`), and the fields read into an `int` -- width,
+  height, bandwidth, `@r` -- refuse more than an int holds. Checked rather
+  than bounded at reading, because a live stream's times are legitimately
+  near 2^47.
+
+`test_fuzz` has the large numbers among its HLS and DASH tokens now, but
+that is not shown to find these: thirty seconds against the old HLS parser
+did not, since it takes two offset-less byte ranges in a row.
+
 ### A tree that will not open saves beside itself
 
 **Settled by the copyright holder: save to a sidecar file instead.** Giving
