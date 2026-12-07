@@ -39,6 +39,7 @@
 #include "downloads_dialog.h"
 #include "cosmetic_filters.h"
 #include "main_window.h"
+#include "memory_pressure.h"
 #include "torrent_download_source.h"
 #include "session_mirror.h"
 #include "settings_dialog.h"
@@ -4569,6 +4570,84 @@ int main(int argc, char **argv) {
 			}
 		}
 		qunsetenv("HYDRA_MAX_LIVE_VIEWS");
+	}
+
+	section("short of memory, a tab nobody is looking at is put to sleep (sec 5.4)");
+	{
+		const QByteArray plenty = "MemTotal:       16000000 kB\nMemFree: 1 kB\n"
+		                          "MemAvailable:    8000000 kB\n";
+		const QByteArray short_of = "MemTotal:       16000000 kB\n"
+		                            "MemAvailable:     800000 kB\n";
+		check(qFuzzyCompare(memory_pressure::available_share(plenty), 0.5),
+		      "MemAvailable over MemTotal is read from the kernel's text");
+		check(memory_pressure::available_share("MemTotal: 100 kB\n") < 0 &&
+		          memory_pressure::available_share("") < 0,
+		      "a kernel that does not say MemAvailable is no answer, not zero");
+		check(memory_pressure::available_share("MemAvailableX: 5 kB\nMemTotal: 10 kB\n") < 0,
+		      "a longer key with the same start is not the field");
+
+		QTemporaryDir scratch;
+		const QString info = scratch.path() + "/meminfo";
+		const auto write_info = [&info](const QByteArray &text) {
+			QFile f(info);
+			f.open(QIODevice::WriteOnly | QIODevice::Truncate);
+			f.write(text);
+		};
+		write_info(plenty);
+		const QByteArray had_cap = qgetenv("HYDRA_MAX_LIVE_VIEWS");
+		qputenv("HYDRA_MAX_LIVE_VIEWS", "8");
+		qputenv("HYDRA_MEMINFO", info.toLocal8Bit());
+		{
+			main_window m(&factory, &policy, &filter);
+			m.show();
+			spin(150);
+			QList<node *> tabs;
+			for (int i = 0; i < 4; ++i) {
+				node *t = m.m_model->add_tab(nullptr, QString("tab %1").arg(i),
+				                             QString("https://%1.example/").arg(i));
+				tabs << t;
+				emit m.m_tree->activated(m.m_proxy->mapFromSource(m.m_model->index_for_node(t)));
+				spin(80);
+			}
+			const int live = int(m.m_views_by_id.size());
+			// One check, as the timer makes one: a zero interval fires again
+			// at every turn of the loop, so it is made single-shot for it.
+			const auto tick = [&m] {
+				m.m_pressure_timer->setSingleShot(true);
+				m.m_pressure_timer->setInterval(0);
+				m.m_pressure_timer->start();
+				spin(30);
+				m.m_pressure_timer->setSingleShot(false);
+				m.m_pressure_timer->setInterval(30000);
+				m.m_pressure_timer->start();
+			};
+			tick();
+			check(int(m.m_views_by_id.size()) == live && m.m_pressure_cap == 0,
+			      QString("with half the memory free nothing is touched (%1 live)").arg(live));
+			write_info(short_of);
+			tick();
+			check(int(m.m_views_by_id.size()) == live - 1,
+			      QString("at 5% free one tab goes (%1 -> %2)")
+			          .arg(live).arg(m.m_views_by_id.size()));
+			check(!m.m_views_by_id.contains(tabs.first()->id) &&
+			          m.m_views_by_id.contains(tabs.last()->id),
+			      "the one looked at longest ago, never the one in front");
+			tick();
+			check(int(m.m_views_by_id.size()) == live - 2,
+			      "still short at the next check, one more");
+			write_info("MemTotal: 16000000 kB\nMemAvailable: 1800000 kB\n");
+			tick();
+			check(m.m_pressure_cap > 0, "between the two lines the lowered cap holds");
+			write_info(plenty);
+			tick();
+			check(m.m_pressure_cap == 0 && m.live_view_cap() == 8,
+			      "and once memory is back the cap is what it was");
+		}
+		qunsetenv("HYDRA_MEMINFO");
+		if (had_cap.isEmpty())
+			qunsetenv("HYDRA_MAX_LIVE_VIEWS");
+		else
+			qputenv("HYDRA_MAX_LIVE_VIEWS", had_cap);
 	}
 
 	section("the tab that is recording is not the one the cap throws away");

@@ -700,6 +700,13 @@ public:
 	// The number in force right now, which is the only one worth asking for.
 	int live_view_cap() const;
 
+	// **Zero unless memory is short**; then the live views there were when
+	// it went short, less one per check that finds it still short, down to
+	// the crash floor. Back to zero once it recovers (`memory_pressure`).
+	int m_pressure_cap = 0;
+	QTimer *m_pressure_timer = nullptr;
+	void check_memory_pressure();
+
 private:
 	// Zero until a renderer dies; then the session's ceiling, never stored.
 	int m_crash_cap = 0;

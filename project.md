@@ -19937,6 +19937,19 @@ that are not this project's.
   processes is the wrong response. Never written to the settings file: it is a
   fact about this machine today, not a choice.
 - **The stored setting**, on a new **Tabs** page, 1 to 64, default 8.
+- **Memory running short** (architecture sec 5.4, "under memory pressure"),
+  added 2026-12-07. Twice a minute `/proc/meminfo` is
+  read (`memory_pressure::available_share`, MemAvailable over MemTotal):
+  below 8 per cent free, the cap drops to one fewer than the views alive,
+  so the least recently used tab sleeps -- one per check while it stays
+  short, down to the crash floor -- and above 15 per cent the cap is
+  lifted. Two figures so a machine at the line does not suspend and
+  restore in turn; one tab per check so a machine short by one tab gives up
+  one. Firefox's choice (unload only when memory is low) rather than
+  Chrome's (unload on a clock): the live-view count already bounds an idle
+  machine, and a clock would sleep tabs on a machine with memory to spare.
+  Never stored, like the crash floor. `HYDRA_MEMINFO` names another file
+  for `test_rotation`, which drives it through the real window.
 
 The suite passes at cap 2 -- 35 suites, no failures -- which is the state that
 was being relied on before and is now the state it is deliberately held in.

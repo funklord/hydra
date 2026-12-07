@@ -28,6 +28,7 @@
 #include "tab_tree_view.h"
 #include "tree_sort_proxy.h"
 #include "tree_flat_proxy.h"
+#include "memory_pressure.h"
 #include "state_store.h"
 #include "tab_history.h"
 #include "shutdown_signals.h"
@@ -857,6 +858,13 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// an edit: a resize or a drag through the tree emits continuously and
 	// stops when the hand stops, and the point of the interval is to be past
 	// the end of the gesture rather than inside it.
+	// Sec 5.4's memory pressure, asked twice a minute: a read of one small
+	// file the kernel writes on demand.
+	m_pressure_timer = new QTimer(this);
+	m_pressure_timer->setInterval(30000);
+	connect(m_pressure_timer, &QTimer::timeout, this, &main_window::check_memory_pressure);
+	m_pressure_timer->start();
+
 	m_view_timer = new QTimer(this);
 	m_view_timer->setSingleShot(true);
 	m_view_timer->setInterval(2500);
@@ -7163,7 +7171,51 @@ int main_window::live_view_cap() const {
 	}
 	if (m_crash_cap > 0)
 		n = qMin(n, m_crash_cap);
+	if (m_pressure_cap > 0)
+		n = qMin(n, m_pressure_cap);
 	return qBound(1, n, 64);
+}
+
+// **One tab per check while memory stays short**, the least recently used,
+// rather than down to the floor at once: a machine that is short by one
+// tab's worth gives up one tab. The figures have a gap between short and
+// recovered, so a machine at the line does not suspend and restore in turn.
+// `HYDRA_MEMINFO` names another file, for the tests.
+void main_window::check_memory_pressure() {
+	const QString path = qEnvironmentVariableIsSet("HYDRA_MEMINFO")
+	                       ? qEnvironmentVariable("HYDRA_MEMINFO")
+	                       : QStringLiteral("/proc/meminfo");
+	QFile f(path);
+	if (!f.open(QIODevice::ReadOnly))
+		return;
+	const double share = memory_pressure::available_share(f.read(1 << 16));
+	if (share < 0)
+		return;
+	if (share >= memory_pressure::k_recovered) {
+		if (m_pressure_cap > 0) {
+			m_pressure_cap = 0;
+			update_status();
+		}
+		return;
+	}
+	if (share >= memory_pressure::k_low)
+		return;
+	const int live = int(m_views_by_id.size());
+	const int lowered = qMax(k_crash_floor, live - 1);
+	if (m_pressure_cap > 0 && lowered >= m_pressure_cap)
+		return;   // already at the floor, or nothing more to give
+	if (lowered >= live)
+		return;
+	m_pressure_cap = lowered;
+	QString showing;
+	if (web_view_backend *v = current_view())
+		showing = m_views_by_id.key(v);
+	enforce_live_cap(showing);
+	update_status();
+	m_status->showMessage(QString("Memory is short (%1% free): a tab you have not "
+	                              "looked at lately was put to sleep, and reloads "
+	                              "when you go back to it.")
+	                        .arg(int(share * 100)), 8000);
 }
 
 void main_window::enforce_live_cap(const QString &keep_id) {
