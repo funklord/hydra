@@ -111,10 +111,16 @@ LDLIBS   += $(QT_LIBS) $(OPT_LIBS)
 # between dropping the check and widening every object set to satisfy it; the
 # rest of UBSan -- the integer, bounds and alignment checks -- costs nothing and
 # stays.
+#
+# **`float-cast-overflow` named, because `undefined` leaves it out** in GCC.
+# A double out of an integer's range converted to one is undefined, and a
+# page can hand over 1e300 in a postMessage: `mse_tap::report` did exactly
+# that conversion, and a sweep of every suite under `undefined` said nothing
+# (2026-12-07). Clang's `undefined` does not include it either.
 ifdef SANITIZE
-CXXFLAGS += -fsanitize=address,undefined -fno-sanitize=vptr \
+CXXFLAGS += -fsanitize=address,undefined,float-cast-overflow -fno-sanitize=vptr \
             -fno-omit-frame-pointer
-LDFLAGS  += -fsanitize=address,undefined -fno-sanitize=vptr
+LDFLAGS  += -fsanitize=address,undefined,float-cast-overflow -fno-sanitize=vptr
 endif
 
 # --- the app, compiled once ------------------------------------------------

@@ -25056,6 +25056,10 @@ yt-dlp, a captured Facebook page, Ollama and this program's own files; all
 go through `json_count` now, which truncates as before and clamps to +-2^53.
 Not `QJsonValue::toInteger`, which answers the fallback for any number with
 a fraction, and yt-dlp's `filesize_approx` has one.
+`test-sanitize` names `float-cast-overflow` now, so the next one fails the
+sweep: with it, the old conversion stops `test_assembly` with "1e+300 is
+outside the range of representable values of type 'long long int'", and
+every suite is clean (60 of 60, same day).
 
 ### A tree that will not open saves beside itself
 
