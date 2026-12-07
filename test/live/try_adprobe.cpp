@@ -292,11 +292,33 @@ int main(int argc, char *argv[]) {
 		check(ad_probe::cover_rules(odd, "news.example").isEmpty(),
 		      "a bare tag or an escaped name makes no rule, and a lock alone none either");
 
+		// **The shapes the holder's Medium wall could take and the first
+		// version missed** (2026-12-07, a report with no cover in it): a
+		// fixed portal of no size whose child is laid over the page, and a
+		// grey sheet that lets clicks through.
+		const ad_probe::findings portal = probe(view, dir, "portal.html",
+		  QString("<html><body>%1<p>The story.</p>"
+		          "<div id=\"portal\" style=\"position:fixed;top:0;left:0;width:0;height:0;z-index:510\">"
+		          "<div class=\"overlay\" style=\"position:absolute;top:0;left:0;width:100vw;height:100vh;"
+		          "background:rgba(0,0,0,.4)\"><div class=\"modal\">Create an account</div></div></div>"
+		          "</body></html>").arg(k_style), &ok);
+		check(ok && portal.covers.size() == 1 && portal.covers.first().contains("div.overlay"),
+		      "a wall inside a fixed portal of no size is a cover: " + portal.covers.join(" | "));
+		check(ad_probe::cover_rules(portal, "news.example") == QStringList({ "news.example##div.overlay" }),
+		      "and the rule hides it");
+		const ad_probe::findings grey = probe(view, dir, "grey.html",
+		  QString("<html><body>%1<p>The story.</p>"
+		          "<div class=\"scrim\" style=\"position:fixed;inset:0;pointer-events:none;"
+		          "background:rgba(30,30,30,.6)\"></div></body></html>").arg(k_style), &ok);
+		check(ok && grey.covers.size() == 1 && grey.covers.first().contains("div.scrim"),
+		      "a grey sheet that lets clicks through is a cover: " + grey.covers.join(" | "));
+
 		const ad_probe::findings none = probe(view, dir, "uncovered.html",
 		  QString("<html><body>%1<header style=\"position:fixed;top:0;left:0;right:0;height:60px\">"
 		          "Site</header><p>The story.</p></body></html>").arg(k_style), &ok);
 		check(ok && none.empty(), "a fixed header on a page that scrolls is nothing: " +
 		        ad_probe::describe(none).join(" | "));
+		check(!none.centre.isEmpty(), "and with no cover, what is at the centre is said: " + none.centre);
 	}
 
 	section("described with the decisive finding first");

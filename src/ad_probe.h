@@ -28,6 +28,10 @@ struct findings {
 	QString     locked;     // the top page's own scroll lock, if it set one
 	QStringList cover_at;   // the top page's covers, as selectors
 	QStringList locked_at;  // "html" and/or "body", whichever is locked
+	// With no cover found, the element at the window's centre and its
+	// positioned ancestors -- what a missed cover was. Not a finding:
+	// `empty()` ignores it, and only the report and the model read it.
+	QString     centre;
 	bool empty() const {
 		return players.isEmpty() && elements.isEmpty() && frames.isEmpty() &&
 		       labels.isEmpty() && covers.isEmpty() && locked.isEmpty();

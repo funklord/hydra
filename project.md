@@ -14582,6 +14582,21 @@ with no model set up, which is how the holder met Medium's wall. A bare tag
 or an escaped name makes no rule, and a lock with no cover none either (a
 full-screen app locks its scroll on purpose).
 
+**And it missed the holder's own wall** (2026-12-07): with the new build
+the holder pressed the button over Medium's grey cover, and the report
+named the same ten boxes and no cover. Not reproducible here (the wall
+does not rise in the test window), so the detection widened to the two
+shapes a wall commonly takes that the scan could not see: **a fixed
+portal of no size** whose child is laid over the page -- found now by
+sampling five points of the window and walking up from what is on top to
+the fixed ancestor, taking the outermost positioned element over 40 % --
+and **a grey sheet that lets clicks through**, counted when it paints
+(a background with colour, a picture, a backdrop filter). The unpainted
+click-through layer and the invisible one stay out. And a report with no
+cover now says what sat at the centre of the window -- the element on
+top and its positioned ancestors -- so a wall this still misses is
+described by the next press, not guessed at.
+
 **Found on the way: Keep after Work On It Again used a deleted object.**
 Keep was connected with the window as receiver and the run's
 `tab_investigation` captured raw; a second run deleted the first's and

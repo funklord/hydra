@@ -2961,6 +2961,11 @@ void main_window::file_annoyance(web_view_backend *view, const QUrl &page,
 	// showed at the moment of the complaint. Kept with the site's signals as
 	// well, so the filter dialog the report can open sends it to the model.
 	r.detected = ad_probe::describe(found);
+	// What sat at the centre when no cover was found -- for a report filed
+	// over a cover this missed, kept out of `describe`, whose emptiness the
+	// investigation reads as a clean page (#cover-probe).
+	if (found.covers.isEmpty() && !found.centre.isEmpty())
+		r.detected << "centre: on top in the middle of the window, " + found.centre;
 	r.tells    = tells;
 	if (m_signals)
 		r.refused = m_signals->refused_for(host);

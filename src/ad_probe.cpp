@@ -171,27 +171,81 @@ const char *k_script = R"JS(
 	out.covers = [];
 	try {
 		var vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+		var share_of = function (r) {
+			var w = Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0));
+			var h = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+			return (w * h) / (vw * vh);
+		};
+		// Something a person sees: a background with some colour in it, a
+		// picture, or a backdrop filter. A layer that only passes clicks
+		// through is skipped unless it paints -- a grey sheet that lets
+		// clicks through is still a grey sheet over the page.
+		var painted = function (cs) {
+			if (cs.backgroundImage && cs.backgroundImage !== 'none') return true;
+			if (cs.backdropFilter && cs.backdropFilter !== 'none') return true;
+			var m = /rgba?\(([^)]*)\)/.exec(cs.backgroundColor || '');
+			if (!m) return false;
+			var p = m[1].split(/[\s,\/]+/).filter(Boolean);
+			return p.length < 4 || parseFloat(p[3]) > 0.1;
+		};
 		var fixed = [];
+		var take = function (ce, cs, cr) {
+			for (var q = 0; q < fixed.length; q++)
+				if (fixed[q] === ce || fixed[q].contains(ce)) return;
+			if (out.covers.length >= MAX_EACH) return;
+			fixed.push(ce);
+			var says = String(ce.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+			out.covers.push({ at: selector(ce), size: size(cr),
+			                  share: Math.round(share_of(cr) * 100), z: cs.zIndex, says: says });
+		};
 		var every = document.body ? document.body.getElementsByTagName('*') : [];
 		for (var c = 0; c < every.length && c < MAX_NODES; c++) {
 			var ce = every[c], cs = window.getComputedStyle(ce);
 			if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
-			if (cs.pointerEvents === 'none' || ce.tagName === 'VIDEO') continue;
+			if (ce.tagName === 'VIDEO') continue;
+			if (cs.pointerEvents === 'none' && !painted(cs)) continue;
 			var cr = visible(ce);
-			if (!cr) continue;
-			var w = Math.max(0, Math.min(cr.right, vw) - Math.max(cr.left, 0));
-			var h = Math.max(0, Math.min(cr.bottom, vh) - Math.max(cr.top, 0));
-			var share = (w * h) / (vw * vh);
-			if (share < 0.4) continue;
-			var inside = false;
-			for (var q = 0; q < fixed.length; q++)
-				if (fixed[q].contains(ce)) inside = true;
-			if (inside) continue;
-			fixed.push(ce);
-			if (out.covers.length >= MAX_EACH) break;
-			var says = String(ce.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-			out.covers.push({ at: selector(ce), size: size(cr),
-			                  share: Math.round(share * 100), z: cs.zIndex, says: says });
+			if (!cr || share_of(cr) < 0.4) continue;
+			take(ce, cs, cr);
+		}
+		// **And by what is on top where a person looks.** A wall is often a
+		// fixed container with no size of its own -- a portal -- whose
+		// children are laid over the page, so the scan above measures an
+		// empty box. From five points of the window, up from what is on
+		// top: under a fixed ancestor, the outermost positioned element
+		// over 40 % is the cover.
+		var points = [[0.5, 0.5], [0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7]];
+		for (var pi = 0; pi < points.length; pi++) {
+			var hit = document.elementFromPoint(vw * points[pi][0], vh * points[pi][1]);
+			var cand = null, cand_cs = null, cand_r = null, under_fixed = false;
+			for (var a = hit; a && a !== document.body && a !== document.documentElement;
+			     a = a.parentElement) {
+				var acs = window.getComputedStyle(a);
+				if (acs.position === 'fixed' || acs.position === 'absolute') {
+					var ar = visible(a);
+					if (ar && share_of(ar) >= 0.4) { cand = a; cand_cs = acs; cand_r = ar; }
+				}
+				if (acs.position === 'fixed') { under_fixed = true; break; }
+			}
+			if (under_fixed && cand && cand.tagName !== 'VIDEO')
+				take(cand, cand_cs, cand_r);
+		}
+		// **When none is found, what is at the centre**, so a report filed
+		// over a cover this missed says what it was (#cover-probe): the
+		// element on top and its positioned ancestors.
+		if (!out.covers.length) {
+			var chain = [];
+			for (var e2 = document.elementFromPoint(vw / 2, vh / 2);
+			     e2 && e2 !== document.documentElement && chain.length < 8; e2 = e2.parentElement) {
+				var e2cs = window.getComputedStyle(e2), e2r = e2.getBoundingClientRect();
+				if (chain.length && e2cs.position === 'static' && e2cs.zIndex === 'auto') continue;
+				chain.push(selector(e2) + ' ' + e2cs.position + ' z=' + e2cs.zIndex + ' ' +
+				           Math.round(e2r.width) + 'x' + Math.round(e2r.height) +
+				           (e2cs.opacity !== '1' ? ' opacity=' + e2cs.opacity : '') +
+				           (e2cs.pointerEvents === 'none' ? ' no-clicks' : '') +
+				           (painted(e2cs) ? ' painted' : ''));
+			}
+			out.centre = chain.join(' < ');
 		}
 		var locked = [];
 		out.locked_at = [];
@@ -342,6 +396,7 @@ bool parse(const QString &json, findings *out) {
 		    .arg(says.isEmpty() ? QString() : QString(", saying \"%1\"").arg(says));
 	});
 	f.locked = s(o, "locked");
+	f.centre = s(o, "centre");
 	for (const QJsonValue &v : o.value("covers").toArray())
 		f.cover_at << v.toObject().value("at").toString();
 	for (const QJsonValue &v : o.value("locked_at").toArray())
@@ -372,6 +427,8 @@ void add(findings *into, const findings &frame, const QString &frame_host,
 		into->locked = frame.locked;
 		into->locked_at = frame.locked_at;
 	}
+	if (main_frame)
+		into->centre = frame.centre;
 	if (main_frame)
 		into->cover_at << frame.cover_at;
 }
