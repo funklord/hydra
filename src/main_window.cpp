@@ -1714,6 +1714,21 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	m_flat->hide();
 	connect(m_flat, &QListView::activated, this, &main_window::on_flat_activated);
 	connect(m_flat, &QListView::clicked, this, &main_window::on_flat_activated);
+	// **The tree's row menu, on the row right-clicked here.** Without it a
+	// tab found in the list could be opened and nothing else: closing,
+	// locking or deleting it meant switching back to the tree to find it
+	// again, which is what the list was for. Rows only -- empty space in a
+	// list of every tab is no place in the tree to make something.
+	m_flat->setContextMenuPolicy(Qt::CustomContextMenu);
+	connect(m_flat, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
+		const QModelIndex at = m_flat->indexAt(pos);
+		if (!at.isValid() || !m_flat_sort || !m_flat_proxy)
+			return;
+		node *n = m_model->node_for_index(
+		  m_flat_proxy->mapToSource(m_flat_sort->mapToSource(at)));
+		if (n)
+			m_tree->show_menu_for(n, m_flat->viewport()->mapToGlobal(pos));
+	});
 	side->addWidget(m_flat, 1);
 
 	QSplitter *splitter = new QSplitter(Qt::Horizontal, this);

@@ -948,6 +948,41 @@ int main(int argc, char **argv) {
 		      "and picking it opens that tab");
 		check(!m.m_keep_order->isVisibleTo(&m), "Keep is not offered for the flat list");
 
+		// **The tree's own menu, on the row right-clicked in the list.** A
+		// right-click there did nothing, so closing, locking or deleting a
+		// tab found in the list meant switching back to the tree to find it
+		// again. The menu is modal, so it is answered from inside: Loc&k by
+		// its mnemonic, on the row that is not the current tab.
+		{
+			QModelIndex at;
+			for (int r = 0; r < m.m_flat->model()->rowCount(); ++r) {
+				const QModelIndex i = m.m_flat->model()->index(r, 0);
+				if (i.data(tab_tree_model::title_role).toString() == "outer page")
+					at = i;
+			}
+			QStringList items;
+			QTimer::singleShot(100, [&] {
+				auto *popup = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+				if (!popup)
+					return;
+				for (QAction *a : popup->actions())
+					if (!a->isSeparator())
+						items << a->text();
+				QTest::keyClick(popup, Qt::Key_K);
+			});
+			check(m.m_flat->contextMenuPolicy() == Qt::CustomContextMenu && at.isValid(),
+			      "the list asks for a menu of its own");
+			emit m.m_flat->customContextMenuRequested(m.m_flat->visualRect(at).center());
+			spin(50);
+			check(items.contains("&Delete") && items.contains("&Copy Address"),
+			      QString("a right-click in the list offers the tree's menu (%1)")
+			          .arg(items.join('|')));
+			check(outer->locked && !inner->locked,
+			      "and what is chosen there acts on the row clicked, not the current tab");
+			outer->locked = false;
+			m.m_model->refresh_node(outer);
+		}
+
 		m.m_sort_box->setCurrentIndex(1);   // title A-Z
 		spin(50);
 		check(m.m_tree->isVisibleTo(&m) && m.m_keep_order->isVisibleTo(&m),

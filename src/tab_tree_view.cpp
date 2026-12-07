@@ -473,14 +473,17 @@ node *tab_tree_view::node_at(const QPoint &pos) const {
 }
 
 void tab_tree_view::show_menu(const QPoint &pos) {
-	tab_tree_model *m = source_model();
-	if (!m)
-		return;
 	// A right-click on empty space is still a place to make a folder. The first
 	// version of this returned here, and returned for folders too, so the only
 	// rows with a menu at all were tabs -- and the containers everything lives
 	// in could not be renamed, emptied or added to.
-	node *n = node_at(pos);
+	show_menu_for(node_at(pos), viewport()->mapToGlobal(pos));
+}
+
+void tab_tree_view::show_menu_for(node *n, const QPoint &global) {
+	tab_tree_model *m = source_model();
+	if (!m)
+		return;
 
 	QMenu menu(this);
 	QAction *open_a = nullptr, *sus_a = nullptr;
@@ -577,7 +580,7 @@ void tab_tree_view::show_menu(const QPoint &pos) {
 		props_a = menu.addAction("P&roperties…");
 	}
 
-	QAction *chosen = menu.exec(viewport()->mapToGlobal(pos));
+	QAction *chosen = menu.exec(global);
 	if (!chosen)
 		return;
 	if (chosen == open_a)           emit open_requested(n);

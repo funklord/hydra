@@ -4669,6 +4669,15 @@ sec 9.4 gives the reorganizer, since writing an order is a reorganization.
 **Refused while a search is up**: a hidden row has no place in the order on
 screen, and keeping it would mean guessing one.
 
+**A right-click in the list gives the tree's row menu, for that row.** The
+list could open a tab and nothing more, so closing, locking or deleting a
+tab found there meant going back to the tree to find it again.
+`tab_tree_view::show_menu_for(node, point)` is the tree's menu with the
+position taken out, and the list calls it rather than keeping a second copy.
+Rows only: empty space in a list of every tab names no place in the tree.
+Not yet on Android, where the tree's long press stands in for a right-click
+and the list has no such hold.
+
 **Show: All tabs / Open tabs / Not yet opened** is sec 5.3's filter by node
 type, under Sort. Open counts a suspended tab, which is an open tab whose
 view was freed and is in the strip. A folder stays while it holds something

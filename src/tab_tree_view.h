@@ -84,6 +84,12 @@ public:
 	node *add_tab_here(node *at);
 	node *add_folder_here(node *at);
 
+	// **The row menu for a node, at a point on the screen**, for a list that
+	// shows the same nodes elsewhere -- the flat list (sec 5.2) has no menu
+	// of its own, so it offers this one rather than a second copy of it.
+	// `n` null is the empty-space menu.
+	void show_menu_for(node *n, const QPoint &global);
+
 	// **Scroll to the tab you are on.**
 	//
 	// The tree keeps whatever scroll position it was left at, which is right
