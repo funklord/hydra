@@ -64,7 +64,7 @@ const char k_capture[] = R"JS(
       imgs[i].replaceWith(document.createTextNode(imgs[i].getAttribute('alt')));
     return (c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20000);
   };
-  var clock = /^(\d{1,2}:\d{2}\s*([ap]m)?|\d+\s*[mhdwy]|just now|yesterday.*|today.*|(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b.*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d.*)$/i;
+  var clock = /^(\d{1,2}:\d{2}\s*([ap]m)?|\d+\s*[mhdwy]|(just )?now|yesterday.*|today.*|(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b.*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d.*)$/i;
 
   var threads = function () {
     var seen = {}, items = [];

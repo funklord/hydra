@@ -21,6 +21,7 @@
 //   ~/.qttest/share/try_site_live/QtWebEngine/hydra
 #include "message_store.h"
 #include "messenger_app.h"
+#include "messenger_watch.h"
 #include "policy_engine.h"
 #include "qtwebengine_factory.h"
 #include "request_filter.h"
@@ -32,6 +33,7 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QHash>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTimer>
@@ -135,6 +137,93 @@ int main(int argc, char **argv) {
 	messenger_app       messenger(&store);
 	const double base_mib = engine_rss_mib();
 	std::printf("engine processes before any page: %.0f MiB\n", base_mib);
+
+	// --- Read with no window (#site-app-background), HYDRA_SITE_WATCH=1 ---
+	// The cycle main_window runs when the window is closed, with minutes made
+	// seconds: to the list, let go, looked at, read again. Counts only.
+	if (qgetenv("HYDRA_SITE_WATCH") == "1") {
+		site_app_host host(&factory, &messenger);
+		messenger_watch watch(&host, &messenger, &store);
+		watch.set_notify(true);
+		int announced = 0;
+		// Why each announcement was made, as counts: the conversation's state
+		// before this read (kept by the slot below, which runs after the
+		// watch's own) against now. Phase 0 is the first load, 1 after a look.
+		struct was { bool unread = false; QString snippet; bool known = false; };
+		QHash<QString, was> prev;
+		int phase = 0;
+		QHash<QString, int> why;
+		QObject::connect(&watch, &messenger_watch::arrived, [&](const QString &id, const QString &) {
+			++announced;
+			const was w = prev.value(id);
+			const site_thread t = store.thread("messenger", id);
+			const QString k = QString("phase %1: %2").arg(phase)
+			  .arg(!w.known ? "not in the list before"
+			       : !w.unread && w.snippet == t.snippet ? "turned unread, same line"
+			       : !w.unread ? "turned unread, new line"
+			       : "line changed while unread");
+			why[k] += 1;
+		});
+		QObject::connect(&store, &message_store::threads_changed, [&](const QString &) {
+			for (const site_thread &t : store.threads("messenger"))
+				prev[t.id] = was{ t.unread, t.snippet, true };
+		});
+		int loads = 0;
+		host.start();
+		QObject::connect(host.view(), &web_view_backend::load_finished, [&loads](bool) { ++loads; });
+		const bool read = wait_for([&] {
+			return host.current() == site_app_host::state::reading && !store.threads("messenger").isEmpty();
+		}, 60000);
+		const auto unread = [&] {
+			int n = 0;
+			for (const site_thread &t : store.threads("messenger"))
+				n += t.unread;
+			return n;
+		};
+		std::printf("first read: %s, %d conversations, %d unread, on %s\n", read ? "yes" : "no",
+		            int(store.threads("messenger").size()), unread(),
+		            messenger_app::thread_of(host.page_url()).isEmpty() ? "the list" : "a conversation");
+		if (!read) {
+			host.stop();
+			return 1;
+		}
+		spin(20000);   // the list as it settles, still in the first load
+		int timeless = 0, row = 0;
+		QStringList where;
+		for (const site_thread &t : store.threads("messenger")) {
+			++row;
+			if (t.last.valid())
+				continue;
+			++timeless;
+			// Which rows, and the shape of the line's last field -- where an
+			// unread time would be -- with letters and digits shapes only.
+			const QString tail = t.snippet.section(QStringLiteral(" · "), -1).right(14);
+			where << QString("#%1%2 %3").arg(row).arg(t.unread ? "u" : "").arg(shape(tail));
+		}
+		std::printf("rows with no time: %s\n", qPrintable(where.join(", ")));
+		std::printf("settled: %d conversations, %d unread, %d with no time read; announced so far %d\n",
+		            int(store.threads("messenger").size()), unread(), timeless, announced);
+		host.command(QStringLiteral("list"));
+		host.set_away({ 20000, 60000, 15000 });
+		const bool gone = wait_for([&] { return host.view()->discarded(); }, 60000);
+		std::printf("let go: %s, engine %.0f MiB\n", gone ? "yes" : "no", engine_rss_mib());
+		int lists = 0;
+		QObject::connect(&store, &message_store::threads_changed, [&lists](const QString &) { ++lists; });
+		phase = 1;
+		const int before = loads;
+		const bool looked = wait_for([&] { return loads > before && lists > 0; }, 120000);
+		std::printf("a look: %s, %d load(s), %d conversations, %d unread, on %s\n",
+		            looked ? "read the list again" : "read nothing", loads - before,
+		            int(store.threads("messenger").size()), unread(),
+		            messenger_app::thread_of(host.page_url()).isEmpty() ? "the list" : "a conversation");
+		const bool again = wait_for([&] { return host.view()->discarded() && !host.checking(); }, 60000);
+		std::printf("let go after the look: %s, engine %.0f MiB; announced: %d\n",
+		            again ? "yes" : "no", engine_rss_mib(), announced);
+		for (auto it = why.cbegin(); it != why.cend(); ++it)
+			std::printf("  %s: %d\n", qPrintable(it.key()), it.value());
+		host.stop();
+		return looked && gone && again ? 0 : 1;
+	}
 
 	// --- A plain view of the same page, shown off screen: the comparison ---
 	{

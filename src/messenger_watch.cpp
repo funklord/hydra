@@ -2,7 +2,17 @@
 #include "message_store.h"
 #include "messenger_app.h"
 
-#include <utility>
+namespace {
+
+// A row's "5m" is counted down from the read, so a message that came in just
+// after the last read can resolve to a little before it.
+constexpr int k_slack_s = 60;
+// How far a re-read can move a time that has not changed: "2h" read now and
+// five minutes from now is two different moments. Less than any look's gap,
+// and the freshness test above is what keeps an old row out.
+constexpr int k_drift_s = 90;
+
+}  // namespace
 
 messenger_watch::messenger_watch(site_app_host *host, messenger_app *app,
                                  message_store *store, QObject *parent)
@@ -19,26 +29,24 @@ messenger_watch::messenger_watch(site_app_host *host, messenger_app *app,
 }
 
 void messenger_watch::note() {
-	QHash<QString, QString> now;
-	QHash<QString, QString> names;
-	for (const site_thread &t : m_store->threads(m_app->id()))
-		if (t.unread) {
-			now.insert(t.id, t.snippet);
-			names.insert(t.id, t.title.isEmpty() ? t.id : t.title);
-		}
-	const bool primed = m_primed;
-	const QHash<QString, QString> before = std::exchange(m_unread, now);
+	const QDateTime now = QDateTime::currentDateTime();
 	// A list read from the disk, or by a page still loading, is what was
 	// there before; the first read of a loaded page is the baseline.
-	if (!primed) {
+	const bool primed = m_primed;
+	if (!primed)
 		m_primed = m_host->current() == site_app_host::state::reading;
-		return;
+	const bool tell = primed && m_notify && !(m_looking && m_looking());
+	for (const site_thread &t : m_store->threads(m_app->id())) {
+		if (!t.last.valid())
+			continue;
+		const QDateTime known = m_seen.value(t.id);
+		if (tell && t.unread && m_prev_read.isValid() &&
+		    t.last.when >= m_prev_read.addSecs(-k_slack_s) &&
+		    (!known.isValid() || t.last.when > known.addSecs(k_drift_s)))
+			emit arrived(t.id, t.title.isEmpty() ? t.id : t.title);
+		if (!known.isValid() || t.last.when > known)
+			m_seen.insert(t.id, t.last.when);
 	}
-	if (!m_notify || (m_looking && m_looking()))
-		return;
-	for (auto it = now.cbegin(); it != now.cend(); ++it) {
-		const auto was = before.constFind(it.key());
-		if (was == before.cend() || was.value() != it.value())
-			emit arrived(it.key(), names.value(it.key()));
-	}
+	if (m_primed)
+		m_prev_read = now;
 }

@@ -2,6 +2,7 @@
 
 #include "site_app.h"
 
+#include <QDateTime>
 #include <QHash>
 #include <QObject>
 #include <QString>
@@ -21,6 +22,17 @@ class messenger_app;
 // window: a window that is not there cannot notice anything, so the watch
 // lives as long as the browser and the window only says whether somebody is
 // reading (`set_looking`).
+//
+// **An arrival is told by its time, not by the list changing** (measured
+// live, 2026-12-08). The real list keeps loading for many seconds and keeps
+// redrawing: rows lower down appear, a row's weight and line settle -- and on
+// a read-only run with nothing arriving, "turned unread, or its line changed
+// while unread" announced fourteen conversations. So a conversation is
+// announced when it is unread and its last activity, as the row shows it, is
+// no older than the read before this one (a minute's slack, for "5m" counted
+// down) and later than the time this watch last knew for it by more than the
+// drift of a re-read "2h". A row that surfaces as the list loads is old; a row
+// redrawn has not moved; a message that came in has.
 //
 // **Primed, not announced, after every start.** The first list a freshly
 // loaded page reads is what was already waiting -- the window's bold rows
@@ -51,5 +63,6 @@ private:
 	bool m_notify = false;
 	bool m_primed = false;
 	std::function<bool()> m_looking;
-	QHash<QString, QString> m_unread;   // conversation -> its last line, while unread
+	QDateTime m_prev_read;                // when the list was last read
+	QHash<QString, QDateTime> m_seen;     // conversation -> latest activity known
 };

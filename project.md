@@ -44,6 +44,13 @@ whatever you are touching.
   holder's. The feed's Like went live on a Page's video and on a Page's
   post, and its comment on the account's own post (2026-12-05,
   #site-app-feed-act).
+- **Whether Hydra keeps running after its last window closes, to keep
+  watching Messenger** (#site-app-background, 2026-12-08). Built: Messenger's
+  list is read and new messages told while Hydra runs, with the Messenger
+  window closed. Closing Hydra's last window still quits it, and the watch
+  with it. Keeping it running needs a tray icon and a way back -- new UI, and
+  a browser that does not quit when closed surprises people -- so it waits on
+  the holder (best guess: not without asking).
 - **On the holder's desktop, not hydra's.** The Trinity session had lost its
   message bus, so no Secret Service answered and the KeePassXC pairing could
   not be kept; a logout and login restores it (*The Passwords menu says
@@ -29370,9 +29377,11 @@ group's, not the sender's -- the list says no more than that, and opening the
 conversation to learn the sender would be the page doing something the
 person did not ask for.
 
-**When.** The window announces a conversation that turns unread, or whose
-last line changes while it is unread, while the window is inactive and the
-setting is on. It is primed by the first read of a loaded page, so what was
+**When.** ~~The window announces a conversation that turns unread, or whose
+last line changes while it is unread~~ -- that rule announced fourteen
+conversations on a live list where nothing arrived, and is replaced by one
+that reads the row's time (#site-app-background, 2026-12-08) -- while the
+window is inactive and the setting is on. It is primed by the first read of a loaded page, so what was
 already waiting when the window opened is not announced as though it had
 just come in; the window's bold rows show it as before. With *Let Messenger
 messages wait* also on, a look finds what arrived and it is announced then,
@@ -29439,9 +29448,44 @@ Tested in `try_site_app`'s away child against the stand-in page: a
 conversation open, the window closed, the page goes to the list and is let go;
 a conversation that arrives is read by a look with no window and announced
 once, by name; the look stays on the list; and a page stopped and started
-again announces nothing for what was already there. Not tried against the real
-Messenger: the five-minute looks are the away cycle the live runs already
-measured, and the list command is the one the window has used since 2026-12-03.
+again announces nothing for what was already there.
+
+**Against the real list, read-only, on a copy of the holder's profile
+(removed afterwards), counts only** -- `try_site_live` with
+`HYDRA_SITE_WATCH=1`, the cycle with minutes made seconds:
+
+| run | first read | settled | after a look | announced | of which real |
+|---|---|---|---|---|---|
+| old rule | 14 conv., 0 unread | -- | 48, 6 unread | 19 | 0 |
+| old rule, by cause | | 30, 2 unread | 63, 6 unread | 14 | 0 |
+| time rule | 14, 0 unread | 31, 2 unread | 63, 6 unread | 0 | -- |
+| time rule | 14, 0 unread | 31, 2 unread | 63, 6 unread | 0 | -- |
+
+The page went to the list, was let go (engine 130 MiB), a look loaded the list
+once and read it again, and the page was let go after it -- every run.
+
+**Which is how the arrival rule was found wrong, and it was the notification's
+rule from 2026-12-03, not new here.** Classified by cause, the fourteen were 6
+conversations not in the list before -- the real list keeps loading rows for
+many seconds -- and 8 unread ones whose line was different on a later read,
+the row still settling; none a message. The fixture could not show it: its
+list is whole and still at the first read. So an arrival is now told by the
+row's time (`messenger_watch`): unread, last activity no older than the read
+before (a minute's slack for "5m" counted down), and later than the watch last
+knew for that conversation by more than a re-read "2h" drifts (90 s). The
+capture now reads a bare "now" as a time too, as `site_time` already did; the
+stand-in writes it. Which spelling the real list uses for a message seconds
+old was not seen: nothing arrived during the runs.
+
+One run first read 14 conversations' rows with no time on them; the next, none.
+A row drawn before its time is the likeliest reading, and the store keeps the
+later reading, so it costs at most a look. **What has not been measured is a
+real arrival**: that needs somebody to write to the account while a run
+watches, which is the holder's to arrange. The stand-in's arrivals are
+announced (`try_site_app`, 22 of 22 in the away child). And the stand-in now
+does what the real list did: an old unread conversation surfaces lower down
+and an unread row's line is redrawn, its time not; with the old rule put back,
+2 are announced and the check fails.
 
 **And the driver's exit was already a crash.** `try_site_app` exits 139 after
 its tally, at HEAD as well: the main process ends with the stand-in's page --

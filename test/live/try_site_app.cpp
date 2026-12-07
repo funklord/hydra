@@ -271,12 +271,34 @@ int main(int argc, char **argv) {
 		               site_app_host::k_idle_ms + 1500 + 4000),
 		      "and the page goes again after it");
 
+		// **What the real list does while it loads, which is not news**
+		// (measured live 2026-12-08: fourteen announced, none a message). Rows
+		// surface lower down -- an old unread conversation the first read did
+		// not have -- and a row's line is read again different, its time not.
+		site.page.replace("</a>\n</nav>", "</a>\n  <a href=\"/messages/t/600/\"><span>Eva Sund</span>"
+		                                  "<span>an old one &#xB7; Sep 1</span>"
+		                                  "<span aria-label=\"Unread message\"></span></a>\n</nav>");
+		site.page.replace(">Still there?", ">Still there, then?");
+		const int quiet_before = int(arrivals.size());
+		const bool surfaced = wait_for([&] {
+			return kept.threads("messenger").size() == 5 &&
+			       kept.thread("messenger", "200").snippet.startsWith("Still there, then?") &&
+			       kept.thread("messenger", "200").unread;
+		}, 10000);
+		spin(500);
+		check(surfaced && arrivals.size() == quiet_before,
+		      QString("an old row surfacing and a line redrawn are not announced (%1 conversations, %2 new)")
+		        .arg(kept.threads("messenger").size()).arg(arrivals.size() - quiet_before));
+		check(wait_for([&] { return away_host.view()->discarded() && !away_host.checking(); },
+		               site_app_host::k_idle_ms + 1500 + 4000),
+		      "and the page goes again");
+
 		section("stopped and started again, what was waiting is not news");
 		away_host.stop();
 		away_host.start();
 		const bool reread2 = wait_for([&] {
 			return away_host.current() == site_app_host::state::reading &&
-			       kept.threads("messenger").size() == 4;
+			       kept.threads("messenger").size() == 5;
 		}, 20000);
 		spin(1000);
 		check(reread2 && arrivals.size() == arrivals_before + 1,
