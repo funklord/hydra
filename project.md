@@ -1469,7 +1469,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | Shell / window | `main_window.{h,cpp}`, `main.cpp` | plain `QWidget`: menu bar, toolbar, splitter, status bar; tree + stacked chrome-less web views |
 | Tree model | `tab_tree_model.{h,cpp}`, `node.h` | `QAbstractItemModel`, sort roles, id index |
 | Canonical file | `tree_outline.{h,cpp}`, `sample-tree.txt` | id-tagged indented outline parser/serializer |
-| Sorting / search | `tree_sort_proxy.{h,cpp}` | tree-order / title / created / last-seen + live search |
+| Sorting / search | `tree_sort_proxy.{h,cpp}`, `tree_flat_proxy.{h,cpp}` | tree-order / title / created / last-seen + live search; every tab as one list by last seen (#flat-tab-list) |
 | Lifecycle | `main_window.cpp`, `state_store.{h,cpp}` | open⇄suspended, history blobs, LRU live cap (4) |
 | Policy model | `policy.{h,cpp}`, `policy_engine.{h,cpp}` | packed 2-bit tri-states, precedence, INI (`load_json` is private and reads a legacy file once) |
 | Enforcement | `request_filter.{h,cpp}`, `qtwebengine_interceptor.{h,cpp}` | ad/script/image blocking, referer strip, cookie filter |
@@ -4620,6 +4620,50 @@ control is a small lie about the layout — it costs a beat every time to work
 out which pane the search box searches. Search takes the full sidebar width,
 Sort sits under it, and the toolbar is left with the things that act on the
 page.
+
+### Every tab as one list {#flat-tab-list}
+
+Status:  settled 2026-12-07
+Decides: flat-tab-list
+
+**Architecture sec 5.2 asked for two sorts and only one was built.** The
+hierarchical sort orders each folder's children and keeps the nesting; the
+*flat* sort -- "show me every tab by last-seen, regardless of folder", the
+mode for "what did I look at yesterday?" -- did not exist. A tab seen an hour
+ago three folders down sorted first among its siblings and stayed out of
+sight in a closed folder.
+
+It is the fifth Sort choice, **Every tab, recently seen**:
+`tree_flat_proxy` lists every node that is not a folder, at any depth (a
+tab's sub-tabs included), and a plain `QSortFilterProxyModel` over it sorts
+by `last_seen_role`, newest first. The search box filters it by title or
+address, case ignored, the same question the tree's search asks without the
+ancestors. A row opens its tab through `open_node`, which stamps
+`last_seen` and sends `dataChanged`, so the tab just picked moves to the top.
+
+**A second view in the tree's place, not a mode of the tree.** Every
+gesture the tree has -- drag into a folder, reorder, fold, the row menu --
+means something about folders, and a flat list has nowhere to say it; so the
+list is selectable and opens what is picked, and nothing else. The tree
+keeps its own sort while the list is up, and switching back finds it as it
+was. Appended last in the combo box, so the index an older build saved in
+`view.ini` still names the same choice. **Rebuilt by reset** on every change
+of shape, because a move between folders is no move at all in a flat list;
+a change within a row is forwarded, which is all a look at a tab sends.
+
+**Keep this order** is the other half of sec 5.2, "apply this ordering to
+the tree": a *Keep* button beside Sort, shown only while the tree is sorted
+by title or date, writes the order on screen into the tree
+(`tab_tree_model::adopt_order`) and switches back to tree order, which now
+shows the same rows and lets them be dragged again. The order is read from
+the proxy rather than sorted a second time, so what is kept is exactly what
+was shown. One layout change carrying every persistent index across, so no
+fold closes. Undone by Edit > Undo Reorganize, the same one-level snapshot
+sec 9.4 gives the reorganizer, since writing an order is a reorganization.
+**Refused while a search is up**: a hidden row has no place in the order on
+screen, and keeping it would mean guessing one.
+
+Still not built from sec 5.3: filters by node type, tag or policy state.
 
 ## The profile forgot everything, and nothing meant it to
 

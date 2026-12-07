@@ -1123,6 +1123,44 @@ bool tab_tree_model::move_sibling(node *n, int delta) {
 	return true;
 }
 
+int tab_tree_model::adopt_order(const QHash<node *, QList<node *>> &orders) {
+	// Checked before anything is announced: a list that is not a permutation
+	// of the parent's children would lose a node or hold one twice.
+	QList<node *> parents;
+	for (auto it = orders.cbegin(); it != orders.cend(); ++it) {
+		node *p = it.key();
+		const QList<node *> &want = it.value();
+		if (!p || want.size() != p->children.size() || want == p->children)
+			continue;
+		const QSet<node *> have(p->children.cbegin(), p->children.cend());
+		const QSet<node *> got(want.cbegin(), want.cend());
+		if (have != got || got.size() != want.size())
+			continue;
+		parents << p;
+	}
+	if (parents.isEmpty())
+		return 0;
+
+	emit layoutAboutToBeChanged();
+	const QModelIndexList before = persistentIndexList();
+	QList<QPair<node *, int>> held;
+	held.reserve(before.size());
+	for (const QModelIndex &i : before)
+		held.append({ static_cast<node *>(i.internalPointer()), i.column() });
+	for (node *p : std::as_const(parents)) {
+		p->children = orders.value(p);
+		renumber(p);
+	}
+	QModelIndexList after;
+	after.reserve(held.size());
+	for (const auto &[n, column] : std::as_const(held))
+		after << (n ? createIndex(n->row(), column, n) : QModelIndex());
+	changePersistentIndexList(before, after);
+	emit layoutChanged();
+	emit structure_changed();
+	return int(parents.size());
+}
+
 void tab_tree_model::update_node(node *n, const QString &title,
                                   const QString &url, const QStringList &tags) {
 	if (!n)

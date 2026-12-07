@@ -919,6 +919,56 @@ int main(int argc, char **argv) {
 		}
 	}
 
+	section("every tab as one list, and keeping a sorted order (sec 5.2)");
+	{
+		main_window m(&factory, &policy, &filter);
+		m.show();
+		spin(200);
+		// The loose tab first, so the title sort (folders first) differs from
+		// the tree's own order and Keep has something to keep.
+		node *outer = m.m_model->add_tab(nullptr, "outer page", "https://outer.example/");
+		node *folder = m.m_model->add_folder(nullptr, "Deep");
+		node *inner = m.m_model->add_tab(folder, "inner page", "https://inner.example/");
+		inner->last_seen = QDateTime::currentDateTime().addSecs(60);
+		m.m_model->refresh_node(inner);
+		m.m_tree->collapseAll();
+
+		m.m_sort_box->setCurrentIndex(4);
+		spin(50);
+		check(m.m_flat->isVisibleTo(&m) && !m.m_tree->isVisibleTo(&m),
+		      "the flat sort shows the list in the tree's place");
+		const QModelIndex top = m.m_flat->model()->index(0, 0);
+		check(top.data(tab_tree_model::title_role).toString() == "inner page",
+		      QString("a tab inside a closed folder is first when seen last (%1)")
+		          .arg(top.data(tab_tree_model::title_role).toString()));
+		emit m.m_flat->activated(top);
+		spin(120);
+		check(m.m_views_by_id.contains(inner->id),
+		      "and picking it opens that tab");
+		check(!m.m_keep_order->isVisibleTo(&m), "Keep is not offered for the flat list");
+
+		m.m_sort_box->setCurrentIndex(1);   // title A-Z
+		spin(50);
+		check(m.m_tree->isVisibleTo(&m) && m.m_keep_order->isVisibleTo(&m),
+		      "a title sort brings the tree back and offers Keep");
+		m.m_search->setText("outer");
+		m.m_keep_order->click();
+		check(m.m_sort_box->currentIndex() == 1, "Keep is refused while a search hides rows");
+		m.m_search->clear();
+		node *root = m.m_model->root();
+		const int deep_before = int(root->children.indexOf(folder));
+		const int outer_before = int(root->children.indexOf(outer));
+		m.m_keep_order->click();
+		check(m.m_sort_box->currentIndex() == 0 && m.m_proxy->in_tree_order(),
+		      "Keep switches back to tree order");
+		check(deep_before > outer_before &&
+		          root->children.indexOf(folder) < root->children.indexOf(outer),
+		      "the folder moves ahead of the loose tab, as the sort showed it");
+		check(m.m_undo_action->isEnabled(), "and Undo Reorganize is offered");
+		m.m_undo_action->trigger();
+		check(!m.m_undo_action->isEnabled(), "which takes it back");
+	}
+
 	section("Ctrl+PageDown steps between open tabs and wraps");
 	{
 		main_window m(&factory, &policy, &filter);

@@ -12,6 +12,7 @@
 #include "tab_tree_model.h"
 #include "tree_invariants.h"
 #include "tree_sort_proxy.h"
+#include "tree_flat_proxy.h"
 #include "tree_diff.h"
 #include "node.h"
 
@@ -21,6 +22,7 @@
 #include <QFile>
 #include <QMimeData>
 #include <QSet>
+#include <QSortFilterProxyModel>
 #include <functional>
 #include <cstdio>
 
@@ -243,6 +245,101 @@ int main(int argc, char **argv) {
 		      QString("every node is still present — sorting is not filtering (%1)")
 		          .arg(seen.join(", ")));
 		holds(model, "sorting keeps the nesting and groups f");
+	}
+
+	section("every tab as one list, the one seen last first (sec 5.2 flat sort)");
+	{
+		QtMessageHandler prev = qInstallMessageHandler(counting_handler);
+		g_warnings = 0;
+		tree_flat_proxy flat;
+		QAbstractItemModelTester flat_tester(
+		  &flat, QAbstractItemModelTester::FailureReportingMode::Warning);
+		flat.setSourceModel(&model);
+		QSortFilterProxyModel sorted;
+		sorted.setSourceModel(&flat);
+		sorted.setSortRole(tab_tree_model::last_seen_role);
+		sorted.sort(0, Qt::DescendingOrder);
+
+		const QStringList seen = visible(&sorted);
+		check(seen == QStringList({ "Loose page", "Zebra notes", "Music", "Apple docs" }),
+		      QString("the four tabs, newest seen first, folders gone and nesting "
+		               "dissolved (%1)").arg(seen.join(", ")));
+		check(flat.mapToSource(flat.index(0, 0)).isValid() &&
+		          model.node_for_index(flat.mapToSource(flat.index(0, 0))) != nullptr,
+		      "a row maps back to the node in the tree");
+
+		flat.set_search_text("EXAMPLE/DOCS");
+		check(visible(&sorted) == QStringList({ "Apple docs" }),
+		      QString("the search reads the address and ignores case (%1)")
+		          .arg(visible(&sorted).join(", ")));
+		flat.set_search_text("");
+
+		// A tab looked at now moves to the top, by the same dataChanged the
+		// tree's open_node sends.
+		node *apple = model.node_by_id("a2");
+		apple->last_seen = QDateTime::fromString("2026-04-01T00:00:00", Qt::ISODate);
+		model.refresh_node(apple);
+		check(visible(&sorted).value(0) == "Apple docs",
+		      QString("a tab just seen sorts first (%1)").arg(visible(&sorted).join(", ")));
+
+		// A tab added inside a folder appears without anything asking.
+		node *work = model.node_by_id("f1");
+		node *added = model.add_tab(work, "Added later", "https://added.example/");
+		check(visible(&sorted).contains("Added later") && flat.rowCount() == 5,
+		      QString("a tab added to a folder joins the list (%1 rows)").arg(flat.rowCount()));
+		model.remove_node(added);
+		check(flat.rowCount() == 4 && !visible(&sorted).contains("Added later"),
+		      QString("and leaves it when removed (%1 rows)").arg(flat.rowCount()));
+		// Put back, for the sections after this one.
+		apple->last_seen = QDateTime::fromString("2026-01-15T00:00:00", Qt::ISODate);
+		model.refresh_node(apple);
+		qInstallMessageHandler(prev);
+		check(g_warnings == 0,
+		      QString("the flat list satisfies QAbstractItemModelTester throughout "
+		               "(%1 complaint(s))").arg(g_warnings));
+		holds(model, "every tab as one list");
+	}
+
+	section("keeping a sorted order makes it the tree's own (sec 5.2)");
+	{
+		tree_sort_proxy proxy;
+		proxy.setSourceModel(&model);
+		proxy.set_sort_mode(tree_sort_proxy::sort_mode::title_asc);
+		node *work = model.node_by_id("f1");
+		node *zebra = model.node_by_id("a1");
+		node *apple = model.node_by_id("a2");
+		const QPersistentModelIndex held(model.index_for_node(zebra));
+		int changes = 0;
+		const QMetaObject::Connection counted =
+		  QObject::connect(&model, &tab_tree_model::structure_changed,
+		                   [&changes] { ++changes; });
+
+		QHash<node *, QList<node *>> wrong;
+		wrong.insert(work, { zebra, zebra });
+		check(model.adopt_order(wrong) == 0 && work->children.value(0) == zebra,
+		      "a list that is not the folder's own children is refused, nothing moved");
+
+		QHash<node *, QList<node *>> want;
+		want.insert(work, { apple, zebra });
+		check(model.adopt_order(want) == 1, "a permutation is taken");
+		check(work->children == QList<node *>({ apple, zebra }) &&
+		          apple->order == 0 && zebra->order == 1,
+		      "the children and their order numbers follow it");
+		check(held.isValid() && held.row() == 1 &&
+		          model.node_for_index(held) == zebra,
+		      QString("a persistent index follows its node across (row %1)").arg(held.row()));
+		check(changes == 1, QString("structure_changed once, so the shell saves (%1)").arg(changes));
+		proxy.set_sort_mode(tree_sort_proxy::sort_mode::tree_order);
+		check(visible(&proxy).mid(0, 3) == QStringList({ "Work", "Apple docs", "Zebra notes" }),
+		      QString("tree order now shows it (%1)").arg(visible(&proxy).join(", ")));
+		check(model.adopt_order(want) == 0, "and the same order again changes nothing");
+
+		// Put back, for the sections after this one.
+		QHash<node *, QList<node *>> back;
+		back.insert(work, { zebra, apple });
+		model.adopt_order(back);
+		QObject::disconnect(counted);
+		holds(model, "keeping a sorted order");
 	}
 
 	section("search keeps a hit's ancestors, or the hit is invisible");

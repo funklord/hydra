@@ -163,6 +163,15 @@ public:
 	// canonical order. Returns false at the ends. Reordering is only visible in
 	// tree order; the view gates on that, as it does for a drag.
 	bool  move_sibling(node *n, int delta);
+	// **Make an order the tree's own** (architecture sec 5.2, "apply this
+	// ordering to the tree"). `orders` names, per parent, its children in the
+	// order wanted; each list must hold exactly that parent's children or the
+	// parent is left alone. Done as one layout change that carries every
+	// persistent index across, so a fold, a selection or the current row
+	// survives -- a remove and insert per row would close every folder it
+	// moved. Returns how many parents changed order; emits
+	// `structure_changed` when any did.
+	int   adopt_order(const QHash<node *, QList<node *>> &orders);
 	// Reopen the most recently deleted subtree (Ctrl+Shift+T). Deletion is
 	// otherwise permanent -- `remove_node` does `delete n` and takes the whole
 	// subtree -- so a *user* delete (remember=true) stashes a faithful copy,

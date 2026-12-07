@@ -6,7 +6,9 @@
 #include <QAbstractItemView>
 #include <QStandardItemModel>
 #include <QCompleter>
+#include <QListView>
 #include <QListWidget>
+#include <QSortFilterProxyModel>
 #include <QSignalBlocker>
 #include <QTextDocument>
 #include <QAbstractTextDocumentLayout>
@@ -25,6 +27,7 @@
 #include "tab_tree_model.h"
 #include "tab_tree_view.h"
 #include "tree_sort_proxy.h"
+#include "tree_flat_proxy.h"
 #include "state_store.h"
 #include "tab_history.h"
 #include "shutdown_signals.h"
@@ -810,6 +813,13 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	m_model = new tab_tree_model(this);
 	m_proxy = new tree_sort_proxy(this);
 	m_proxy->setSourceModel(m_model);
+	m_flat_proxy = new tree_flat_proxy(this);
+	m_flat_proxy->setSourceModel(m_model);
+	m_flat_sort = new QSortFilterProxyModel(this);
+	m_flat_sort->setSourceModel(m_flat_proxy);
+	m_flat_sort->setDynamicSortFilter(true);
+	m_flat_sort->setSortRole(tab_tree_model::last_seen_role);
+	m_flat_sort->sort(0, Qt::DescendingOrder);
 
 	m_policy_timer = new QTimer(this);
 	m_policy_timer->setSingleShot(true);
@@ -1603,14 +1613,43 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	m_sort_box->addItem("Title A–Z");
 	m_sort_box->addItem("Newest");
 	m_sort_box->addItem("Recently seen");
+	// The flat sort of architecture sec 5.2: "what did I look at yesterday",
+	// which the four above cannot answer while the tab sits in a closed
+	// folder. Last, so the index saved in view.ini by an older build still
+	// names the same choice.
+	m_sort_box->addItem("Every tab, recently seen");
 	connect(m_sort_box, &QComboBox::currentIndexChanged,
 	         this, &main_window::on_sort_mode_changed);
 	connect(m_sort_box, &QComboBox::currentIndexChanged,
 	         this, &main_window::save_view_soon);
 	sort_row->addWidget(m_sort_box, 1);
+	// **Make the order on screen the tree's own** (architecture sec 5.2).
+	// Sorting is a view and never rewrites the tree; this is the one explicit
+	// way to say "keep it like this". Shown only while a sort other than the
+	// tree's own is up, since in tree order it would do nothing and in the
+	// flat list there are no folders to put anything in order within.
+	m_keep_order = new QToolButton(sidebar);
+	m_keep_order->setText("Keep");
+	m_keep_order->setAccessibleName("Keep this order");
+	m_keep_order->setToolTip("Make this the tree's own order. Edit > Undo "
+	                         "Reorganize puts the old order back.");
+	m_keep_order->hide();
+	connect(m_keep_order, &QToolButton::clicked, this, &main_window::keep_sorted_order);
+	sort_row->addWidget(m_keep_order);
 	side->addLayout(sort_row);
 
 	side->addWidget(m_tree, 1);
+	m_flat = new QListView(sidebar);
+	m_flat->setAccessibleName("Every tab");
+	m_flat->setAccessibleDescription(
+	  "Every tab in the tree, the one seen most recently first; a row opens it");
+	m_flat->setModel(m_flat_sort);
+	m_flat->setEditTriggers(QAbstractItemView::NoEditTriggers);
+	m_flat->setUniformItemSizes(true);
+	m_flat->hide();
+	connect(m_flat, &QListView::activated, this, &main_window::on_flat_activated);
+	connect(m_flat, &QListView::clicked, this, &main_window::on_flat_activated);
+	side->addWidget(m_flat, 1);
 
 	QSplitter *splitter = new QSplitter(Qt::Horizontal, this);
 	m_splitter = splitter;
@@ -4911,7 +4950,11 @@ void main_window::set_drawer_open(bool open, bool animate) {
 		// at 40 tabs, current row at y=665 in a 493-tall viewport.
 		if (m_tree)
 			m_tree->reveal_current();
-		if (m_tree)
+		// Focus to whichever list is up: the flat one stands in the tree's
+		// place, and focus in a hidden widget is keys going nowhere.
+		if (m_flat && m_flat->isVisibleTo(m_flat->parentWidget()))
+			m_flat->setFocus(Qt::OtherFocusReason);
+		else if (m_tree)
 			m_tree->setFocus(Qt::OtherFocusReason);
 	} else {
 		// Handed back when the drawer shuts, and before the handover below,
@@ -7386,6 +7429,16 @@ void main_window::on_tree_activated(const QModelIndex &proxy_index) {
 	open_node(n);
 }
 
+void main_window::on_flat_activated(const QModelIndex &index) {
+	if (m_drawer_mode)
+		set_drawer_open(false);
+	if (!index.isValid() || !m_flat_sort || !m_flat_proxy)
+		return;
+	const QModelIndex source =
+	  m_flat_proxy->mapToSource(m_flat_sort->mapToSource(index));
+	open_node(m_model->node_for_index(source));
+}
+
 // Open tabs in tree order, depth-first. A suspended tab is an open tab whose
 // view was freed, so it belongs in the strip and open_node restores it.
 static void collect_open_tabs(node *p, QList<node *> &out) {
@@ -8175,12 +8228,73 @@ void main_window::on_sort_mode_changed(int combo_index) {
 		                          SM::newest_created, SM::recently_seen };
 	if (combo_index >= 0 && combo_index < 4)
 		m_proxy->set_sort_mode(modes[combo_index]);
+	// The fifth is the flat list, shown in the tree's place. The tree keeps
+	// whatever sort it had, so going back finds it as it was left.
+	const bool flat = combo_index == 4;
+	if (m_keep_order)
+		m_keep_order->setVisible(combo_index >= 1 && combo_index <= 3);
+	if (m_flat && m_tree) {
+		m_tree->setVisible(!flat);
+		m_flat->setVisible(flat);
+		if (flat)
+			m_flat->scrollToTop();
+	}
 	// **Nothing is expanded here, and nothing needs to be.** `set_sort_mode`
 	// only changes the sort role and re-sorts: it filters nothing, resets
 	// nothing, and `QTreeView` carries expansion across a sort on its own
 	// persistent indexes. So this swept the folds away in exchange for
 	// nothing at all -- checked in `tree_sort_proxy` rather than assumed,
 	// because "the view probably needs it" is how the line got here.
+}
+
+// The proxy's order, parent by parent, handed to the model to keep. Read
+// from the proxy rather than sorted again here, so what is kept is exactly
+// what was on screen, with no second comparator to drift from `lessThan`.
+static void collect_orders(const tree_sort_proxy *proxy, const tab_tree_model *model,
+                           const QModelIndex &at, node *parent,
+                           QHash<node *, QList<node *>> &out) {
+	QList<node *> kids;
+	const int rows = proxy->rowCount(at);
+	for (int r = 0; r < rows; ++r) {
+		const QModelIndex child = proxy->index(r, 0, at);
+		node *n = model->node_for_index(proxy->mapToSource(child));
+		if (!n)
+			continue;
+		kids << n;
+		if (!n->children.isEmpty())
+			collect_orders(proxy, model, child, n, out);
+	}
+	out.insert(parent, kids);
+}
+
+void main_window::keep_sorted_order() {
+	if (!m_model || !m_proxy || m_proxy->in_tree_order())
+		return;
+	// A search hides rows, and a hidden row has no place in the order on
+	// screen; keeping it would mean guessing where it goes.
+	if (m_search && !m_search->text().trimmed().isEmpty()) {
+		m_status->showMessage("Clear the search first: the rows it hides "
+		                      "have no place in this order.", 6000);
+		return;
+	}
+	QHash<node *, QList<node *>> orders;
+	collect_orders(m_proxy, m_model, QModelIndex(), m_model->root(), orders);
+	tree_snapshot before = m_model->take_snapshot();
+	const int changed = m_model->adopt_order(orders);
+	if (changed == 0) {
+		m_status->showMessage("The tree is already in this order.", 4000);
+		return;
+	}
+	m_undo = before;
+	if (m_undo_action)
+		m_undo_action->setEnabled(true);
+	mark_dirty();
+	// The tree's order now is the one on screen, so tree order shows the
+	// same rows and lets them be dragged again.
+	if (m_sort_box)
+		m_sort_box->setCurrentIndex(0);
+	m_status->showMessage("Kept this order. Edit > Undo Reorganize puts the "
+	                      "old one back.", 6000);
 }
 
 void main_window::on_search_changed(const QString &text) {
@@ -8190,6 +8304,8 @@ void main_window::on_search_changed(const QString &text) {
 	if (!text.trimmed().isEmpty())
 		m_tree->hold_folds_for_search();
 	m_proxy->set_search_text(text);
+	if (m_flat_proxy)
+		m_flat_proxy->set_search_text(text);
 	// Expanding to show matches is right; never putting it back was not. The
 	// hold above is taken once per search, so every later keystroke keeps the
 	// state the first one saved rather than recording the expanded tree the

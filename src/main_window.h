@@ -49,6 +49,9 @@ class QCloseEvent;
 class QEvent;
 class tab_tree_model;
 class tree_sort_proxy;
+class tree_flat_proxy;
+class QListView;
+class QSortFilterProxyModel;
 class state_store;
 class policy_engine;
 class web_view_backend;
@@ -220,6 +223,7 @@ protected:
 
 private slots:
 	void on_tree_activated(const QModelIndex &proxy_index);
+	void on_flat_activated(const QModelIndex &index);
 	void open_url_externally(const QUrl &url);
 	void forget_subtree(node *n);
 	// Put the password key back to its resting state: present, greyed, and
@@ -246,6 +250,7 @@ private slots:
 	void import_chromium_tabs();
 
 	void on_sort_mode_changed(int combo_index);
+	void keep_sorted_order();
 	void on_search_changed(const QString &text);
 	void navigate_to_address();
 	// The address bar's suggestions for what has been typed so far, from the
@@ -758,6 +763,14 @@ public:
 
 	tab_tree_model  *m_model = nullptr;
 	tree_sort_proxy *m_proxy = nullptr;
+	// **Every tab as one list** (sort mode "Every tab, recently seen";
+	// `tree_flat_proxy`), shown in the tree's place while chosen. A second
+	// view rather than a mode of the tree, because the tree's drag, drop,
+	// folds and menus all mean something about folders, and a flat list has
+	// none to mean it about.
+	tree_flat_proxy       *m_flat_proxy = nullptr;
+	QSortFilterProxyModel *m_flat_sort  = nullptr;
+	QListView             *m_flat       = nullptr;
 	tab_tree_view   *m_tree  = nullptr;
 	QWidget         *m_sidebar = nullptr;      // tree + search + sort
 	QSplitter       *m_splitter = nullptr;
@@ -797,6 +810,7 @@ public:
 	QTimer *m_suggest_timer = nullptr;   // Android: suggestions after a pause
 	QString m_typed;                     // the field as seen, composition included
 	QComboBox       *m_sort_box = nullptr;
+	QToolButton     *m_keep_order = nullptr;
 	QString          m_view_path;   // view.ini, beside the tree and the policy
 	QLineEdit       *m_search   = nullptr;
 
