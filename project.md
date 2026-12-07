@@ -4669,6 +4669,10 @@ Rows only: empty space in a list of every tab names no place in the tree.
 Not yet on Android, where the tree's long press stands in for a right-click
 and the list has no such hold.
 
+**The list's highlight follows the page**, as the tree's does in
+`open_node`: a tab reached by Ctrl+PageDown or from the tree had left the
+list's current row on whatever was last clicked there.
+
 **Show: All tabs / Open tabs / Not yet opened** is sec 5.3's filter by node
 type, under Sort. Open counts a suspended tab, which is an open tab whose
 view was freed and is in the strip. A folder stays while it holds something

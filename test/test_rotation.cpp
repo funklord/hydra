@@ -946,6 +946,14 @@ int main(int argc, char **argv) {
 		spin(120);
 		check(m.m_views_by_id.contains(inner->id),
 		      "and picking it opens that tab");
+		// The list follows the page as the tree does: a tab opened from
+		// elsewhere is the row highlighted here.
+		emit m.m_tree->activated(m.m_proxy->mapFromSource(m.m_model->index_for_node(outer)));
+		spin(120);
+		check(m.m_flat->currentIndex().data(tab_tree_model::title_role).toString() ==
+		          "outer page",
+		      QString("a tab opened elsewhere is the list's current row (%1)")
+		          .arg(m.m_flat->currentIndex().data(tab_tree_model::title_role).toString()));
 		check(!m.m_keep_order->isVisibleTo(&m), "Keep is not offered for the flat list");
 
 		// **The tree's own menu, on the row right-clicked in the list.** A
@@ -957,7 +965,7 @@ int main(int argc, char **argv) {
 			QModelIndex at;
 			for (int r = 0; r < m.m_flat->model()->rowCount(); ++r) {
 				const QModelIndex i = m.m_flat->model()->index(r, 0);
-				if (i.data(tab_tree_model::title_role).toString() == "outer page")
+				if (i.data(tab_tree_model::title_role).toString() == "inner page")
 					at = i;
 			}
 			QStringList items;
@@ -977,10 +985,10 @@ int main(int argc, char **argv) {
 			check(items.contains("&Delete") && items.contains("&Copy Address"),
 			      QString("a right-click in the list offers the tree's menu (%1)")
 			          .arg(items.join('|')));
-			check(outer->locked && !inner->locked,
+			check(inner->locked && !outer->locked,
 			      "and what is chosen there acts on the row clicked, not the current tab");
-			outer->locked = false;
-			m.m_model->refresh_node(outer);
+			inner->locked = false;
+			m.m_model->refresh_node(inner);
 		}
 
 		m.m_sort_box->setCurrentIndex(1);   // title A-Z

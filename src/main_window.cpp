@@ -5164,6 +5164,19 @@ void main_window::open_node(node *n, bool load_now) {
 	// one to decide where the next new tab is filed.
 	if (m_tree)
 		m_tree->show_node(n);
+	// **And so does the flat list**, for the same reason: a tab reached by
+	// Ctrl+PageDown or from the tree left the list's highlight on the row
+	// last clicked there.
+	if (m_flat && m_flat_sort && m_flat_proxy) {
+		const QModelIndex at = m_flat_sort->mapFromSource(
+		  m_flat_proxy->mapFromSource(m_model->index_for_node(n)));
+		if (at.isValid()) {
+			m_flat->setCurrentIndex(at);
+			m_flat->scrollTo(at);
+		} else {
+			m_flat->clearSelection();
+		}
+	}
 	// Everything the chrome asserts belongs to the page in front of you: the
 	// bar would otherwise report the last tab's load against this one, the
 	// button would offer to stop a load that is not this tab's, and the find
