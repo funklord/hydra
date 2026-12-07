@@ -56,9 +56,20 @@ QString annoyed_dialog::name_of(action a) {
 	case action::zap:     return QStringLiteral("zapped");
 	case action::evolve:  return QStringLiteral("evolved");
 	case action::consent: return QStringLiteral("consent");
+	case action::unwall:  return QStringLiteral("unwall");
 	case action::recorded: break;
 	}
 	return QStringLiteral("recorded");
+}
+
+QUrl annoyed_dialog::unwall_url(const QUrl &page) {
+	if (!page.isValid() || page.host().isEmpty() ||
+	    (page.scheme() != QLatin1String("https") && page.scheme() != QLatin1String("http")))
+		return QUrl();
+	QString path = page.host() + page.path(QUrl::FullyEncoded);
+	if (page.hasQuery())
+		path += QLatin1Char('?') + page.query(QUrl::FullyEncoded);
+	return QUrl(QStringLiteral("https://unwall.app/") + path, QUrl::StrictMode);
 }
 
 annoyed_dialog::annoyed_dialog(const annoyance_report &report, QWidget *parent)
@@ -237,7 +248,14 @@ annoyed_dialog::annoyed_dialog(const annoyance_report &report, QWidget *parent)
 	auto *zap = new QPushButton("&Zap an Element…", this);
 	auto *evo = new QPushButton("Propose &Filter Rules…", this);
 	auto *con = new QPushButton("&Cookie Banner Rule…", this);
-	for (QPushButton *b : { zap, evo, con })
+	auto *unwall = new QPushButton("Read Through &UnWall", this);
+	unwall->setObjectName("unwall");
+	unwall->setToolTip("Opens this page through unwall.app in a new tab beside "
+	                   "it -- a reader that shows the article without the "
+	                   "walls and covers over it. The page's address is sent "
+	                   "to unwall.app.");
+	unwall->setEnabled(unwall_url(QUrl(report.page)).isValid());
+	for (QPushButton *b : { zap, evo, con, unwall })
 		tools->addWidget(b);
 	box->addLayout(tools);
 
@@ -275,6 +293,8 @@ annoyed_dialog::annoyed_dialog(const annoyance_report &report, QWidget *parent)
 	        [choose] { choose(action::evolve); });
 	connect(con, &QPushButton::clicked, this,
 	        [choose] { choose(action::consent); });
+	connect(unwall, &QPushButton::clicked, this,
+	        [choose] { choose(action::unwall); });
 	connect(rec, &QPushButton::clicked, this,
 	        [choose] { choose(action::recorded); });
 	connect(this, &QDialog::finished, this, [this](int) {

@@ -546,6 +546,28 @@ int main(int argc, char **argv) {
 		      "and overrules nothing it never counted");
 	}
 
+	section("the page through UnWall");
+	{
+		// The holder's own address, the one unwall.app showed (2026-12-07).
+		const QUrl medium("https://medium.com/@ayazalipsychologist/why-do-avoidant-people-say-"
+		                  "lets-just-be-friends-when-you-wanted-so-much-more-2ba1def57852");
+		check(annoyed_dialog::unwall_url(medium).toString() ==
+		        "https://unwall.app/medium.com/@ayazalipsychologist/why-do-avoidant-people-say-"
+		        "lets-just-be-friends-when-you-wanted-so-much-more-2ba1def57852",
+		      "host and path after the service's own address: " +
+		        annoyed_dialog::unwall_url(medium).toString());
+		const QString encoded = QString::fromLatin1(
+		  annoyed_dialog::unwall_url(QUrl("http://news.example/a%20b?id=7&x=y#top")).toEncoded());
+		check(encoded == "https://unwall.app/news.example/a%20b?id=7&x=y",
+		      "the query kept, the fragment not, the encoding as it was: " + encoded);
+		check(!annoyed_dialog::unwall_url(QUrl("file:///home/x.html")).isValid() &&
+		        !annoyed_dialog::unwall_url(QUrl("about:blank")).isValid() &&
+		        !annoyed_dialog::unwall_url(QUrl()).isValid(),
+		      "and nothing for a file, about:blank or no page");
+		check(annoyed_dialog::name_of(annoyed_dialog::action::unwall) == "unwall",
+		      "the choice is recorded by name");
+	}
+
 	section("a log that will not parse is left alone");
 	{
 		const QString dir = QDir::temp().filePath("hydra-annoyance-garbage");

@@ -3007,8 +3007,9 @@ void main_window::file_annoyance(web_view_backend *view, const QUrl &page,
 			  "its patches did and the rules being tried."));
 	}
 
+	QPointer<web_view_backend> from(view);
 	connect(dlg, &annoyed_dialog::chose, this,
-	         [this, host](annoyed_dialog::action chose) {
+	         [this, host, page, from](annoyed_dialog::action chose) {
 		if (m_annoyances) {
 			m_annoyances->set_outcome(host, annoyed_dialog::name_of(chose));
 			if (!m_annoyances_path.isEmpty())
@@ -3019,6 +3020,14 @@ void main_window::file_annoyance(web_view_backend *view, const QUrl &page,
 		case annoyed_dialog::action::zap:     start_element_picker();   break;
 		case annoyed_dialog::action::evolve:  open_filter_evolution();  break;
 		case annoyed_dialog::action::consent: open_site_rules();        break;
+		case annoyed_dialog::action::unwall: {
+			// Under the page it was pressed on, as a link opened from it.
+			const QUrl to = annoyed_dialog::unwall_url(page);
+			node *n = from ? m_model->node_by_id(m_views_by_id.key(from)) : nullptr;
+			if (to.isValid() && !(n && open_child_tab(n, to)))
+				open_url(to);
+			break;
+		}
 		case annoyed_dialog::action::recorded:
 			m_status->showMessage(
 			    QString("Recorded. %1 report%2 filed against %3.")

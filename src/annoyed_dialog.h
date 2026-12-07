@@ -3,6 +3,7 @@
 #include "annoyance_log.h"
 
 #include <QDialog>
+#include <QUrl>
 #include <QStringList>
 
 #include <functional>
@@ -35,7 +36,7 @@ public:
 	// What the person chose. `recorded` is the default and the floor: the
 	// report is filed either way, so dismissing this is not the same as not
 	// having complained.
-	enum class action { recorded, zap, evolve, consent };
+	enum class action { recorded, zap, evolve, consent, unwall };
 
 	annoyed_dialog(const annoyance_report &report, QWidget *parent = nullptr);
 
@@ -91,6 +92,11 @@ signals:
 public:
 	// The machine-readable form, for `annoyance_log::set_outcome`.
 	static QString name_of(action a);
+	// **The page through UnWall** (holder, 2026-12-07: Medium's sign-up
+	// cover held against every rule, and unwall.app showed the article):
+	// `https://unwall.app/<host><path>?<query>`, or empty for anything not
+	// http(s). The address goes to that service, so only on a press.
+	static QUrl unwall_url(const QUrl &page);
 
 	// One row per *shape*, in the order the shapes were first seen, with how
 	// many addresses fell into each.

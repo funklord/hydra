@@ -14508,6 +14508,26 @@ Teams fixes; claiming the engine's true version without the token, measured
 to fail the same way. **Not done:** Android, where the System WebView is
 another engine with its own string (deferred with the port).
 
+## Read Through UnWall, in the Annoyed window (2026-12-07) {#unwall}
+
+Status:  settled 2026-12-07
+Decides: unwall
+
+**The holder, after Medium's sign-up cover outlasted the annoyance list
+and Remove the Cover** (the report found no cover; #cover-probe):
+`https://unwall.app/<the page>` "made it work, add it as a method to the
+toolbox". So the Annoyed window has **Read Through UnWall** beside its
+other tools: the page's host, path and query after
+`https://unwall.app/`, opened as a child tab of the page it was pressed
+on, and recorded as the report's outcome (`unwall`). UnWall is a
+third-party reader that shows an article without the walls over it, so
+the page's address goes to unwall.app -- only on the press, which the
+tooltip says. Not for a page that is not http(s).
+
+Tested: the address (`test_annoyance`, the holder's own Medium link
+among them). The button's opening of the tab is not driven by a test,
+since that run would load unwall.app and the drivers stay offline.
+
 ## Hiding rules go in 200 to a stylesheet rule (2026-12-06) {#cosmetic-chunks}
 
 Status:  settled 2026-12-06
