@@ -44,9 +44,15 @@ whatever you are touching.
   holder's. The feed's Like went live on a Page's video and on a Page's
   post, and its comment on the account's own post (2026-12-05,
   #site-app-feed-act).
-- **Unproven, waiting on a quiet machine.** The emulator checks' Find on Page
-  wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers which
-  Qt it was made against*, the paragraph after it).
+- **Unproven, and now waiting on an emulator.** The emulator checks' Find on
+  Page wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers
+  which Qt it was made against*, the paragraph after it). **The AVD
+  `tool/emulator_checks.py` defaults to, `Resizable_Experimental_API_33`, is
+  gone from this machine** (2026-12-07: `emulator -list-avds` names only
+  beerssh's three and `store`), so the run gave up "waiting for boot" twice
+  before the emulator's own output said why. The holder's call: create a
+  hydra AVD under `~/.android/avd`, or name one of beerssh's -- which
+  installs hydra into another project's device.
 - **On the holder's desktop, not hydra's.** The Trinity session had lost its
   message bus, so no Secret Service answered and the KeePassXC pairing could
   not be kept; a logout and login restores it (*The Passwords menu says

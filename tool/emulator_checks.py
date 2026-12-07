@@ -426,6 +426,16 @@ def main():
 		return 2
 
 	global emu
+	# **An AVD that does not exist is said at once**, not as five minutes of
+	# "waiting for boot": the emulator refuses it on stderr, which is thrown
+	# away below, and the default one went missing from this machine without
+	# anything saying so (2026-12-07).
+	listed = subprocess.run([EMULATOR, "-list-avds"], capture_output=True, text=True,
+	                        timeout=60).stdout.split()
+	if AVD not in listed:
+		print(f"no AVD named {AVD} here; there are: {', '.join(listed) or 'none'}")
+		print("name one as the second argument")
+		return 2
 	print(f"starting {AVD} on {SERIAL}")
 	emu = subprocess.Popen([EMULATOR, "-avd", AVD, "-port", str(PORT), "-no-window",
 	                        "-no-audio", "-no-boot-anim", "-no-snapshot",
