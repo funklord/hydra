@@ -4680,7 +4680,17 @@ every start, so `tab_tree_view::folds_to_keep` answers with the held set
 while one is held; `test_rotation` fails without it (it saved `f2,t2`
 where `f1` was open). Measured by undoing the fix, not assumed.
 
-Still not built from sec 5.3: filters by tag or by policy state.
+**The search finds tags** (sec 5.3, by tag). Tags could be given in a
+tab's properties and nothing read them: the search asked only title and
+address. A tag now matches **whole** ("work" finds a tab tagged work) or
+**by a leading `#`** ("#wo" finds tags starting wo, "#" alone every tagged
+tab). Whole rather than any substring, because a tag is a word somebody
+chose and "art" finding every tab tagged "party" is noise; the title and
+address keep substring matching. One predicate,
+`tree_sort_proxy::text_matches`, answers for the tree and the flat list.
+
+Still not built from sec 5.3: a filter by policy state ("sites where JS is
+blocked").
 
 ## The profile forgot everything, and nothing meant it to
 

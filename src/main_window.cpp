@@ -1595,7 +1595,11 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// it could not fail about a fourth.
 	m_search->setAccessibleName("Search tabs");
 	m_search->setAccessibleDescription(
-	  "Filter the tab tree to rows whose title or address contains this");
+	  "Filter the tab tree to rows whose title or address contains this, "
+	  "or that carry it as a tag");
+	m_search->setToolTip("Title or address, or a tag: \"work\" finds a tab "
+	                     "tagged work, \"#wo\" every tag starting wo, \"#\" "
+	                     "every tagged tab");
 	m_search->setClearButtonEnabled(true);
 	connect(m_search, &QLineEdit::textChanged, this, &main_window::on_search_changed);
 	side->addWidget(m_search);

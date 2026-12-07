@@ -320,6 +320,7 @@ QVariant tab_tree_model::data(const QModelIndex &index, int role) const {
 		case tree_order_role: return n->order;
 		case node_type_role:  return static_cast<int>(n->type);
 		case locked_role:     return n->locked;
+		case tags_role:       return n->tags.join(QLatin1Char(','));
 		default:              return {};
 	}
 }

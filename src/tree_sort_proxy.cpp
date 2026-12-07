@@ -35,6 +35,28 @@ void tree_sort_proxy::set_sort_mode(sort_mode mode) {
 	}
 }
 
+bool tree_sort_proxy::text_matches(const QString &title, const QString &url,
+                                   const QStringList &tags, const QString &search) {
+	if (title.contains(search, Qt::CaseInsensitive) ||
+	    url.contains(search, Qt::CaseInsensitive))
+		return true;
+	// **A tag is matched whole, or by a leading #**: "work" finds a tab
+	// tagged work, and "#wo" finds what is tagged anything starting "wo".
+	// Whole rather than any substring, because a tag is a word somebody
+	// chose, and "art" finding every tab tagged "party" is noise.
+	const bool hashed = search.startsWith(QLatin1Char('#'));
+	const QString want = hashed ? search.mid(1) : search;
+	if (want.isEmpty())
+		return hashed && !tags.isEmpty();
+	for (const QString &t : tags) {
+		const QString tag = t.trimmed();
+		if (hashed ? tag.startsWith(want, Qt::CaseInsensitive)
+		           : tag.compare(want, Qt::CaseInsensitive) == 0)
+			return true;
+	}
+	return false;
+}
+
 bool tree_sort_proxy::kind_matches(shown which, int node_type) {
 	const auto t = static_cast<::node_type>(node_type);
 	switch (which) {
@@ -104,9 +126,7 @@ bool tree_sort_proxy::node_matches(const QModelIndex &source_index) const {
 	// for what it holds; a tab must be the kind, and then match the search.
 	const bool kind = m_shown == shown::all ||
 	                  (!n->is_folder() && kind_matches(m_shown, int(n->type)));
-	if (kind && (m_search.isEmpty() ||
-	             n->title.contains(m_search, Qt::CaseInsensitive) ||
-	             n->url.contains(m_search, Qt::CaseInsensitive)))
+	if (kind && (m_search.isEmpty() || text_matches(n->title, n->url, n->tags, m_search)))
 		return true;
 	// Keep a node if any descendant matches (so parents of hits stay visible).
 	const int rows = sourceModel()->rowCount(source_index);

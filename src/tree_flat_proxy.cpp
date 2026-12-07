@@ -51,10 +51,11 @@ bool tree_flat_proxy::matches(const QModelIndex &source) const {
 		return false;
 	if (m_search.isEmpty())
 		return true;
-	return source.data(tab_tree_model::title_role).toString()
-	           .contains(m_search, Qt::CaseInsensitive) ||
-	       source.data(tab_tree_model::url_role).toString()
-	           .contains(m_search, Qt::CaseInsensitive);
+	return tree_sort_proxy::text_matches(
+	  source.data(tab_tree_model::title_role).toString(),
+	  source.data(tab_tree_model::url_role).toString(),
+	  source.data(tab_tree_model::tags_role).toString().split(QLatin1Char(','), Qt::SkipEmptyParts),
+	  m_search);
 }
 
 void tree_flat_proxy::collect(const QModelIndex &parent) {

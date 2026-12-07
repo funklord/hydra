@@ -32,6 +32,8 @@ public:
 		tree_order_role,
 		node_type_role,
 		locked_role,
+		// The tags, joined by commas, for the search (sec 5.3, by tag).
+		tags_role,
 	};
 
 	// The columns. Named rather than written as 0 and 1 at each call site,

@@ -2,6 +2,7 @@
 
 #include <QSortFilterProxyModel>
 #include <QString>
+#include <QStringList>
 
 // Hierarchical sort + filter over tab_tree_model (architecture doc sec 5.2/sec 5.3).
 // Sorts siblings while preserving nesting; folders are grouped ahead of leaves.
@@ -36,6 +37,10 @@ public:
 	shown shown_kind() const { return m_shown; }
 	// The same question as a predicate, for the flat list beside the tree.
 	static bool kind_matches(shown which, int node_type);
+	// Whether a search matches a node's title, address or tags; shared with
+	// the flat list so the two answer alike.
+	static bool text_matches(const QString &title, const QString &url,
+	                         const QStringList &tags, const QString &search);
 
 protected:
 	bool lessThan(const QModelIndex &left, const QModelIndex &right) const override;

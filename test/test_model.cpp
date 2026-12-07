@@ -398,6 +398,32 @@ int main(int argc, char **argv) {
 		holds(model, "show one kind of tab");
 	}
 
+	section("the search finds a tag, whole or by a leading # (sec 5.3)");
+	{
+		tree_sort_proxy proxy;
+		proxy.setSourceModel(&model);
+		tree_flat_proxy flat;
+		flat.setSourceModel(&model);
+		node *loose = model.node_by_id("a4");
+		model.update_node(loose, loose->title, loose->url, { "reading", "party" });
+		proxy.set_search_text("reading");
+		check(visible(&proxy) == QStringList({ "Loose page" }),
+		      QString("a whole tag finds its tab (%1)").arg(visible(&proxy).join(", ")));
+		proxy.set_search_text("art");
+		check(!visible(&proxy).contains("Loose page"),
+		      "a piece of a tag does not, or 'art' would find 'party'");
+		proxy.set_search_text("#rea");
+		check(visible(&proxy).contains("Loose page"), "a leading # matches a tag's start");
+		proxy.set_search_text("#");
+		check(visible(&proxy) == QStringList({ "Loose page" }),
+		      QString("and # alone every tagged tab (%1)").arg(visible(&proxy).join(", ")));
+		flat.set_search_text("Reading");
+		check(visible(&flat) == QStringList({ "Loose page" }),
+		      "the flat list answers alike, case ignored");
+		model.update_node(loose, loose->title, loose->url, {});
+		holds(model, "the search finds a tag");
+	}
+
 	section("search keeps a hit's ancestors, or the hit is invisible");
 	{
 		tree_sort_proxy proxy;
