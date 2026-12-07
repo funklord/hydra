@@ -42,12 +42,45 @@ static void spin(int ms) {
 // slice is visible in the result rather than merely a wrong length.
 static QByteArray part(char c, int n) { return QByteArray(n, c); }
 
+// **A body with no end**, for the bound that has to hold against one: headers
+// with no length, then `chunk` every 5 ms until the client goes away or
+// `limit` has gone, which bounds the test itself if the bound under test does
+// not hold. `sent` says how far it got, which is the measurement: a client
+// that stops at its cap stops this long before `limit`.
+struct endless_body {
+	QByteArray head;
+	QByteArray chunk;
+	qint64     limit = 96LL << 20;
+	qint64     sent  = -1;   // -1 until a request has come
+
+	void serve(QTcpSocket *s) {
+		sent = 0;
+		s->write("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+		          "Connection: close\r\n\r\n" + head);
+		auto *tick = new QTimer(s);
+		QObject::connect(tick, &QTimer::timeout, s, [this, s, tick] {
+			if (s->state() != QAbstractSocket::ConnectedState || sent >= limit) {
+				tick->stop();
+				s->disconnectFromHost();
+				return;
+			}
+			if (s->bytesToWrite() < chunk.size()) {
+				s->write(chunk);
+				sent += chunk.size();
+			}
+		});
+		tick->start(5);
+	}
+};
+
 class cdn : public QTcpServer {
 public:
 	quint16 port = 0;
 	QHash<QString, QByteArray> files;
 	QStringList requested;
 	QString     fail_path;   // a path that answers 404
+	QString      endless_path;   // a path whose body never ends
+	endless_body endless;
 
 	void incomingConnection(qintptr fd) override {
 		auto *s = new QTcpSocket(this);
@@ -63,6 +96,10 @@ public:
 				std::printf("        [req] %s\n",
 				            head.left(head.indexOf("\r\n\r\n")).replace("\r\n", " | ").constData());
 
+			if (path == endless_path) {
+				endless.serve(s);
+				return;
+			}
 			if (path == fail_path || !files.contains(path)) {
 				s->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n"
 				          "Connection: close\r\n\r\n");
@@ -235,6 +272,32 @@ int main(int argc, char **argv) {
 		check(!a.finished(),
 		      "and does not claim to have finished — a half file that says it is "
 		      "whole is worse than an error");
+	}
+
+	section("a manifest with no end is refused, not held");
+	{
+		// Read whole before it is parsed, so an answer that never ends used to
+		// be held until memory ran out. Lines of a real playlist, so that
+		// without the bound the parse would succeed and say nothing.
+		server.endless_path = "/endless.m3u8";
+		server.endless.head = "#EXTM3U\n";
+		QByteArray lines;
+		while (lines.size() < (1 << 20))
+			lines += "#EXTINF:4,\nseg0.ts\n";
+		server.endless.chunk = lines;
+
+		hls_assembler a;
+		QSignalSpy bad(&a, &hls_assembler::failed);
+		const bool completed = run(a, QUrl(base + "/endless.m3u8"),
+		                           dir + "/endless.ts", 20000);
+		spin(300);
+		check(!completed, "it does not report success");
+		const QString why = bad.isEmpty() ? QString() : bad.first().first().toString();
+		check(why.contains("larger than"),
+		      QString("it says the manifest was too large (%1)").arg(why));
+		check(server.endless.sent > 0 && server.endless.sent < server.endless.limit,
+		      QString("and stopped the server after %1 MB of %2")
+		        .arg(server.endless.sent >> 20).arg(server.endless.limit >> 20));
 	}
 
 	section("a manifest whose byte range cannot be read is refused");

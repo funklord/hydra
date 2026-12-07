@@ -1,5 +1,6 @@
 #include "torrent_download_source.h"
 #include "download_route.h"
+#include "reply_cap.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -546,12 +547,16 @@ void torrent_download_source::fetch_torrent_file(const download_request &req) {
 	get.setTransferTimeout(30000);
 	download_route::shared().apply(m_net);
 	QNetworkReply *reply = m_net->get(get);
+	// The timeout above ends a server that stops; this ends one that does not.
+	// libtorrent refuses a .torrent past ten million bytes anyway
+	// (`load_torrent_limits::max_buffer_size`), so reading more is only memory.
+	cap_reply(reply, 10000000);
 	const download_request copy = req;
 	connect(reply, &QNetworkReply::finished, this, [this, reply, copy] {
 		reply->deleteLater();
 		if (reply->error() != QNetworkReply::NoError) {
 			emit finished(copy.id, false,
-			               "Could not fetch the .torrent: " + reply->errorString());
+			               "Could not fetch the .torrent: " + reply_error(reply));
 			return;
 		}
 		const QByteArray blob = reply->readAll();

@@ -25085,6 +25085,30 @@ reaches it, and each fixed where the number is read:
 that is not shown to find these: thirty seconds against the old HLS parser
 did not, since it takes two offset-less byte ranges in a row.
 
+**And the lens after that: a body off the network with no bound.** A
+`QNetworkReply` holds what it has received until it is read, and four
+readers read only on `finished`, so a server answering without end was held
+in memory until the browser had none -- every tab with it. `sponsor_skip`,
+`subscription_updater` and `agent_fetch` already capped their own replies
+on `downloadProgress`; `reply_cap.h` is that cap for the rest:
+
+- **The HLS/DASH manifest and the live playlist**, 32 MB (the largest
+  measured, a live DASH timeline, is a few), and **a segment**, 512 MB --
+  failed at once rather than retried, since the same server sends the same
+  answer.
+- **A `.torrent` fetched over HTTP**, at libtorrent's own ten million bytes:
+  its timeout ended a server that stops, nothing ended one that does not.
+- **The helper tier's fetcher** claimed to apply its cap "as well as asked
+  for", and did -- after the whole body had arrived. It stops reading once
+  the cap is in hand now.
+
+`test_fetcher` and `test_assembler` serve a body that never ends and check
+the client stopped the server: with each fix reverted the server ran to the
+test's own 96 MB bound. The `.torrent` path has no HTTP test; it shares the
+helper the assembler's case exercises. Left alone: replies from Ollama,
+the configured AI provider, Wikidata and GitHub's yt-dlp releases, which are
+services the person chose rather than whatever a page named.
+
 ### A tree that will not open saves beside itself
 
 **Settled by the copyright holder: save to a sidecar file instead.** Giving

@@ -1,4 +1,5 @@
 #include "hls_assembler.h"
+#include "reply_cap.h"
 #include "download_route.h"
 
 #include "dash_manifest.h"
@@ -121,12 +122,13 @@ void hls_assembler::stop() {
 void hls_assembler::fetch_manifest(const QUrl &url) {
 	m_reply = get(url);
 	QNetworkReply *reply = m_reply;
+	cap_reply(reply, k_manifest_most);
 	connect(reply, &QNetworkReply::finished, this, [this, reply, url] {
 		reply->deleteLater();
 		if (m_stopped)
 			return;
 		if (reply->error() != QNetworkReply::NoError) {
-			emit failed("Manifest fetch failed: " + reply->errorString());
+			emit failed("Manifest fetch failed: " + reply_error(reply));
 			return;
 		}
 		const QByteArray body = reply->readAll();
@@ -342,6 +344,7 @@ void hls_assembler::poll_live() {
 
 		m_reply = get(m_live_url);
 		QNetworkReply *reply = m_reply;
+		cap_reply(reply, k_manifest_most);
 		connect(reply, &QNetworkReply::finished, this, [this, reply, run] {
 			reply->deleteLater();
 			if (m_stopped || run != m_run)
@@ -352,7 +355,7 @@ void hls_assembler::poll_live() {
 				// there, rather than throwing away a capture over one refused
 				// request.
 				finish_live("the playlist could not be re-read: " +
-				             reply->errorString());
+				             reply_error(reply));
 				return;
 			}
 
@@ -509,10 +512,16 @@ void hls_assembler::next_segment() {
 
 	m_reply = get(seg.url, range);
 	QNetworkReply *reply = m_reply;
+	cap_reply(reply, k_segment_most);
 	connect(reply, &QNetworkReply::finished, this, [this, reply] {
 		reply->deleteLater();
 		if (m_stopped)
 			return;
+		// Too large is not retried: the same server sends the same answer.
+		if (reply->property("hydra_too_large").isValid()) {
+			emit failed(QString("Segment %1 failed: %2").arg(m_index).arg(reply_error(reply)));
+			return;
+		}
 		if (reply->error() != QNetworkReply::NoError) {
 			// **A segment that fails once is retried**, because one failure used
 			// to end the assembly and discard everything already fetched --
@@ -545,7 +554,7 @@ void hls_assembler::next_segment() {
 				return;
 			}
 			emit failed(QString("Segment %1 failed after %2 attempts: %3")
-			                .arg(m_index).arg(m_attempt).arg(reply->errorString()));
+			                .arg(m_index).arg(m_attempt).arg(reply_error(reply)));
 			return;
 		}
 		const QByteArray body = reply->readAll();

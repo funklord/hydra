@@ -184,6 +184,14 @@ private:
 	// target duration. A manifest advertising a tenth of a second would
 	// otherwise have this fetching it ten times a second.
 	static constexpr int k_live_poll_min_ms = 1000;
+	// **The most a manifest or a segment is read to, in memory.** Both are
+	// read whole before anything is done with them, so a server answering
+	// without end would otherwise be held until the browser ran out of
+	// memory. A manifest is text: the largest measured, a live DASH timeline,
+	// is a few megabytes. A segment is seconds of video: ten seconds of 4K at
+	// fifty megabits is about sixty. Each bound is several times that.
+	static constexpr qint64 k_manifest_most = qint64(32) << 20;
+	static constexpr qint64 k_segment_most  = qint64(512) << 20;
 	QNetworkReply *get(const QUrl &url, const QByteArray &range = QByteArray());
 
 	QNetworkAccessManager *m_net = nullptr;

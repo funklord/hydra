@@ -11,6 +11,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QThread>
+#include <QTimer>
 #include <cstdio>
 
 static int g_pass = 0, g_fail = 0;
@@ -20,10 +21,42 @@ static void check(bool ok, const QString &w) {
 }
 static void section(const char *n) { std::printf("\n== %s ==\n", n); }
 
+// **A body with no end**, for the bound that has to hold against one: headers
+// with no length, then `chunk` every 5 ms until the client goes away or
+// `limit` has gone, which bounds the test itself if the bound under test does
+// not hold. `sent` says how far it got, which is the measurement: a client
+// that stops at its cap stops this long before `limit`.
+struct endless_body {
+	QByteArray head;
+	QByteArray chunk;
+	qint64     limit = 96LL << 20;
+	qint64     sent  = -1;   // -1 until a request has come
+
+	void serve(QTcpSocket *s) {
+		sent = 0;
+		s->write("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+		          "Connection: close\r\n\r\n" + head);
+		auto *tick = new QTimer(s);
+		QObject::connect(tick, &QTimer::timeout, s, [this, s, tick] {
+			if (s->state() != QAbstractSocket::ConnectedState || sent >= limit) {
+				tick->stop();
+				s->disconnectFromHost();
+				return;
+			}
+			if (s->bytesToWrite() < chunk.size()) {
+				s->write(chunk);
+				sent += chunk.size();
+			}
+		});
+		tick->start(5);
+	}
+};
+
 class origin : public QTcpServer {
 public:
 	QByteArray last_head;
 	bool       stall = false;   // accept, answer nothing: the timeout case
+	endless_body endless;
 
 	void incomingConnection(qintptr fd) override {
 		auto *s = new QTcpSocket(this);
@@ -33,6 +66,10 @@ public:
 			if (stall)
 				return;                     // deliberately never answers
 			const QByteArray path = last_head.mid(4, last_head.indexOf(' ', 4) - 4);
+			if (path.startsWith("/endless")) {
+				endless.serve(s);
+				return;
+			}
 			QByteArray type = "application/vnd.apple.mpegurl";
 			QByteArray body = "#EXTM3U\n#EXT-X-ENDLIST\n";
 			if (path.startsWith("/big")) {
@@ -116,6 +153,32 @@ int main(int argc, char **argv) {
 		check(r.reached, "the oversized body is still fetched");
 		check(r.body.size() <= 1000,
 		      QString("but truncated to the cap (%1 bytes)").arg(r.body.size()));
+	}
+
+	section("a body with no end is stopped at the cap, not at the deadline");
+	{
+		// The case above sends a finite body, so it held whether the cap was
+		// applied before or after the whole of it arrived. This one cannot be
+		// held afterwards: there is no afterwards.
+		server.endless.chunk = QByteArray(1 << 20, 'x');
+		network_fetcher f;
+		QElapsedTimer t;
+		t.start();
+		const fetch_result r = off_thread(f, QUrl(base + "/endless"), 1000, 6000);
+		const qint64 waited = t.elapsed();
+		// The server notices the close on its next tick.
+		QElapsedTimer settle;
+		settle.start();
+		while (settle.elapsed() < 300)
+			QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+		check(r.reached, QString("it comes back reached (%1)").arg(r.error));
+		check(r.body.size() == 1000,
+		      QString("with exactly the cap (%1 bytes)").arg(r.body.size()));
+		check(waited < 3000,
+		      QString("as soon as the cap was in hand (%1 ms)").arg(waited));
+		check(server.endless.sent >= 0 && server.endless.sent < (8 << 20),
+		      QString("and the server was stopped after %1 MB, not left sending")
+		        .arg(server.endless.sent / double(1 << 20), 0, 'f', 1));
 	}
 
 	section("a server that never answers does not hang the caller");

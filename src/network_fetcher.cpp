@@ -66,8 +66,21 @@ public slots:
 			loop.quit();
 		});
 		QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+		// **Stop once the cap is in hand.** A server that ignores Range sends
+		// the whole body, and the cap below used to be applied only after
+		// `finished` -- so all of it was held first, and a body with no end
+		// was held until the deadline, at whatever rate the server could send.
+		bool full = false;
+		if (max_bytes > 0)
+			QObject::connect(reply, &QNetworkReply::readyRead, &loop, [&] {
+				if (reply->bytesAvailable() >= max_bytes) {
+					full = true;
+					loop.quit();
+				}
+			});
 		deadline.start(timeout_ms > 0 ? timeout_ms : 10000);
 		loop.exec();
+		deadline.stop();
 
 		out.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 		if (timed_out) {
@@ -83,6 +96,8 @@ public slots:
 			// applied here as well as asked for.
 			out.body = max_bytes > 0 ? reply->read(max_bytes) : reply->readAll();
 		}
+		if (full)
+			reply->abort();
 		reply->deleteLater();
 		return out;
 	}
