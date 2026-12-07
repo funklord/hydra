@@ -30,6 +30,8 @@
 #include "reader_extract.h"
 #include "scriptlets.h"
 #include "session_import.h"
+#include "tab_tree_model.h"
+#include "tree_invariants.h"
 #include "tree_serializer.h"
 #include "ytdlp_resolver.h"
 #include "feed_app.h"
@@ -39,6 +41,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QTemporaryDir>
 #if defined(__SANITIZE_ADDRESS__)
 #include <sanitizer/common_interface_defs.h>
 #endif
@@ -217,7 +220,75 @@ int main(int argc, char **argv) {
 	  "{\"url\":\"https://a.test/1\",\"title\":\"One\"},"
 	  "{\"url\":\"https://a.test/2\",\"title\":\"Two\"}]},"
 	  "{\"index\":1,\"entries\":[{\"url\":\"about:blank\"}]}]}]}";
+	// **The tree file round trip.** It is the one file a person is invited to
+	// edit by hand and the one every start reads, so whatever loads must be a
+	// legal tree, and saving it and loading that back must change nothing: a
+	// second save that differs from the first is a tree that drifts each time
+	// the browser starts.
+	QTemporaryDir tree_dir;
+	int tree_loaded = 0, tree_broken = 0;
+	QByteArray tree_first_broken;
+	QString tree_first_why;
+	const auto tree_round_trip = [&](const QByteArray &b) {
+		const QString in = tree_dir.filePath("in.txt");
+		const QString once = tree_dir.filePath("once.txt");
+		const QString twice = tree_dir.filePath("twice.txt");
+		{
+			QFile f(in);
+			if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+				return;
+			f.write(b);
+		}
+		tab_tree_model first;
+		if (!first.load(in))
+			return;
+		++tree_loaded;
+		QString why;
+		const tree_invariants::report r1 = tree_invariants::check(first.root());
+		if (!r1.ok || first.last_violations() != 0)
+			why = "the loaded tree breaks an invariant: " + r1.summary();
+		else if (!first.save(once))
+			why = "it does not save";
+		else {
+			tab_tree_model second;
+			if (!second.load(once))
+				why = "what it saved does not load";
+			else {
+				const tree_invariants::report r2 = tree_invariants::check(second.root());
+				if (r2.nodes != r1.nodes)
+					why = QString("%1 nodes became %2").arg(r1.nodes).arg(r2.nodes);
+				else if (second.last_unparsed() || second.last_flattened() ||
+				         second.last_reminted())
+					why = QString("the saved file reads back with %1 unparsed, %2 "
+					              "flattened, %3 reminted")
+					        .arg(second.last_unparsed()).arg(second.last_flattened())
+					        .arg(second.last_reminted());
+				else if (!second.save(twice))
+					why = "the second save failed";
+				else {
+					QFile a(once), c(twice);
+					a.open(QIODevice::ReadOnly);
+					c.open(QIODevice::ReadOnly);
+					if (a.readAll() != c.readAll())
+						why = "the second save differs from the first";
+				}
+			}
+		}
+		if (!why.isEmpty() && tree_broken++ == 0) {
+			tree_first_broken = b;
+			tree_first_why = why;
+		}
+	};
 	QList<target> targets = {
+		{ "the tree file: load, save, load",
+			{ "- [f0] folder | Work\n"
+				"  - [a2] open | Jira board | https://jira.example.com/board | created=2026-01-01T00:00:00 | seen=2026-01-02T00:00:00\n"
+				"  - [a4] unopened | Recipe | https://cook.example.com/stew\n"
+				"- [a5] open | Two | https://two.example/ | tags=a,b\n" },
+			{ "- [", "] ", "folder", "open", "unopened", "suspended", " | ", "  ", "\t",
+				"created=", "seen=", "tags=", "locked", "=", "https://", "\n", "[a2]", "[f0]",
+				"\\", "|", "\r\n" },
+			tree_round_trip, false },
 		// What a site says about a video reaches these unchecked: its description
 		// and comments are anybody's text, and a mix's files are written from it.
 		{ "media_evidence: lines of a description",
@@ -516,6 +587,13 @@ int main(int argc, char **argv) {
 	check(g_style_accepted > 0 && g_style_broken == 0,
 	      QString("%1 accepted, %2 not one safe rule%3").arg(g_style_accepted).arg(g_style_broken)
 	        .arg(g_style_broken ? ": " + QString::fromLatin1(g_style_first.left(200).toPercentEncoding()) : QString()));
+
+	section("a tree file that loads saves back as itself");
+	check(tree_loaded > 0 && tree_broken == 0,
+	      QString("%1 loaded, %2 did not survive the round trip%3").arg(tree_loaded).arg(tree_broken)
+	        .arg(tree_broken ? " (" + tree_first_why + ") on: " +
+	                             QString::fromLatin1(tree_first_broken.left(300).toPercentEncoding(" /:.,=|[]-"))
+	                         : QString()));
 
 	section("the two LZ4 decoders agree");
 	check(lz4_disagreements == 0 && (lz4_both > 0 || !session_import::using_system_lz4()),

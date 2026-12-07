@@ -69,7 +69,13 @@ node *parse_proposal(const QString &text) {
 		if (id.isEmpty())
 			continue;
 
-		const QStringList fields = line.mid(close + 1).trimmed().split(" | ");
+		// The tree reader's fault, in its twin: a field left empty at the end
+		// -- a folder named nothing, `folder | ` -- loses its separator to the
+		// trim and read as no type at all. See `tree_outline::load`.
+		QString rest = line.mid(close + 1).trimmed();
+		if (rest.endsWith(QLatin1String(" |")))
+			rest += QLatin1Char(' ');
+		const QStringList fields = rest.split(" | ");
 
 		node *n  = new node;
 		n->id    = id;

@@ -445,6 +445,19 @@ int main(int argc, char **argv) {
 		      "and an answer with no outline at all is refused, not empty");
 	}
 
+	section("a proposed folder with no name is still a folder");
+	{
+		// `folder | ` trims to `folder |`, which used to split as one field and
+		// read as no type -- the folder became an unopened tab.
+		node *back = tree_serializer::parse_proposal(
+		  "- [f0] folder | \n  - [a1] unopened | A page | https://x.example/\n");
+		check(child(back, 0) && child(back, 0)->is_folder(),
+		      "it is read as a folder");
+		check(child(back, 0) && child(back, 0)->children.size() == 1,
+		      "and keeps what is in it");
+		delete back;
+	}
+
 	section("saving is atomic, so an interrupted browser keeps its tree");
 	{
 		// The tree is written on a debounce timer while the browser runs, not

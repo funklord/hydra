@@ -36636,6 +36636,37 @@ An empty sweep worth the line it takes, because the lens is recorded with it:
 the hazard was the reader's size test, and the thing that answers it is a
 writer that never omits a field.
 
+### What one save writes, the next writes again (2026-12-07)
+
+The sections above each found one way a line came back different from how it
+was written, by reading. `test_fuzz` now asks the general question -- load a
+file, save it, load that, save again, and the two saves must be the same bytes
+with the same nodes -- and on its first run 7 of 395 inputs failed. Five
+shapes, fixed one at a time until five minutes (176,117 inputs) found none:
+
+- **A folder with no name came back as an unopened tab.** The writer puts
+  `" | "` before every field, so it wrote `folder | `; the reader trims the
+  line first, leaving `folder |`, which split as one field and read as no type
+  at all. Every file holding a nameless folder was read that way. The reader
+  restores the space; `parse_proposal`, which reads a model's outline the same
+  way, had the same fault and the same fix.
+- **A title starting with a space**, which a control character becomes, or
+  with spaces doubled around an inner `" | "`: the reader trims each field, so
+  `title_field` now writes each piece trimmed.
+- **A title whose last piece reads as a key** -- `Notes | tags=x` -- is read as
+  that key on a folder's line, where nothing follows the title. A space goes
+  before its `=`, the smallest change that reads back as itself.
+- **An address ending in `" |"`, or holding a space**, split into fields of its
+  own. No address holds a raw space: trailing and leading bars and spaces go,
+  as the reader already dropped a leading bar, and an inner space is `%20`.
+- **An address spelled like a key** -- `tags=a`, only ever imported or typed --
+  read back as the key. Its `=` is written `%3D`.
+
+Only the first loses anything a person would notice; the rest are lines that
+changed once and then held. `test_invariants` pins all five in one file, and
+fails two checks with the old `tree_outline.cpp`; `test_tree` pins the
+proposal parser's folder.
+
 ## One format, two writers, one set of escaping rules
 
 The payload the reorganise dialog hands a model is the same line format as the

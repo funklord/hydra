@@ -225,6 +225,46 @@ int main(int argc, char **argv) {
 		QFile::remove(path);
 	}
 
+	section("what one save writes, the next writes again");
+	{
+		// Each line below once came back different from how it was written,
+		// found by test_fuzz's round trip. The first lost a folder: a folder
+		// with no name was read back as an unopened tab.
+		const QString in   = QDir::temp().filePath("hydra-trip-in.txt");
+		const QString once = QDir::temp().filePath("hydra-trip-once.txt");
+		const QString twice = QDir::temp().filePath("hydra-trip-twice.txt");
+		{
+			QFile f(in);
+			f.open(QIODevice::WriteOnly | QIODevice::Truncate);
+			f.write("- [f0] folder | \n"
+			        "  - [a1] open | \x0eLeading | https://a.example/ | created=2026-01-01T00:00:00 | seen=2026-01-01T00:00:00\n"
+			        "- [f1] folder | Notes | tags=x\n"
+			        "- [a2] open | Bars | https://b.example/ | | created=2026-01-01T00:00:00 | seen=2026-01-01T00:00:00\n"
+			        "- [a3] open | Key | |tags=a | created=2026-01-01T00:00:00 | seen=2026-01-01T00:00:00\n");
+		}
+		node *root = tree_outline::load(in);
+		check(root && root->children.size() >= 1 &&
+		      root->children.first()->is_folder(),
+		      "a folder with no name loads as a folder");
+		check(root && tree_outline::save(once, root), "it saves");
+		node *back = tree_outline::load(once);
+		check(back && tree_outline::save(twice, back), "and saves again");
+		QFile a(once), b(twice);
+		a.open(QIODevice::ReadOnly);
+		b.open(QIODevice::ReadOnly);
+		const QByteArray first = a.readAll(), second = b.readAll();
+		check(!first.isEmpty() && first == second,
+		      "the second file is the first, byte for byte");
+		check(back && back->children.size() == root->children.size(),
+		      QString("with the same top level (%1 of %2)")
+		        .arg(back ? back->children.size() : -1).arg(root ? root->children.size() : -1));
+		delete back;
+		delete root;
+		QFile::remove(in);
+		QFile::remove(once);
+		QFile::remove(twice);
+	}
+
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
 }

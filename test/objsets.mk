@@ -367,7 +367,9 @@ OBJS_test_fuzz = \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
 	$(BUILD_DIR)/app/session_import.o \
+	$(BUILD_DIR)/app/tab_tree_model.o \
 	$(BUILD_DIR)/app/ytdlp_resolver.o \
+	$(BUILD_DIR)/app/tree_invariants.o \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
@@ -389,6 +391,9 @@ OBJS_test_fuzz = \
 	$(BUILD_DIR)/app/download_route.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_resolver.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
+	$(BUILD_DIR)/app/address_input.o \
+	$(BUILD_DIR)/moc/moc_tab_tree_model.o \
+	$(BUILD_DIR)/app/tree_diff.o \
 	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/app/policy_engine.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \

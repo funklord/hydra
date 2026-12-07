@@ -122,6 +122,15 @@ node *load(const QString &path, int *flattened, int *unparsed) {
 
 		const QString id = line.mid(3, close - 3);
 		QString rest = line.mid(close + 1).trimmed();
+		// **A field left empty at the end of a line.** The writer puts " | "
+		// before every field, so a folder with no name is `folder | ` -- and
+		// the trim above took the space the separator needs, leaving
+		// `folder |`, which split as one field and read as no type at all: the
+		// folder came back an unopened tab. Every file written with an empty
+		// folder name was read that way; found by the fuzzer's round trip
+		// (2026-12-07).
+		if (rest.endsWith(QLatin1String(" |")))
+			rest += QLatin1Char(' ');
 		const QStringList fields = rest.split(" | ");
 		if (fields.isEmpty())
 			continue;
@@ -276,8 +285,29 @@ QString title_field(const QString &title) {
 	  QStringLiteral("[\\x{00}-\\x{1f}\\x{7f}\\x{85}\\x{2028}\\x{2029}]+"));
 	QString t = title;
 	t.replace(breaks, QStringLiteral(" "));
+	// **Written as it will be read.** The reader trims every field it splits
+	// out, so a title beginning with a space -- a control character turned
+	// into one above -- or one with spaces doubled around an inner " | " came
+	// back without them, and the next save wrote a different line from the
+	// first. Found by the fuzzer's round trip (2026-12-07).
+	QStringList parts = t.split(QStringLiteral(" | "));
+	for (QString &p : parts)
+		p = p.trimmed();
+	// A last piece spelled like a trailing key -- `Notes | tags=x` -- is read
+	// as that key when nothing follows the title, which is a folder's line:
+	// the name came back shorter and the folder gained the key. A space before
+	// its `=` keeps it text, the smallest change that reads back as itself.
+	static const QRegularExpression key(
+	  QStringLiteral("^(created|seen|named|locked|tags)="));
+	t = parts.join(QStringLiteral(" | "));
 	while (!t.isEmpty() && (t.back() == QLatin1Char('|') || t.back().isSpace()))
 		t.chop(1);
+	// Checked after the trailing bars are gone, since they can be what stood
+	// between the key-shaped piece and the end.
+	const int last = t.lastIndexOf(QLatin1String(" | "));
+	const int from = last < 0 ? 0 : last + 3;
+	if (key.match(t.mid(from)).hasMatch())
+		t.insert(t.indexOf(QLatin1Char('='), from), QLatin1Char(' '));
 	return t;
 }
 
@@ -287,7 +317,27 @@ QString url_field(const QString &url) {
 	static const QRegularExpression breaks(
 	  QStringLiteral("[\\x{00}-\\x{1f}\\x{7f}\\x{85}\\x{2028}\\x{2029}]+"));
 	QString u = url;
-	return u.remove(breaks);
+	u.remove(breaks);
+	// No address holds a space either, and one ending " |" or holding " | "
+	// splits into fields of its own on the way back -- the address read as
+	// an empty field and the rest as the title. A trailing bar or space goes,
+	// as the reader already drops a leading bar; a space inside is encoded.
+	while (!u.isEmpty() && (u.back() == QLatin1Char('|') || u.back().isSpace()))
+		u.chop(1);
+	while (!u.isEmpty() && (u.front() == QLatin1Char('|') || u.front().isSpace()))
+		u.remove(0, 1);
+	u.replace(QLatin1Char(' '), QStringLiteral("%20"));
+	// **Never one of the trailing keys.** The reader takes fields from the
+	// right while they read as `created=`, `seen=`, `named=`, `locked=` or
+	// `tags=`, so an address spelled like one -- no real address is, but an
+	// imported or hand-edited one can be -- was read back as that key, and
+	// the tab lost its address on the second load. Its `=` is written encoded,
+	// which an address may always carry.
+	static const QRegularExpression key(
+	  QStringLiteral("^(created|seen|named|locked|tags)="));
+	if (key.match(u).hasMatch())
+		u.replace(u.indexOf(QLatin1Char('=')), 1, QStringLiteral("%3D"));
+	return u;
 }
 
 static void write_node(QTextStream &out, node *n, int depth) {
