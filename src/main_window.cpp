@@ -1654,8 +1654,27 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	m_show_box->addItem("All tabs");
 	m_show_box->addItem("Open tabs");
 	m_show_box->addItem("Not yet opened");
+	// Sec 5.3's "by policy state": the tabs on a site somebody made an
+	// exception for, JavaScript blocked among them.
+	m_show_box->addItem("Sites with their own settings");
+	{
+		const auto test = [this](const QString &url) {
+			return m_policy && m_policy->has_own_rule(QUrl(url).host());
+		};
+		m_proxy->set_site_test(test);
+		m_flat_proxy->set_site_test(test);
+		// A rule made or removed while this is shown moves tabs in or out.
+		if (m_policy) {
+			connect(m_policy, &policy_engine::changed, this, [this] {
+				if (m_proxy->shown_kind() != tree_sort_proxy::shown::own_settings)
+					return;
+				m_proxy->refilter();
+				m_flat_proxy->refilter();
+			});
+		}
+	}
 	connect(m_show_box, &QComboBox::currentIndexChanged, this, [this](int i) {
-		if (i < 0 || i > 2)
+		if (i < 0 || i > 3)
 			i = 0;
 		const bool filtered = i != 0 ||
 		                      (m_search && !m_search->text().trimmed().isEmpty());

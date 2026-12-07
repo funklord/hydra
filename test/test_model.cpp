@@ -424,6 +424,31 @@ int main(int argc, char **argv) {
 		holds(model, "the search finds a tag");
 	}
 
+	section("sites with their own settings (sec 5.3, by policy state)");
+	{
+		tree_sort_proxy proxy;
+		proxy.setSourceModel(&model);
+		tree_flat_proxy flat;
+		flat.setSourceModel(&model);
+		proxy.set_shown(tree_sort_proxy::shown::own_settings);
+		check(visible(&proxy).isEmpty(), "with no site test set, no tab has its own settings");
+		QString asked;
+		const auto test = [&asked](const QString &url) {
+			asked = url;
+			return url.contains("m.example");
+		};
+		proxy.set_site_test(test);
+		proxy.refilter();
+		check(visible(&proxy) == QStringList({ "Play", "Music" }),
+		      QString("the tab on such a site and its folder (%1)").arg(visible(&proxy).join(", ")));
+		check(!asked.isEmpty(), "the test is handed the tab's address");
+		flat.set_site_test(test);
+		flat.set_shown(int(tree_sort_proxy::shown::own_settings));
+		check(visible(&flat) == QStringList({ "Music" }), "and the flat list agrees");
+		proxy.set_shown(tree_sort_proxy::shown::all);
+		holds(model, "sites with their own settings");
+	}
+
 	section("search keeps a hit's ancestors, or the hit is invisible");
 	{
 		tree_sort_proxy proxy;

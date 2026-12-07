@@ -46,8 +46,10 @@ void tree_flat_proxy::set_shown(int which) {
 }
 
 bool tree_flat_proxy::matches(const QModelIndex &source) const {
-	if (!tree_sort_proxy::kind_matches(static_cast<tree_sort_proxy::shown>(m_shown),
-	                                   source.data(tab_tree_model::node_type_role).toInt()))
+	if (!tree_sort_proxy::tab_shown(static_cast<tree_sort_proxy::shown>(m_shown),
+	                                source.data(tab_tree_model::node_type_role).toInt(),
+	                                source.data(tab_tree_model::url_role).toString(),
+	                                m_site_test))
 		return false;
 	if (m_search.isEmpty())
 		return true;

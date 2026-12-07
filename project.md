@@ -4689,8 +4689,14 @@ chose and "art" finding every tab tagged "party" is noise; the title and
 address keep substring matching. One predicate,
 `tree_sort_proxy::text_matches`, answers for the tree and the flat list.
 
-Still not built from sec 5.3: a filter by policy state ("sites where JS is
-blocked").
+**Show: Sites with their own settings** is sec 5.3's filter by policy
+state. Its example, "sites where JS is blocked", is one case of the
+question a person asks of the shield: *which of my tabs did I make an
+exception for*. So it answers that -- `policy_engine::has_own_rule`, any
+rule but the catch-all `*` that matches the host and says something about
+a feature -- rather than one feature at a time, which would need a choice
+per feature in a sidebar combo. A rule made or set back to Default while it
+is shown moves the tab in or out at once (`policy_engine::changed`).
 
 ## The profile forgot everything, and nothing meant it to
 

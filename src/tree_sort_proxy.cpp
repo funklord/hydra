@@ -64,20 +64,34 @@ bool tree_sort_proxy::kind_matches(shown which, int node_type) {
 		case shown::open:
 			return t == ::node_type::open_tab || t == ::node_type::suspended_tab;
 		case shown::unopened: return t == ::node_type::unopened_tab;
+		case shown::own_settings: return t != ::node_type::folder;
 	}
 	return true;
 }
 
-void tree_sort_proxy::set_shown(shown which) {
-	if (which == m_shown)
-		return;
-	m_shown = which;
+bool tree_sort_proxy::tab_shown(shown which, int node_type, const QString &url,
+                                const site_test &test) {
+	if (!kind_matches(which, node_type))
+		return false;
+	if (which != shown::own_settings)
+		return true;
+	return test && test(url);
+}
+
+void tree_sort_proxy::refilter() {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
 	beginFilterChange();
 	endFilterChange();
 #else
 	invalidateFilter();
 #endif
+}
+
+void tree_sort_proxy::set_shown(shown which) {
+	if (which == m_shown)
+		return;
+	m_shown = which;
+	refilter();
 }
 
 void tree_sort_proxy::set_search_text(const QString &text) {
@@ -125,7 +139,8 @@ bool tree_sort_proxy::node_matches(const QModelIndex &source_index) const {
 	// A folder is never a kind of tab, so with a kind chosen it stays only
 	// for what it holds; a tab must be the kind, and then match the search.
 	const bool kind = m_shown == shown::all ||
-	                  (!n->is_folder() && kind_matches(m_shown, int(n->type)));
+	                  (!n->is_folder() &&
+	                   tab_shown(m_shown, int(n->type), n->url, m_site_test));
 	if (kind && (m_search.isEmpty() || text_matches(n->title, n->url, n->tags, m_search)))
 		return true;
 	// Keep a node if any descendant matches (so parents of hits stay visible).

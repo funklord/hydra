@@ -2341,6 +2341,20 @@ int main(int argc, char **argv) {
 			spin(50);
 			check(!shown("t1") && shown("t2") && shown("f2"),
 			      "and Not yet opened the other");
+			w.m_show_box->setCurrentIndex(3);   // sites with their own settings
+			spin(50);
+			check(!shown("t1") && !shown("t2"), "no site has settings of its own yet");
+			policy.set_setting("two.example", policy::feature::javascript,
+			                   policy::setting::block);
+			spin(50);
+			check(shown("t2") && shown("f2") && !shown("t1"),
+			      "blocking JavaScript on one site shows its tab at once");
+			policy.set_setting("two.example", policy::feature::javascript,
+			                   policy::setting::unset);
+			spin(50);
+			check(!shown("t2"), "and setting it back to Default hides it again");
+			w.m_show_box->setCurrentIndex(2);
+			spin(50);
 			w.m_view_timer->start(0);
 			spin(100);
 		}

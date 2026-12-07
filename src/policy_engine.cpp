@@ -252,6 +252,21 @@ setting policy_engine::effective_setting_unlocked(feature f,
 //
 // So this is the question for code that must decide now, and it fails closed.
 // Code that *can* ask calls `effective_setting` and handles `ask` itself.
+bool policy_engine::has_own_rule(const QString &host) const {
+	if (host.isEmpty())
+		return false;
+	QReadLocker hold(&m_lock);
+	for (const rule &r : m_rules) {
+		int spec = -1;
+		// `unset` is 0 in every two-bit field, so a rule that says nothing
+		// about any feature is all zeros.
+		if (r.bits != 0 && r.pattern != QLatin1String("*") &&
+		    match_pattern(r.pattern, host, spec))
+			return true;
+	}
+	return false;
+}
+
 bool policy_engine::is_allowed(feature f, const QString &host) const {
 	return effective_setting(f, host) == setting::allow;
 }

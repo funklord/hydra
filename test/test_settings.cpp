@@ -581,6 +581,22 @@ int main(int argc, char **argv) {
 
 	// And that the inference actually reaches a decision, since the point of it
 	// is to let one filter serve both engines.
+	section("which hosts have a rule of their own (the tree's Show filter)");
+	{
+		policy_engine e;
+		check(!e.has_own_rule("news.example"), "nothing has one in an empty engine");
+		e.set_setting("*", policy::feature::images, policy::setting::block);
+		check(!e.has_own_rule("news.example"), "the catch-all is not a site's own");
+		e.set_setting("*.news.example", policy::feature::javascript, policy::setting::block);
+		check(e.has_own_rule("www.news.example") && e.has_own_rule("news.example"),
+		      "a wildcard rule is the site's own, for the domain and below");
+		check(!e.has_own_rule("other.example"), "and not another site's");
+		e.set_setting("*.news.example", policy::feature::javascript, policy::setting::unset);
+		check(!e.has_own_rule("www.news.example"),
+		      "a rule set back to Default says nothing, so it is not one");
+		check(!e.has_own_rule(QString()), "and no host has none");
+	}
+
 	section("resource kind: drives the same rules on either engine");
 	{
 		policy_engine e;

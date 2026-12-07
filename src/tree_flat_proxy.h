@@ -6,6 +6,8 @@
 #include <QPersistentModelIndex>
 #include <QString>
 
+#include <functional>
+
 struct node;
 
 // **Every tab in the tree as one list, whatever folder it is in**
@@ -34,6 +36,12 @@ public:
 	void set_search_text(const QString &text);
 	// The tree's Show choice, `tree_sort_proxy::shown` as an int.
 	void set_shown(int which);
+	// The tree's site test, for "Sites with their own settings".
+	void set_site_test(std::function<bool(const QString &url)> test) {
+		m_site_test = std::move(test);
+	}
+	// Ask every row again, for when the site test's answers changed.
+	void refilter() { rebuild(); }
 
 	QModelIndex mapToSource(const QModelIndex &proxy) const override;
 	QModelIndex mapFromSource(const QModelIndex &source) const override;
@@ -56,4 +64,5 @@ private:
 	QList<QMetaObject::Connection> m_wired;
 	QString m_search;
 	int     m_shown = 0;
+	std::function<bool(const QString &url)> m_site_test;
 };

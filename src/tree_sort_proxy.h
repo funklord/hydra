@@ -4,6 +4,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+
 // Hierarchical sort + filter over tab_tree_model (architecture doc sec 5.2/sec 5.3).
 // Sorts siblings while preserving nesting; folders are grouped ahead of leaves.
 // A search string keeps any node whose title/url matches, plus its ancestors.
@@ -32,8 +34,17 @@ public:
 	// view was freed and it is in the strip; Unopened is a link filed and
 	// never loaded. A folder stays while it holds something shown, as with
 	// the search, so a hit is never inside something hidden.
-	enum class shown { all, open, unopened };
+	enum class shown { all, open, unopened, own_settings };
 	void set_shown(shown which);
+	// For `own_settings`: whether a tab's address is on a site with rules of
+	// its own. Set by the shell from the policy engine; unset, nothing is.
+	using site_test = std::function<bool(const QString &url)>;
+	void set_site_test(site_test test) { m_site_test = std::move(test); }
+	// Ask again, for when what the site test answers has changed.
+	void refilter();
+	// The whole question for one tab, shared with the flat list.
+	static bool tab_shown(shown which, int node_type, const QString &url,
+	                      const site_test &test);
 	shown shown_kind() const { return m_shown; }
 	// The same question as a predicate, for the flat list beside the tree.
 	static bool kind_matches(shown which, int node_type);
@@ -51,4 +62,5 @@ private:
 
 	QString m_search;
 	shown   m_shown = shown::all;
+	site_test m_site_test;
 };

@@ -43,6 +43,12 @@ public:
 
 	// Effective decision. true = feature permitted, false = blocked.
 	bool is_allowed(policy::feature f, const QString &host) const;
+	// **Whether this host has a rule of its own** -- any pattern but the
+	// catch-all "*" that matches it and says something about a feature.
+	// What the tree's "Sites with their own settings" asks (sec 5.3, by
+	// policy state): the exceptions somebody made, JavaScript blocked
+	// included, whatever they are.
+	bool has_own_rule(const QString &host) const;
 	policy::setting effective_setting(policy::feature f, const QString &host) const;
 
 	// Global default per feature (always allow or block, never unset).
