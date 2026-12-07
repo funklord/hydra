@@ -89,6 +89,38 @@ int main(int argc, char **argv) {
 		      QString("the summary counts what went (%1)").arg(s.describe()));
 	}
 
+	section("a rule's note survives the filter file");
+	{
+		// The note is why the rule exists -- the model's reason, which the
+		// person approved it on. `save` wrote it and `load` dropped it.
+		const QString path = dir + "/notes.txt";
+		filter_list fl;
+		filter_rule a, b, c;
+		filter_list::parse_rule("||ads.example^", &a);
+		a.note = "leaked banner";
+		filter_list::parse_rule("||plain.example^", &b);
+		filter_list::parse_rule("||two.example^", &c);
+		c.note = "first line\n||smuggled.example^";
+		fl.add(b);   // first, straight after the file's header comments
+		fl.add(a);
+		fl.add(c);
+		check(fl.save(path), "it saves");
+		filter_list back;
+		check(back.load(path), "and loads");
+		const QList<filter_rule> &got = back.rules();
+		check(got.size() == 3,
+		      QString("with the same rules, and none made of a note (%1)").arg(got.size()));
+		check(got.size() == 3 && got.at(1).note == "leaked banner",
+		      QString("a note comes back with its rule (%1)")
+		        .arg(got.size() == 3 ? got.at(1).note : QString()));
+		check(got.size() == 3 && got.at(0).note.isEmpty(),
+		      QString("a rule without one gets nobody else's, the header's included (%1)")
+		        .arg(got.isEmpty() ? QString() : got.at(0).note));
+		check(got.size() == 3 && got.at(2).note == "first line ||smuggled.example^",
+		      "and a note with a line break comes back as one line");
+		check(!back.contains("||smuggled.example^"), "not as a rule");
+	}
+
 	section("and what comes back");
 	{
 		policy_engine fresh;

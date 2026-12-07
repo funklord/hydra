@@ -45682,6 +45682,26 @@ undo checks now read rule lines rather than the whole file, since the
 undone rules are still in it as comments, and it checks the records are
 written (16).
 
+**A rule's note is the comment line in front of it, and until 2026-12-07
+only half of that was true.** `save` wrote each note as `! <note>` above its
+rule; `load` read every `!` line as nothing. So the model's reason for a rule
+-- what the person approved it on -- lasted until the first restart, and a
+settings backup made after that carried no notes. Found by reading the file's
+writer against its reader, the lens the tree file's round trip had just paid
+out on. The reader now gives a rule the comment immediately above it, except
+the file's own two header lines; a blank line or another rule in between
+breaks the pairing.
+
+**And a note was a way to add a rule.** Written raw, a note holding a line
+break put its second line in the file as a rule, which loaded as one: a note
+of `first line\n||x.example^` gave the list a rule nobody approved. A model's
+reply is split on line breaks before a note is taken from it, so the route
+was a settings backup somebody edited rather than the model -- which could
+add rules directly anyway. Notes are written as one line now. `test_bundle`
+holds both: with the old file code five of its checks fail, the extra rule
+among them, and with the header lines not skipped the first rule takes
+"EasyList so upstream..." as its note.
+
 **The other part, a known-clean page set re-run when filters change, is
 built as a dry run, and not as a re-load** (2026-11-03). The known-clean set
 is every other site `filter_signals` saw this session, the pages somebody

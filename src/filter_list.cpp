@@ -784,6 +784,13 @@ bool filter_list::load(const QString &path) {
 	m_untokenised.clear();
 	m_undone.clear();
 	QTextStream in(&f);
+	// **A rule's note is the comment line in front of it**, which is how
+	// `save` writes it. Nothing read it back, so every note -- the model's
+	// reason for a rule, which is what the person approved it on -- was gone
+	// after the first restart, and a settings backup made after that had
+	// none to carry. The file's own two header lines are comments too, and
+	// are not anybody's note.
+	QString note;
 	while (!in.atEnd()) {
 		const QString line = in.readLine();
 		static const QString undone_tag = QStringLiteral("! hydra-undone ");
@@ -792,13 +799,22 @@ bool filter_list::load(const QString &path) {
 			const int sp = rest.indexOf(' ');
 			if (sp > 0)
 				m_undone.insert(rest.mid(sp + 1).trimmed(), rest.left(sp));
+			note.clear();
+			continue;
+		}
+		if (line.startsWith(QLatin1String("! "))) {
+			const bool header = line.startsWith(QLatin1String("! Hydra AI/user-authored")) ||
+			                    line.startsWith(QLatin1String("! EasyList so upstream"));
+			note = header ? QString() : line.mid(2).trimmed();
 			continue;
 		}
 		filter_rule r;
 		if (parse_rule(line, &r)) {
+			r.note = note;
 			m_rules.push_back(r);
 			index_one(m_rules.size() - 1);
 		}
+		note.clear();
 	}
 	return true;
 }
@@ -827,8 +843,14 @@ bool filter_list::save(const QString &path) const {
 		out << "! Hydra AI/user-authored filters — kept apart from imported\n"
 		    << "! EasyList so upstream updates never clobber these (arch §12.5).\n";
 		for (const filter_rule &r : m_rules) {
-			if (!r.note.isEmpty())
-				out << "! " << r.note << "\n";
+			// One line, or the rest of a note -- from a model, or a backup
+			// somebody edited -- would load as a rule of its own.
+			QString note = r.note;
+			static const QRegularExpression breaks(
+			  QStringLiteral("[\\x{00}-\\x{1f}\\x{7f}\\x{85}\\x{2028}\\x{2029}]+"));
+			note = note.replace(breaks, QStringLiteral(" ")).trimmed();
+			if (!note.isEmpty())
+				out << "! " << note << "\n";
 			out << r.text << "\n";
 		}
 		for (auto it = m_undone.cbegin(); it != m_undone.cend(); ++it)
