@@ -71,13 +71,13 @@ public slots:
 		// `finished` -- so all of it was held first, and a body with no end
 		// was held until the deadline, at whatever rate the server could send.
 		bool full = false;
-		if (max_bytes > 0)
-			QObject::connect(reply, &QNetworkReply::readyRead, &loop, [&] {
-				if (reply->bytesAvailable() >= max_bytes) {
-					full = true;
-					loop.quit();
-				}
-			});
+		const auto check_full = [&] {
+			if (max_bytes > 0 && reply->bytesAvailable() >= max_bytes) {
+				full = true;
+				loop.quit();
+			}
+		};
+		QObject::connect(reply, &QNetworkReply::readyRead, &loop, check_full);
 		deadline.start(timeout_ms > 0 ? timeout_ms : 10000);
 		loop.exec();
 		deadline.stop();
