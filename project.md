@@ -29376,8 +29376,9 @@ setting is on. It is primed by the first read of a loaded page, so what was
 already waiting when the window opened is not announced as though it had
 just come in; the window's bold rows show it as before. With *Let Messenger
 messages wait* also on, a look finds what arrived and it is announced then,
-up to five minutes late. Only while the window is open: closing it stops the
-page, and nothing is read.
+up to five minutes late. With the window closed, nothing is read -- unless
+the person chose that too (#site-app-background, 2026-12-08), and then what
+the five-minute looks find is announced the same way.
 
 **How.** `desktop_notifier`, over freedesktop's `org.freedesktop.Notifications`
 as the web notifications use (`qtwebengine_notifications.h`), asynchronous
@@ -29394,6 +29395,62 @@ application's id ignored, withdrawal closing exactly what is still up);
 `try_site_app`'s away child checks that a conversation found by a look is
 announced once, by name, that one unread before the window opened is not,
 and that nothing is announced while the window is active.
+
+### Messenger read with its window closed, when chosen (2026-12-08) {#site-app-background}
+
+Status:  settled 2026-12-08
+Decides: messenger-background
+
+**Asked by the holder: read messages in the background and notify**
+(2026-12-08). Until then the notification (#site-app-notify) could fire only
+while the Messenger window was open, because closing the window stopped the
+page and the window was what noticed an arrival.
+
+**Built as a third setting, off by default**, beside the two it works with:
+Settings → Tabs, *Keep reading Messenger when its window is closed*, stored as
+`siteApps/messengerBackground` only when chosen. Off by default for the same
+reasons as its neighbours (holder, 2026-12-03): it loads Facebook's page every
+few minutes whether or not anybody opened Messenger. The notification is still
+its own setting -- reading without announcing keeps the window's list fresh
+for when it is opened, and is the person's to choose.
+
+**How.** On, ten seconds after the browser starts -- after the first window and
+its tabs, so Facebook's page is not what the start waits on -- and whenever the
+window closes, the hidden page is started if it is not running, sent to the
+conversation list, and put on the away cycle with a plan of its own,
+`messenger_app::k_watch`: let go a minute after it falls asleep, looked at every
+five minutes, let go fifteen seconds after a look. So a message is announced at
+most five minutes after it arrives, and between looks the page costs nothing
+(#site-app-memory). Opening the window takes the page over as before; turning
+the setting off with the window closed stops it.
+
+- **Only the list is read.** The page goes to the list when the window closes
+  and a look reloads the list, never a conversation, so nothing is marked seen
+  for the sender (#site-app-unread).
+- **What arrived is the watch's to say, not the window's.** `messenger_watch`
+  took the window's arrival logic whole and lives as long as the browser; the
+  window only answers whether somebody is reading it. It is primed by the first
+  list a freshly started page reads, so what arrived while nothing was reading
+  is not announced as news -- the window's bold rows show it.
+- **The list is kept as it is read** with no window open, at most once a
+  minute, as the window's autosave keeps its lines.
+
+Tested in `try_site_app`'s away child against the stand-in page: a
+conversation open, the window closed, the page goes to the list and is let go;
+a conversation that arrives is read by a look with no window and announced
+once, by name; the look stays on the list; and a page stopped and started
+again announces nothing for what was already there. Not tried against the real
+Messenger: the five-minute looks are the away cycle the live runs already
+measured, and the list command is the one the window has used since 2026-12-03.
+
+**And the driver's exit was already a crash.** `try_site_app` exits 139 after
+its tally, at HEAD as well: the main process ends with the stand-in's page --
+its video, and a photo drawn through a canvas -- still loaded, and tearing it
+down takes Qt WebEngine's in-process GPU thread down under the offscreen
+platform, the fault the away child exists to avoid. It had been hidden by a
+check that failed every Tuesday: the fixture's "Mon" and "Yesterday" headings
+are one day then, and the window rightly draws one heading per day. That check
+now expects three on a Tuesday.
 
 ### Replying from the Messenger window, built and off until tried (2026-12-03) {#site-app-send}
 

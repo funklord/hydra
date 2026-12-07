@@ -12,6 +12,7 @@
 // That needs a logged-in page (project.md, *Site apps*).
 #include "message_store.h"
 #include "messenger_window.h"
+#include "messenger_watch.h"
 #include "messenger_app.h"
 #include "policy_engine.h"
 #include "qtwebengine_factory.h"
@@ -20,6 +21,7 @@
 #include "web_view_backend.h"
 
 #include <QApplication>
+#include <QDate>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -173,10 +175,15 @@ int main(int argc, char **argv) {
 		      "the page loads and its list is read");
 		messenger_window w(&away_host, &away_app, &kept);
 		// Announced, by name, only what arrives while nobody looks: Ben Ek
-		// was unread before the window opened, and stays unannounced.
-		QSignalSpy arrivals(&w, &messenger_window::arrived);
+		// was unread before the window opened, and stays unannounced. The
+		// watch, not the window, says so: it outlives the window
+		// (#site-app-background), and is told only whether anybody looks.
+		bool window_open = true;
+		messenger_watch watch(&away_host, &away_app, &kept);
+		watch.set_looking([&] { return window_open && w.isActiveWindow(); });
+		QSignalSpy arrivals(&watch, &messenger_watch::arrived);
 		QSignalSpy seen_again(&w, &messenger_window::seen);
-		w.set_notify(true);
+		watch.set_notify(true);
 		w.set_let_wait(false, quick);
 		check(wait_for([&] { return !away_host.awake(); }, site_app_host::k_idle_ms + 4000), "asleep");
 		loads = 0;
@@ -222,7 +229,59 @@ int main(int argc, char **argv) {
 		check(reread, "the page is read again with Ben Ek's new line");
 		check(arrivals.size() == 1, QString("and nothing is announced while the window is active (%1)")
 		                              .arg(arrivals.size()));
+
+		section("the window closed, the page kept and read now and then");
+		// What `main_window::apply_messenger_background` does when the window
+		// closes and the person chose it: the page to the list, the watch plan.
+		// Ben Ek's, not Ana Lind's: hers draws a photo through a canvas, and
+		// leaving a page with one takes this process down in the offscreen
+		// platform's in-process GPU thread -- Qt WebEngine's fault, the same
+		// one the video is taken out of this child for.
+		away_host.command("open", { { "thread", "200" } });
+		const bool opened = wait_for([&] { return away_host.page_url().path().endsWith("/t/200/"); }, 15000);
+		check(opened, QString("a conversation is open while the window is (%1)")
+		                .arg(away_host.page_url().path()));
 		w.hide();
+		window_open = false;
+		away_host.command("list");
+		away_host.set_away(quick);
+		// The list is `/messages/t/`; a conversation has its id after `t/`.
+		const auto on_list = [&] { return messenger_app::thread_of(away_host.page_url()).isEmpty(); };
+		const bool listed = wait_for(on_list, 10000);
+		check(listed, QString("closed, the page goes back to the list (%1)")
+		                .arg(away_host.page_url().path()));
+		const int arrivals_before = int(arrivals.size());
+		loads = 0;
+		check(wait_for([&] { return away_host.view()->discarded(); }, site_app_host::k_idle_ms + 2000 + 4000),
+		      "and is let go");
+		site.page.replace("</a>\n</nav>", "</a>\n  <a href=\"/messages/t/500/\"><span>Dag Ros</span>"
+		                                  "<span>Are you there? &#xB7; now</span>"
+		                                  "<span aria-label=\"Unread message\"></span></a>\n</nav>");
+		const bool found = wait_for([&] { return kept.threads("messenger").size() == 4; }, 10000);
+		check(found && loads >= 1, QString("a look with no window reads what arrived (%1 conversations, %2 loads)")
+		                             .arg(kept.threads("messenger").size()).arg(loads));
+		check(arrivals.size() == arrivals_before + 1 &&
+		        arrivals.last().value(0).toString() == "500" &&
+		        arrivals.last().value(1).toString() == "Dag Ros",
+		      QString("and it is announced, by name, with no window open (%1 new)")
+		        .arg(arrivals.size() - arrivals_before));
+		check(on_list(), QString("the look stayed on the list, opening nothing (%1)")
+		                   .arg(away_host.page_url().path()));
+		check(wait_for([&] { return away_host.view()->discarded() && !away_host.checking(); },
+		               site_app_host::k_idle_ms + 1500 + 4000),
+		      "and the page goes again after it");
+
+		section("stopped and started again, what was waiting is not news");
+		away_host.stop();
+		away_host.start();
+		const bool reread2 = wait_for([&] {
+			return away_host.current() == site_app_host::state::reading &&
+			       kept.threads("messenger").size() == 4;
+		}, 20000);
+		spin(1000);
+		check(reread2 && arrivals.size() == arrivals_before + 1,
+		      QString("a fresh page's first list primes the watch, announcing nothing (%1 new)")
+		        .arg(arrivals.size() - arrivals_before - 1));
 		away_host.stop();
 		std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 		return g_fail ? 1 : 0;
@@ -435,8 +494,12 @@ int main(int argc, char **argv) {
 			else
 				++said;
 		}
-		check(said == 41 && dated == 4,
-		      QString("the conversation, 41 lines under 4 day headings (%1 / %2)")
+		// Four days in the fixture -- Sep 1 2025, a Monday, yesterday, today --
+		// and three on a Tuesday, when the Monday is yesterday: the window
+		// draws one heading per day, not per heading the page wrote.
+		const int days = QDate::currentDate().dayOfWeek() == Qt::Tuesday ? 3 : 4;
+		check(said == 41 && dated == days,
+		      QString("the conversation, 41 lines under %1 day headings (%2 / %3)").arg(days)
 		          .arg(said).arg(dated));
 		// **A photo, as the page decrypted it** (#messenger-photos): copied
 		// out through a canvas, shown beside its message, nothing fetched.

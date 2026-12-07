@@ -72,6 +72,7 @@ class feed_app;
 class feed_window;
 class messenger_app;
 class messenger_window;
+class messenger_watch;
 class desktop_notifier;
 class site_app_host;
 class stream_assembly;
@@ -276,6 +277,13 @@ private slots:
 	                    const QString &file_name = QString(), bool vouched = false);
 	void open_downloads();
 	void open_messenger();
+	// The hidden page's host, the watch on what arrives and the notifier,
+	// made once and shared by the window and the background watch.
+	void make_messenger();
+	// Whether Messenger is read with its window closed (#site-app-background):
+	// started, on its conversation list and looked at now and then, or
+	// stopped -- as the setting now says, unless the window is open.
+	void apply_messenger_background();
 	void open_feed();
 	void keep_site_store(const QString &what);
 	void keep_site_store_with(QWidget *w, const QString &what);
@@ -885,6 +893,7 @@ public:
 	site_app_host      *m_messenger_host = nullptr;
 	QPointer<messenger_window> m_messenger_window;
 	desktop_notifier   *m_messenger_notifier = nullptr;
+	messenger_watch    *m_messenger_watch    = nullptr;
 	feed_app           *m_feed           = nullptr;
 	site_app_host      *m_feed_host      = nullptr;
 	QPointer<feed_window> m_feed_window;

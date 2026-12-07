@@ -165,10 +165,8 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 		emit open_in_tab(m_thread.isEmpty() ? m_app->start_url() : m_app->address(m_thread));
 	});
 	connect(m_store, &message_store::threads_changed, this, [this](const QString &site) {
-		if (site == m_app->id()) {
-			note_arrivals();
+		if (site == m_app->id())
 			refresh_threads();
-		}
 	});
 	connect(m_store, &message_store::lines_changed, this,
 	        [this](const QString &site, const QString &thread) {
@@ -184,7 +182,6 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	});
 
 	show_state(m_host->current());
-	note_arrivals();   // the baseline, if the page has been read already
 	refresh_threads();
 	refresh_lines();
 }
@@ -352,31 +349,6 @@ void messenger_window::sending_done(const QString &status, bool clear) {
 	m_send_status->setText(status);
 	m_send_status->show();
 	set_sending(m_sending);
-}
-
-void messenger_window::note_arrivals() {
-	QHash<QString, QString> now;
-	QHash<QString, QString> names;
-	for (const site_thread &t : m_store->threads(m_app->id()))
-		if (t.unread) {
-			now.insert(t.id, t.snippet);
-			names.insert(t.id, t.title.isEmpty() ? t.id : t.title);
-		}
-	const bool primed = m_primed;
-	const QHash<QString, QString> before = std::exchange(m_unread, now);
-	// A list read from the disk, or by a page still loading, is what was
-	// there before; the first read of a loaded page is the baseline.
-	if (!primed) {
-		m_primed = m_host->current() == site_app_host::state::reading;
-		return;
-	}
-	if (!m_notify || isActiveWindow())
-		return;
-	for (auto it = now.cbegin(); it != now.cend(); ++it) {
-		const auto was = before.constFind(it.key());
-		if (was == before.cend() || was.value() != it.value())
-			emit arrived(it.key(), names.value(it.key()));
-	}
 }
 
 void messenger_window::show_thread(const QString &thread) {

@@ -35,10 +35,6 @@ public:
 	// own plan, in seconds rather than minutes.
 	void set_let_wait(bool on, const site_app_host::away_plan &plan = messenger_app::k_away);
 
-	// Whether a message arriving while the window is in the background is
-	// announced, by `arrived` (#site-app-notify). Off by default.
-	void set_notify(bool on) { m_notify = on; }
-
 	// Open a conversation, as choosing it in the list does: what clicking
 	// its notification does.
 	void show_thread(const QString &thread);
@@ -68,11 +64,8 @@ signals:
 	// The person wants the real page: a reply, a call, a photo, a setting.
 	void open_in_tab(const QUrl &url);
 
-	// **A conversation has something new and nobody is looking**: it turned
-	// unread, or its last line changed while it was unread, with the window
-	// in the background and the setting on. `name` is the conversation's as
-	// the list shows it -- the one thing a notification carries.
-	void arrived(const QString &thread, const QString &name);
+	// What arrived is `messenger_watch`'s to say (#site-app-background),
+	// since the page can outlive this window.
 	// The window is being looked at again: what was announced is seen.
 	void seen();
 
@@ -82,7 +75,6 @@ protected:
 
 private:
 	void apply_away();
-	void note_arrivals();
 	void send_now();
 	void sending_answered(const QString &nonce, bool ok, const QString &why);
 	void check_delivered();
@@ -99,12 +91,6 @@ private:
 	QString         m_prompt;    // a PIN or restore prompt the page put up
 	bool            m_let_wait = false;
 	site_app_host::away_plan m_away_plan;
-	bool            m_notify = false;
-	// Unread conversations and their last line, as last read. Not primed
-	// until the page has been read once, so what was already waiting when the
-	// window opened is not announced as though it had just come in.
-	QHash<QString, QString> m_unread;
-	bool            m_primed = false;
 
 	bool            m_sending = false;
 	QTimer         *m_leave = nullptr;   // back to the list, in the background

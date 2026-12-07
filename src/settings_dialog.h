@@ -322,6 +322,7 @@ private:
 	QCheckBox    *m_ask_delete   = nullptr;
 	QCheckBox    *m_messenger_wait = nullptr;
 	QCheckBox    *m_messenger_notify = nullptr;
+	QCheckBox    *m_messenger_background = nullptr;
 	QCheckBox    *m_messenger_send = nullptr;
 	QCheckBox    *m_feed_act = nullptr;
 	QLineEdit    *m_claude_key   = nullptr;
@@ -439,6 +440,10 @@ void set_messenger_let_wait(bool on);
 // in the background (project.md, #site-app-notify).
 bool messenger_notify();
 void set_messenger_notify(bool on);
+// Whether Messenger is read with its window closed, from the browser's start
+// (project.md, #site-app-background).
+bool messenger_background();
+void set_messenger_background(bool on);
 // Whether the Messenger window may send (project.md, #site-app-send).
 bool messenger_sending();
 void set_messenger_sending(bool on);

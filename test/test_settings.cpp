@@ -2991,6 +2991,17 @@ int main(int argc, char **argv) {
 	//
 	// Bounded by construction: the writer runs a fixed number of iterations and
 	// the reader stops on the flag it sets.
+	section("Messenger read with its window closed is chosen, not assumed");
+	{
+		// Off unless chosen (#site-app-background): on, Facebook's page is
+		// loaded every few minutes from the browser's start.
+		check(!settings_store::messenger_background(), "off by default");
+		settings_store::set_messenger_background(true);
+		check(settings_store::messenger_background(), "on once chosen");
+		settings_store::set_messenger_background(false);
+		check(!settings_store::messenger_background(), "and off again");
+	}
+
 	section("locking the rule set neither deadlocks nor drops a write");
 	{
 		policy_engine eng;

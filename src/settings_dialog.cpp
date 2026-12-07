@@ -344,6 +344,19 @@ void set_messenger_notify(bool on) {
 	s.sync();
 }
 
+bool messenger_background() {
+	QSettings s = open_settings();
+	// **Off by default**, as the two above: on, Facebook's page is loaded
+	// every few minutes whether or not anybody opened Messenger.
+	return s.value("siteApps/messengerBackground", false).toBool();
+}
+
+void set_messenger_background(bool on) {
+	QSettings s = open_settings();
+	store_choice(s, "siteApps/messengerBackground", on, false);
+	s.sync();
+}
+
 bool messenger_sending() {
 	QSettings s = open_settings();
 	// **Off by default, and until it has been tried** (holder, 2026-12-03:
@@ -2604,12 +2617,24 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	m_messenger_notify->setObjectName("messenger_notify");
 	v->addWidget(settings_row(
 	  "Tell me when a Messenger message comes in",
-	  "While the Tools → Messenger window is open but in the background, a "
+	  "When nobody is reading the Tools → Messenger window, a "
 	  "new message puts up a desktop notification with the name of the "
 	  "conversation — never what was written. Clicking it opens the "
 	  "conversation. Your desktop may show notifications over other windows "
 	  "or on the lock screen, where anyone at the screen can read the name.",
 	  m_messenger_notify, page));
+
+	m_messenger_background = new QCheckBox(page);
+	m_messenger_background->setObjectName("messenger_background");
+	v->addWidget(settings_row(
+	  "Keep reading Messenger when its window is closed",
+	  "From when Hydra starts, whether or not Tools → Messenger has been "
+	  "opened, Facebook's page is loaded every five minutes, its list of "
+	  "conversations read and the page let go again, so a new message can "
+	  "be told to you (the setting above) up to five minutes after it "
+	  "arrives. Only the list is read: no conversation is opened, so nothing "
+	  "is marked seen. Between looks the page costs no memory.",
+	  m_messenger_background, page));
 
 	m_messenger_send = new QCheckBox(page);
 	m_messenger_send->setObjectName("messenger_sending");
@@ -3434,6 +3459,8 @@ void settings_dialog::load() {
 		m_messenger_wait->setChecked(settings_store::messenger_let_wait());
 	if (m_messenger_notify)
 		m_messenger_notify->setChecked(settings_store::messenger_notify());
+	if (m_messenger_background)
+		m_messenger_background->setChecked(settings_store::messenger_background());
 	if (m_messenger_send)
 		m_messenger_send->setChecked(settings_store::messenger_sending());
 	if (m_feed_act)
@@ -3588,6 +3615,8 @@ void settings_dialog::apply() {
 		settings_store::set_messenger_let_wait(m_messenger_wait->isChecked());
 	if (m_messenger_notify)
 		settings_store::set_messenger_notify(m_messenger_notify->isChecked());
+	if (m_messenger_background)
+		settings_store::set_messenger_background(m_messenger_background->isChecked());
 	if (m_messenger_send)
 		settings_store::set_messenger_sending(m_messenger_send->isChecked());
 	if (m_feed_act)

@@ -69,6 +69,7 @@
 #include "feed_window.h"
 #include "messenger_app.h"
 #include "messenger_window.h"
+#include "messenger_watch.h"
 #include "site_app.h"
 #include "capture_source.h"
 #include "extractor_signals.h"
@@ -1957,6 +1958,10 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// again until a page opened -- which left the three buttons enabled over an
 	// empty window, the exact state this exists to prevent.
 	page_changed();
+	// Messenger read with its window closed, when chosen
+	// (#site-app-background): after the first window is up and its tabs have
+	// started, so Facebook's page is not what the start waits on.
+	QTimer::singleShot(10000, this, &main_window::apply_messenger_background);
 }
 
 QMenuBar *main_window::build_menu_bar() {
@@ -9732,10 +9737,10 @@ void main_window::open_settings() {
 	// And whether Messenger's page may go in the background.
 	if (m_messenger_window)
 		m_messenger_window->set_let_wait(settings_store::messenger_let_wait());
-	if (m_messenger_window) {
-		m_messenger_window->set_notify(settings_store::messenger_notify());
+	if (m_messenger_window)
 		m_messenger_window->set_sending(settings_store::messenger_sending());
-	}
+	// And whether it is watched with its window closed, and announced.
+	apply_messenger_background();
 	if (m_feed_window)
 		m_feed_window->set_acting(settings_store::feed_acting());
 }
@@ -10272,9 +10277,67 @@ void main_window::open_readings() {
 
 
 // **Messenger, natively** (project.md, *Site apps*). The hidden page is
-// started when the window opens and stopped when it closes: a page Facebook's
-// size held for a window nobody has open is the memory the holder asked to be
-// rid of. What was read stays in the store until a clear.
+// started when the window opens and, unless the person chose to have it read
+// with the window closed (#site-app-background), stopped when it closes: a
+// page Facebook's size held for a window nobody has open is the memory the
+// holder asked to be rid of. What was read stays in the store until a clear.
+void main_window::make_messenger() {
+	if (m_messenger_host)
+		return;
+	keep_site_store(QStringLiteral("Messenger"));
+	m_messenger_host = new site_app_host(m_factory, m_messenger, this);
+	m_messenger_watch = new messenger_watch(m_messenger_host, m_messenger, m_messages, this);
+	m_messenger_watch->set_notify(settings_store::messenger_notify());
+	m_messenger_watch->set_looking([this] {
+		return m_messenger_window && m_messenger_window->isActiveWindow();
+	});
+	// The notifier outlives the window, so a notification still up after
+	// the window closed opens it again when clicked.
+	m_messenger_notifier = new desktop_notifier(this);
+	connect(m_messenger_notifier, &desktop_notifier::clicked, this,
+	        [this](const QString &thread) {
+		open_messenger();
+		if (m_messenger_window)
+			m_messenger_window->show_thread(thread);
+	});
+	connect(m_messenger_watch, &messenger_watch::arrived, m_messenger_notifier,
+	        [this](const QString &thread, const QString &name) {
+		m_messenger_notifier->show(thread, name.left(100),
+		                           QStringLiteral("New message on Messenger"));
+	});
+	// Read with no window open, the list is kept as it is read, as the
+	// window's own autosave keeps its lines.
+	auto *autosave = new QTimer(this);
+	autosave->setSingleShot(true);
+	autosave->setInterval(60000);
+	connect(autosave, &QTimer::timeout, this, [this] {
+		if (m_messages && !m_messenger_window)
+			m_messages->save_to_disk();
+	});
+	connect(m_messages, &message_store::threads_changed, autosave, [this, autosave] {
+		if (!m_messenger_window && !autosave->isActive())
+			autosave->start();
+	});
+}
+
+void main_window::apply_messenger_background() {
+	if (m_messenger_watch)
+		m_messenger_watch->set_notify(settings_store::messenger_notify());
+	if (m_messenger_window)
+		return;   // the window has the page; its closing asks again
+	if (!settings_store::messenger_background()) {
+		if (m_messenger_host)
+			m_messenger_host->stop();
+		return;
+	}
+	make_messenger();
+	m_messenger_host->start();
+	// On the list, never in a conversation: opening one marks it seen for
+	// the sender (#site-app-unread), and nobody is reading.
+	m_messenger_host->command(QStringLiteral("list"));
+	m_messenger_host->set_away(messenger_app::k_watch);
+}
+
 void main_window::open_messenger() {
 	if (m_messenger_window) {
 		m_messenger_window->show();
@@ -10282,38 +10345,19 @@ void main_window::open_messenger() {
 		m_messenger_window->activateWindow();
 		return;
 	}
-	if (!m_messenger_host)
-		m_messenger_host = new site_app_host(m_factory, m_messenger, this);
-	keep_site_store(QStringLiteral("Messenger"));
+	make_messenger();
 	m_messenger_host->start();
 	auto *w = new messenger_window(m_messenger_host, m_messenger, m_messages, this);
 	w->setAttribute(Qt::WA_DeleteOnClose);
 	connect(w, &messenger_window::open_in_tab, this, [this](const QUrl &url) { open_url(url); });
-	connect(w, &QObject::destroyed, this, [this] {
-		if (m_messenger_host)
-			m_messenger_host->stop();
-	});
 	keep_site_store_with(w, QStringLiteral("Messenger"));
 	m_messenger_window = w;
+	// Queued, so the window is gone -- `m_messenger_window` null -- by the
+	// time the background is asked about.
+	connect(w, &QObject::destroyed, this, &main_window::apply_messenger_background,
+	        Qt::QueuedConnection);
 	w->set_let_wait(settings_store::messenger_let_wait());
-	w->set_notify(settings_store::messenger_notify());
 	w->set_sending(settings_store::messenger_sending());
-	// The notifier outlives the window, so a notification still up after
-	// the window closed opens it again when clicked.
-	if (!m_messenger_notifier) {
-		m_messenger_notifier = new desktop_notifier(this);
-		connect(m_messenger_notifier, &desktop_notifier::clicked, this,
-		        [this](const QString &thread) {
-			open_messenger();
-			if (m_messenger_window)
-				m_messenger_window->show_thread(thread);
-		});
-	}
-	connect(w, &messenger_window::arrived, m_messenger_notifier,
-	        [this](const QString &thread, const QString &name) {
-		m_messenger_notifier->show(thread, name.left(100),
-		                           QStringLiteral("New message on Messenger"));
-	});
 	connect(w, &messenger_window::seen, m_messenger_notifier, &desktop_notifier::withdraw_all);
 	w->show();
 }

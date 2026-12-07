@@ -64,6 +64,10 @@ public:
 	// every five minutes to look, and lets it go again fifteen seconds after
 	// the look has read the list: a message shows up to five minutes late.
 	static constexpr site_app_host::away_plan k_away{ 10 * 60000, 5 * 60000, 15000 };
+	// **With the window closed** (#site-app-background): nobody is about to
+	// come back to it, so the page goes a minute after it falls asleep rather
+	// than ten, and is looked at every five minutes as when away.
+	static constexpr site_app_host::away_plan k_watch{ 60000, 5 * 60000, 15000 };
 
 signals:
 	// The page put up a prompt only the person can answer -- a PIN, a
