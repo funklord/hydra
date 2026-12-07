@@ -363,16 +363,33 @@ OBJS_test_fuzz = \
 	$(BUILD_DIR)/app/agent_fetch.o \
 	$(BUILD_DIR)/app/filter_list.o \
 	$(BUILD_DIR)/app/media_sheet.o \
+	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
 	$(BUILD_DIR)/app/session_import.o \
+	$(BUILD_DIR)/app/ytdlp_resolver.o \
 	$(BUILD_DIR)/app/tree_serializer.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
 	$(BUILD_DIR)/app/procedural_cosmetic.o \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
+	$(BUILD_DIR)/app/feed_app.o \
+	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_feed_app.o \
+	$(BUILD_DIR)/moc/moc_site_app.o \
+	$(BUILD_DIR)/app/site_app.o \
+	$(BUILD_DIR)/moc/moc_web_view_backend.o \
+	$(BUILD_DIR)/app/box_crypto.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
+	$(BUILD_DIR)/app/credential_store.o \
+	$(BUILD_DIR)/app/site_time.o \
 	$(BUILD_DIR)/app/site_rules.o \
 	$(BUILD_DIR)/app/tree_outline.o \
+	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/app/download_route.o \
+	$(BUILD_DIR)/moc/moc_ytdlp_resolver.o \
+	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/app/policy_engine.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
 	$(BUILD_DIR)/app/policy.o

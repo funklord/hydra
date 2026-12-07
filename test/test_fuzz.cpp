@@ -31,11 +31,17 @@
 #include "scriptlets.h"
 #include "session_import.h"
 #include "tree_serializer.h"
+#include "ytdlp_resolver.h"
+#include "feed_app.h"
+#include "messenger_app.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#if defined(__SANITIZE_ADDRESS__)
+#include <sanitizer/common_interface_defs.h>
+#endif
 #include <QRandomGenerator>
 #include <QUrl>
 #include <cstdio>
@@ -81,6 +87,19 @@ static void check(bool ok, const QString &w) {
 static void section(const char *n) { std::printf("\n== %s ==\n", n); }
 
 namespace {
+
+// The input being run, and where to put it if the run dies on it.
+const QByteArray *g_current = nullptr;
+QByteArray g_last_path;
+
+void write_current() {
+	if (!g_current || g_last_path.isEmpty())
+		return;
+	if (FILE *f = std::fopen(g_last_path.constData(), "wb")) {
+		std::fwrite(g_current->constData(), 1, size_t(g_current->size()), f);
+		std::fclose(f);
+	}
+}
 
 QByteArray mutate(QByteArray s, QRandomGenerator &rng, const QList<QByteArray> &tokens) {
 	const int steps = 1 + int(rng.bounded(4));
@@ -177,6 +196,15 @@ int main(int argc, char **argv) {
 	                      ? qMax(1, qEnvironmentVariableIntValue("HYDRA_FUZZ_SECONDS")) : 0;
 	const int iterations = seconds ? INT_MAX : 400;
 	const QString corpus = qEnvironmentVariable("HYDRA_FUZZ_CORPUS");
+	// **The input that crashed, kept**, in the file HYDRA_FUZZ_LAST names.
+	// A sanitizer aborts the process, so nothing after the call runs; its
+	// death callback does, and writes the input in hand. Writing every input
+	// first was tried and slowed the run until an intermittent media_sheet
+	// SEGV stopped coming at all (2026-12-07).
+	g_last_path = qEnvironmentVariable("HYDRA_FUZZ_LAST").toLocal8Bit();
+#if defined(__SANITIZE_ADDRESS__)
+	__sanitizer_set_death_callback(write_current);
+#endif
 
 	const QUrl base("https://cdn.example/v/master.m3u8");
 	// **Two decoders, one answer.** Where liblz4 and the hand-written decoder
@@ -368,6 +396,42 @@ int main(int argc, char **argv) {
 				reader_extract::article a; QString why;
 				reader_extract::parse(QString::fromUtf8(b), &a, &why);
 			}, false },
+		// **What a site shapes, and nothing here had fuzzed**: yt-dlp's answer
+		// carries a site's titles, sizes and headers, and the feed and
+		// Messenger read a captured Facebook page's own answers and labels.
+		{ "ytdlp_resolver::parse",
+			{ "{\"_type\":\"video\",\"title\":\"T\",\"extractor_key\":\"X\",\"timestamp\":1700000000,"
+				"\"formats\":[{\"format_id\":\"a\",\"url\":\"https://c.test/a.mp4\",\"ext\":\"mp4\","
+				"\"protocol\":\"https\",\"height\":480,\"filesize_approx\":1234.5,"
+				"\"http_headers\":{\"Referer\":\"https://s.test/\"}}]}",
+			  "{\"_type\":\"playlist\",\"entries\":[{\"title\":\"F\",\"formats\":[{\"url\":\"https://c/x\"}]}]}" },
+			{ "{", "}", "[", "]", ",", ":", "\"", "1e308", "-1e308", "1e400", "null", "\"formats\":",
+				"\"entries\":", "\"filesize\":", "\"timestamp\":", "\"url\":", "\"http_headers\":" },
+			[](const QByteArray &b) { (void)ytdlp_resolver::parse(b); }, false },
+		{ "feed_app::stories_in",
+			{ "{\"data\":{\"viewer\":{\"news_feed\":{\"edges\":[{\"cursor\":\"c\",\"node\":"
+				"{\"__typename\":\"Story\",\"id\":\"node-1\",\"post_id\":\"1\",\"creation_time\":1700000000,"
+				"\"permalink_url\":\"https://www.facebook.com/x/posts/1\",\"actors\":[{\"__typename\":\"User\","
+				"\"name\":\"Ana\"}],\"comet_sections\":{\"content\":{\"story\":{\"message\":{\"text\":\"hi\"}}},"
+				"\"feedback\":{\"story\":{\"story_ufi_container\":{\"story\":{\"sponsored_data\":null}}}}},"
+				"\"attachments\":[]}}]}}}}\n{\"label\":\"x\",\"data\":{\"page_info\":{\"end_cursor\":\"c\"}}}" },
+			{ "{", "}", "[", "]", ",", ":", "\"", "\n", "for (;;);", "1e308", "null", "\"edges\":",
+				"\"node\":", "\"attachments\":", "\"creation_time\":", "\"__typename\":\"Story\"" },
+			[](const QByteArray &b) { (void)feed_app::stories_in(QString::fromUtf8(b)); }, false },
+		{ "feed_app::comments_in",
+			{ "{\"data\":{\"node\":{\"comment_rendering_instance_for_feed_location\":{\"comments\":{"
+				"\"page_info\":{\"has_next_page\":true},\"total_count\":3,\"edges\":[{\"cursor\":null,"
+				"\"node\":{\"__typename\":\"Comment\",\"id\":\"c1\",\"created_time\":1700000000,\"depth\":0,"
+				"\"author\":{\"name\":\"Fi\"},\"body\":{\"text\":\"Lovely\"},"
+				"\"feedback\":{\"replies_fields\":{\"total_count\":2}}}}]}}}}}" },
+			{ "{", "}", "[", "]", ",", ":", "\"", "1e308", "-1", "null", "\"depth\":", "\"edges\":",
+				"\"created_time\":", "\"total_count\":" },
+			[](const QByteArray &b) { (void)feed_app::comments_in(QString::fromUtf8(b)); }, false },
+		{ "messenger_app::read_label",
+			{ "Ana, Message sent 7:02 AM: see you there", "Unread message: Bo, 3 new messages",
+				"Ana, Yesterday at 9:00 PM, You: ok" },
+			{ ", ", ": ", "Unread", "You:", "AM", "PM", "Today at ", "Yesterday", "\n", "\xe2\x80\xaf" },
+			[](const QByteArray &b) { (void)messenger_app::read_label(QString::fromUtf8(b)); } },
 		{ "tree_serializer::parse_proposal",
 			{ "- [f0] folder | Work\n  - [a1] open | Qt Documentation | https://doc.qt.io | tags=qt,docs\n"
 				"  - [a2] unopened | Two | https://two.test\n- [f1] folder | Play\n" },
@@ -408,7 +472,11 @@ int main(int argc, char **argv) {
 		}
 	}
 
+	// One target alone, by the start of its name, when chasing what it found.
+	const QString only = qEnvironmentVariable("HYDRA_FUZZ_ONLY");
 	for (const target &t : targets) {
+		if (!only.isEmpty() && !QString::fromLatin1(t.name).startsWith(only))
+			continue;
 		section(t.name);
 		QRandomGenerator rng(0x68796472);   // "hydr"
 		QElapsedTimer total;
@@ -422,9 +490,11 @@ int main(int argc, char **argv) {
 			if (seconds && total.elapsed() > seconds * 1000LL)
 				break;
 			const QByteArray in = mutate(t.seeds[int(rng.bounded(t.seeds.size()))], rng, t.tokens);
+			g_current = &in;
 			QElapsedTimer one;
 			one.start();
 			t.run(in);
+			g_current = nullptr;
 			const qint64 ms = one.elapsed();
 			if (ms > worst) {
 				worst = ms;

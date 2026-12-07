@@ -31516,6 +31516,27 @@ two decoders agreed on all 50 blocks both accepted. Fifty of 152,553 is
 thin, because a mutated block is almost always invalid; a mutator that kept
 blocks well-formed would make that comparison worth more.
 
+**And four that a site shapes (2026-12-07)**: yt-dlp's answer
+(`ytdlp_resolver::parse`), the feed's and comments' captured Facebook
+answers (`feed_app::stories_in`, `comments_in`) and Messenger's row labels
+(`messenger_app::read_label`). Thirty seconds each under ASan, UBSan and
+`float-cast-overflow`: 366,100 to 1,569,426 inputs, clean.
+
+**The sweep that added them met an intermittent SEGV, and it is Qt's.**
+`media_sheet` died in `QtPrivate::equalStrings` under `QJsonObject::value`
+in `media_evidence::from_json`, at an address on a page boundary, about one
+run in three when `media_evidence` ran before it and never alone. Valgrind
+on the plain build names it: Qt 6.8.2's SSE2 compare reads 16 bytes at a
+time, 4 bytes past the end of the 28-byte QString a key literal like
+`"_type"` becomes, and under ASan's allocator such a read now and then
+crosses into an unmapped page. Nothing in hydra is out of bounds; Qt 6.12's
+`ucstrncmp_sse2` is bounded by the length. So a `test_fuzz` failure in
+`equalStrings` on this Qt is this, not a finding -- and the two knobs added
+to chase it stay: `HYDRA_FUZZ_ONLY` runs the targets whose names start with
+it, and `HYDRA_FUZZ_LAST` names a file the input in hand is written to when
+ASan aborts (its death callback; writing every input first slowed the run
+until the crash stopped coming).
+
 ### The first sweep, and the one suite its own guard killed
 
 Every offline suite under ASan and UBSan, 2026-09-29: **39 clean on the first
