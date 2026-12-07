@@ -44,15 +44,6 @@ whatever you are touching.
   holder's. The feed's Like went live on a Page's video and on a Page's
   post, and its comment on the account's own post (2026-12-05,
   #site-app-feed-act).
-- **Unproven, and now waiting on an emulator.** The emulator checks' Find on
-  Page wait (`cb584c5`), whose only run was at load 30-37 (*A build remembers
-  which Qt it was made against*, the paragraph after it). **The AVD
-  `tool/emulator_checks.py` defaults to, `Resizable_Experimental_API_33`, is
-  gone from this machine** (2026-12-07: `emulator -list-avds` names only
-  beerssh's three and `store`), so the run gave up "waiting for boot" twice
-  before the emulator's own output said why. The holder's call: create a
-  hydra AVD under `~/.android/avd`, or name one of beerssh's -- which
-  installs hydra into another project's device.
 - **On the holder's desktop, not hydra's.** The Trinity session had lost its
   message bus, so no Secret Service answered and the KeePassXC pairing could
   not be kept; a logout and login restores it (*The Passwords menu says
@@ -44085,13 +44076,46 @@ words, hydra inbox 20261113T0600Z).
   cleaned and rebuilt; the second said nothing and left the record's date as
   it was.
 
-**Open, 2026-11-13: the emulator checks' Find on Page wait is unproven.**
+**Settled 2026-12-07: the emulator checks' Find on Page wait holds.**
 `cb584c5` sends Ctrl+F until the find bar shows instead of after fixed
-sleeps, where once in three runs the count never came. Its only run was at
-load 30-37 from other sessions, which failed sixteen unrelated checks and
-showed an empty screen at times, so it proves nothing. Rerun
-`tool/emulator_checks.py` on the full x86_64 APK when the machine is quiet;
-the two runs at load 9-10 passed all 112.
+sleeps, where once in three runs the count never came. Its first run was at
+load 30-37 and proved nothing; on 2026-12-07, at load 6-10, the whole of
+`tool/emulator_checks.py` passed on the full x86_64 APK, 112 ok and 0
+failed, "rain" found six times among them.
+
+**That run needed an AVD of hydra's own, and three fixes to the script.**
+The AVD the script defaulted to, `Resizable_Experimental_API_33`, had gone
+from this machine; on the holder's word it is replaced by `hydra_api33`,
+not one of beerssh's, so neither project installs into the other's device.
+Made with `avdmanager create avd -n hydra_api33 -k
+'system-images;android-33;google_apis;x86_64' -d pixel_6`, and
+`hw.lcd.height=2340` in its `config.ini` for the 1080x2340 screen the
+script's taps assume. Not the `resizable` device the old one was: emulator
+37.1 refuses it on this image ("Device resizable requires foldable feature,
+but the system image does not support. Quit."). Boots in 71 s cold.
+
+- **The emulator's output is kept and read when it does not boot.** It was
+  thrown away, so that refusal looked like five minutes of a slow boot, twice.
+  Now a quit emulator ends the wait at once with its FATAL line (4 s,
+  measured against a throwaway `resizable` AVD made and deleted for it).
+- **The first start is checked to have stayed.** About a minute after a cold
+  boot the system changes its asset paths (`Config changes=80000000`, an
+  overlay applied), the activity is recreated, and **Qt answers a recreated
+  activity by restarting the whole app** (`QtActivityBase.restartApplication`,
+  a bare launcher intent) -- so the address handed over was gone and hydra
+  came up on its saved tabs alone. The script now sends it again if the
+  process changed under it; the second arrives as `onNewIntent`.
+- **The menu row is found below the status bar, read from the device.** The
+  menu bar is not in the accessibility tree once there are several tabs, so
+  titles are tapped where drawn; the row was a fixed y=93, under a 63-pixel
+  bar, and the pixel_6's is 128, so View never opened.
+
+**The restart is a finding about the app, not only the script.** The same
+asset-paths change comes with a wallpaper or theme-colour change on Android
+12 and later, and `configChanges` cannot name it, so on a phone such a change
+should restart hydra the same way: pages reload, and whatever was typed into
+one and not sent is lost. Not measured on a handset; Android is deferred, so
+it is recorded here rather than worked around.
 
 ## snurra is offered as a player
 

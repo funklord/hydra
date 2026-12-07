@@ -79,7 +79,7 @@ APK = sys.argv[1]
 # tested first -- it drops nothing, so it compares side by side with the
 # desktop -- and the Play edition second (the holder, 2026-11-10).
 EDITION = "play" if "-play-" in os.path.basename(APK) else "full"
-AVD = sys.argv[2] if len(sys.argv) > 2 else "Resizable_Experimental_API_33"
+AVD = sys.argv[2] if len(sys.argv) > 2 else "hydra_api33"
 PORT = int(sys.argv[3]) if len(sys.argv) > 3 else 5590
 SERIAL = f"emulator-{PORT}"
 
@@ -219,13 +219,24 @@ def reports():
 
 # Qt's Android bridge drops the menu bar from the accessibility tree once there
 # is more than one tab, so a title is tapped where it is drawn when it is not
-# listed. (File, View and Tools on this AVD's 1080-wide screen.)
-MENU_AT = {"File": (50, 93), "View": (245, 93), "Tools": (441, 93)}
+# listed. Across, where each title is drawn on a 1080-wide screen at 420 dpi;
+# down, 30 pixels below the status bar, **read from the device** -- the bar is
+# 63 tall on the old resizable AVD and 128 on hydra_api33's pixel_6, so a
+# fixed 93 tapped the status bar and View never opened (2026-12-07).
+MENU_AT = {"File": 50, "View": 245, "Tools": 441}
+menu_row = []
+
+def menu_y():
+	if not menu_row:
+		m = re.search(r"ITYPE_STATUS_BAR frame=\[0,0\]\[\d+,(\d+)\]",
+		              adb("shell", "dumpsys", "window", timeout=60))
+		menu_row.append(int(m.group(1)) + 30 if m else 93)
+	return menu_row[0]
 
 def open_menu(name):
 	if tap(name, limit=5, exact=True):
 		return True
-	adb("shell", "input", "tap", str(MENU_AT[name][0]), str(MENU_AT[name][1]))
+	adb("shell", "input", "tap", str(MENU_AT[name]), str(menu_y()))
 	time.sleep(2)
 	return True
 
@@ -437,19 +448,62 @@ def main():
 		print("name one as the second argument")
 		return 2
 	print(f"starting {AVD} on {SERIAL}")
+	# **The emulator's own output is kept, and read when it does not boot.**
+	# Discarded, an emulator that refuses the AVD outright -- "Device
+	# resizable requires foldable feature ... Quit." -- looked like five
+	# minutes of a slow boot (2026-12-07). An unnamed temporary file, gone
+	# when the process ends; a few kilobytes for a whole run.
+	emu_log = tempfile.TemporaryFile(mode="w+")
 	emu = subprocess.Popen([EMULATOR, "-avd", AVD, "-port", str(PORT), "-no-window",
 	                        "-no-audio", "-no-boot-anim", "-no-snapshot",
 	                        "-gpu", "swiftshader_indirect"],
-	                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+	                       stdout=emu_log, stderr=subprocess.STDOUT,
 	                       start_new_session=True)
+	def emulator_said():
+		emu_log.seek(0)
+		said = [l.rstrip() for l in emu_log if re.match(r"(FATAL|ERROR)\b", l)]
+		print("\n".join(f"  emulator: {l}" for l in said[:10]) or
+		      "  the emulator said nothing fatal")
+	def booted():
+		# An emulator that has quit is not going to boot, so the wait ends
+		# there rather than at its limit.
+		if emu.poll() is not None:
+			emulator_said()
+			raise emulator_died(f"the emulator exited ({emu.returncode}) before it booted")
+		return adb("shell", "getprop", "sys.boot_completed", timeout=10).strip() == "1"
 	try:
-		if not wait_for("boot", lambda: adb("shell", "getprop", "sys.boot_completed",
-		                                    timeout=10).strip() == "1", 300):
+		if not wait_for("boot", booted, 300):
+			emulator_said()
 			return 1
 		print(adb("install", "-r", "-g", APK, timeout=300).strip().splitlines()[-1:])
 		adb("logcat", "-c")
-		adb("shell", "am", "start", "-a", "android.intent.action.VIEW",
-		    "-d", "https://m.youtube.com/", "-n", f"{APP}/.HydraActivity")
+		# **Waited for, and what it answered is printed.** sys.boot_completed
+		# comes before the launcher and package manager have settled on a
+		# first boot, and a start sent then went nowhere without a word: the
+		# whole run then failed as "nothing said" and "no DevTools socket"
+		# (2026-12-07, a fresh AVD). Tried again until the activity is up.
+		def started():
+			out = adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
+			          "-d", "https://m.youtube.com/", "-n", f"{APP}/.HydraActivity",
+			          timeout=60)
+			if "Status: ok" not in out:
+				print("  am start said: " + " / ".join(out.strip().splitlines()[-3:]))
+				return False
+			# **And still the same process a while later.** Soon after a cold
+			# boot the system changes its asset paths (`Config changes=80000000`
+			# in the log: an overlay applied), every activity is recreated, and
+			# Qt answers a recreated activity by restarting the whole app with
+			# a bare launcher intent -- so the address handed over is gone and
+			# hydra comes up on its saved tabs alone. Sent again, it arrives as
+			# onNewIntent in the process that stays.
+			first = adb("shell", "pidof", APP, timeout=10).strip()
+			time.sleep(10)
+			now = adb("shell", "pidof", APP, timeout=10).strip()
+			if first and now != first:
+				print(f"  hydra restarted under the start ({first} -> {now or 'none'}); again")
+				return False
+			return bool(first)
+		wait_for("hydra to start", started, 180, step=5)
 
 		print(f"\n== the build is the {EDITION} edition its name says ==")
 		def said_edition():
@@ -962,7 +1016,7 @@ def main():
 			# seconds of ffmpeg's test pattern cut into two HLS segments; the
 			# page plays it, the Media button counts it, and Download fetches
 			# the playlist and both segments and writes them as one file.
-			import shutil, tempfile
+			import shutil
 			if not shutil.which("ffmpeg"):
 				print("  --    not checked: no ffmpeg on this machine to make a stream with")
 			else:
@@ -1039,7 +1093,7 @@ def main():
 			# serves 4 MiB of known bytes through `adb reverse`, and the magnet
 			# names it as its peer -- no tracker, no DHT, no internet. The
 			# magnet arrives the way a tap in another app sends it.
-			import shutil, tempfile
+			import shutil
 			seeder_src = os.path.join(HERE, "torrent_seeder.cpp")
 			flags = subprocess.run(["pkg-config", "--cflags", "--libs", "libtorrent-rasterbar"],
 			                       capture_output=True, text=True)
