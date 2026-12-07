@@ -4,6 +4,8 @@
 #include <QJsonDocument>
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace {
 
@@ -216,10 +218,19 @@ void mse_tap::report(const QString &site_host, const QString &mime, double bytes
 
 	mse_stream &s = per_mime[key];
 	s.mime     = key;
-	s.bytes    = qMax<qint64>(0, qint64(bytes));
-	s.appends  = qMax(0, int(appends));
-	s.position = position > 0 ? position : 0;
-	s.duration = duration > 0 ? duration : 0;
+	// **Clamped as a double, before it becomes an integer.** A double out of
+	// an integer's range -- 1e300, an infinity, NaN, all one postMessage away
+	// -- is undefined behaviour to convert, and `qMax` after the cast cannot
+	// undo that: on x86 it came out as the type's minimum and read as zero,
+	// so a claim of "a great deal" was shown as "nothing". 2^53 is the largest
+	// count a double holds exactly.
+	const auto count = [](double v, double cap) {
+		return std::isfinite(v) || v > 0 ? std::clamp(v, 0.0, cap) : 0.0;
+	};
+	s.bytes    = qint64(count(bytes, 9007199254740992.0));
+	s.appends  = int(count(appends, double(std::numeric_limits<int>::max())));
+	s.position = std::isfinite(position) && position > 0 ? position : 0;
+	s.duration = std::isfinite(duration) && duration > 0 ? duration : 0;
 	emit site_updated(site);
 }
 

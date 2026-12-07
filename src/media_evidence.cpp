@@ -1,4 +1,5 @@
 #include "media_evidence.h"
+#include "json_count.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -145,7 +146,7 @@ media_evidence media_evidence::from_json(const QByteArray &json) {
 	ev.width        = o.value("width").toInt();
 	ev.height       = o.value("height").toInt();
 	if (o.value("timestamp").isDouble())
-		ev.timestamp = qint64(o.value("timestamp").toDouble());
+		ev.timestamp = json_count(o.value("timestamp"));
 	ev.upload_date  = o.value("upload_date").toString();
 	if (o.value("release_year").isDouble())
 		ev.release_year = o.value("release_year").toInt();

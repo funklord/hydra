@@ -25044,6 +25044,19 @@ and has not been examined. Reproducing under `make SANITIZE=1` against a
 real page is the instrument that would answer it, and nothing short of
 running the real thing has answered anything here.
 
+**Swept again 2026-12-07, every suite: `make test-sanitize`, 60 of 60, no
+ASan or UBSan report.** What the sweep cannot see, a read of the page-facing
+seams found: `mse_tap::report` took page-supplied doubles to integers with
+`qint64(bytes)` and `int(appends)`, which is undefined for 1e300, an
+infinity or NaN -- one `postMessage` away -- and GCC's `-fsanitize=undefined`
+leaves out `float-cast-overflow`, so the sweep was silent about it. On x86 a
+huge claim came out as the type's minimum and showed as nothing played. The
+same shape stood at thirteen `qint64(x.toDouble())` reads of JSON from
+yt-dlp, a captured Facebook page, Ollama and this program's own files; all
+go through `json_count` now, which truncates as before and clamps to +-2^53.
+Not `QJsonValue::toInteger`, which answers the fallback for any number with
+a fraction, and yt-dlp's `filesize_approx` has one.
+
 ### A tree that will not open saves beside itself
 
 **Settled by the copyright holder: save to a sidecar file instead.** Giving

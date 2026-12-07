@@ -26,6 +26,8 @@
 #include "media_lookup.h"
 #include "list_columns.h"
 #include "mse_tap.h"
+#include <limits>
+#include <cmath>
 #include "player_launcher.h"
 #include "stream_assembly.h"
 
@@ -279,6 +281,36 @@ int main(int argc, char **argv) {
 
 	stream_assembly assembly(&players, &downloads, &proxy, nullptr);
 	QSignalSpy said(&assembly, &stream_assembly::status);
+
+	// **What a page says it played is clamped as a number, before it is an
+	// integer.** The report comes over postMessage from any frame, so 1e300,
+	// an infinity and NaN are all one call away, and converting a double out
+	// of range is undefined: on x86 a huge claim came out as the minimum and
+	// was shown as nothing played at all.
+	section("an absurd count from a page is clamped, not turned into nothing");
+	{
+		mse_tap t;
+		t.report("absurd.example", "video/mp4", 1e300, 1e300, 1.0, 2.0);
+		t.report("absurd.example", "audio/mp4", std::nan(""), -1e300,
+		         std::nan(""), -std::numeric_limits<double>::infinity());
+		t.report("absurd.example", "video/webm", std::numeric_limits<double>::infinity(),
+		         4.0, 3.0, 9.0);
+		mse_stream big, junk, inf;
+		for (const mse_stream &m : t.streams_for("absurd.example")) {
+			if (m.mime == "video/mp4") big = m;
+			if (m.mime == "audio/mp4") junk = m;
+			if (m.mime == "video/webm") inf = m;
+		}
+		check(big.bytes == 9007199254740992LL && big.appends == std::numeric_limits<int>::max(),
+		      QString("a claim past the range is the largest kept (%1 bytes, %2 appends)")
+		          .arg(big.bytes).arg(big.appends));
+		check(inf.bytes == 9007199254740992LL,
+		      QString("an infinity likewise (%1)").arg(inf.bytes));
+		check(junk.bytes == 0 && junk.appends == 0 && junk.position == 0 &&
+		          junk.duration == 0,
+		      "NaN and negatives are nothing");
+		check(t.active_for("absurd.example"), "and the site reads as playing");
+	}
 
 	section("the dialog offers Refresh whatever detection found, and stays open");
 	{

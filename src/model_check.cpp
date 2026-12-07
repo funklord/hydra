@@ -1,4 +1,5 @@
 #include "model_check.h"
+#include "json_count.h"
 
 #include "ollama_provider.h"
 
@@ -77,8 +78,8 @@ void model_pull::start(const QUrl &endpoint, const QString &tag) {
 				m_success = true;
 			const QString part = o.value("digest").toString();
 			if (!part.isEmpty()) {
-				m_total[part] = qint64(o.value("total").toDouble());
-				m_done[part] = qint64(o.value("completed").toDouble());
+				m_total[part] = json_count(o.value("total"));
+				m_done[part] = json_count(o.value("completed"));
 			}
 			qint64 done = 0, total = 0;
 			for (auto i = m_total.cbegin(); i != m_total.cend(); ++i) {

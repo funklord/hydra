@@ -1,4 +1,5 @@
 #include "ytdlp_resolver.h"
+#include "json_count.h"
 #include "download_route.h"
 #include "ytdlp_updater.h"
 
@@ -398,7 +399,7 @@ resolved_media ytdlp_resolver::parse(const QByteArray &json) {
 	out.upload_date = o.value("upload_date").toString();
 
 	if (o.value("timestamp").isDouble())
-		out.timestamp = qint64(o.value("timestamp").toDouble());
+		out.timestamp = json_count(o.value("timestamp"));
 	out.extractor   = o.value("extractor_key").toString();
 	if (out.extractor.isEmpty())
 		out.extractor = o.value("extractor").toString();
@@ -416,9 +417,9 @@ resolved_media ytdlp_resolver::parse(const QByteArray &json) {
 		// filesize is often absent and filesize_approx present; either is
 		// better than claiming not to know.
 		if (f.value("filesize").isDouble())
-			m.filesize = qint64(f.value("filesize").toDouble());
+			m.filesize = json_count(f.value("filesize"));
 		else if (f.value("filesize_approx").isDouble())
-			m.filesize = qint64(f.value("filesize_approx").toDouble());
+			m.filesize = json_count(f.value("filesize_approx"));
 		m.vcodec = f.value("vcodec").toString();
 		m.acodec = f.value("acodec").toString();
 		m.fps    = f.value("fps").toDouble();
@@ -433,8 +434,8 @@ resolved_media ytdlp_resolver::parse(const QByteArray &json) {
 		const QJsonObject hs = f.value("http_headers").toObject();
 		for (auto it = hs.begin(); it != hs.end(); ++it)
 			m.headers.insert(it.key(), it.value().toString());
-		m.chunk_size = qint64(f.value("downloader_options").toObject()
-		                         .value("http_chunk_size").toDouble());
+		m.chunk_size = json_count(f.value("downloader_options").toObject()
+		                            .value("http_chunk_size"));
 		return m;
 	};
 

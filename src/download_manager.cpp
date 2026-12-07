@@ -1,4 +1,5 @@
 #include "download_manager.h"
+#include "json_count.h"
 #include "media_sheet.h"
 #include "media_remux.h"
 
@@ -702,8 +703,8 @@ bool download_manager::load_history(const QString &path) {
 		j.source_id = o.value("source").toString();
 		j.path      = o.value("path").toString();
 		j.node_id   = o.value("node").toString();
-		j.received  = qint64(o.value("received").toDouble());
-		j.total     = qint64(o.value("total").toDouble(-1));
+		j.received  = json_count(o.value("received"));
+		j.total     = json_count(o.value("total"), -1);
 		j.error     = o.value("error").toString();
 		j.public_participation = o.value("public").toBool();
 		m_jobs.push_back(j);

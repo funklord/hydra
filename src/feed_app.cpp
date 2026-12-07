@@ -1,4 +1,5 @@
 #include "feed_app.h"
+#include "json_count.h"
 
 #include "message_store.h"
 #include "site_typing.h"
@@ -582,10 +583,10 @@ feed_story story_of(const QJsonValue &node) {
 			s.shared = who.isEmpty() ? what : what.isEmpty() ? who : who + QStringLiteral(": ") + what;
 	}
 	s.link = web_link(node.toObject().value(QLatin1String("permalink_url")).toString());
-	s.created = qint64(node.toObject().value(QLatin1String("creation_time")).toDouble());
+	s.created = json_count(node.toObject().value(QLatin1String("creation_time")));
 	if (s.created <= 0)
-		s.created = qint64(at(node, "comet_sections.context_layout.story.comet_sections.metadata."
-		                            "story.creation_time").toDouble());
+		s.created = json_count(at(node, "comet_sections.context_layout.story.comet_sections.metadata."
+		                                "story.creation_time"));
 	for (const QJsonValue &a : node.toObject().value(QLatin1String("attachments")).toArray()) {
 		const QJsonValue att = at(a, "styles.attachment");
 		const QJsonArray subs = at(att, "all_subattachments.nodes").toArray();
@@ -659,7 +660,7 @@ void comment_edges(const QJsonValue &v, QList<feed_comment> &out, int depth = 0)
 			c.id = text_at(node, { "id" }).left(300);
 			c.author = text_at(node, { "author.name" }).left(300);
 			c.text = text_at(node, { "body.text" }).left(message_store::k_text_max);
-			c.created = qint64(at(node, "created_time").toDouble());
+			c.created = json_count(at(node, "created_time"));
 			c.depth = qBound(0, at(node, "depth").toInt(), 8);
 			c.replies = qMax(0, at(node, "feedback.replies_fields.total_count").toInt());
 			c.parent = text_at(node, { "comment_direct_parent.id" }).left(300);

@@ -2,6 +2,9 @@
 // is reading the JSON correctly, not running the process.
 #include "ytdlp_resolver.h"
 #include "ytdlp_updater.h"
+#include "json_count.h"
+#include <QJsonValue>
+#include <cmath>
 #include <QUrl>
 #include <QTest>
 #include <QFile>
@@ -122,6 +125,35 @@ int main(int argc, char **argv) {
 
 	// **Saved as what it is**, asked for 2026-10-10:
 	// <upload time>_<name>_-_<track>_[<id>].<ext>
+	// **A size out of range is clamped, not converted into nonsense.**
+	// `qint64(x.toDouble())` was undefined for 1e300 -- five characters of
+	// JSON -- and on x86 gave the type's minimum, a negative file size.
+	section("an absurd size or timestamp from yt-dlp is clamped");
+	{
+		const resolved_media m = ytdlp_resolver::parse(R"({
+		  "title": "Huge", "extractor_key": "X", "timestamp": 1e300,
+		  "formats": [ { "format_id": "a", "url": "https://c.example/a.mp4",
+		                 "ext": "mp4", "protocol": "https", "filesize": 1e300 },
+		               { "format_id": "b", "url": "https://c.example/b.mp4",
+		                 "ext": "mp4", "protocol": "https", "filesize_approx": 1234.75 } ]
+		})");
+		check(m.ok, QString("it parses (%1)").arg(m.error));
+		qint64 a = -1, b = -1;
+		for (const media_format &f : m.formats) {
+			if (f.format_id == "a") a = f.filesize;
+			if (f.format_id == "b") b = f.filesize;
+		}
+		check(a == 9007199254740992LL,
+		      QString("a size past the range is the largest kept (%1)").arg(a));
+		check(m.timestamp == 9007199254740992LL,
+		      QString("and a timestamp likewise (%1)").arg(m.timestamp));
+		check(b == 1234, QString("a fractional size is truncated as before (%1)").arg(b));
+		check(json_count(QJsonValue(std::nan(""))) == 0 &&
+		          json_count(QJsonValue(), -1) == -1 &&
+		          json_count(QJsonValue(-1e300)) == -9007199254740992LL,
+		      "NaN and absence give the fallback, and the floor is clamped too");
+	}
+
 	section("a download is named from its metadata");
 	{
 		resolved_media m;

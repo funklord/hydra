@@ -1,4 +1,5 @@
 #include "media_lookup.h"
+#include "json_count.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -153,8 +154,8 @@ media_item from_json(const QJsonObject &o) {
 	m.audio            = QUrl(o.value("sound").toString());
 	m.audio_file_name  = o.value("sound_file").toString();
 	m.known_media      = o.value("known").toBool();
-	m.chunk_size       = qint64(o.value("chunk").toDouble());
-	m.audio_chunk_size = qint64(o.value("sound_chunk").toDouble());
+	m.chunk_size       = json_count(o.value("chunk"));
+	m.audio_chunk_size = json_count(o.value("sound_chunk"));
 	m.chapters         = o.value("chapters").toString();
 	m.sheet            = o.value("sheet").toString();
 	m.height           = o.value("height").toInt();
@@ -229,7 +230,7 @@ bool media_lookups::load(const QString &path, const QDateTime &now) {
 		media_lookup e;
 		e.st      = o.value("failed").toBool() ? media_lookup::state::failed
 		                                       : media_lookup::state::done;
-		e.expires = QDateTime::fromSecsSinceEpoch(qint64(o.value("expires").toDouble()),
+		e.expires = QDateTime::fromSecsSinceEpoch(json_count(o.value("expires")),
 		                                          QTimeZone::UTC);
 		e.note    = o.value("note").toString();
 		if (e.expires <= now || o.value("reading").toInt() < k_reading)
