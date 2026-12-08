@@ -526,12 +526,20 @@ int main(int argc, char *argv[]) {
 	// below, so anything saved -- including a deliberate block -- overwrites
 	// this. It raises a default, it does not overrule a decision, and being a
 	// built-in value it is not itself saved.
-	if (qtwebengine_notifications::install(factory.profile()))
+	qtwebengine_notifications *presenter = qtwebengine_notifications::install(factory.profile());
+	if (presenter)
 		policy.set_built_in_default(policy::feature::notifications,
 		                            policy::setting::ask);
 #endif
 
 	main_window w(&factory, &policy, &filter);
+#ifndef Q_OS_ANDROID
+	// A click goes where the person expects, which a service worker cannot
+	// arrange in this engine (#web-push).
+	if (presenter)
+		QObject::connect(presenter, &qtwebengine_notifications::clicked, &w,
+		                 &main_window::notification_clicked);
+#endif
 
 	// Where the tree lives.
 	//

@@ -1962,6 +1962,9 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// (#site-app-background): after the first window is up and its tabs have
 	// started, so Facebook's page is not what the start waits on.
 	QTimer::singleShot(10000, this, &main_window::apply_messenger_background);
+	// Whether sites may be woken by their servers (#web-push), off unless chosen.
+	if (m_factory)
+		m_factory->set_push_enabled(settings_store::push_messages());
 }
 
 QMenuBar *main_window::build_menu_bar() {
@@ -9741,6 +9744,8 @@ void main_window::open_settings() {
 		m_messenger_window->set_sending(settings_store::messenger_sending());
 	// And whether it is watched with its window closed, and announced.
 	apply_messenger_background();
+	if (m_factory)
+		m_factory->set_push_enabled(settings_store::push_messages());
 	if (m_feed_window)
 		m_feed_window->set_acting(settings_store::feed_acting());
 }
@@ -10336,6 +10341,40 @@ void main_window::apply_messenger_background() {
 	// the sender (#site-app-unread), and nobody is reading.
 	m_messenger_host->command(QStringLiteral("list"));
 	m_messenger_host->set_away(messenger_app::k_watch);
+}
+
+void main_window::notification_clicked(const QUrl &origin) {
+	if (isMinimized())
+		showNormal();
+	raise();
+	activateWindow();
+	const QString host = origin.host().toLower();
+	const auto under = [&host](const char *domain) {
+		const QString d = QString::fromLatin1(domain);
+		return host == d || host.endsWith(QLatin1Char('.') + d);
+	};
+	if (under("facebook.com") || under("messenger.com")) {
+		open_messenger();
+		return;
+	}
+	if (host.isEmpty() || !m_model)
+		return;
+	node *best = nullptr;
+	std::function<void(node *)> walk = [&](node *n) {
+		if (!n)
+			return;
+		if (!n->is_folder() && n->mirror.isEmpty() &&
+		    QUrl::fromUserInput(n->url).host().toLower() == host &&
+		    (!best || n->last_seen > best->last_seen))
+			best = n;
+		for (node *c : n->children)
+			walk(c);
+	};
+	walk(m_model->root());
+	if (best)
+		open_node(best);
+	else
+		open_url(origin);
 }
 
 void main_window::open_messenger() {

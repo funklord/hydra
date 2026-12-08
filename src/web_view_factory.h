@@ -68,6 +68,15 @@ public:
 	// other caches.
 	virtual void forget_cookies() {}
 
+	// **Whether a site may be woken by its own servers** -- the Push API
+	// (project.md, #web-push). Off unless the person chose it: a site that
+	// has been allowed notifications and subscribes then holds the engine's
+	// connection to its push service, Firebase Cloud Messaging, open for as
+	// long as the browser runs (measured: none at all while nothing has
+	// subscribed). A backend with no push service ignores it.
+	virtual void set_push_enabled(bool) {}
+	virtual bool push_enabled() const { return false; }
+
 	// Called when the engine is handed a URL it will not render as a page --
 	// a `magnet:` link being the motivating case (sec 11.4). The shell decides
 	// what to do with it; the engine's only job is to hand it over and not

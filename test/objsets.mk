@@ -140,6 +140,7 @@ OBJSETS_SOURCES = \
 	test/live/try_phone.cpp \
 	test/live/try_procedural.cpp \
 	test/live/try_prune.cpp \
+	test/live/try_push.cpp \
 	test/live/try_reader.cpp \
 	test/live/try_readme.cpp \
 	test/live/try_rename.cpp \
@@ -8601,6 +8602,8 @@ OBJS_try_prune = \
 	$(BUILD_DIR)/app/fingerprint_noise.o \
 	$(BUILD_DIR)/app/policy.o \
 	$(BUILD_DIR)/app/site_rules.o
+
+OBJS_try_push =
 
 OBJS_try_reader = \
 	$(BUILD_DIR)/app/reader_page.o \

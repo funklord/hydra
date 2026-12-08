@@ -225,6 +225,7 @@ private:
 	QCheckBox               *m_clear_links   = nullptr;
 	QCheckBox               *m_clear_reports = nullptr;
 	QCheckBox               *m_autofill_https = nullptr;
+	QCheckBox               *m_push = nullptr;
 	// Held only to decide whether the control belongs on the page at all,
 	// exactly as `m_views` gates the section around it. The clearing itself is
 	// the window's, through the signal above.
@@ -411,6 +412,10 @@ QString default_search_engine();
 // filling a password over plain HTTP puts it on the wire.
 bool autofill_https_only();
 void set_autofill_https_only(bool on);
+// Whether sites may be woken by their own servers -- the Push API, through
+// the engine's push service (project.md, #web-push). Off unless chosen.
+bool push_messages();
+void set_push_messages(bool on);
 
 // How many tabs keep a live engine view. Beyond this the least-recently-used
 // one is written to a state blob and its view destroyed, so coming back to it

@@ -205,7 +205,9 @@ void qtwebengine_notifications::on_action_invoked(uint id,
 	const auto it = m_live.constFind(id);
 	if (it == m_live.constEnd())
 		return;   // another application's notification, on a broadcast signal
-	(*it)->click();
+	const std::shared_ptr<QWebEngineNotification> n = *it;
+	n->click();
+	emit clicked(n->origin());
 }
 
 void qtwebengine_notifications::on_closed(uint id, uint reason) {

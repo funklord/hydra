@@ -124,6 +124,11 @@ public:
 	~main_window() override;
 
 	bool load_tree(const QString &path);
+	// **A web notification was clicked** (project.md, #web-push): the window
+	// comes forward and the site's tab is shown -- the one seen most recently,
+	// or a new one at the site -- since a service worker cannot open anything
+	// in this engine. Facebook's and Messenger's go to Tools -> Messenger.
+	void notification_clicked(const QUrl &origin);
 
 	// **Say in the window that this session has nowhere to save.** Called by
 	// `main()` when neither the tree it was asked for nor the personal one

@@ -395,6 +395,19 @@ void set_autofill_https_only(bool on) {
 	s.sync();
 }
 
+bool push_messages() {
+	QSettings s = open_settings();
+	// **Off by default**: once a site subscribes, the browser holds a
+	// connection to Google's push service for as long as it runs.
+	return s.value("sites/pushMessages", false).toBool();
+}
+
+void set_push_messages(bool on) {
+	QSettings s = open_settings();
+	store_choice(s, "sites/pushMessages", on, false);
+	s.sync();
+}
+
 void set_search_engine(const QString &tmpl) {
 	QSettings s = open_settings();
 	store_choice(s, "ui/searchEngine", tmpl, default_search_engine());
@@ -1641,6 +1654,19 @@ void settings_dialog::build_privacy_page(QWidget *page) {
 	  "network that offers no HTTPS at all.",
 	  m_autofill_https, page));
 
+	v->addWidget(section_heading("Push messages", page));
+	m_push = new QCheckBox(page);
+	m_push->setObjectName("push_messages");
+	v->addWidget(settings_row(
+	  "Let sites send notifications while none of their pages is open",
+	  "A site you have allowed notifications can then ask to be woken by its "
+	  "own servers -- Facebook does this for new messages -- and show a "
+	  "notification the moment something arrives, with no page of it open. "
+	  "It goes through Google's push service: once a site has asked, Hydra "
+	  "keeps a connection to Google open while it runs. Off, nothing is "
+	  "woken, and a site only notifies while one of its pages is open.",
+	  m_push, page));
+
 	// --- Site exceptions ---------------------------------------------------
 	//
 	// The page above says an exception always wins over what is chosen here,
@@ -1812,6 +1838,8 @@ void settings_dialog::restore_page_defaults(int page) {
 		if (m_autofill_https)
 			m_autofill_https->setChecked(
 			  autofill_controller::k_https_only_default);
+		if (m_push)
+			m_push->setChecked(false);
 		// Site exceptions are deliberately left alone. They are decisions about
 		// particular sites rather than defaults, they each have their own
 		// Remove, and quietly discarding them behind a button labelled
@@ -3449,6 +3477,8 @@ void settings_dialog::load() {
 
 	if (m_autofill_https)
 		m_autofill_https->setChecked(settings_store::autofill_https_only());
+	if (m_push)
+		m_push->setChecked(settings_store::push_messages());
 	if (m_live_views)
 		m_live_views->setValue(settings_store::live_view_cap());
 	if (m_preload_bg)
@@ -3605,6 +3635,8 @@ void settings_dialog::apply() {
 	}
 	if (m_autofill_https)
 		settings_store::set_autofill_https_only(m_autofill_https->isChecked());
+	if (m_push)
+		settings_store::set_push_messages(m_push->isChecked());
 	if (m_live_views)
 		settings_store::set_live_view_cap(m_live_views->value());
 	if (m_preload_bg)

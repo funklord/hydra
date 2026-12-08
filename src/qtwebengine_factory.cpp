@@ -683,3 +683,12 @@ web_view_backend *qtwebengine_factory::create_view(QWidget *parent) {
 QString qtwebengine_factory::user_agent() const {
 	return m_profile ? m_profile->httpUserAgent() : QString();
 }
+
+void qtwebengine_factory::set_push_enabled(bool on) {
+	if (m_profile)
+		m_profile->setPushServiceEnabled(on);
+}
+
+bool qtwebengine_factory::push_enabled() const {
+	return m_profile && m_profile->isPushServiceEnabled();
+}

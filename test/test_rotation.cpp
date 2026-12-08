@@ -334,6 +334,9 @@ public:
 	// between -- the answer has to be decided before it exists.
 	bool restore_ok = false;
 	QList<fake_view *> views;
+	bool push = false;   // what the window last said about push (#web-push)
+	void set_push_enabled(bool on) override { push = on; }
+	bool push_enabled() const override { return push; }
 	web_view_backend *create_view(QWidget *parent) override {
 		++made;
 		auto *v = new fake_view(parent);
@@ -6806,6 +6809,62 @@ int main(int argc, char **argv) {
 			       QString("and the reload still lands afterwards (%1 -> %2)")
 			           .arg(before).arg(after));
 		}
+	}
+
+	section("a clicked web notification brings its site's tab forward");
+	{
+		// A service worker's `openWindow` goes nowhere in this engine, so the
+		// shell takes the person to the site (#web-push): the tab of it seen
+		// most recently, or a new one when none is open.
+		QTemporaryDir scratch;
+		const QString tree = scratch.path() + "/tree.txt";
+		{
+			QFile t(tree);
+			t.open(QIODevice::WriteOnly | QIODevice::Text);
+			t.write("- [na] unopened | A | https://a.invalid/x | created=2026-01-01T00:00:00 | seen=2026-01-01T00:00:00\n"
+			        "- [nb] unopened | B, older | https://b.invalid/1 | created=2026-01-01T00:00:00 | seen=2026-01-02T00:00:00\n"
+			        "- [nc] unopened | B, newer | https://b.invalid/2 | created=2026-01-01T00:00:00 | seen=2026-02-01T00:00:00\n");
+		}
+		main_window w(&factory, &policy, &filter);
+		const auto shown_id = [&w] {
+			for (auto i = w.m_views_by_id.cbegin(); i != w.m_views_by_id.cend(); ++i)
+				if (i.value()->widget() == w.m_stack->currentWidget())
+					return i.key();
+			return QString();
+		};
+		check(w.load_tree(tree), "a tree with two tabs of one site and one of another");
+		w.resize(900, 600);
+		w.show();
+		spin(300);
+		w.notification_clicked(QUrl("https://b.invalid"));
+		spin(300);
+		const QString shown = shown_id();
+		check(shown == "nc", QString("the site's tab seen most recently is shown (%1)").arg(shown));
+		const int before = int(w.m_views_by_id.size());
+		w.notification_clicked(QUrl("https://c.invalid"));
+		spin(300);
+		const node *opened = w.m_model->node_by_id(shown_id());
+		check(opened && QUrl(opened->url).host() == "c.invalid" && w.m_views_by_id.size() > before,
+		      QString("a site with no tab gets a new one (%1)").arg(opened ? opened->url : QString("none")));
+	}
+
+	section("push follows its setting, off unless chosen");
+	{
+		const bool was = settings_store::push_messages();
+		settings_store::set_push_messages(false);
+		factory.push = true;
+		{
+			main_window w(&factory, &policy, &filter);
+			check(!factory.push, "an untouched setting turns push off");
+		}
+		settings_store::set_push_messages(true);
+		factory.push = false;
+		{
+			main_window w(&factory, &policy, &filter);
+			check(factory.push, "chosen, it is on from the start");
+		}
+		settings_store::set_push_messages(was);
+		factory.push = false;
 	}
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

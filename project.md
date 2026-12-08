@@ -44,6 +44,12 @@ whatever you are touching.
   holder's. The feed's Like went live on a Page's video and on a Page's
   post, and its comment on the account's own post (2026-12-05,
   #site-app-feed-act).
+- **Whether Facebook's own push notification should be cut to the sender's
+  name** (#web-push, 2026-12-08). With push on and facebook.com allowed
+  notifications, Facebook's notification shows as Facebook writes it, message
+  text included; Hydra's own Messenger notice shows the name only, as the
+  holder decided. Best guess: cut it to the title for facebook.com and
+  messenger.com, as the holder's rule says.
 - **Whether Hydra keeps running after its last window closes, to keep
   watching Messenger** (#site-app-background, 2026-12-08). Built: Messenger's
   list is read and new messages told while Hydra runs, with the Messenger
@@ -29495,6 +29501,70 @@ platform, the fault the away child exists to avoid. It had been hidden by a
 check that failed every Tuesday: the fixture's "Mon" and "Yesterday" headings
 are one day then, and the window rightly draws one heading per day. That check
 now expects three on a Tuesday.
+
+### Sites woken by their own servers: web push, when chosen (2026-12-08) {#web-push}
+
+Status:  settled 2026-12-08
+Decides: web-push
+
+**Asked by the holder: use the web notification feature for event-driven
+messages** (2026-12-08), in place of the five-minute looks
+(#site-app-background). Measured before anything was built, with
+`try_push` -- a local page, a service worker, and `push_send.py`, which does
+what a site's server does from RFCs 8291, 8292 and 8030:
+
+- **Push works in this engine, Debian's 6.10.2 included, once the profile
+  turns it on.** `QWebEngineProfile::setPushServiceEnabled(true)`; without it a
+  subscription fails *push service not available* in Debian's build and in the
+  Qt 6.12 kit alike. With it the page subscribed (push service a
+  `*.google.com` host, Firebase Cloud Messaging), the push service took the
+  message (201), and **the worker showed its notification with no page of the
+  site open.** A first reading of the library -- no `mtalk.google.com` string in
+  Debian's -- said the service was compiled out; running it said otherwise.
+- **What it costs.** With push on and nothing subscribed, the engine opened no
+  outside connection in twenty seconds; while subscribing and receiving it held
+  one to Google on port 5228 and made one HTTPS call. So the cost is a standing
+  connection to Google, and only once a site that has been allowed
+  notifications subscribes.
+- **A worker cannot open anything here.** A click reaches the worker's
+  `notificationclick`, but its `clients.openWindow` loaded nothing -- with no
+  page of the site open, and with one open, where no new-window request reached
+  the page either.
+
+**Decided.** A setting, Settings -> Privacy, *Let sites send notifications
+while none of their pages is open*, stored as `sites/pushMessages` only when
+chosen, **off by default**: a standing connection to Google is not something to
+start on somebody's behalf in a browser built to keep noise and third parties
+out (`web_view_factory::set_push_enabled`, applied at start and on every
+settings change). And since a worker cannot open a window, **the shell takes a
+click**: `qtwebengine_notifications::clicked` names the notification's site,
+and the window comes forward with that site's tab seen most recently, or a new
+one at the site -- Facebook's and Messenger's to Tools -> Messenger.
+
+**For Messenger that makes three ways to hear of a message**, from cheapest
+to most private: Facebook's own push, with this setting on, facebook.com
+allowed notifications, and Facebook's *turn on notifications* answered once on
+the page -- immediate, no page held, a connection to Google, and Facebook's
+notification as Facebook writes it, **which carries the message text**, unlike
+Hydra's own name-only notice (#site-app-notify); the five-minute looks
+(#site-app-background); and the live page while the window is open. Whether
+Facebook's notification should be cut to the name, as Hydra's is, is the
+holder's (open list). Facebook's subscription has not been made from here: it
+registers this browser with the account as somewhere to send notifications,
+which is the holder's to do.
+
+**On a phone, none of this exists.** Hydra on Android draws pages with the
+system WebView, which offers neither the Push API nor web notifications, and the
+site apps' hidden page has no Android holder yet (`site_app_host`); Android is
+deferred until the desktop is done. A message that arrives while the holder
+uses Facebook on the phone reaches a subscribed desktop Hydra like any other --
+whether Facebook holds a desktop push back while a phone is active was not
+measured.
+
+Tested: `try_push` (engine, end to end, needs the network); `test_rotation`
+checks that a click shows the site's most recently seen tab or opens a new one,
+and that push follows the setting from the start -- each fails with its half of
+the wiring removed.
 
 ### Replying from the Messenger window, built and off until tried (2026-12-03) {#site-app-send}
 

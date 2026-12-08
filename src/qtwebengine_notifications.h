@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QObject>
 #include <QString>
+#include <QUrl>
 
 #include <memory>
 
@@ -44,6 +45,14 @@ public:
 	// reached and found dead. Both return null. See `session_bus.h`.
 	static qtwebengine_notifications *install(QWebEngineProfile *profile,
 	                                           bool *asked = nullptr);
+
+signals:
+	// **A notification was clicked, and from which site.** The page's own
+	// `onclick` and a service worker's `notificationclick` still run, but a
+	// worker's `clients.openWindow` goes nowhere in this engine -- measured,
+	// with and without a page of the site open (project.md, #web-push) -- so
+	// the shell is what takes the person there.
+	void clicked(const QUrl &origin);
 
 private slots:
 	// The service's own two signals. They are broadcast to every listener with
