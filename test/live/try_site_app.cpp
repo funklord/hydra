@@ -203,10 +203,12 @@ int main(int argc, char **argv) {
 		                            site_app_host::k_idle_ms + 1500 + 4000);
 		check(again, "and it goes again soon after the look");
 		check(arrivals.size() == 1 && arrivals.value(0).value(0).toString() == "300" &&
-		        arrivals.value(0).value(1).toString() == "Cai Berg",
-		      QString("what the look found is announced once, by name only (%1: %2)")
+		        arrivals.value(0).value(1).toString() == "Cai Berg" &&
+		        arrivals.value(0).value(2).toString() == "Hello?",
+		      QString("what the look found is announced once, with its name and line (%1: %2 / %3)")
 		        .arg(arrivals.size())
-		        .arg(arrivals.isEmpty() ? QString() : arrivals.value(0).value(1).toString()));
+		        .arg(arrivals.isEmpty() ? QString() : arrivals.value(0).value(1).toString(),
+		             arrivals.isEmpty() ? QString() : arrivals.value(0).value(2).toString()));
 		const int before = loads;
 		w.set_let_wait(false, quick);
 		const bool back = wait_for([&] { return away_host.current() == site_app_host::state::reading &&

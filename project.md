@@ -44,12 +44,6 @@ whatever you are touching.
   holder's. The feed's Like went live on a Page's video and on a Page's
   post, and its comment on the account's own post (2026-12-05,
   #site-app-feed-act).
-- **Whether Facebook's own push notification should be cut to the sender's
-  name** (#web-push, 2026-12-08). With push on and facebook.com allowed
-  notifications, Facebook's notification shows as Facebook writes it, message
-  text included; Hydra's own Messenger notice shows the name only, as the
-  holder decided. Best guess: cut it to the title for facebook.com and
-  messenger.com, as the holder's rule says.
 - **Whether Hydra keeps running after its last window closes, to keep
   watching Messenger** (#site-app-background, 2026-12-08). Built: Messenger's
   list is read and new messages told while Hydra runs, with the Messenger
@@ -29372,16 +29366,24 @@ fail.
 Status:  settled 2026-12-03
 Decides: messenger-notify
 
-**Decided by the holder: the sender's name only, off by default**
-(2026-12-03). A notification interrupts, and puts who wrote on a desktop that
+**Decided by the holder: the conversation's name and its last line, as
+Facebook's own notification gives them, off by default** (2026-12-08;
+superseding *the sender's name only*, 2026-12-03). The holder's reason:
+"facebook works this way, why should we do it differently or worse than their
+client" -- a notification is useful because it can be read on a glance without
+reaching for the phone, and the harm to guard against is the read receipt, not
+the notification. The line is the one the list already shows, so telling it
+opens no conversation and marks nothing read; Facebook's own push
+notification (#web-push) is left as Facebook writes it. What the 2026-12-03
+decision weighed, and the holder has now weighed differently:  A notification interrupts, and puts who wrote on a desktop that
 others may see -- over other windows, on a lock screen -- so it is chosen:
 Settings → Tabs, *Tell me when a Messenger message comes in*, stored as
-`siteApps/messengerNotify` only when chosen. Never what was written: the
-notification's summary is the conversation's name as the list shows it, its
-body a fixed "New message on Messenger". For a group that name is the
-group's, not the sender's -- the list says no more than that, and opening the
-conversation to learn the sender would be the page doing something the
-person did not ask for.
+`siteApps/messengerNotify` only when chosen. The notification's summary is
+the conversation's name as the list shows it, its body the row's last line
+(cut at 300 characters; "New message on Messenger" when the row shows none).
+For a group that name is the group's, and the line is whatever the list
+prints for it -- opening the conversation to learn more would send the read
+receipt the person did not ask for.
 
 **When.** ~~The window announces a conversation that turns unread, or whose
 last line changes while it is unread~~ -- that rule announced fourteen
@@ -29408,7 +29410,7 @@ Tested: `try_notify` drives `desktop_notifier` against a stub service on a
 private bus (summary plain, body escaped, one replaced, a click on another
 application's id ignored, withdrawal closing exactly what is still up);
 `try_site_app`'s away child checks that a conversation found by a look is
-announced once, by name, that one unread before the window opened is not,
+announced once, with its name and line, that one unread before the window opened is not,
 and that nothing is announced while the window is active.
 
 ### Messenger read with its window closed, when chosen (2026-12-08) {#site-app-background}
@@ -29545,11 +29547,10 @@ one at the site -- Facebook's and Messenger's to Tools -> Messenger.
 to most private: Facebook's own push, with this setting on, facebook.com
 allowed notifications, and Facebook's *turn on notifications* answered once on
 the page -- immediate, no page held, a connection to Google, and Facebook's
-notification as Facebook writes it, **which carries the message text**, unlike
-Hydra's own name-only notice (#site-app-notify); the five-minute looks
-(#site-app-background); and the live page while the window is open. Whether
-Facebook's notification should be cut to the name, as Hydra's is, is the
-holder's (open list). Facebook's subscription has not been made from here: it
+notification as Facebook writes it, message text included, which the holder
+chose to keep (2026-12-08) -- as Hydra's own notice now gives the line too
+(#site-app-notify); the five-minute looks (#site-app-background); and the
+live page while the window is open. Facebook's subscription has not been made from here: it
 registers this browser with the account as somewhere to send notifications,
 which is the holder's to do.
 

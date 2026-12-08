@@ -43,7 +43,7 @@ void messenger_watch::note() {
 		if (tell && t.unread && m_prev_read.isValid() &&
 		    t.last.when >= m_prev_read.addSecs(-k_slack_s) &&
 		    (!known.isValid() || t.last.when > known.addSecs(k_drift_s)))
-			emit arrived(t.id, t.title.isEmpty() ? t.id : t.title);
+			emit arrived(t.id, t.title.isEmpty() ? t.id : t.title, t.snippet);
 		if (!known.isValid() || t.last.when > known)
 			m_seen.insert(t.id, t.last.when);
 	}

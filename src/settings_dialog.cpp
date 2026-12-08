@@ -2647,9 +2647,10 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	  "Tell me when a Messenger message comes in",
 	  "When nobody is reading the Tools → Messenger window, a "
 	  "new message puts up a desktop notification with the name of the "
-	  "conversation — never what was written. Clicking it opens the "
-	  "conversation. Your desktop may show notifications over other windows "
-	  "or on the lock screen, where anyone at the screen can read the name.",
+	  "conversation and its last line, as Messenger's list shows them. "
+	  "Nothing is marked read. Clicking it opens the conversation. Your "
+	  "desktop may show notifications over other windows or on the lock "
+	  "screen, where anyone at the screen can read them.",
 	  m_messenger_notify, page));
 
 	m_messenger_background = new QCheckBox(page);

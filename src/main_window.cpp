@@ -10306,9 +10306,12 @@ void main_window::make_messenger() {
 			m_messenger_window->show_thread(thread);
 	});
 	connect(m_messenger_watch, &messenger_watch::arrived, m_messenger_notifier,
-	        [this](const QString &thread, const QString &name) {
+	        [this](const QString &thread, const QString &name, const QString &line) {
+		// As Facebook's own notification does: who, and what they wrote, as
+		// the list shows it (#site-app-notify).
 		m_messenger_notifier->show(thread, name.left(100),
-		                           QStringLiteral("New message on Messenger"));
+		                           line.isEmpty() ? QStringLiteral("New message on Messenger")
+		                                          : line.left(300));
 	});
 	// Read with no window open, the list is kept as it is read, as the
 	// window's own autosave keeps its lines.

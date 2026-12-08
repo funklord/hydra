@@ -15,8 +15,9 @@ class messenger_app;
 // **What arrived in Messenger, whether or not its window is open**
 // (project.md, #site-app-background). It watches the store the hidden page
 // fills, and says `arrived` for a conversation that turns unread, or whose
-// last line changes while it is unread -- by the conversation's name as the
-// list shows it, never what was written (#site-app-notify).
+// last line changes while it is unread -- with the conversation's name and
+// last line as the list shows them (#site-app-notify). The line is the
+// list's, so telling it opens nothing and marks nothing read.
 //
 // This was the window's own job until the page was allowed to outlive the
 // window: a window that is not there cannot notice anything, so the watch
@@ -52,7 +53,7 @@ public:
 	void set_looking(std::function<bool()> looking) { m_looking = std::move(looking); }
 
 signals:
-	void arrived(const QString &thread, const QString &name);
+	void arrived(const QString &thread, const QString &name, const QString &line);
 
 private:
 	void note();
