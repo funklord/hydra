@@ -2700,7 +2700,7 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	  "message in a conversation you opened here, or the last line of a "
 	  "conversation — so one sent and unsent while Hydra was not watching is "
 	  "never kept. The kept text is held with the rest of Messenger's data, "
-	  "sealed on disk, and Clear browsing data removes it.",
+	  "in Hydra's profile, and Clear browsing data removes it.",
 	  m_messenger_keep_unsent, page));
 
 	m_feed_act = new QCheckBox(page);

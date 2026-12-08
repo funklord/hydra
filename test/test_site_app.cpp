@@ -302,7 +302,50 @@ int main(int argc, char **argv) {
 		}
 	}
 
-	section("kept on disk, the key in the keyring");
+	section("kept on disk in the clear, owner-only");
+	{
+		QStandardPaths::setTestModeEnabled(true);
+		QFile::remove(message_store::file_path());
+		message_store s;
+		s.take_lines("m", "100", { line("a", "kept", "Mon 2:01 PM") });
+		QString why;
+		check(s.save_to_disk(&why), QString("written (%1)").arg(why));
+		QFile f(message_store::file_path());
+		check(f.open(QIODevice::ReadOnly) && f.readAll().contains("kept"),
+		      "the store is plaintext JSON on disk, not sealed");
+		const QFileDevice::Permissions perms = QFile::permissions(message_store::file_path());
+		check(!perms.testFlag(QFileDevice::ReadGroup) && !perms.testFlag(QFileDevice::WriteGroup) &&
+		          !perms.testFlag(QFileDevice::ReadOther) && !perms.testFlag(QFileDevice::WriteOther),
+		      "readable and writable by its owner alone");
+		message_store back;
+		check(back.load_from_disk(&why) && back.lines("m", "100").value(0).text == "kept",
+		      QString("a fresh store reads it back (%1)").arg(why));
+		back.forget_all();
+		check(!QFile::exists(message_store::file_path()), "forgetting takes the file");
+	}
+
+	section("an old sealed store that cannot be opened is not overwritten");
+	{
+		QStandardPaths::setTestModeEnabled(true);
+		QFile::remove(message_store::file_path());
+		// A sealing build's file is present but unreadable here (its key is not
+		// in the keyring). Nothing must write a plaintext file over it, or the
+		// old data is shadowed for ever; a later session migrates it instead.
+		{
+			QFile w(message_store::old_sealed_path());
+			w.open(QIODevice::WriteOnly);
+			w.write(QByteArray("not a store this session can open"));
+		}
+		message_store s;
+		QString why;
+		check(!s.load_from_disk(&why), "an unreadable old store fails to load, with a reason");
+		s.take_lines("m", "100", { line("a", "this session", "Mon 2:01 PM") });
+		check(!s.save_to_disk(&why) && !QFile::exists(message_store::file_path()),
+		      "and this session does not write a file over it");
+		QFile::remove(message_store::old_sealed_path());
+	}
+
+	section("a sealing build's store migrates to plaintext on next save");
 	if (!credential_store::available() || !box_crypto::available() ||
 	    qgetenv("HYDRA_SECRET_KIND").isEmpty()) {
 		// Never against the person's own keyring item: only under the suite's
@@ -311,21 +354,33 @@ int main(int argc, char **argv) {
 		            "HYDRA_SECRET_KIND to keep it apart\n");
 	} else {
 		QStandardPaths::setTestModeEnabled(true);
-		message_store s;
-		s.take_lines("m", "100", { line("a", "kept", "Mon 2:01 PM") });
+		QFile::remove(message_store::file_path());
+		// Lay down what a sealing build left: a blob at the old path, with its
+		// key in the keyring under the store's name.
+		const QByteArray k = box_crypto::random_bytes(box_crypto::secret_key_size());
+		check(credential_store::save_named(message_store::key_name(),
+		                                   QStringLiteral("test store key"), k),
+		      "a sealing build's key is placed in the keyring");
+		message_store before;
+		before.take_lines("m", "100", { line("a", "from before", "Mon 2:01 PM") });
+		{
+			QFile w(message_store::old_sealed_path());
+			w.open(QIODevice::WriteOnly);
+			w.write(before.sealed(k));
+		}
 		QString why;
-		check(s.save_to_disk(&why), QString("written (%1)").arg(why));
-		QFile f(message_store::file_path());
-		check(f.open(QIODevice::ReadOnly) && !f.readAll().contains("kept"),
-		      "and nothing of it readable in the file");
-		message_store back;
-		check(back.load_from_disk(&why) && back.lines("m", "100").value(0).text == "kept",
-		      QString("a fresh store reads it back with the keyring's key (%1)").arg(why));
-		back.forget_all();
+		message_store mig;
+		check(mig.load_from_disk(&why) && mig.lines("m", "100").value(0).text == "from before",
+		      QString("the old sealed store opens through the keyring (%1)").arg(why));
+		check(mig.save_to_disk(&why), QString("and saves (%1)").arg(why));
+		QFile nf(message_store::file_path());
+		check(nf.open(QIODevice::ReadOnly) && nf.readAll().contains("from before"),
+		      "the new file is plaintext");
 		QByteArray left;
-		check(!QFile::exists(message_store::file_path()) &&
-		          !credential_store::load_named("site-app-store", &left),
-		      "forgetting takes the file and the key");
+		check(!QFile::exists(message_store::old_sealed_path()) &&
+		          !credential_store::load_named(message_store::key_name(), &left),
+		      "the old sealed file and its key are gone");
+		mig.forget_all();
 	}
 
 	section("what a page sends is bounded");

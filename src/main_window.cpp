@@ -10467,8 +10467,9 @@ void main_window::open_feed() {
 	w->show();
 }
 
-// What earlier sessions kept, before a page starts adding to it. A keyring
-// that cannot answer leaves the store to this session and says so.
+// What earlier sessions kept, before a page starts adding to it. The store is
+// plaintext now (#site-app-plaintext); only a one-time migration of a sealing
+// build's file needs the keyring, and if it cannot answer the status says so.
 void main_window::keep_site_store(const QString &what) {
 	QString why;
 	if (!m_messages->load_from_disk(&why))

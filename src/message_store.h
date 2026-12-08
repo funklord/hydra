@@ -98,23 +98,31 @@ public:
 	// Everything, the file on disk and its key included.
 	void forget_all();
 
-	// **Kept on disk sealed, with the key in the Secret Service**, as the
-	// KeePassXC pairing is: what Messenger decrypted for this browser is the
-	// most private thing it holds, and a key in a file beside it would be
-	// obfuscation (credential_store.h). With no Secret Service, or a build
-	// without libsodium, nothing is written and `why` says so -- the store
-	// lives for the session, as the pairing does. Loading merges into what
-	// is in memory. Both are called at moments a person chose -- opening and
-	// closing a site app's window -- since the keyring can prompt.
+	// **Kept on disk as plaintext JSON, owner-only** (holder, 2026-12-08;
+	// project.md, #site-app-plaintext). Earlier it was sealed with a key in
+	// the Secret Service; the holder's considered view is that encrypting a
+	// file in $HOME is obfuscation -- the key is on the same disk or in a
+	// keyring that often auto-unlocks -- while real at-rest confidentiality
+	// is the disk's job (full-disk or encrypted $HOME). Sealing also made one
+	// bad byte, or an absent keyring, lose the whole store. So the store is a
+	// `0600` file now, and the protection is the permissions and the disk.
+	// A store a sealing build wrote (`old_sealed_path`) is read once through
+	// the keyring and rewritten in the clear on the next save, its key then
+	// dropped from the keyring. Loading merges into what is in memory; both
+	// are called when a site app's window opens and closes.
 	bool load_from_disk(QString *why = nullptr);
 	bool save_to_disk(QString *why = nullptr);
 
-	// The JSON form, and the same sealed under `key`; pure, for a suite.
+	// The JSON form; pure, for a suite. `sealed`/`open_sealed` remain only to
+	// read a sealing build's file at migration (open) and to exercise that in
+	// the suite (seal).
 	QByteArray to_json() const;
 	bool       from_json(const QByteArray &json);
 	QByteArray sealed(const QByteArray &key) const;
 	bool       open_sealed(const QByteArray &blob, const QByteArray &key);
 	static QString file_path();
+	static QString old_sealed_path();   // a sealing build's file, for migration
+	static const char *key_name();      // the migrated key's keyring item, for the suite
 
 	// Bounds, public so a suite can say what it tested.
 	static constexpr int k_text_max    = 20000;
@@ -144,5 +152,7 @@ private:
 	// must not be a bus call every minute. Dropped by forget_all().
 	QByteArray m_key;
 	bool key(QString *why, bool create);
+	bool m_from_sealed = false;       // loaded a sealing build's file; rewrite plain
+	bool m_migration_pending = false; // a sealed file exists but could not be read
 	QSet<QString> m_keep_replaced;   // sites that keep replaced text (above)
 };

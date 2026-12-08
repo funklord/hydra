@@ -93,7 +93,7 @@ feed_window::feed_window(site_app_host *host, feed_app *app, message_store *stor
 	m_stories->setContextMenuPolicy(Qt::CustomContextMenu);
 	connect(m_stories, &QWidget::customContextMenuRequested, this, &feed_window::story_menu);
 	connect(m_filters, &QPushButton::clicked, this, &feed_window::edit_filters);
-	// Kept sealed with the store (message_store::aux): it names friends.
+	// Kept with the store (message_store::aux): it names friends.
 	m_filter.rules = feed_rules::from_json(m_store->aux(m_app->id(), QStringLiteral("filter")));
 	m_filter.learner = feed_learner::from_json(m_store->aux(m_app->id(), QStringLiteral("learned")));
 	m_judge = new feed_judge(this);

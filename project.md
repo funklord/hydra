@@ -28104,7 +28104,7 @@ one on the right under day headings, "Load Older" and "Open in a Tab". It is
 read-only -- sending goes back through the page, which is the only thing that
 can encrypt for Messenger, and that is not tried until a real page has been.
 The hidden page is started when the window opens and stopped when it closes,
-and what was read is kept sealed between runs.
+and what was read is kept between runs (#site-app-plaintext).
 
 `site_app` (the general mechanism), `site_app_host` (the hidden page),
 `messenger_app` (the capture script and the reading of its records),
@@ -28190,9 +28190,45 @@ means nothing for another site's data; records are kept for ever by its
 holder's decision, while Clear browsing data must remove all of this; a line's
 text is at most two 512-byte parts and a Messenger message is not; and it
 would bring fuzznet and its five submodules into this tree for a data model.
-Kept on disk, the store is sealed, with its key in the Secret Service as the
-KeePassXC pairing's is (`credential_store.h` says why a key in a file of ours
-would be obfuscation).
+Kept on disk as plaintext JSON, owner-only (#site-app-plaintext).
+
+### At rest: plaintext and permissions, not encryption (holder, 2026-12-08) {#site-app-plaintext}
+
+**The store was sealed with a key in the Secret Service; it is plaintext
+JSON at `0600` now.** The holder's considered view, after we traced exactly
+how Messenger's own at-rest encryption works and what the sealing cost us:
+
+- **Encrypting a file in `$HOME` is obfuscation, not a boundary.** The key
+  ends up on the same disk, or in a keyring that on a common desktop
+  auto-unlocks at login -- so an attacker who can read the profile directory
+  can read the key too. Messenger's own store proves the point: its message
+  bodies are `_encryptedContent`, but the `clientKey` and its salt sit in the
+  clear in the same IndexedDB on disk, so the ciphertext is openable by
+  anyone holding the disk. A keyring is more than permissions only when it is
+  genuinely password-locked at rest, which auto-unlock defeats.
+- **The real boundary is the disk's**: full-disk encryption (LUKS), or an
+  encrypted `$HOME` -- a machine-level choice, not each application's. (A
+  signal to raidcfgd, 2026-12-08, asks whether that layer should live there.)
+- **Given the disk is lost, chat logs are the least of it** -- SSH keys,
+  cookies and saved passwords are worse and are already plaintext in the same
+  profile; the sealed store was the lone outlier.
+- **Sealing added a way to lose data for nothing.** The store is one
+  authenticated blob, so a single bad byte, or an absent keyring (cf. the
+  Trinity message-bus loss), made the whole of it unreadable; plaintext JSON
+  degrades to one damaged line. It also defeats filesystem compression and
+  dedup and fragments on CoW.
+
+So the protection is the file's permissions (`0600`) and the disk. The
+keyring stays for what it is actually for -- *keys*: the KeePassXC pairing
+key in `credential_store` is unchanged. A store a sealing build wrote
+(`site-apps.sealed`) is read once through the keyring and rewritten as
+`site-apps.json` on the next save, its key then dropped from the keyring, so
+no kept data is lost in the change. Tested in `test_site_app` (plaintext on
+disk, owner-only permissions, read back, and -- under the suite's throwaway
+keyring -- the one-time migration and the key's removal). The sibling
+`credential_store` keeps its own key in the Secret Service by the same
+reasoning in reverse: a *key* is exactly what a keyring is for, and the only
+alternative is a key in a plaintext file, which is worse.
 
 ### Can the feed be fuller and more predictable? (researched 2026-12-02) {#site-app-feed}
 
@@ -28334,7 +28370,7 @@ Decided while building, from the measured corpus and the holder's aims:
 - **Home is never kept.** It is ranked and carries ads among the rest; only
   the three `sk=h_chr` addresses are read.
 - **Kept in the Messenger store**, site `feed`, one conversation per source,
-  so it is sealed the same way and goes with Clear browsing data; a line
+  so it is kept the same way and goes with Clear browsing data; a line
   gained `link`, written only where there is one, so a store from before
   reads back unchanged. A source keeps its newest 1500 stories
   (`message_store::keep_newest`): a feed is read for what is new, and every
@@ -28638,7 +28674,7 @@ makes a filter something a person can trust with their friends' posts:
   This, Show More Like This, Hide This Story, Mute the author, the group
   or page, the site it links to. *Filters…* lists all of it as plain lines
   to edit, with the kinds as boxes and the learned part's state.
-- **Kept sealed with the store** (`message_store::aux`, beside what was
+- **Kept with the store** (`message_store::aux`, beside what was
   read, gone with Clear browsing data), since it names friends and the
   learned counts are their words.
 
@@ -29348,7 +29384,7 @@ page's own pixels, nothing fetched, and a blob is this page's, so the canvas
 is not tainted -- scaled to 480 pixels at most, as a JPEG in a record of its
 own, once per photo (four a message at most), so a screenful's lines never
 wait on its pictures. `messenger_app` keeps them **in memory only**, the
-newest 300 messages' worth: the store is sealed and written whole, and a
+newest 300 messages' worth: the store is written whole, and a
 photo would make it large; read again, they come again. The window draws a
 message's photos side by side beside it, and a message that is only a photo
 says "[photo]". The site apps' pages carry no fingerprint noise
@@ -29533,7 +29569,7 @@ that line's `extra.prior` (message_store, `set_keep_replaced` for the
 "messenger" site only), bounded like any field a page fills (`k_prior_max`
 earlier versions, dropped oldest-first, and dropped further if `extra` would
 pass `k_extra_max`). The window shows each earlier text under the line,
-oldest first, marked "earlier:". It lives in the sealed store with the rest
+oldest first, marked "earlier:". It lives in the store with the rest
 of Messenger's data and goes with Clear browsing data.
 
 **A fuller re-read is not a change.** Emoji resolving late, or a longer

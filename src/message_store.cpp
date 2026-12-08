@@ -314,16 +314,26 @@ void message_store::forget_all() {
 	m_sites.clear();
 	m_aux.clear();
 	QFile::remove(file_path());
+	QFile::remove(old_sealed_path());   // in case migration never ran
 	credential_store::clear_named(k_key_name);
 	m_key.clear();
+	m_from_sealed = false;
+	m_migration_pending = false;
 	for (const QString &s : sites)
 		emit threads_changed(s);
 }
 
 QString message_store::file_path() {
 	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	    .filePath(QStringLiteral("site-apps.json"));
+}
+
+QString message_store::old_sealed_path() {
+	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
 	    .filePath(QStringLiteral("site-apps.sealed"));
 }
+
+const char *message_store::key_name() { return k_key_name; }
 
 QByteArray message_store::to_json() const {
 	// **Sorted, so equal stores write equal bytes.** QHash promises no order,
@@ -433,37 +443,60 @@ bool message_store::open_sealed(const QByteArray &blob, const QByteArray &key) {
 
 bool message_store::load_from_disk(QString *why) {
 	QFile f(file_path());
-	if (!f.exists())
-		return true;   // nothing kept yet is not a failure
-	if (!key(why, false))
-		return false;
-	if (!f.open(QIODevice::ReadOnly) || !open_sealed(f.readAll(), m_key)) {
-		if (why)
-			*why = QStringLiteral("What was kept could not be opened.");
-		return false;
+	if (f.exists()) {
+		if (!f.open(QIODevice::ReadOnly) || !from_json(f.readAll())) {
+			if (why)
+				*why = QStringLiteral("What was kept could not be read.");
+			return false;
+		}
+		return true;
 	}
-	return true;
+	// Migrate a store a sealing build left: read it once through the keyring,
+	// and the next save writes it plaintext at the new path (#site-app-plaintext).
+	QFile old(old_sealed_path());
+	if (!old.exists())
+		return true;   // nothing kept yet is not a failure
+	if (box_crypto::available() && key(why, false) &&
+	    old.open(QIODevice::ReadOnly) && open_sealed(old.readAll(), m_key)) {
+		m_from_sealed = true;
+		return true;
+	}
+	// The old file is there but could not be opened (no keyring this session).
+	// Do NOT let this session persist, or an empty json would shadow the
+	// sealed file for ever; a later session with the keyring migrates it.
+	m_migration_pending = true;
+	if (why && why->isEmpty())
+		*why = QStringLiteral("An older encrypted store is present but its key is not in the keyring.");
+	return false;
 }
 
 bool message_store::save_to_disk(QString *why) {
-	if (!box_crypto::available()) {
+	if (m_migration_pending) {
+		// A sealing build's file is waiting to be migrated and the keyring
+		// was absent; writing now would shadow it. Keep this session in memory.
 		if (why)
-			*why = QStringLiteral("Built without libsodium, so nothing is kept between runs.");
+			*why = QStringLiteral("An older encrypted store could not be migrated this "
+			                      "session, so nothing is written over it.");
 		return false;
 	}
-	if (!key(why, true))
-		return false;
-	const QByteArray blob = sealed(m_key);
-	if (blob.isEmpty())
-		return false;
+	const QByteArray json = to_json();
 	QDir().mkpath(QFileInfo(file_path()).absolutePath());
 	QSaveFile out(file_path());
-	if (!out.open(QIODevice::WriteOnly) || out.write(blob) != blob.size() || !out.commit()) {
+	if (!out.open(QIODevice::WriteOnly) || out.write(json) != json.size() || !out.commit()) {
 		if (why)
 			*why = QStringLiteral("The store could not be written: ") + out.errorString();
 		return false;
 	}
+	// The protection for a file in $HOME is its permissions and the disk.
 	QFile::setPermissions(file_path(), QFile::ReadOwner | QFile::WriteOwner);
+	// Migrated from a sealing build: the old key is no longer anything's and
+	// the old file is superseded, so drop both.
+	if (m_from_sealed) {
+		credential_store::clear_named(k_key_name);
+		QFile::remove(old_sealed_path());
+		m_key.clear();
+		m_from_sealed = false;
+	}
 	return true;
 }
 
