@@ -46036,6 +46036,29 @@ holder's two toggles on that site.** If the shield's "allow ads" restores the
 speed, the cause is in blocking; if not, try the media-detection switch. The
 site itself was not loaded from here.
 
+**A page of many videos costs Hydra nothing measurable, played either way, and
+the Media Source tap costs nothing** (2026-12-08, `try_video_grid_cost`). A
+local page of N tiles of a 20 KB H.264 clip, muted, looping, autoplaying --
+as `<video src>`, and through Media Source as hover previews usually play,
+where every append passes through the tap's wrapper -- loaded in Hydra's
+window, in it again with the tap's two scripts taken out, and in a bare
+`QWebEngineView` on a profile of its own. The page timed itself; medians of 9,
+under Xvfb with a window manager, machine at load 9 to 11:
+
+| tiles, Media Source | until every video can play | long tasks |
+|---|---|---|
+| 96: Hydra / no tap / plain | 678 / 734 / 753 ms | 61 / 60 / 66 ms |
+| 192: Hydra / no tap / plain | 1439 / 1471 / 1421 ms | 204 / 322 / 249 ms |
+
+With `<video src>`, medians of 5, the two came within 70 ms of each other
+either way at 48 and 96 tiles. A first run of five gave Hydra 787 against
+644 ms at 96 Media Source tiles; nine runs did not repeat it, which is the
+size of the noise here. So the slowness is not a grid of videos as such, nor
+the tap. What this does not reach is what a real site adds: videos created on
+hover, its scripts, and the lists' rules for it -- so the holder's two
+toggles on that site are still the next step, and the shield's is the likelier
+of the two now.
+
 **BankID opens from a page on Android, measured with a stand-in** (reported
 2026-11-04). `bankid:///...` links already left the browser, but BankID's
 current guidance starts the app with
