@@ -131,7 +131,36 @@ int message_store::take_lines(const QString &site, const QString &thread,
 			int at = known.value();
 			site_line &have = c.lines[at];
 			if (!l.text.isEmpty() && l.text != have.text) {
-				have.text = l.text;     // an edit, or emoji resolved late
+				// **Keep the text being overwritten, when asked to** -- a
+				// message unsent, or edited (#site-app-unsent). Messenger
+				// replaces an unsent message's words with a notice that does
+				// not contain them, and an edit with different words; a fuller
+				// re-read of the same message contains what was there, so
+				// `contains` lets that pass unrecorded (the comment's old
+				// "emoji resolved late"). The earlier text goes in `prior`,
+				// bounded like any field a page fills.
+				if (m_keep_replaced.contains(site) && !have.text.isEmpty() &&
+				    !l.text.contains(have.text)) {
+					QJsonArray prior = have.extra.value(QLatin1String("prior")).toArray();
+					const QDateTime seen =
+					  l.first_seen.isValid() ? l.first_seen : QDateTime::currentDateTimeUtc();
+					QJsonObject was;
+					was.insert(QStringLiteral("text"), have.text);
+					was.insert(QStringLiteral("seen"), seen.toUTC().toString(Qt::ISODate));
+					prior.append(was);
+					while (prior.size() > k_prior_max)
+						prior.removeFirst();
+					have.extra.insert(QStringLiteral("prior"), prior);
+					while (!prior.isEmpty() &&
+					       QJsonDocument(have.extra).toJson(QJsonDocument::Compact).size() > k_extra_max) {
+						prior.removeFirst();
+						if (prior.isEmpty())
+							have.extra.remove(QStringLiteral("prior"));
+						else
+							have.extra.insert(QStringLiteral("prior"), prior);
+					}
+				}
+				have.text = l.text;
 				edited = true;
 			}
 			if (have.sender.isEmpty() && !l.sender.isEmpty())
@@ -139,9 +168,13 @@ int message_store::take_lines(const QString &site, const QString &thread,
 			if (have.link.isEmpty() && !l.link.isEmpty())
 				have.link = l.link;
 			// The newest reading: counts move, and a photo's address is
-			// signed for a while and then replaced.
+			// signed for a while and then replaced. The kept earlier text
+			// (above) rides through a reading that carries its own extra.
 			if (!l.extra.isEmpty() && l.extra != have.extra) {
+				const QJsonValue keep = have.extra.value(QLatin1String("prior"));
 				have.extra = l.extra;
+				if (!keep.isUndefined())
+					have.extra.insert(QStringLiteral("prior"), keep);
 				edited = true;
 			}
 			have.when = site_time::better(have.when, l.when);
@@ -186,6 +219,13 @@ int message_store::take_lines(const QString &site, const QString &thread,
 	if (added || edited)
 		emit lines_changed(sid, tid);
 	return added;
+}
+
+void message_store::set_keep_replaced(const QString &site, bool on) {
+	if (on)
+		m_keep_replaced.insert(site);
+	else
+		m_keep_replaced.remove(site);
 }
 
 void message_store::mark_read(const QString &site, const QString &thread,

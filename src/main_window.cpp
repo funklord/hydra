@@ -9742,7 +9742,8 @@ void main_window::open_settings() {
 		m_messenger_window->set_let_wait(settings_store::messenger_let_wait());
 	if (m_messenger_window)
 		m_messenger_window->set_sending(settings_store::messenger_sending());
-	// And whether it is watched with its window closed, and announced.
+	// And whether it is watched with its window closed, and announced
+	// (which also sets whether an unsent message keeps its earlier text).
 	apply_messenger_background();
 	if (m_factory)
 		m_factory->set_push_enabled(settings_store::push_messages());
@@ -10329,6 +10330,12 @@ void main_window::make_messenger() {
 }
 
 void main_window::apply_messenger_background() {
+	// Whether an unsent or edited message keeps its earlier text. Set here
+	// so it holds whether the reading is the window's or the background
+	// watch's, and from the first start, not only after the dialog.
+	if (m_messages)
+		m_messages->set_keep_replaced(QStringLiteral("messenger"),
+		                              settings_store::messenger_keep_unsent());
 	if (m_messenger_watch)
 		m_messenger_watch->set_notify(settings_store::messenger_notify());
 	if (m_messenger_window)

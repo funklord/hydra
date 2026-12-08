@@ -198,6 +198,50 @@ int main(int argc, char **argv) {
 		          .arg(kept.join(',')));
 	}
 
+	section("an unsent or edited message keeps its earlier text, when asked");
+	{
+		const auto prior = [](const message_store &s, const QString &id) {
+			for (const site_line &l : s.lines("m", "t"))
+				if (l.id == id)
+					return l.extra.value(QLatin1String("prior")).toArray();
+			return QJsonArray();
+		};
+		message_store s;
+		s.set_keep_replaced("m", true);
+		s.take_lines("m", "t", { line("a", "see you at six"), line("b", "ok") });
+		// Unsent: the words become a notice that does not contain them.
+		s.take_lines("m", "t", { line("a", "You unsent a message") });
+		check(prior(s, "a").size() == 1 &&
+		          prior(s, "a").first().toObject().value("text").toString() == "see you at six",
+		      "the unsent wording is kept under the line");
+		check(s.lines("m", "t").first().text == "You unsent a message",
+		      "and the line now shows the notice");
+		// Edited again: a second earlier version is kept, oldest first.
+		s.take_lines("m", "t", { line("a", "totally different") });
+		check(prior(s, "a").size() == 2 &&
+		          prior(s, "a").at(1).toObject().value("text").toString() == "You unsent a message",
+		      "a further change appends, oldest first");
+		// A fuller re-read of the same words (emoji resolved late) is not a
+		// change: the new text contains the old, so nothing is kept.
+		message_store c;
+		c.set_keep_replaced("m", true);
+		c.take_lines("m", "t", { line("a", "haha") });
+		c.take_lines("m", "t", { line("a", "haha 😄") });
+		check(prior(c, "a").isEmpty(),
+		      "a fuller reading of the same message keeps nothing");
+		// Off by default: the same unsend keeps nothing.
+		message_store off;
+		off.take_lines("m", "t", { line("a", "secret") });
+		off.take_lines("m", "t", { line("a", "You unsent a message") });
+		check(prior(off, "a").isEmpty() &&
+		          off.lines("m", "t").first().text == "You unsent a message",
+		      "with the setting off, the earlier text is not kept");
+		// It survives a round trip through the sealed store's JSON.
+		message_store back;
+		check(back.from_json(s.to_json()) && prior(back, "a").size() == 2,
+		      "the kept text round-trips through the store's JSON");
+	}
+
 	section("the conversation list");
 	{
 		message_store s;

@@ -7,6 +7,7 @@
 #include <QList>
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 // What a site app has read: conversations and their lines, kept in the
@@ -71,6 +72,13 @@ public:
 
 	void mark_read(const QString &site, const QString &thread, const QString &line_id);
 
+	// **Keep the earlier text when a line's words are replaced** (a message
+	// unsent, or edited), for the named site only, in each line's `extra`
+	// under `prior` (#site-app-unsent). Off until set, and set from a
+	// per-site choice; the kept text is as private as the message, so it
+	// lives in the sealed store and goes with Clear browsing data.
+	void set_keep_replaced(const QString &site, bool on);
+
 	// Let a conversation's oldest lines go, by time, past `keep`: a feed is
 	// read for what is new, and every save writes all of it.
 	void keep_newest(const QString &site, const QString &thread, int keep);
@@ -115,6 +123,7 @@ public:
 	static constexpr int k_extra_max   = 16000;   // compact JSON, per line
 	static constexpr int k_threads_max = 5000;
 	static constexpr int k_lines_max   = 100000;   // per conversation
+	static constexpr int k_prior_max   = 50;        // kept earlier texts per line
 
 signals:
 	void threads_changed(const QString &site);
@@ -135,4 +144,5 @@ private:
 	// must not be a bus call every minute. Dropped by forget_all().
 	QByteArray m_key;
 	bool key(QString *why, bool create);
+	QSet<QString> m_keep_replaced;   // sites that keep replaced text (above)
 };

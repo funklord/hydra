@@ -371,6 +371,20 @@ void set_messenger_sending(bool on) {
 	s.sync();
 }
 
+bool messenger_keep_unsent() {
+	QSettings s = open_settings();
+	// **Off by default** (2026-12-08): it keeps a copy of words someone chose
+	// to take back, the most sensitive thing a conversation holds, and most
+	// unsent messages were already seen anyway.
+	return s.value("siteApps/messengerKeepUnsent", false).toBool();
+}
+
+void set_messenger_keep_unsent(bool on) {
+	QSettings s = open_settings();
+	store_choice(s, "siteApps/messengerKeepUnsent", on, false);
+	s.sync();
+}
+
 bool feed_acting() {
 	QSettings s = open_settings();
 	// Off by default and until tried, as Messenger's replies are.
@@ -2676,6 +2690,19 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	  "one, so check the conversation in a tab the first few times.",
 	  m_messenger_send, page));
 
+	m_messenger_keep_unsent = new QCheckBox(page);
+	m_messenger_keep_unsent->setObjectName("messenger_keep_unsent");
+	v->addWidget(settings_row(
+	  "Keep Messenger messages that are later unsent or edited",
+	  "When a message Hydra has already read is unsent or edited on Messenger, "
+	  "keep the earlier wording and show it under the message in the window, "
+	  "marked as earlier text. It only keeps what Hydra had already read — a "
+	  "message in a conversation you opened here, or the last line of a "
+	  "conversation — so one sent and unsent while Hydra was not watching is "
+	  "never kept. The kept text is held with the rest of Messenger's data, "
+	  "sealed on disk, and Clear browsing data removes it.",
+	  m_messenger_keep_unsent, page));
+
 	m_feed_act = new QCheckBox(page);
 	m_feed_act->setObjectName("feed_acting");
 	v->addWidget(settings_row(
@@ -3494,6 +3521,8 @@ void settings_dialog::load() {
 		m_messenger_background->setChecked(settings_store::messenger_background());
 	if (m_messenger_send)
 		m_messenger_send->setChecked(settings_store::messenger_sending());
+	if (m_messenger_keep_unsent)
+		m_messenger_keep_unsent->setChecked(settings_store::messenger_keep_unsent());
 	if (m_feed_act)
 		m_feed_act->setChecked(settings_store::feed_acting());
 
@@ -3652,6 +3681,8 @@ void settings_dialog::apply() {
 		settings_store::set_messenger_background(m_messenger_background->isChecked());
 	if (m_messenger_send)
 		settings_store::set_messenger_sending(m_messenger_send->isChecked());
+	if (m_messenger_keep_unsent)
+		settings_store::set_messenger_keep_unsent(m_messenger_keep_unsent->isChecked());
 	if (m_feed_act)
 		settings_store::set_feed_acting(m_feed_act->isChecked());
 	if (m_policy) {

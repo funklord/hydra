@@ -29504,6 +29504,51 @@ check that failed every Tuesday: the fixture's "Mon" and "Yesterday" headings
 are one day then, and the window rightly draws one heading per day. That check
 now expects three on a Tuesday.
 
+### Keeping a message that is unsent or edited, when chosen (2026-12-08) {#site-app-unsent}
+
+**The holder asked for it, calling it silly, and it is a small catch over
+what Hydra already reads.** Messenger lets a sender unsend a message; the
+page then shows a notice in its place ("You unsent a message", or the
+sender's name). Facebook's own notification, and Hydra's (#site-app-notify),
+usually show the words before that happens, so the person most often sees an
+unsent message anyway -- which is why it is a minor feature.
+
+**Checked against the real at-rest store, not guessed** (2026-12-08, from a
+read-only copy of the profile). Messenger keeps its messages in an IndexedDB
+database (`reverb_v1`), every body under `_encryptedContent` -- its own E2EE,
+sealed with a key in a separate store. Unsending writes a tombstone to a
+`deleted` object store (a `deletedMessageId` and a `deletionTimestampMs`, one
+seen stamped 2026-12-02) and, by every sign, drops the original from the
+`message` store: the words a sender took back are gone from disk, and reading
+them would mean breaking Messenger's encryption, which this project does not
+do. So the only sound way to keep an unsent message is to catch its text as
+the page renders it, before the unsend -- which Hydra, reading the DOM
+(messenger_app), is placed to do.
+
+**What it keeps, and where.** Off by default (the kept text is the most
+private thing a conversation holds, and most unsent messages were seen
+anyway). On, when a line Hydra has already read has its words replaced by
+different ones -- an unsend, or an edit -- the earlier wording is kept in
+that line's `extra.prior` (message_store, `set_keep_replaced` for the
+"messenger" site only), bounded like any field a page fills (`k_prior_max`
+earlier versions, dropped oldest-first, and dropped further if `extra` would
+pass `k_extra_max`). The window shows each earlier text under the line,
+oldest first, marked "earlier:". It lives in the sealed store with the rest
+of Messenger's data and goes with Clear browsing data.
+
+**A fuller re-read is not a change.** Emoji resolving late, or a longer
+screenful, gives the same message more completely: the new text then
+*contains* the old, so `contains` lets it pass unrecorded. An unsend notice
+does not contain the words it replaces, and a real edit changes them, so both
+are kept. It keeps only what Hydra read before the unsend -- a conversation
+opened here, or a conversation's last line -- so a message sent and unsent
+while Hydra was not watching is never kept.
+
+Tested (`test_site_app`): with the setting on, an unsend keeps the earlier
+wording and the line shows the notice; a second change appends oldest-first;
+a fuller re-read keeps nothing; with the setting off nothing is kept; and the
+kept text round-trips through the store's JSON.
+
 ### Sites woken by their own servers: web push, when chosen (2026-12-08) {#web-push}
 
 Status:  settled 2026-12-08

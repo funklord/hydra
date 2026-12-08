@@ -13,6 +13,7 @@
 #include <QTimer>
 #include <QFontDatabase>
 #include <QHBoxLayout>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QLabel>
 #include <QListWidget>
@@ -456,8 +457,16 @@ void messenger_window::refresh_lines() {
 		                               : (l.sender.isEmpty() ? QString() : l.sender + QLatin1Char('\n'));
 		const QString failed = l.extra.value(QLatin1String("failed")).toBool()
 		                           ? QStringLiteral("\n(Messenger couldn't send this)") : QString();
-		auto *item = new QListWidgetItem(who + l.text + failed + (time.isEmpty() ? QString()
-		                                                                  : QStringLiteral("\n") + time),
+		// Earlier wording kept when the message was unsent or edited
+		// (#site-app-unsent): shown under it, oldest first.
+		QString earlier;
+		for (const QJsonValue &pv : l.extra.value(QLatin1String("prior")).toArray()) {
+			const QString was = pv.toObject().value(QLatin1String("text")).toString();
+			if (!was.isEmpty())
+				earlier += QStringLiteral("\n— earlier: ") + was;
+		}
+		auto *item = new QListWidgetItem(who + l.text + failed + earlier +
+		                                   (time.isEmpty() ? QString() : QStringLiteral("\n") + time),
 		                                 m_lines);
 		// A message's photos, as the page decrypted them (#messenger-photos):
 		// drawn side by side beside its words.
