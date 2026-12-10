@@ -1005,78 +1005,135 @@ bool notification_query::matches(const notification_entry &e, const notification
 	return true;
 }
 
-// --- the commands -----------------------------------------------------------
+// --- the store --------------------------------------------------------------
 
-namespace {
-
-QString data_path(const QString &name) {
+QString notification_store::default_dir() {
 	if (QCoreApplication::applicationName().isEmpty() ||
 	    QCoreApplication::applicationName() == QLatin1String("hydra"))
 		QCoreApplication::setApplicationName(QStringLiteral("Hydra"));
-	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(name);
+	return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 }
 
-bool load_rules(const QString &path, bool named, notification_filter *f) {
-	QFile r(path);
-	if (!r.open(QIODevice::ReadOnly)) {
-		if (named) {
-			std::fprintf(stderr, "hydra: cannot read the rules in %s\n", qPrintable(path));
-			return false;
-		}
-		return true;   // no rules of the person's yet
+notification_store::notification_store(const QString &dir) {
+	const QDir d(dir.isEmpty() ? default_dir() : dir);
+	rules_path   = d.filePath(QStringLiteral("notification-rules.txt"));
+	state_path   = d.filePath(QStringLiteral("notifications.json"));
+	history_path = d.filePath(QStringLiteral("notification-history.jsonl"));
+}
+
+bool notification_store::load(QString *why, const QString &rules_file) {
+	if (!rules_file.isEmpty())
+		rules_path = rules_file;
+	QFile r(rules_path);
+	if (r.open(QIODevice::ReadOnly)) {
+		rules_text = QString::fromUtf8(r.readAll());
+	} else if (!rules_file.isEmpty()) {
+		*why = QStringLiteral("cannot read the rules in %1").arg(rules_path);
+		return false;
 	}
-	f->rules = notification_rules::parse(QString::fromUtf8(r.readAll()));
-	for (const QString &p : std::as_const(f->rules.problems))
-		std::fprintf(stderr, "%s: %s\n", qPrintable(path), qPrintable(p));
-	return true;
-}
-
-// The marks and what was learned. A history kept inside this file by the
-// first build of 2026-12-10 is moved into the history's own file, once.
-bool load_state(const QString &path, notification_filter *f, notification_history *h, bool *moved) {
-	QFile in(path);
+	filter.rules = notification_rules::parse(rules_text);
+	QString w;
+	if (!history.load(history_path, &w)) {
+		*why = QStringLiteral("cannot read %1: %2").arg(history_path, w);
+		return false;
+	}
+	QFile in(state_path);
 	if (!in.exists())
 		return true;
 	if (!in.open(QIODevice::ReadOnly)) {
-		std::fprintf(stderr, "hydra: cannot read %s\n", qPrintable(path));
+		*why = QStringLiteral("cannot read %1").arg(state_path);
 		return false;
 	}
 	const QJsonObject o = QJsonDocument::fromJson(in.readAll()).object();
-	f->from_json(o.value("filter").toObject());
+	filter.from_json(o.value("filter").toObject());
+	// A history kept inside this file by the first build of 2026-12-10 is
+	// moved into the history's own file, once.
+	bool moved = false;
 	for (const QJsonValue &v : o.value("history").toArray()) {
 		const QJsonObject e = v.toObject();
-		h->add(notification_record::from_json(e), qint64(e.value("seen").toDouble()));
-		*moved = true;
+		history.add(notification_record::from_json(e), qint64(e.value("seen").toDouble()));
+		moved = true;
+	}
+	if (moved) {
+		bool ok = false;
+		settle(true, why, &ok);
+		return ok && save_state(why);
 	}
 	return true;
 }
 
-bool save_state(const QString &path, const notification_filter &f) {
-	QDir().mkpath(QFileInfo(path).absolutePath());
-	QSaveFile out(path);
+bool notification_store::save_rules(const QString &text, QString *why) {
+	QDir().mkpath(QFileInfo(rules_path).absolutePath());
+	QSaveFile out(rules_path);
 	if (!out.open(QIODevice::WriteOnly)) {
-		std::fprintf(stderr, "hydra: cannot write %s\n", qPrintable(path));
+		*why = out.errorString();
+		return false;
+	}
+	out.write(text.toUtf8());
+	if (!out.commit()) {
+		*why = out.errorString();
+		return false;
+	}
+	rules_text = text;
+	filter.rules = notification_rules::parse(text);
+	return true;
+}
+
+bool notification_store::save_state(QString *why) const {
+	QDir().mkpath(QFileInfo(state_path).absolutePath());
+	QSaveFile out(state_path);
+	if (!out.open(QIODevice::WriteOnly)) {
+		*why = QStringLiteral("cannot write %1").arg(state_path);
 		return false;
 	}
 	out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-	const QJsonObject o{ { "version", 2 }, { "filter", f.to_json() } };
+	const QJsonObject o{ { "version", 2 }, { "filter", filter.to_json() } };
 	out.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
-	return out.commit();
+	if (!out.commit()) {
+		*why = QStringLiteral("cannot write %1").arg(state_path);
+		return false;
+	}
+	return true;
 }
 
-// Applies the `forget` rules and writes the history back: whole and
-// compacted when something went, else only what was added.
-bool settle(notification_history &h, const notification_filter &f, const QString &path, bool rewrite,
-            int *forgotten) {
-	const QStringList gone = h.to_forget(f.rules.forgets, f, QDateTime::currentMSecsSinceEpoch());
-	*forgotten = int(gone.size());
-	h.forget_ids(gone);
-	QString why;
-	const bool ok = (rewrite || !gone.isEmpty()) ? h.save(path, &why) : h.append(path, &why);
-	if (!ok)
-		std::fprintf(stderr, "hydra: cannot write %s: %s\n", qPrintable(path), qPrintable(why));
-	return ok;
+int notification_store::settle(bool rewrite, QString *why, bool *ok) {
+	const QStringList gone = history.to_forget(filter.rules.forgets, filter, QDateTime::currentMSecsSinceEpoch());
+	history.forget_ids(gone);
+	QString w;
+	*ok = (rewrite || !gone.isEmpty()) ? history.save(history_path, &w) : history.append(history_path, &w);
+	if (!*ok)
+		*why = QStringLiteral("cannot write %1: %2").arg(history_path, w);
+	return int(gone.size());
 }
+
+bool notification_apply_mark(notification_filter &f, const notification_record &n, const QString &what,
+                             const QString &reach) {
+	using r = notification_filter::reach;
+	const QString how = reach.trimmed();
+	const QString scope = how.isEmpty() ? QString()
+	  : how == QLatin1String("app")     ? notification_filter::scope_of(n, r::app)
+	  : how == QLatin1String("channel") ? notification_filter::scope_of(n, r::channel)
+	  : how == QLatin1String("from")    ? notification_filter::scope_of(n, r::from)
+	                                    : notification_filter::scope_of(n, r::words, how);
+	const QString w = what.toLower();
+	if (w == QLatin1String("unmark"))
+		f.unmark(n);
+	else if (w == QLatin1String("highlight"))
+		f.mark(n, notification_mark::highlight, scope);
+	else if (w == QLatin1String("strengthen"))
+		f.mark(n, notification_mark::strengthen, scope);
+	else if (w == QLatin1String("weaken"))
+		f.mark(n, notification_mark::weaken, scope);
+	else if (w == QLatin1String("ban"))
+		f.mark(n, notification_mark::ban, scope);
+	else
+		return false;
+	return true;
+}
+
+// --- the commands -----------------------------------------------------------
+
+namespace {
 
 const char *word_of(notification_rule::action a) {
 	return a == notification_rule::action::loud ? "loud" : a == notification_rule::action::hide ? "hide" : "leave";
@@ -1094,38 +1151,29 @@ QString summary_of(const notification_record &n) {
 
 int notification_command(const QStringList &args) {
 	const QString command = args.value(0);
-	QString rules_path = data_path(QStringLiteral("notification-rules.txt"));
-	bool rules_named = false, keep = false;
+	QString rules_file;
+	bool keep = false;
 	QStringList rest;
 	for (int i = 1; i < args.size(); ++i) {
-		if (args.at(i) == QLatin1String("--rules") && i + 1 < args.size()) {
-			rules_path = args.at(++i);
-			rules_named = true;
-		} else if (args.at(i) == QLatin1String("--keep")) {
+		if (args.at(i) == QLatin1String("--rules") && i + 1 < args.size())
+			rules_file = args.at(++i);
+		else if (args.at(i) == QLatin1String("--keep"))
 			keep = true;
-		} else {
+		else
 			rest << args.at(i);
-		}
 	}
-	const QString state_path = data_path(QStringLiteral("notifications.json"));
-	const QString history_path = data_path(QStringLiteral("notification-history.jsonl"));
-	notification_filter f;
-	notification_history h;
-	bool moved = false;
+	notification_store store;
 	QString why;
-	if (!load_rules(rules_path, rules_named, &f))
+	const auto fail = [&why]() {
+		std::fprintf(stderr, "hydra: %s\n", qPrintable(why));
 		return 2;
-	if (!h.load(history_path, &why)) {
-		std::fprintf(stderr, "hydra: cannot read %s: %s\n", qPrintable(history_path), qPrintable(why));
-		return 2;
-	}
-	if (!load_state(state_path, &f, &h, &moved))
-		return 2;
-	if (moved) {
-		int forgotten = 0;
-		if (!settle(h, f, history_path, true, &forgotten) || !save_state(state_path, f))
-			return 2;
-	}
+	};
+	if (!store.load(&why, rules_file))
+		return fail();
+	for (const QString &p : std::as_const(store.filter.rules.problems))
+		std::fprintf(stderr, "%s: %s\n", qPrintable(store.rules_path), qPrintable(p));
+	notification_filter &f = store.filter;
+	notification_history &h = store.history;
 
 	if (command == QLatin1String("--sort-notifications")) {
 		QFile in;
@@ -1141,12 +1189,10 @@ int notification_command(const QStringList &args) {
 			            qPrintable(summary_of(n).left(50)), qPrintable(v.reason));
 			if (keep) {
 				const notification_history::added a = h.add(n, now);
-				if (a == notification_history::added::added)
-					++added;
-				if (a != notification_history::added::same) {
+				added += a == notification_history::added::added ? 1 : 0;
+				again += a == notification_history::added::again ? 1 : 0;
+				if (a != notification_history::added::same)
 					f.observe(n);
-					++again;
-				}
 			}
 		}
 		if (withheld > 0)
@@ -1158,11 +1204,12 @@ int notification_command(const QStringList &args) {
 			return 1;
 		}
 		if (keep) {
-			int forgotten = 0;
-			if (!settle(h, f, history_path, false, &forgotten) || !save_state(state_path, f))
-				return 2;
+			bool ok = false;
+			const int forgotten = store.settle(false, &why, &ok);
+			if (!ok || !store.save_state(&why))
+				return fail();
 			std::fprintf(stderr, "hydra: %d new, %d posted again, %d forgotten by the rules; %d kept, %lld bytes\n",
-			             added, again - added, forgotten, int(h.entries().size()), (long long)h.bytes());
+			             added, again, forgotten, int(h.entries().size()), (long long)h.bytes());
 		}
 		return 0;
 	}
@@ -1175,15 +1222,14 @@ int notification_command(const QStringList &args) {
 			return 2;
 		int shown = 0;
 		const QList<notification_entry> &all = h.entries();
-		for (auto it = all.crbegin(); it != all.crend(); ++it) {   // newest first
+		for (auto it = all.crbegin(); it != all.crend(); ++it) {   // newest kept first
 			if (!q.matches(*it, f))
 				continue;
 			const notification_verdict v = f.judge(it->record);
 			const QString times = it->times.size() > 1 ? QStringLiteral(" x%1").arg(it->times.size()) : QString();
 			std::printf("%s  %s%-5s  %-5s  %-28s  %-44s  %s\n", qPrintable(it->id),
 			            qPrintable(QDateTime::fromMSecsSinceEpoch(it->last()).toString(QStringLiteral("yyyy-MM-dd HH:mm"))),
-			            qPrintable(times),
-			            word_of(v.act), qPrintable(it->record.package.left(28)),
+			            qPrintable(times), word_of(v.act), qPrintable(it->record.package.left(28)),
 			            qPrintable(summary_of(it->record).left(44)), qPrintable(v.reason));
 			++shown;
 		}
@@ -1199,32 +1245,14 @@ int notification_command(const QStringList &args) {
 			                     "[app|channel|from|WORDS] (the ID from hydra --notifications)\n");
 			return 2;
 		}
-		// How far: `app`, `channel`, `from`, or the words that make it the
-		// type; none for the narrowest.
-		const QString how = rest.value(2);
-		const QString scope =
-		  how.isEmpty() ? QString()
-		  : how == QLatin1String("app") ? notification_filter::scope_of(e->record, notification_filter::reach::app)
-		  : how == QLatin1String("channel")
-		    ? notification_filter::scope_of(e->record, notification_filter::reach::channel)
-		  : how == QLatin1String("from") ? notification_filter::scope_of(e->record, notification_filter::reach::from)
-		    : notification_filter::scope_of(e->record, notification_filter::reach::words,
-		                                    rest.mid(2).join(QLatin1Char(' ')));
-		if (what == QLatin1String("unmark"))
-			f.unmark(e->record);
-		else
-			f.mark(e->record,
-			       what == QLatin1String("highlight") ? notification_mark::highlight
-			       : what == QLatin1String("strengthen") ? notification_mark::strengthen
-			       : what == QLatin1String("weaken") ? notification_mark::weaken
-			                                         : notification_mark::ban,
-			       scope);
-		if (!save_state(state_path, f))
-			return 2;
+		notification_apply_mark(f, e->record, what, rest.mid(2).join(QLatin1Char(' ')));
+		if (!store.save_state(&why))
+			return fail();
 		const notification_verdict v = f.judge(e->record);
 		std::printf("%s now %s: %s\n", qPrintable(e->id), word_of(v.act), qPrintable(v.reason));
 		return 0;
 	}
+
 	if (command == QLatin1String("--forget-notifications")) {
 		// What the `forget` rules would take, said first; taken only
 		// without --dry-run.
@@ -1238,9 +1266,10 @@ int notification_command(const QStringList &args) {
 		if (dry)
 			return 0;
 		h.forget_ids(gone);
-		if (!h.save(history_path, &why)) {
-			std::fprintf(stderr, "hydra: cannot write %s: %s\n", qPrintable(history_path), qPrintable(why));
-			return 2;
+		QString w;
+		if (!h.save(store.history_path, &w)) {
+			why = QStringLiteral("cannot write %1: %2").arg(store.history_path, w);
+			return fail();
 		}
 		return 0;
 	}

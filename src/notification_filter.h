@@ -289,6 +289,37 @@ struct notification_query {
 	bool matches(const notification_entry &e, const notification_filter &f) const;
 };
 
+// **The person's files, together**: the rules they wrote, the marks and what
+// was learned, the history. One place for the commands and the window to
+// load and save them the same way. `dir` is Hydra's data directory unless
+// a test names another.
+class notification_store {
+public:
+	explicit notification_store(const QString &dir = QString());
+
+	QString rules_path, state_path, history_path;
+	QString rules_text;            // as the person wrote it
+	notification_filter filter;    // its rules parsed from rules_text
+	notification_history history;
+
+	// `rules_file`, when named, replaces the rules path and must exist.
+	bool load(QString *why, const QString &rules_file = QString());
+	bool save_rules(const QString &text, QString *why);
+	bool save_state(QString *why) const;
+	// Applies the forget rules; writes the history whole when anything
+	// went or `rewrite`, else appends what is new. How many went.
+	int settle(bool rewrite, QString *why, bool *ok);
+
+	static QString default_dir();
+};
+
+// A mark by its word -- highlight, strengthen, weaken, ban, unmark -- with a
+// reach by its word: empty for the narrowest, `app`, `channel`, `from`, or
+// anything else as the words that make it the type. False for a word that
+// is none of those. The one mapping the commands and the window share.
+bool notification_apply_mark(notification_filter &f, const notification_record &n, const QString &what,
+                             const QString &reach);
+
 // The commands, for trying all of this from a desktop on a phone's dumps:
 //
 //   hydra --sort-notifications [--rules FILE] [--keep]   < dump

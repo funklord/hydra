@@ -43280,6 +43280,33 @@ The pieces:
 - **An ongoing notification**, or a foreground service's, cannot be
   dismissed, so a "hide" for one becomes "leave" and says why.
 
+**The viewer and the rules editor** (holder, 2026-12-10, "the viewer and
+filter editor") are `notification_window`, in Qt Widgets so that the same
+window serves the desktop now and the Android app later. It is opened by
+Tools, Notifications. It works on a `notification_store` it is given, the
+one place the commands and the window load and save the files the same
+way.
+
+- **History**: the search box narrows the list as it is typed, and a
+  search that cannot be read says why. The list is newest first: when, how
+  many times, what the filter does with it now, the app, what it says, and
+  why. Under the list are the reach (like this one, from this sender, on
+  this channel, the whole app, or containing these words) and Highlight,
+  Strengthen, Weaken, Ban, Unmark for the chosen row.
+- **Rules**: the rules file in an editor, its problems named by line as
+  it is typed, Save, and the marks listed as the rules they are.
+
+`test_notification_window` drives it through its own widgets on a store
+in a temporary directory: the rows and the search; the holder's case done
+with the buttons (Ban with the app's reach, Highlight by "has shipped",
+the shipping notice loud through the ban); words required before a
+words-reach mark; marks saved and read back by another store; Unmark
+taking every mark back; a bad rule named as typed; Save judging the list
+by the new rules at once. Making the window ignore the chosen reach turns
+three of its checks red. With `HYDRA_SHOTS` set it saves a picture of
+itself. The first picture showed every column the same width, so the
+short columns now size to their contents.
+
 **Tried from a desktop on the holder's own phone**, with no app:
 
     adb shell dumpsys notification --noredact | hydra --sort-notifications --keep

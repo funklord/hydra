@@ -1,0 +1,54 @@
+#pragma once
+
+#include <QDialog>
+
+class QComboBox;
+class QLabel;
+class QLineEdit;
+class QListWidget;
+class QPlainTextEdit;
+class QPushButton;
+class QTreeWidget;
+class notification_store;
+
+// **The viewer and the rules editor for the notification filter**
+// (project.md, #notification-filter; holder, 2026-12-10). Qt Widgets, so the
+// same window serves the desktop now and the Android app later.
+//
+//   History  the whole history searched as a mail search is, newest first,
+//            each with what the filter does with it now and why; and under
+//            it the four marks for the one selected -- highlight, strengthen,
+//            weaken, ban, and unmark -- with how far a mark reaches.
+//   Rules    the person's rules file, its problems said as it is typed, and
+//            the marks listed as the rules they are.
+//
+// It works on a store it is given and saves through it; nothing here reads
+// or writes a file itself.
+class notification_window : public QDialog {
+	Q_OBJECT
+public:
+	explicit notification_window(notification_store *store, QWidget *parent = nullptr);
+
+	// Rebuild the list from the store: after a keep, a mark, a save.
+	void refresh();
+
+private:
+	void mark(const QString &what);
+	void check_rules();
+	void save_rules();
+	void show_error(const QString &text);
+
+	notification_store *m_store = nullptr;
+	QLineEdit      *m_search = nullptr;
+	QLabel         *m_search_problems = nullptr;
+	QTreeWidget    *m_list = nullptr;
+	QLabel         *m_count = nullptr;
+	QComboBox      *m_reach = nullptr;
+	QLineEdit      *m_words = nullptr;
+	QList<QPushButton *> m_mark_buttons;
+	QPlainTextEdit *m_rules = nullptr;
+	QListWidget    *m_rule_problems = nullptr;
+	QListWidget    *m_marks = nullptr;
+	QPushButton    *m_save = nullptr;
+	QLabel         *m_error = nullptr;
+};

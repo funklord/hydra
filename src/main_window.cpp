@@ -63,6 +63,8 @@
 #include "ai_job.h"
 #include "ai_jobs_dialog.h"
 #include "feed_judge.h"
+#include "notification_filter.h"
+#include "notification_window.h"
 #include "settings_dialog.h"
 #include "ytdlp_resolver.h"
 #include "ytdlp_updater.h"
@@ -2405,6 +2407,11 @@ QMenuBar *main_window::build_menu_bar() {
 	QAction *feed = tools_menu->addAction("Faceboo&k Feed…", this, &main_window::open_feed);
 	feed->setStatusTip("Facebook's feed, newest first and without ads, without Facebook's page");
 #endif
+	// The notification filter's viewer and rules (project.md,
+	// #notification-filter): its history comes from phone dumps kept with
+	// `hydra --sort-notifications --keep` until the Android app keeps it.
+	QAction *notes = tools_menu->addAction("&Notifications…", this, &main_window::open_notifications);
+	notes->setStatusTip("Search the notifications kept, mark them, and edit the rules that sort them");
 	tools_menu->addSeparator();
 
 	QMenu *media_menu = tools_menu->addMenu("&Media");
@@ -9788,6 +9795,25 @@ void main_window::open_ai_jobs() {
 	m_ai_jobs_ui->show();
 	m_ai_jobs_ui->raise();
 	m_ai_jobs_ui->activateWindow();
+}
+
+void main_window::open_notifications() {
+	// Read again at each opening: a dump kept from the command line since
+	// is then in the list.
+	if (!m_notification_store)
+		m_notification_store = std::make_unique<notification_store>();
+	QString why;
+	if (!m_notification_store->load(&why)) {
+		m_status->showMessage(QStringLiteral("Notifications: ") + why, 8000);
+		return;
+	}
+	if (!m_notifications_ui)
+		m_notifications_ui = new notification_window(m_notification_store.get(), this);
+	else
+		m_notifications_ui->refresh();
+	m_notifications_ui->show();
+	m_notifications_ui->raise();
+	m_notifications_ui->activateWindow();
 }
 
 void main_window::open_downloads() {

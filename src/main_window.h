@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 
 #include "tree_diff.h"   // for the sec 9.4 undo snapshot
 #include "cosmetic_filters.h"
@@ -32,6 +33,8 @@ class tab_investigation;
 class investigation;
 class ai_job_queue;
 class ai_jobs_dialog;
+class notification_store;
+class notification_window;
 struct investigation_evidence;
 class tab_tree_view;
 class QSplitter;
@@ -283,6 +286,7 @@ private slots:
 	void start_download(const QUrl &url, const QMap<QString, QString> &headers = {},
 	                    const QString &file_name = QString(), bool vouched = false);
 	void open_downloads();
+	void open_notifications();
 	// The list of AI work (#ai-jobs), and the knob both panels turn.
 	void open_ai_jobs();
 	void apply_ai_load(int percent);
@@ -947,6 +951,9 @@ public:
 	// that opens it, shown while anything is queued or running.
 	ai_job_queue              *m_ai_jobs = nullptr;
 	QPointer<ai_jobs_dialog>   m_ai_jobs_ui;
+	// The notification filter's files and its window (#notification-filter).
+	std::unique_ptr<notification_store> m_notification_store;
+	QPointer<notification_window>       m_notifications_ui;
 	QToolButton               *m_ai_jobs_button = nullptr;
 	QPointer<annoyed_dialog> m_investigation_window;
 	bool                     m_pick_for_investigation = false;
