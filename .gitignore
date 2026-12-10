@@ -74,7 +74,7 @@ policy.json
 debian/.debhelper/
 debian/files
 debian/tmp/
-debian/hydra/
+debian/hydra-browser/
 debian/*.substvars
 debian/*.debhelper.log
 debian/debhelper-build-stamp

@@ -756,8 +756,8 @@ deb: version-check
 	rm -rf debian/.debhelper
 	DEB_BUILD_DIR=$(DEB_BUILD_DIR) dpkg-buildpackage -b -us -uc -nc
 	@mkdir -p $(BUILD_DIR)/deb
-	@for f in ../hydra_$(VERSION)_*.deb ../hydra-dbgsym_$(VERSION)_*.deb \
-	          ../hydra_$(VERSION)_*.buildinfo ../hydra_$(VERSION)_*.changes; do \
+	@for f in ../hydra-browser_$(VERSION)_*.deb ../hydra-browser-dbgsym_$(VERSION)_*.deb \
+	          ../hydra-browser_$(VERSION)_*.buildinfo ../hydra-browser_$(VERSION)_*.changes; do \
 		[ -e "$$f" ] && mv -f "$$f" $(BUILD_DIR)/deb/ || true; \
 	done
 	@ls -1 $(BUILD_DIR)/deb/*.deb

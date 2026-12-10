@@ -1,4 +1,4 @@
-Source: hydra
+Source: hydra-browser
 Section: web
 Priority: optional
 Maintainer: Nabeel Sowan <nabeel@vibes.se>
@@ -9,7 +9,7 @@ Build-Depends: debhelper-compat (= 13), qt6-base-dev, qt6-base-dev-tools,
                libtorrent-rasterbar-dev, pkgconf
 Rules-Requires-Root: no
 
-Package: hydra
+Package: hydra-browser
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}
 Recommends: ca-certificates, python3, python3-venv, ffmpeg, mpv | vlc | smplayer | mplayer

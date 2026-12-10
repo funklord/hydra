@@ -55,30 +55,25 @@ whatever you are touching.
   message bus, so no Secret Service answered and the KeePassXC pairing could
   not be kept; a logout and login restores it (*The Passwords menu says
   whether it is connected*).
-- **The `hydra` package name clashes with Debian/Devuan's THC-Hydra**
-  (reported by a sibling session on ml350g6-01, 2026-12-08; inbox message
-  acted on here). Debian has shipped a package named `hydra` since 2004 --
-  THC-Hydra, the network login cracker, unrelated to this browser -- and
-  Devuan excalibur main carries it at `9.5-3`. Our locally-built deb is
-  `Source: hydra`, `Package: hydra` at `0.1`, and `make install`'s
-  `install -Dm755 $(BUILD_DIR)/$(TARGET) .../bin/$(TARGET)` with `TARGET =
-  hydra` ships `/usr/bin/hydra`. So the clash is in the package name, the
-  file and the command all three: apt reads `0.1 < 9.5-3` and a
-  `full-upgrade` would **replace the browser with the cracker** and remove
-  `hydra-dbgsym` (which depends on `0.1`). Devuan's package also ships
-  `/usr/bin/hydra-wizard`, `dpl4hydra` and `pw-inspector`. Stopgap on any
-  machine with our deb installed: `apt-mark hold hydra hydra-dbgsym`
-  (repeated per machine, held until this is settled). **The lasting fix is a
-  package name, and probably a command name, that Debian does not use** --
-  raising the version or adding an epoch would only hide the clash. The
-  name is the project's identity (the deb, `/usr/bin/hydra`, the desktop
-  `Exec=hydra`, the `se.vibes.hydra` id, the `~/.config/hydra` and
-  `~/.local/share/Hydra` paths, `StartupWMClass`), so **the new name is the
-  holder's to choose**; once chosen it is a single rename pass across those
-  surfaces with the old `make uninstall` name kept for one release
-  (desktop-entry skill, *Renaming an installed entry*). The working name
-  stays "Hydra" in the UI regardless; only the packaged identifiers need to
-  stop colliding.
+- **The Debian package is `hydra-browser`, to avoid Debian's THC-Hydra**
+  (settled by the holder 2026-12-10 -- "package it as hydra-browser for
+  debian, everything else stays the same"; reported by a sibling session on
+  ml350g6-01, 2026-12-08). Debian has shipped a package named `hydra` since
+  2004 -- THC-Hydra, the network login cracker, unrelated to this browser --
+  at `9.5-3` in Devuan excalibur main, so our `hydra 0.1` looked to apt like
+  an older hydra and a `full-upgrade` would have **replaced the browser with
+  the cracker** (and removed `hydra-dbgsym`). Fixed by naming the Debian
+  source and binary package `hydra-browser`: `debian/control` (Source and
+  Package), `debian/changelog` (the source stanza), `debian/rules` (the
+  `debian/hydra-browser` staging dir) and the Makefile's artifact globs; the
+  install artifact is now `build/deb/hydra-browser_0.1_amd64.deb`. **The
+  program, the command `/usr/bin/hydra`, the desktop `Exec=hydra` and the
+  `se.vibes.hydra` id are all unchanged** -- only the packaged identity
+  moved. Residual, accepted: because the package still ships `/usr/bin/hydra`,
+  it cannot be co-installed with Debian's `hydra` (a dpkg file conflict,
+  which fails loudly -- not the silent upgrade-replacement that was the
+  danger); a `Conflicts: hydra` would turn that into a clean apt refusal if
+  ever wanted, and is not added now.
 
 The `##` headings past the feature sections group the log rather than order it.
 Sections were inserted wherever the writer happened to be reading, so the file

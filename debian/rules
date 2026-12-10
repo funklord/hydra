@@ -30,7 +30,7 @@ override_dh_auto_build:
 	$(BUILD_ENV) $(MAKE)
 
 override_dh_auto_install:
-	$(BUILD_ENV) $(MAKE) install DESTDIR=$(CURDIR)/debian/hydra
+	$(BUILD_ENV) $(MAKE) install DESTDIR=$(CURDIR)/debian/hydra-browser
 
 override_dh_auto_test:
 	# `make test` wants a display and a build tree the packaging keeps no

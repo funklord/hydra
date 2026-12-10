@@ -1,4 +1,11 @@
-hydra (0.1) unstable; urgency=medium
+hydra-browser (0.1) unstable; urgency=medium
+
+  * Name the package hydra-browser, not hydra: Debian has shipped a package
+    named hydra since 2004 (THC-Hydra, the network login cracker), so our
+    0.1 looked to apt like an older hydra and a full-upgrade would have
+    replaced the browser with it. The program, the command (/usr/bin/hydra)
+    and the desktop id (se.vibes.hydra) are unchanged; only the Debian
+    source and binary package name differ.
 
   * Package with debhelper rather than packaging/make-deb.sh. The version
     comes from the VERSION file at the root; `make version-check` fails the
