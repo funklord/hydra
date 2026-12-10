@@ -99,8 +99,28 @@ struct notification_rule {
 	bool matches(const notification_record &n) const;
 };
 
+// **A cleanup rule**, a line of the rules file beginning `forget`:
+//
+//     forget 365d                       everything not posted for a year
+//     forget 30d app:shop is:hidden     a search's worth, sooner
+//     forget 2GB                        the oldest first, past two GiB
+//     forget 200MB app:news             the same, for what the search finds
+//
+// An age (`h`, `d`, `w`, `y`) forgets what matches and was last posted that
+// long ago; a size (`KB`, `MB`, `GB`, powers of 1024) forgets the oldest of
+// what matches until what matches fits. The rest of the line is a search,
+// as `notification_query` reads it; none means everything.
+struct notification_forget {
+	qint64 age_ms = 0;
+	qint64 bytes = 0;
+	QString query;
+	int line = 0;
+	QString source;
+};
+
 struct notification_rules {
 	QList<notification_rule> rules;
+	QList<notification_forget> forgets;   // the `forget` lines
 	// One per line that could not be read: "line 4: ...". A line that is
 	// wrong is left out, and the others still apply.
 	QStringList problems;
@@ -186,8 +206,6 @@ public:
 
 	// How sure the learners must be before they move a notification.
 	static constexpr double k_sure = 0.9;
-	static constexpr int k_background_max = 20000;
-	static constexpr int k_marks_max = 2000;
 
 private:
 	void set_marks(const QStringList &lines);
@@ -200,31 +218,55 @@ private:
 	int m_background_total = 0;
 };
 
-// **Every notification seen, kept to be searched** (holder, 2026-12-10: "search
-// a complete history, based on app, properties, keywords"). Bounded by count,
-// the oldest going first, and kept in the clear at 0600 as the site-app store
-// is (#site-app-plaintext): the protection is the account and the disk.
+// **Every notification seen, kept to be searched** (holder, 2026-12-10:
+// "search a complete history, based on app, properties, keywords"), with no
+// limit of its own: "we have a handle on huge files and we create specific
+// rules for cleaning up (time/size/filter), and we dedup too".
+//
+//   - **Kept once by what it says**: an app posting the same thing again --
+//     the same app, channel, title, text and messages -- adds a time to the
+//     entry rather than an entry. The id is that content's hash.
+//   - **Appended, never rewritten to add**: a line a new entry, a line a
+//     time again, so a large history costs only what is new. Cleaning up
+//     rewrites it once, compacted.
+//   - **In the clear at 0600**, as the site-app store is
+//     (#site-app-plaintext): the protection is the account and the disk.
 struct notification_entry {
-	notification_record record;
-	qint64 seen_ms = 0;       // when this history first had it
-	QString id;               // short, stable: for marking from a list
+	notification_record record;   // as first kept
+	QString id;                   // the content's hash, short: for marking from a list
+	QList<qint64> times;          // when each copy was posted, oldest first
+	qint64 first() const { return times.isEmpty() ? 0 : times.first(); }
+	qint64 last() const { return times.isEmpty() ? 0 : times.last(); }
+	qint64 bytes = 0;             // what it takes in the file, for the size rules
 };
 
 class notification_history {
 public:
-	// False when it was already kept: the same key, posted at the same time.
-	bool add(const notification_record &n, qint64 seen_ms);
+	enum class added { added, again, same };
+	added add(const notification_record &n, qint64 now_ms);
 	const QList<notification_entry> &entries() const { return m_entries; }
 	const notification_entry *find(const QString &id) const;
+	qint64 bytes() const { return m_bytes; }
 
-	QJsonArray to_json() const;
-	void from_json(const QJsonArray &a);
+	// The file, one JSON object a line: {"add": record, "id", "t": [times]}
+	// or {"again": id, "t": time}. `load` replays it; `append` writes what
+	// was added since the last load or save; `save` writes it whole.
+	bool load(const QString &path, QString *why = nullptr);
+	bool append(const QString &path, QString *why = nullptr);
+	bool save(const QString &path, QString *why = nullptr);
 
-	static constexpr int k_max = 50000;
+	// What the rules forget, by id: nothing is removed until `forget_ids`.
+	QStringList to_forget(const QList<notification_forget> &rules, const class notification_filter &f,
+	                      qint64 now_ms) const;
+	void forget_ids(const QStringList &ids);
+
+	static QString content_id(const notification_record &n);
 
 private:
-	QList<notification_entry> m_entries;   // oldest first
-	QSet<QString> m_ids;
+	QList<notification_entry> m_entries;   // in the order first kept
+	QHash<QString, int> m_index;           // id -> position
+	QStringList m_pending;                 // lines not yet in the file
+	qint64 m_bytes = 0;
 };
 
 // **A search, in the words of a mail search** -- Gmail's operators, which
@@ -251,11 +293,13 @@ struct notification_query {
 //
 //   hydra --sort-notifications [--rules FILE] [--keep]   < dump
 //   hydra --notifications [--rules FILE] [QUERY...]
-//   hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark
+//   hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark [REACH]
+//   hydra --forget-notifications [--dry-run]
 //
 // The dump is `adb shell dumpsys notification --noredact`; `--keep` adds what
-// it holds to the history. The rules default to `notification-rules.txt`,
-// the history and marks to `notifications.json`, both in Hydra's data
-// directory. 0 on success, 1 when there was nothing, 2 on a bad argument
+// it holds to the history and then applies the `forget` rules. The rules
+// default to `notification-rules.txt`, the marks and what was learned to
+// `notifications.json`, the history to `notification-history.jsonl`, all in
+// Hydra's data directory. 0 on success, 1 when there was nothing, 2 on a bad argument
 // or a file that cannot be read or written.
 int notification_command(const QStringList &args);

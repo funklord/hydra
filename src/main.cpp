@@ -178,6 +178,9 @@ int main(int argc, char *argv[]) {
 		  "                 mark one from the history, and its kind with it;\n"
 		  "                 REACH is app, channel, from, or words that make\n"
 		  "                 it the type. A highlight wins over a ban\n"
+		  "  --forget-notifications [--dry-run]\n"
+		  "                 apply the rules file's forget lines (90d, 2GB,\n"
+		  "                 each with a search) to the history now\n"
 		  "  --help, -h     print this\n"
 		  "\n"
 		  "Qt's own options are accepted as well and are consumed before any\n"
@@ -196,7 +199,8 @@ int main(int argc, char *argv[]) {
 	// line. No window, no engine, no profile: it reads and prints.
 	if (argc > 1 && (QString::fromLocal8Bit(argv[1]) == QLatin1String("--sort-notifications") ||
 	                  QString::fromLocal8Bit(argv[1]) == QLatin1String("--notifications") ||
-	                  QString::fromLocal8Bit(argv[1]) == QLatin1String("--mark-notification"))) {
+	                  QString::fromLocal8Bit(argv[1]) == QLatin1String("--mark-notification") ||
+	                  QString::fromLocal8Bit(argv[1]) == QLatin1String("--forget-notifications"))) {
 		QStringList args;
 		for (int i = 1; i < argc; ++i)
 			args << QString::fromLocal8Bit(argv[i]);

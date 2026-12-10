@@ -43253,9 +43253,26 @@ The pieces:
   replaces the mark there, leaving wider and narrower ones standing.
   Unmarking takes back every mark that reaches the notification.
 - **The whole history, searched** (holder, 2026-12-10: "search a complete
-  history, based on app, properties, keywords"). Every notification is
-  kept once, up to 50,000, the oldest going first, in the clear at 0600,
-  as the site-app store is. The search uses Gmail's operators, the ones
+  history, based on app, properties, keywords"). **No limit of its own**
+  ("no arbitrary limits, we have a handle on huge files and we create
+  specific rules for cleaning up (time/size/filter), and we dedup too"):
+  - **Deduplicated by content**: an app posting the same thing again adds
+    a time to the entry rather than an entry.
+  - **Appended**: `notification-history.jsonl`, a line per new entry or
+    repost, so keeping costs only what is new. A line cut short by a crash
+    is passed over and dropped at the next compaction. The file is in the
+    clear at 0600, as the site-app store is.
+  - **Cleaned up by the person's own `forget` lines** in the rules file:
+    `forget 365d`, `forget 30d app:shop is:hidden`, `forget 2GB`,
+    `forget 200MB app:news`. An age forgets what was last posted that long
+    ago; a size forgets the oldest of what the search finds until it fits.
+    They apply after each `--keep`, which then compacts the file, and on
+    `--forget-notifications`, with `--dry-run` to see first.
+  - **Nothing in a record is cut**: the earlier per-field bounds are gone.
+    What bounds a notification is the platform's own transfer between
+    processes, about 1 MB. Android's builder also trims each text to
+    1,024 characters and keeps 25 messages, but an app setting extras
+    directly is not held to that. The search uses Gmail's operators, the ones
   most people already know: `app:`, `from:`, `channel:`, `category:`,
   `is:loud|hidden|left|ongoing|marked`, `after:` and `before:` a date,
   words and "phrases", and `-` to exclude. Every term must hold, and the
@@ -43330,6 +43347,48 @@ stayed "nothing says otherwise". The suite now uses a realistic mix, where
 it works. Whether a flood should count against itself is for the phone's
 real numbers to answer: `--sort-notifications` on the holder's dump is
 where to look first.
+
+### On the phone: buttons on other apps' notifications, and loud alerts {#notification-android}
+
+Status:  open
+Decides: notification-buttons
+
+**Asked by the holder 2026-12-10: "can we add buttons to existing android
+notifications?", and "we also wanna flash lamps/screen and generate loud
+noises".** Both are the Android phase's, measured as far as reading allows.
+
+**Buttons on another app's notification.** An app cannot change another
+app's notification, but **a notification assistant can add actions to
+one**. `NotificationAssistantService` returns an `Adjustment` carrying
+`KEY_CONTEXTUAL_ACTIONS`, a list of `Notification.Action` (read in the API
+36 source, `android/service/notification/Adjustment.java`). This is how
+smart replies appear under other apps' messages. So strengthen, weaken,
+highlight and ban could sit on the original notification itself, with its
+own reply and styling untouched. Two costs, both measured on the
+holder's Fold3 (Android 15):
+
+- `cmd notification allow_assistant COMPONENT` is offered there. It is the
+  adb route, since the assistant is otherwise a system role.
+- **One assistant at a time**: the phone's is Google's,
+  `com.google.android.ext.services/android.ext.services.notification.Assistant`,
+  which supplies the smart replies. Ours would replace it, and those
+  replies would go unless ours makes its own.
+
+Whether One UI honours an assistant that is not Google's is unmeasured;
+the plan already marked it the first thing to verify. The fallbacks, from
+the plan: repost a copy with the buttons (it then shows as this app, its
+reply rebuilt from the original's actions), or the buttons on the overlay
+frame of a loud alert and on the inbox rows.
+
+**Loud: lamps, screen, noise.** All are Android's own, from the plan: sound
+on the alarm stream (`USAGE_ALARM`, which mute does not silence, and Do
+Not Disturb with policy access), vibration with alarm attributes, the
+camera torch blinking (`CameraManager.setTorchMode`), and a coloured
+frame drawn over everything (`SYSTEM_ALERT_WINDOW`) on the cover and
+inner screens. The screen can be woken by a full-screen intent, and the
+alert repeats until acknowledged. What "loud" means is a profile per rule
+or mark: which of these, and the colour. That profile is data the core
+can carry before the phone runs it.
 
 **Not built yet**: the local model for the ambiguous ones (the shape is
 `feed_judge`'s, local-only and refused otherwise). The Android listener,

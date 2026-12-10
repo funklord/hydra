@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QDateTime>
 #include <QFileInfo>
+#include <QTemporaryDir>
 #include <cstdio>
 
 static int g_pass = 0, g_fail = 0;
@@ -138,8 +139,8 @@ int main(int argc, char **argv) {
 		       "a record survives the trip");
 		QJsonObject big = n.to_json();
 		big.insert("text", QString(100000, QLatin1Char('x')));
-		check(notification_record::from_json(big).text.size() == 4000,
-		       "a text another app wrote is cut to a bound at the door");
+		check(notification_record::from_json(big).text.size() == 100000,
+		       "a long text is kept whole: no limit of the history's own");
 	}
 
 	section("the rules, as written");
@@ -301,8 +302,16 @@ int main(int argc, char **argv) {
 		notification_record c = make("com.chat", "Lisa", "dinner at seven?", "msg");
 		c.when_ms = QDateTime(QDate(2026, 12, 10), QTime(12, 0)).toMSecsSinceEpoch();
 		c.ongoing = true;
-		check(h.add(a, 1) && h.add(b, 2) && h.add(c, 3) && !h.add(a, 4),
-		       "each kept once: the same notification again is not a second entry");
+		using added = notification_history::added;
+		check(h.add(a, 1) == added::added && h.add(b, 2) == added::added && h.add(c, 3) == added::added,
+		       "three kept");
+		check(h.add(a, 4) == added::same, "the same notification again, at the same time, is not kept twice");
+		notification_record b2 = b;
+		b2.key = "another|key";
+		b2.when_ms = QDateTime(QDate(2026, 12, 11), QTime(9, 0)).toMSecsSinceEpoch();
+		check(h.add(b2, 5) == added::again && h.entries().size() == 3 &&
+		          h.find(notification_history::content_id(b))->times.size() == 2,
+		       "**deduplicated**: the same sale posted again is one entry with two times");
 		const auto found = [&](const QString &query) {
 			const notification_query q = notification_query::parse(query);
 			QStringList titles;
@@ -319,16 +328,94 @@ int main(int argc, char **argv) {
 		       "by what it is now: hidden, loud, ongoing");
 		check(found("channel:promo category:msg").isEmpty() && found("channel:promo") == "Deals",
 		       "every term must hold");
-		check(found("after:2026-12-10") == "Deals,Lisa" && found("before:2026-12-10") == "Mamma",
-		       "by the day it was posted");
+		check(found("after:2026-12-11") == "Deals" && found("before:2026-12-10") == "Mamma",
+		       "by the day it was posted, any of its times counting for after:");
 		const notification_query bad = notification_query::parse("is:maybe after:yesterday");
 		check(bad.problems.size() == 2, QString("what cannot be searched is said (%1)").arg(bad.problems.join(" | ")));
+	}
 
+	section("the history's file: appended, compacted, and a cut line passed over");
+	{
+		QTemporaryDir dir;
+		const QString path = dir.filePath("history.jsonl");
+		notification_history h;
+		notification_record a = make("com.chat", "Mamma", "Ring mig", "msg");
+		a.when_ms = 1000;
+		h.add(a, 0);
+		check(h.append(path), "a new history is written");
+		check(QFile(path).permissions() == (QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+		                                    QFileDevice::ReadUser | QFileDevice::WriteUser),
+		       "readable and writable by its owner only");
+		const qint64 first = QFileInfo(path).size();
+		a.when_ms = 2000;
+		h.add(a, 0);
+		h.append(path);
+		const qint64 second = QFileInfo(path).size();
+		check(second > first && second - first < first, "a repost appends a short line, the entry not rewritten");
+		// A crash mid-write leaves half a line.
+		{
+			QFile cut(path);
+			cut.open(QIODevice::Append);
+			cut.write("{\"add\":{\"package\":\"com.half");
+		}
 		notification_history back;
-		back.from_json(h.to_json());
-		check(back.entries().size() == 3 && back.find(h.entries().at(1).id) &&
-		          back.find(h.entries().at(1).id)->record.title == "Deals",
-		       "the history survives a save, each under its id");
+		check(back.load(path) && back.entries().size() == 1 && back.entries().at(0).times == QList<qint64>({ 1000, 2000 }),
+		       "loaded back: one entry, both times, the cut line passed over");
+		check(back.save(path) && QFile(path).open(QIODevice::ReadOnly) &&
+		          !QString::fromUtf8([&] { QFile r(path); r.open(QIODevice::ReadOnly); return r.readAll(); }())
+		             .contains("com.half"),
+		       "and a save compacts it, the cut line gone");
+	}
+
+	section("cleaning up by the person's rules: age, size, search");
+	{
+		const qint64 day = 86400000LL;
+		const qint64 now = 1000 * day;
+		const notification_rules r = notification_rules::parse(QStringLiteral(
+		  "forget 365d\n"
+		  "forget 30d app:shop is:hidden\n"
+		  "hide app com.shop\n"
+		  "forget 3KB app:news\n"
+		  "forget soon\n"
+		  "forget 30d is:maybe\n"));
+		check(r.forgets.size() == 3 && r.rules.size() == 1 && r.problems.size() == 2,
+		       QString("three forget lines and a rule read, two bad ones named (%1)").arg(r.problems.join(" | ")));
+		notification_filter f;
+		f.rules = r;
+		notification_history h;
+		const auto at = [&](const QString &pkg, const QString &title, qint64 days_ago) {
+			notification_record n = make(pkg, title, title + " text");
+			n.when_ms = now - days_ago * day;
+			h.add(n, now);
+		};
+		at("com.chat", "old chat", 400);
+		at("com.chat", "recent chat", 10);
+		at("com.shop", "old sale", 40);
+		at("com.shop", "new sale", 5);
+		for (int i = 0; i < 40; ++i)
+			at("com.news", QString("headline %1").arg(i), 40 - i);
+		const QStringList gone = h.to_forget(f.rules.forgets, f, now);
+		QStringList titles;
+		for (const QString &id : gone)
+			titles << h.find(id)->record.title;
+		check(titles.contains("old chat") && !titles.contains("recent chat"), "a year's age forgets the old chat only");
+		check(titles.contains("old sale") && !titles.contains("new sale"),
+		       "a search's own age forgets a hidden sale sooner");
+		int news_kept = 0;
+		qint64 news_bytes = 0;
+		for (const notification_entry &e : h.entries())
+			if (e.record.package == "com.news" && !gone.contains(e.id)) {
+				++news_kept;
+				news_bytes += e.bytes;
+			}
+		check(news_bytes <= 3 * 1024 && news_kept > 0 && news_kept < 40 &&
+		          !titles.contains("headline 39") && titles.contains("headline 0"),
+		       QString("a size keeps the newest news that fits, the oldest going (%1 kept, %2 bytes)")
+		         .arg(news_kept).arg(news_bytes));
+		const int before = int(h.entries().size());
+		h.forget_ids(gone);
+		check(int(h.entries().size()) == before - int(gone.size()) && !h.find(gone.first()),
+		       "and forgetting takes exactly those");
 	}
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
