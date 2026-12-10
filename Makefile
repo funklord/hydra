@@ -962,10 +962,17 @@ android-aab: android-build
 	  $(MAKE) --no-print-directory -C $(ANDROID_BUILD_DIR) aab
 
 android: android-build
-	@src=$$(find $(ANDROID_BUILD_DIR) -name '*.apk' -newer $(ANDROID_BUILD_DIR) \
-	         -print 2>/dev/null | head -1); \
-	 test -n "$$src" || src=$$(find $(ANDROID_BUILD_DIR) -name '*.apk' | head -1); \
-	 test -n "$$src" || { echo "no apk produced" >&2; exit 1; }; \
+	@# **Gradle's own output, by name.** This took "any apk newer than the
+	@# build directory", and the artifact it writes lives in that directory:
+	@# rewriting a file leaves the directory's time alone, so the previous
+	@# artifact matched, was copied onto itself, and a rebuilt app went
+	@# uninstalled (2026-12-10, a manifest change missing from the device).
+	@# android-fresh removes these names before every build, so the one
+	@# present is this build's.
+	@src=; for f in $(ANDROID_GRADLE_APKS); do \
+	   if [ -f "$$f" ]; then src=$$f; break; fi; \
+	 done; \
+	 test -n "$$src" || { echo "no apk produced: none of $(ANDROID_GRADLE_APKS)" >&2; exit 1; }; \
 	 abis=$$(python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(' '.join(sorted({n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.count('/') > 1})))" "$$src"); \
 	 test -n "$$abis" || { \
 	   echo "$$src carries no native code at all; not naming it for an ABI" >&2; \
