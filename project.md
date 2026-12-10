@@ -3473,7 +3473,8 @@ implementation order are in arch §11.4.
 
 ## Wishlist (raised, not yet done)
 
-Recorded verbatim-in-substance so they are not lost; none of these are started.
+Recorded verbatim-in-substance so they are not lost. Every entry below has
+since been built or measured; each says how far it got.
 
 
 ## Site extractors: the loop (implemented; measured against two model sizes)
@@ -13775,6 +13776,9 @@ makes from its own indicator.
   **not** this. It asks whether newly applied filter rules broke the page in
   front of you, which is a different question about a different thing, and the
   two should not be merged because they happen to both come from the AI side.
+
+**Built, 2026-12-10: the queue, Stop beside Kill, and one list** -- see
+#ai-jobs. Swapping to a cheaper model is still not built.
 
 **Since built, in part, for the Annoyed window rather than a batch queue** --
 see *The Annoyed window is a control panel for a model loop* and *The AI
@@ -30595,10 +30599,9 @@ carried along as amendments to a list item.
    had the stream in the request log. A third site that computes its address in
    page JS would reopen it, and there is no way to know without meeting one.
 
-6. **An indicator for the AI batch jobs.** Recorded, not designed — see
-   *Wanted: an indicator for the AI batch jobs* above for the requirement and
-   the four questions that have to be answered before any of it is built. It
-   comes after the browser is a browser, on the holder's instruction.
+6. **~~An indicator for the AI batch jobs.~~ Built 2026-12-10**, on the
+   holder's word: the queue, Stop beside Kill, the panel and the status-bar
+   line (#ai-jobs). Only the cheaper-model swap is left.
 
 7. **Closed: the platform's autofill reaches into the WebView, measured with a
    control.** The four code-level preconditions were already checked; what was
@@ -43095,9 +43098,74 @@ setting actually saves, and the cost of the reload a thread change causes,
 are for the holder's first use. The first thing to look at, if the knob
 seems not to bite, is whether this Ollama honours `num_thread` per request.
 
-**Not built**: the cheaper-model half the 2026-09-01 answer allowed for, and
-a knob outside the Annoyed window -- it lives where the job is, as that entry
-asked, and the setting it writes is global.
+**Not built**: the cheaper-model half the 2026-09-01 answer allowed for.
+The knob is in the Annoyed window and, since 2026-12-10, in the AI Work
+panel (#ai-jobs) too; both write the one global setting.
+
+## The AI work queue: Stop, Kill, and one list {#ai-jobs}
+
+Status:  settled 2026-12-10
+Decides: ai-jobs
+
+**Asked for by the holder on 2026-12-10, "build the gentle stop and the
+batch queue"**: the two parts of *Wanted: an indicator for the AI batch
+jobs* that the Annoyed window had not taken. The design questions were
+answered on 2026-09-01 and are followed here, not reopened.
+
+**`ai_job`** is one piece of AI work, with a state (idle, queued, running,
+stopping, ended), progress as `done` of `total`, a bounded log, and how it
+ended. **Stop** is the gentle one: the item in flight finishes and its
+answer is used, then the job ends; a job still waiting is taken off the
+queue unstarted. **Kill** ends it now and drops the request in flight. When
+Kill cancels a request, a provider can report the failure at once, and the
+job's own handler would then record "failed". The base ignores any ending
+that arrives while it is abandoning, so the job says "killed".
+
+**`ai_job_queue`** runs background jobs one at a time, oldest first, because
+they share one model on one machine. Interactive jobs start at once beside
+them, because somebody pressed a button and is watching. It owns no job,
+forgets one that is destroyed (the next starts), and keeps the last eight
+ended ones so their logs can still be read.
+
+The two jobs there are:
+
+- **The Annoyed window's investigation**, interactive. Its item is a turn.
+  Stop carries out the answer already asked for (a look, a fetch, a trial)
+  and then sends nothing more. **A question is the exception**: Stop
+  withdraws a question that is waiting for the person, because the answer
+  may never come. An answer that would be a question is not asked once Stop
+  is pending. Kill, the Kill button, closing the window and a second
+  investigation all drop the request in flight, as the old Stop did. The
+  window has both buttons. Kill stays enabled while a Stop finishes its
+  turn, because a turn can be long.
+- **The feed judge**, background. A look's unjudged stories are a run, six
+  to an item. Stop lets the six being asked about finish, keeps their
+  answers and drops the rest. Kill cancels the six as well. Two feeds'
+  judging take turns. Changing the model forgets the six asked of the old
+  one, since that answer can never reach this judge.
+
+**Nothing is persisted for a restart**, as the 2026-09-01 answer limits it to
+where work would otherwise be lost, and none is: the judge keeps each answer
+as it comes and asks again about whatever is seen unjudged, and an
+investigation's trial rules are meant to die with its window.
+
+**The panel**, `ai_jobs_dialog` ("AI Work"), lists every job with its state
+and progress. It shows the selected job's log live and offers Stop and Kill
+for it. It carries the load knob, the same setting as the Annoyed window's,
+and moving either moves the other. **The status bar shows it while anything
+is queued or running**: "AI: Judging the feed 6/18 (+1)", the running job
+with any waiting behind it, opening the panel. The investigation's
+questions stay in its own window, which holds everything about that job.
+
+**Proved**: `test_ai_job` covers one job at a time and oldest first,
+interactive work not waiting, Stop finishing the item in flight while Kill
+does not, Kill while stopping, Stop on a waiting job, a job destroyed
+mid-run, the status line, the panel's Stop acting, and the feed judge under
+both endings (six answered and kept against nothing kept, and asked again
+on the next look). `test_investigation` covers a Stop during the model's
+thinking that still carries out the trial but sends nothing more, Kill at
+the same moment putting nothing in trial, a held question withdrawn with a
+late answer asking nothing, and a question not put once Stop was asked.
 
 ## Downloads named by what they are, and none from YouTube on Android
 

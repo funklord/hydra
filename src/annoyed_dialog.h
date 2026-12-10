@@ -82,7 +82,10 @@ signals:
 	void chose(annoyed_dialog::action a);
 	void ai_start_requested();
 	void cover_requested(const QStringList &rules);
+	// Stop: finish the turn in flight, then end. Kill: end now, the request
+	// in flight dropped (#ai-jobs). Closing the window kills.
 	void ai_stop_requested();
+	void ai_kill_requested();
 	void point_requested();
 	void keep_requested(const QStringList &rules);
 	void discard_requested();
@@ -130,6 +133,7 @@ private:
 	QLabel      *m_ai_note = nullptr;
 	QPushButton *m_ai_start = nullptr;
 	QPushButton *m_ai_stop = nullptr;
+	QPushButton *m_ai_kill = nullptr;
 	QPushButton *m_cover = nullptr;
 	QStringList  m_cover_rules;
 	bool         m_ai_ready = false;

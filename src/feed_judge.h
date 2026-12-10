@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ai_job.h"
 #include "feed_filter.h"
 
 #include <QHash>
@@ -7,6 +8,7 @@
 #include <QPointer>
 
 class ai_provider;
+class ai_job_queue;
 
 // A local model reading the feed against the person's own words (project.md,
 // #feed-judge): "leave out posts about politics, and anything selling
@@ -23,10 +25,20 @@ class ai_provider;
 // newest unjudged first and at most sixty asked per look; every answer
 // kept, by story, for the criteria it was given -- new words make every
 // answer stale, and the model is asked again only as stories are seen.
-class feed_judge : public QObject {
+//
+// **A background job in the AI queue** (#ai-jobs): each look's stories are a
+// run, six to an item. Stop lets the six being asked about finish and drops
+// the rest -- they are asked again as they are seen -- and Kill drops the
+// six as well. Nothing is lost by either, so nothing is persisted for a
+// restart: answers are kept as they come.
+class feed_judge : public ai_job {
 	Q_OBJECT
 public:
 	explicit feed_judge(QObject *parent = nullptr);
+
+	// Where it waits its turn. None: it runs at once, as in a suite.
+	void set_queue(ai_job_queue *queue) { m_jobs = queue; }
+	QString title() const override { return QStringLiteral("Judging the feed"); }
 
 	// The model to ask; null, or one that is not local, and nothing is.
 	void set_ai(ai_provider *ai);
@@ -39,7 +51,7 @@ public:
 	// story id, its reason.
 	QHash<QString, QString> hides(const QString &criteria) const;
 	int answered() const { return int(m_answers.size()); }
-	bool busy() const { return !m_asking.isEmpty(); }
+	bool busy() const { return active(); }
 
 	QJsonObject to_json() const;
 	void from_json(const QJsonObject &o);
@@ -60,11 +72,17 @@ public:
 signals:
 	void judged();
 
+protected:
+	void begin() override;
+	void wind_down() override;
+	void abandon() override;
+
 private:
 	void next();
 	static QString key(const QString &criteria);
 
 	QPointer<ai_provider> m_ai;
+	QPointer<ai_job_queue> m_jobs;
 	struct kept { QString criteria_key; bool hide = false; QString why; };
 	QHash<QString, kept> m_answers;       // story id ->
 	QList<feed_item> m_queue;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ai_job.h"
 #include "filter_list.h"
 #include "scriptlets.h"
 
@@ -94,7 +95,7 @@ public:
 // Bounded at `k_max_turns`, and stopped early after two replies in a row
 // with no action in them, because a model that has stopped following the
 // protocol will not start again by being asked once more.
-class investigation : public QObject {
+class investigation : public ai_job {
 	Q_OBJECT
 public:
 	static constexpr int k_max_turns = 8;
@@ -104,10 +105,17 @@ public:
 	              QObject *parent = nullptr);
 	~investigation() override;
 
-	void start();
-	// Stops after whatever is in flight; nothing further is sent or tried.
-	void stop();
+	// Runs it (`ai_job::run`). **Stop** (`ai_job::stop`) carries out the
+	// answer already asked for -- a look, a fetch, a trial -- and then ends,
+	// asking nothing further; a question to the person is the one thing it
+	// does not wait for, since that could be never, so it is withdrawn.
+	// **Kill** (`ai_job::kill`) ends it now and drops the request in flight.
+	void start() { run(); }
 	bool running() const { return m_running; }
+
+	QString title() const override;
+	// Somebody pressed Work On It and is watching: it does not queue.
+	bool interactive() const override { return true; }
 	int  turn() const { return m_turn; }
 
 	// The rules in trial now, as text. What Keep saves.
@@ -138,6 +146,11 @@ signals:
 	void expecting(const QString &what, int seconds);
 	void finished(bool solved, const QString &summary);
 
+protected:
+	void begin() override;
+	void wind_down() override;
+	void abandon() override;
+
 private:
 	void next_turn();
 	void send_turn();
@@ -166,4 +179,5 @@ private:
 	int  m_bad_replies = 0;
 	bool m_running = false;
 	bool m_waiting_model = false;
+	bool m_asking = false;     // a question is with the person
 };

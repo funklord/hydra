@@ -298,7 +298,7 @@ annoyed_dialog::annoyed_dialog(const annoyance_report &report, QWidget *parent)
 	connect(rec, &QPushButton::clicked, this,
 	        [choose] { choose(action::recorded); });
 	connect(this, &QDialog::finished, this, [this](int) {
-		emit ai_stop_requested();
+		emit ai_kill_requested();
 		emit chose(m_chosen);
 	});
 	box->addWidget(bb);
@@ -323,7 +323,13 @@ void annoyed_dialog::build_ai(QVBoxLayout *box) {
 	                       "kept unless you keep it.");
 	m_ai_stop = new QPushButton("S&top", this);
 	m_ai_stop->setObjectName("ai_stop");
+	m_ai_stop->setToolTip("Finishes what the AI was already asked, then stops. "
+	                      "A question it has put to you is withdrawn.");
 	m_ai_stop->setEnabled(false);
+	m_ai_kill = new QPushButton("&Kill", this);
+	m_ai_kill->setObjectName("ai_kill");
+	m_ai_kill->setToolTip("Stops now, and drops the request the AI is working on.");
+	m_ai_kill->setEnabled(false);
 	m_cover = new QPushButton("&Remove the Cover", this);
 	m_cover->setObjectName("cover_start");
 	m_cover->setToolTip("Hides what covers the page and lets it scroll again, "
@@ -338,6 +344,7 @@ void annoyed_dialog::build_ai(QVBoxLayout *box) {
 	row->addWidget(m_cover);
 	row->addWidget(m_ai_start);
 	row->addWidget(m_ai_stop);
+	row->addWidget(m_ai_kill);
 	row->addStretch(1);
 	box->addLayout(row);
 
@@ -437,13 +444,20 @@ void annoyed_dialog::build_ai(QVBoxLayout *box) {
 	connect(m_ai_start, &QPushButton::clicked, this, [this] {
 		m_ai_start->setEnabled(false);
 		m_ai_stop->setEnabled(true);
+		m_ai_kill->setEnabled(true);
 		m_ai_log->show();
 		m_result->hide();
 		emit ai_start_requested();
 	});
 	connect(m_ai_stop, &QPushButton::clicked, this, [this] {
+		// Kill stays: the turn being finished may be a long one.
 		m_ai_stop->setEnabled(false);
 		emit ai_stop_requested();
+	});
+	connect(m_ai_kill, &QPushButton::clicked, this, [this] {
+		m_ai_stop->setEnabled(false);
+		m_ai_kill->setEnabled(false);
+		emit ai_kill_requested();
 	});
 	const auto answer = [this](const QString &a) {
 		m_question->hide();
@@ -559,6 +573,7 @@ void annoyed_dialog::ai_finished(bool solved, const QString &summary,
 	m_waiting_for.clear();
 	m_question->hide();
 	m_ai_stop->setEnabled(false);
+	m_ai_kill->setEnabled(false);
 	// Again only if it could be started at all: a cover removed with no
 	// model set up ends here too, and Work On It stays what set_ai said.
 	m_ai_start->setEnabled(m_ai_ready);

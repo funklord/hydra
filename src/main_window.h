@@ -30,6 +30,8 @@ struct resolved_media;
 class annoyed_dialog;
 class tab_investigation;
 class investigation;
+class ai_job_queue;
+class ai_jobs_dialog;
 struct investigation_evidence;
 class tab_tree_view;
 class QSplitter;
@@ -281,6 +283,10 @@ private slots:
 	void start_download(const QUrl &url, const QMap<QString, QString> &headers = {},
 	                    const QString &file_name = QString(), bool vouched = false);
 	void open_downloads();
+	// The list of AI work (#ai-jobs), and the knob both panels turn.
+	void open_ai_jobs();
+	void apply_ai_load(int percent);
+	void refresh_ai_jobs_button();
 	void open_messenger();
 	// The hidden page's host, the watch on what arrives and the notifier,
 	// made once and shared by the window and the background watch.
@@ -936,6 +942,12 @@ public:
 	// The investigation running now, if any, and its window; and whether the
 	// next pick answers its "show me where" rather than opening evolution.
 	QPointer<investigation>  m_investigation;
+	// Every piece of AI work, and when the background ones run (#ai-jobs);
+	// the panel listing them, made on first open; the status-bar button
+	// that opens it, shown while anything is queued or running.
+	ai_job_queue              *m_ai_jobs = nullptr;
+	QPointer<ai_jobs_dialog>   m_ai_jobs_ui;
+	QToolButton               *m_ai_jobs_button = nullptr;
 	QPointer<annoyed_dialog> m_investigation_window;
 	bool                     m_pick_for_investigation = false;
 	filter_signals     *m_signals       = nullptr;

@@ -4,6 +4,7 @@
 #include "ollama_provider.h"
 
 #include "ai_provider.h"
+#include "ai_job.h"
 
 #include <QCryptographicHash>
 #include <QJsonArray>
@@ -12,15 +13,25 @@
 
 #include <algorithm>
 
-feed_judge::feed_judge(QObject *parent) : QObject(parent) {}
+feed_judge::feed_judge(QObject *parent) : ai_job(parent) {}
 
 void feed_judge::set_ai(ai_provider *ai) {
 	if (m_ai)
 		disconnect(m_ai, nullptr, this, nullptr);
 	m_ai = ai;
-	if (!m_ai)
+	// Six being asked of the old model will never be answered to this one:
+	// forgotten, and asked again as they are seen.
+	m_asking.clear();
+	if (!m_ai) {
+		m_queue.clear();
+		end(QStringLiteral("no model"));
 		return;
+	}
 	connect(m_ai, &ai_provider::finished, this, [this](const QString &reply) {
+		// Only an answer it is waiting for: after Kill the six are dropped,
+		// and a reply arriving anyway is not read as theirs.
+		if (m_asking.isEmpty())
+			return;
 		const QHash<int, answer> got = read(reply);
 		const QString k = m_asking_key;   // what it was asked about, not what is now
 		for (int i = 0; i < m_asking.size(); ++i) {
@@ -31,15 +42,25 @@ void feed_judge::set_ai(ai_provider *ai) {
 				m_answers.erase(m_answers.begin());
 			m_answers.insert(m_asking.at(i).id, kept{ k, a->hide, a->why.left(300) });
 		}
+		int left_out = 0;
+		for (auto a = got.cbegin(); a != got.cend(); ++a)
+			left_out += a->hide ? 1 : 0;
+		add_line(QStringLiteral("Asked about %1 stories: %2 to leave out.")
+		           .arg(m_asking.size()).arg(left_out));
+		set_progress(done() + int(m_asking.size()), total());
 		m_asking.clear();
 		emit judged();
 		next();
 	});
-	connect(m_ai, &ai_provider::failed, this, [this](const QString &) {
+	connect(m_ai, &ai_provider::failed, this, [this](const QString &error) {
+		if (m_asking.isEmpty())
+			return;
 		// The model is not answering: what is queued waits for the next look.
 		m_asking.clear();
 		m_queue.clear();
+		end(QStringLiteral("the model failed: ") + error);
 	});
+	next();   // a run under way goes on with the new model
 }
 
 bool feed_judge::usable(QString *why) const {
@@ -94,12 +115,63 @@ void feed_judge::want(const QList<feed_item> &items, const QString &criteria) {
 		m_queue << it;
 		++added;
 	}
+	if (added == 0)
+		return;
+	switch (current()) {
+	case state::running:
+		set_progress(done(), total() + added);
+		next();
+		return;
+	case state::stopping:
+	case state::queued:
+		return;   // stopping drops them; queued counts them when it begins
+	default:
+		if (m_jobs)
+			m_jobs->add(this);
+		else
+			run();
+	}
+}
+
+void feed_judge::begin() {
+	set_progress(0, int(m_queue.size()));
 	next();
 }
 
+void feed_judge::wind_down() {
+	if (m_asking.isEmpty())
+		next();   // nothing in flight: ends it here
+}
+
+void feed_judge::abandon() {
+	if (m_ai && !m_asking.isEmpty())
+		m_ai->cancel();
+	m_asking.clear();
+	m_queue.clear();
+}
+
 void feed_judge::next() {
-	if (!m_asking.isEmpty() || m_queue.isEmpty() || !usable())
+	if (!m_asking.isEmpty())
 		return;
+	if (current() != state::running && current() != state::stopping)
+		return;
+	if (stopping()) {
+		const int left = int(m_queue.size());
+		m_queue.clear();
+		end(left ? QStringLiteral("stopped; %1 not asked about").arg(left)
+		         : QStringLiteral("stopped"));
+		return;
+	}
+	if (m_queue.isEmpty()) {
+		end(QStringLiteral("asked about %1 stories").arg(done()));
+		return;
+	}
+	QString why;
+	if (!usable(&why)) {
+		m_queue.clear();
+		end(why);
+		return;
+	}
 	m_asking = m_queue.mid(0, k_batch);
 	m_queue = m_queue.mid(k_batch);
 	m_asking_key = key(m_criteria);

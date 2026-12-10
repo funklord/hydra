@@ -23,6 +23,7 @@
 OBJSETS_SOURCES = \
 	test/test_address.cpp \
 	test/test_agent_fetch.cpp \
+	test/test_ai_job.cpp \
 	test/test_annoyance.cpp \
 	test/test_assembler.cpp \
 	test/test_assembly.cpp \
@@ -175,6 +176,22 @@ OBJS_test_address = \
 OBJS_test_agent_fetch = \
 	$(BUILD_DIR)/app/agent_fetch.o \
 	$(BUILD_DIR)/moc/moc_agent_fetch.o
+
+OBJS_test_ai_job = \
+	$(BUILD_DIR)/app/feed_judge.o \
+	$(BUILD_DIR)/moc/moc_ai_provider.o \
+	$(BUILD_DIR)/app/ai_job.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/model_check.o \
+	$(BUILD_DIR)/app/feed_filter.o \
+	$(BUILD_DIR)/moc/moc_ollama_provider.o \
+	$(BUILD_DIR)/app/ollama_provider.o \
+	$(BUILD_DIR)/app/feed_ties.o \
+	$(BUILD_DIR)/moc/moc_feed_ties.o \
+	$(BUILD_DIR)/moc/moc_model_check.o
 
 OBJS_test_annoyance = \
 	$(BUILD_DIR)/app/model_tally.o \
@@ -336,12 +353,14 @@ OBJS_test_feed_filter = \
 	$(BUILD_DIR)/app/message_store.o \
 	$(BUILD_DIR)/moc/moc_feed_judge.o \
 	$(BUILD_DIR)/moc/moc_message_store.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/credential_store.o \
 	$(BUILD_DIR)/app/site_time.o \
 	$(BUILD_DIR)/app/feed_ties.o \
 	$(BUILD_DIR)/moc/moc_feed_ties.o \
 	$(BUILD_DIR)/app/model_check.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/moc/moc_ollama_provider.o \
 	$(BUILD_DIR)/app/ollama_provider.o \
 	$(BUILD_DIR)/moc/moc_model_check.o
@@ -445,6 +464,8 @@ OBJS_test_investigation = \
 	$(BUILD_DIR)/moc/moc_investigation.o \
 	$(BUILD_DIR)/app/investigation.o \
 	$(BUILD_DIR)/app/ollama_provider.o \
+	$(BUILD_DIR)/app/ai_job.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
 	$(BUILD_DIR)/moc/moc_ollama_provider.o \
 	$(BUILD_DIR)/app/scriptlets.o \
 	$(BUILD_DIR)/app/filter_list.o \
@@ -702,6 +723,8 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/moc/moc_main_window.o \
 	$(BUILD_DIR)/app/reader_page.o \
 	$(BUILD_DIR)/app/reading_log.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -716,6 +739,8 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -1077,6 +1102,8 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -1097,6 +1124,8 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -1301,6 +1330,8 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -1320,6 +1351,8 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -1547,6 +1580,8 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -1565,6 +1600,8 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -1706,6 +1743,8 @@ OBJS_try_back_forward = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -1726,6 +1765,8 @@ OBJS_try_back_forward = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -1944,6 +1985,8 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/app/reader_page.o \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -1962,6 +2005,8 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -2116,6 +2161,8 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -2136,6 +2183,8 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -2318,6 +2367,8 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -2338,6 +2389,8 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -2532,6 +2585,8 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -2552,6 +2607,8 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -2774,6 +2831,8 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -2792,6 +2851,8 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -2941,6 +3002,8 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -2961,6 +3024,8 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -3146,6 +3211,8 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -3166,6 +3233,8 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -3340,6 +3409,8 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -3360,6 +3431,8 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -3584,6 +3657,8 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/app/reader_page.o \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -3600,6 +3675,8 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -3752,6 +3829,8 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -3772,6 +3851,8 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -3946,6 +4027,8 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -3966,6 +4049,8 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -4150,6 +4235,8 @@ OBJS_try_evolve_confirm = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -4170,6 +4257,8 @@ OBJS_try_evolve_confirm = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -4365,6 +4454,8 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -4385,6 +4476,8 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -4558,8 +4651,10 @@ OBJS_try_feed_app = \
 	$(BUILD_DIR)/app/feed_judge.o \
 	$(BUILD_DIR)/app/model_check.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/moc/moc_ollama_provider.o \
 	$(BUILD_DIR)/app/ollama_provider.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
 	$(BUILD_DIR)/moc/moc_model_check.o
 
 OBJS_try_feed_app_live = \
@@ -4665,6 +4760,8 @@ OBJS_try_files = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -4685,6 +4782,8 @@ OBJS_try_files = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -4881,6 +4980,8 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -4901,6 +5002,8 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -5134,6 +5237,8 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -5152,6 +5257,8 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -5342,6 +5449,8 @@ OBJS_try_forget = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -5360,6 +5469,8 @@ OBJS_try_forget = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -5507,6 +5618,8 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -5527,6 +5640,8 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -5709,6 +5824,8 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -5729,6 +5846,8 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -5953,6 +6072,8 @@ OBJS_try_import = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -5969,6 +6090,8 @@ OBJS_try_import = \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -6115,6 +6238,8 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -6135,6 +6260,8 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
 	$(BUILD_DIR)/moc/moc_capture_source.o \
@@ -6377,6 +6504,8 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -6393,6 +6522,8 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/screen_picker.o \
 	$(BUILD_DIR)/app/site_app.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -6591,6 +6722,8 @@ OBJS_try_look = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -6606,6 +6739,8 @@ OBJS_try_look = \
 	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/site_app.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -6744,6 +6879,8 @@ OBJS_try_media = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -6764,6 +6901,8 @@ OBJS_try_media = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -6942,6 +7081,8 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -6962,6 +7103,8 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -7158,6 +7301,8 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/app/reader_page.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -7177,6 +7322,8 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -7365,6 +7512,8 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -7383,6 +7532,8 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -7603,6 +7754,8 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -7621,6 +7774,8 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -7771,6 +7926,8 @@ OBJS_try_notify = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -7791,6 +7948,8 @@ OBJS_try_notify = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -8009,6 +8168,8 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -8027,6 +8188,8 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -8194,6 +8357,8 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -8213,6 +8378,8 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -8462,6 +8629,8 @@ OBJS_try_phone = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -8478,6 +8647,8 @@ OBJS_try_phone = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
 	$(BUILD_DIR)/moc/moc_capture_source.o \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
@@ -8666,6 +8837,8 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -8686,6 +8859,8 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -8875,6 +9050,8 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -8893,6 +9070,8 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -9101,6 +9280,8 @@ OBJS_try_route = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -9119,6 +9300,8 @@ OBJS_try_route = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -9270,6 +9453,8 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -9290,6 +9475,8 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -9474,6 +9661,8 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -9494,6 +9683,8 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -9721,6 +9912,8 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -9741,6 +9934,8 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -9998,6 +10193,8 @@ OBJS_try_share = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -10016,6 +10213,8 @@ OBJS_try_share = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -10268,6 +10467,8 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -10288,6 +10489,8 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -10467,6 +10670,8 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -10487,6 +10692,8 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -10705,6 +10912,8 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/app/reader_page.o \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -10723,6 +10932,8 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/app/tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -10876,6 +11087,8 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -10896,6 +11109,8 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -11078,6 +11293,8 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -11098,6 +11315,8 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -11273,6 +11492,8 @@ OBJS_try_video_grid_cost = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -11293,6 +11514,8 @@ OBJS_try_video_grid_cost = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -11483,6 +11706,8 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -11503,6 +11728,8 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -11677,6 +11904,8 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -11697,6 +11926,8 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -11881,6 +12112,8 @@ OBJS_try_youtube_play = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -11901,6 +12134,8 @@ OBJS_try_youtube_play = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -12083,6 +12318,8 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -12103,6 +12340,8 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \
@@ -12288,6 +12527,8 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/app/reading_log.o \
 	$(BUILD_DIR)/app/state_store.o \
 	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
 	$(BUILD_DIR)/app/blocked_page.o \
 	$(BUILD_DIR)/app/media_dialog.o \
 	$(BUILD_DIR)/moc/moc_media_dialog.o \
@@ -12308,6 +12549,8 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
 	$(BUILD_DIR)/app/annoyed_dialog.o \
 	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
 	$(BUILD_DIR)/app/capture_source.o \

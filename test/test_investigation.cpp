@@ -86,9 +86,15 @@ public:
 			showing.clear();
 		QTimer::singleShot(0, [this, done] { done(showing); });
 	}
+	bool hold_answers = false;   // a person who has not answered yet
+	std::function<void(const QString &)> held;
 	void ask(const QString &, const QString &,
 	         std::function<void(const QString &)> done) override {
 		++asks;
+		if (hold_answers) {
+			held = done;
+			return;
+		}
 		QTimer::singleShot(0, [this, done] { done(answer); });
 	}
 };
@@ -285,18 +291,91 @@ int main(int argc, char **argv) {
 		scripted_model slow;
 		fake_page page2;
 		investigation two(&slow, &page2, evidence());
-		bool stopped = false;
+		bool killed = false;
 		QObject::connect(&two, &investigation::finished,
-		                  [&stopped](bool, const QString &m) {
-			stopped = m == "stopped";
+		                  [&killed](bool, const QString &m) {
+			killed = m == "killed";
 		});
 		two.start();
-		two.stop();
+		two.kill();
 		QEventLoop l;
 		QTimer::singleShot(100, &l, &QEventLoop::quit);
 		l.exec();
-		check(stopped && !two.running() && page2.looks == 0,
-		       "stopping before the answer arrives acts on nothing");
+		check(killed && !two.running() && page2.looks == 0 &&
+		          two.current() == ai_job::state::ended && two.outcome() == "killed",
+		       "Kill before the answer arrives acts on nothing, and the job says killed");
+	}
+
+	// **Stop and Kill differ** (holder, 2026-09-01): Stop lets the item in
+	// flight finish, Kill abandons it. The item here is a turn.
+	section("Stop finishes the turn in flight; Kill does not");
+	{
+		const auto settle = [](int ms) {
+			QEventLoop l;
+			QTimer::singleShot(ms, &l, &QEventLoop::quit);
+			l.exec();
+		};
+
+		scripted_model model;
+		model.delay_ms = 30;
+		model.replies = { "{\"action\":\"try\",\"rules\":[\"news.example##div#ad-slot\"]}",
+		                  "{\"action\":\"look\"}" };
+		fake_page page;
+		investigation inv(&model, &page, evidence());
+		QString summary;
+		QObject::connect(&inv, &investigation::finished,
+		                  [&summary](bool, const QString &m) { summary = m; });
+		inv.start();
+		inv.stop();
+		check(inv.current() == ai_job::state::stopping && inv.running(),
+		       "asked to stop while the model thinks, it is stopping, not stopped");
+		settle(200);
+		check(page.trials == 1 && inv.trial_rules().size() == 1,
+		       "the answer already asked for is carried out: the rule went into trial");
+		check(model.prompts.size() == 1 && summary == "stopped" &&
+		          inv.current() == ai_job::state::ended,
+		       QString("and nothing more is asked (%1 request(s), \"%2\")")
+		         .arg(model.prompts.size()).arg(summary));
+
+		scripted_model model2;
+		model2.delay_ms = 30;
+		model2.replies = { "{\"action\":\"try\",\"rules\":[\"news.example##div#ad-slot\"]}" };
+		fake_page page2;
+		investigation two(&model2, &page2, evidence());
+		two.start();
+		two.kill();
+		settle(200);
+		check(page2.trials == 0 && two.trial_rules().isEmpty() && two.outcome() == "killed",
+		       "Kill at the same moment drops the answer: nothing went into trial");
+
+		scripted_model model3;
+		model3.replies = { "{\"action\":\"ask\",\"kind\":\"confirm\",\"question\":\"Gone?\"}" };
+		fake_page page3;
+		page3.hold_answers = true;
+		investigation three(&model3, &page3, evidence());
+		three.start();
+		settle(100);
+		check(page3.asks == 1 && three.running(), "a question is with the person");
+		three.stop();
+		check(!three.running() && three.outcome().contains("withdrawn"),
+		       QString("Stop does not wait for an answer that may never come (%1)")
+		         .arg(three.outcome()));
+		if (page3.held)
+			page3.held(QStringLiteral("yes"));
+		settle(50);
+		check(model3.prompts.size() == 1, "and a late answer asks the model nothing");
+
+		scripted_model model4;
+		model4.delay_ms = 30;
+		model4.replies = { "{\"action\":\"ask\",\"kind\":\"confirm\",\"question\":\"Gone?\"}" };
+		fake_page page4;
+		investigation four(&model4, &page4, evidence());
+		four.start();
+		four.stop();
+		settle(200);
+		check(page4.asks == 0 && four.outcome().startsWith("stopped before asking"),
+		       QString("an answer that is a question is not put once Stop was asked (%1)")
+		         .arg(four.outcome()));
 	}
 
 	section("an estimate is given, and learned");

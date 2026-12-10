@@ -64,8 +64,11 @@ QString lines(const QStringList &l, const QString &none) {
 investigation::investigation(ai_provider *provider, investigation_host *host,
                              const investigation_evidence &evidence,
                              QObject *parent)
-  : QObject(parent), m_provider(provider), m_host(host), m_evidence(evidence),
+  : ai_job(parent), m_provider(provider), m_host(host), m_evidence(evidence),
     m_last_seen(evidence.detected) {
+	// The same lines, for the list of AI work (#ai-jobs).
+	connect(this, &investigation::logged, this,
+	        [this](const QString &, const QString &text) { add_line(text); });
 	m_pause = new QTimer(this);
 	m_pause->setSingleShot(true);
 	connect(m_pause, &QTimer::timeout, this, &investigation::send_turn);
@@ -82,29 +85,57 @@ investigation::~investigation() {
 		m_provider->cancel();
 }
 
-void investigation::start() {
+QString investigation::title() const {
+	return QStringLiteral("Working on %1").arg(m_evidence.host);
+}
+
+void investigation::begin() {
 	if (m_running)
 		return;
 	if (!m_provider || !m_host) {
 		emit logged("error", "No AI is set up, so there is nothing to ask.");
 		emit finished(false, QStringLiteral("no AI available"));
+		end(QStringLiteral("no AI available"));
 		return;
 	}
 	m_running = true;
+	set_progress(0, k_max_turns);
 	emit logged("step", QString("Investigating %1 with %2, at most %3 turns.")
 	                         .arg(m_evidence.host, m_provider->name())
 	                         .arg(k_max_turns));
 	next_turn();
 }
 
-void investigation::stop() {
-	if (!m_running)
+// Stop: what was asked is carried out, and nothing more is. A pause between
+// turns has nothing in flight, and a question may never be answered, so
+// both end it here; otherwise `next_turn` ends it once the turn is done.
+void investigation::wind_down() {
+	if (!m_running) {
+		end(QStringLiteral("stopped"));
 		return;
+	}
+	if (m_pause->isActive()) {
+		m_pause->stop();
+		finish(false, QStringLiteral("stopped"));
+		return;
+	}
+	if (m_asking) {
+		m_asking = false;
+		finish(false, QStringLiteral("stopped; the question was withdrawn"));
+		return;
+	}
+	emit logged("step", "Stopping once this turn is done.");
+}
+
+// Kill: the request in flight is dropped, and its answer ignored if it
+// comes anyway.
+void investigation::abandon() {
 	if (m_provider && m_waiting_model)
 		m_provider->cancel();
 	m_waiting_model = false;
+	m_asking = false;
 	m_pause->stop();
-	finish(false, QStringLiteral("stopped"));
+	finish(false, QStringLiteral("killed"));
 }
 
 QStringList investigation::trial_rules() const {
@@ -177,6 +208,10 @@ int investigation::pause_ms() const {
 void investigation::next_turn() {
 	if (!m_running)
 		return;
+	if (stopping()) {
+		finish(false, QStringLiteral("stopped"));
+		return;
+	}
 	if (m_turn >= k_max_turns) {
 		finish(false, QString("stopped after %1 turns without a fix")
 		                  .arg(k_max_turns));
@@ -199,6 +234,7 @@ void investigation::send_turn() {
 	if (!m_running)
 		return;
 	++m_turn;
+	set_progress(m_turn, k_max_turns);
 	const int eta = model_estimate();
 	emit logged("step", QString("Turn %1: asking %2.")
 	                         .arg(m_turn).arg(m_provider->name()));
@@ -394,12 +430,20 @@ void investigation::act(const QJsonObject &a) {
 		                       ? QStringLiteral("point")
 		                       : QStringLiteral("confirm");
 		const QString question = a.value("question").toString().trimmed();
+		if (stopping()) {
+			// Stop came while the model was thinking: the answer is a
+			// question, and asking it now would only be withdrawn.
+			finish(false, QStringLiteral("stopped before asking: ") + question);
+			return;
+		}
 		emit logged("ask", question.isEmpty()
 		                       ? QStringLiteral("(a question with no text)")
 		                       : question);
+		m_asking = true;
 		m_host->ask(kind, question, [this, kind, question](const QString &answer) {
-			if (!m_running)
+			if (!m_running || !m_asking)
 				return;
+			m_asking = false;
 			emit logged("step", "Answered: " + answer);
 			record(QString("you asked the person (%1) \"%2\"; they answered: %3")
 			           .arg(kind, question, answer));
@@ -436,4 +480,5 @@ void investigation::finish(bool solved, const QString &summary) {
 	emit logged("done", QString("%1: %2").arg(solved ? "Solved" : "Not solved",
 	                                          summary));
 	emit finished(solved, summary);
+	end(summary);
 }

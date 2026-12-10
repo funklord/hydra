@@ -41,6 +41,7 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QToolButton>
 #include <QSettings>
 #include <QSlider>
 #include <QStatusBar>
@@ -430,6 +431,12 @@ int main(int argc, char *argv[]) {
 			start->click();
 		check(until([&] { return button(d, "Yes") != nullptr; }, 40000),
 		       "the model's question is put to the person");
+		// **The run is listed with the rest of the AI work** (#ai-jobs): the
+		// status-bar button shows while it runs and names it.
+		auto *jobs = w.findChild<QToolButton *>("ai_jobs_button");
+		check(jobs && jobs->isVisible() && jobs->text().startsWith("AI: Working on 127.0.0.1"),
+		       QString("the status bar shows the AI work while it runs (%1)")
+		         .arg(jobs ? jobs->text() : QStringLiteral("no button")));
 		const QStringList during = seen(view);
 		check(during.isEmpty(),
 		       QString("while in trial the slot is hidden on the tab (%1)")
@@ -438,6 +445,7 @@ int main(int argc, char *argv[]) {
 			yes->click();
 		check(until([&] { return button(d, "Keep") != nullptr; }, 20000),
 		       "it finishes and offers to keep what is in trial");
+		check(jobs && !jobs->isVisible(), "and the AI work button goes once it has");
 		const QString log = log_of(d);
 		check(log.contains("Turn 1") && log.contains("In trial: 127.0.0.1###ad-slot")
 		          && log.contains("Refused: ##div") &&

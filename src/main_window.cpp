@@ -60,6 +60,9 @@
 #include "http_download_source.h"
 #include "torrent_download_source.h"
 #include "downloads_dialog.h"
+#include "ai_job.h"
+#include "ai_jobs_dialog.h"
+#include "feed_judge.h"
 #include "settings_dialog.h"
 #include "ytdlp_resolver.h"
 #include "ytdlp_updater.h"
@@ -1861,6 +1864,17 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	connect(m_undo_delete_timer, &QTimer::timeout,
 	        m_undo_delete_button, &QWidget::hide);
 	m_status->addPermanentWidget(m_undo_delete_button);
+	// **The AI work, while there is any**: the 2026-09-01 "tiny display",
+	// opening the panel with everything about it (#ai-jobs).
+	m_ai_jobs = new ai_job_queue(this);
+	m_ai_jobs_button = new QToolButton(this);
+	m_ai_jobs_button->setObjectName("ai_jobs_button");
+	m_ai_jobs_button->setAutoRaise(true);
+	m_ai_jobs_button->setToolTip("AI work in progress: its log, Stop, Kill and the load knob");
+	m_ai_jobs_button->hide();
+	connect(m_ai_jobs_button, &QToolButton::clicked, this, &main_window::open_ai_jobs);
+	connect(m_ai_jobs, &ai_job_queue::changed, this, &main_window::refresh_ai_jobs_button);
+	m_status->addPermanentWidget(m_ai_jobs_button);
 	m_status->addPermanentWidget(m_progress);
 	m_status->addPermanentWidget(m_tab_counts);
 	m_find = new find_bar(this);
@@ -3175,15 +3189,7 @@ void main_window::file_annoyance(web_view_backend *view, const QUrl &page,
 	if (m_signals)
 		ev.observed = m_signals->observed_for(host);
 	dlg->set_load(settings_store::ai_load());
-	connect(dlg, &annoyed_dialog::load_changed, this, [this](int percent) {
-		settings_store::set_ai_load(percent);
-		if (m_local_ai)
-			m_local_ai->set_load(percent);
-		if (m_external_ai)
-			m_external_ai->set_load(percent);
-		if (m_investigation)
-			m_investigation->set_load(percent);
-	});
+	connect(dlg, &annoyed_dialog::load_changed, this, &main_window::apply_ai_load);
 	QPointer<web_view_backend> tab(view);
 	connect(dlg, &annoyed_dialog::ai_start_requested, this,
 	         [this, dlg, tab, ev] { start_investigation(dlg, tab, ev); });
@@ -3202,7 +3208,7 @@ void main_window::start_investigation(annoyed_dialog *dlg,
                                       web_view_backend *view,
                                       const investigation_evidence &ev) {
 	if (m_investigation && m_investigation->running())
-		m_investigation->stop();
+		m_investigation->kill();
 	if (!view) {
 		dlg->log_line("error", "The tab this was about has been closed.");
 		dlg->ai_finished(false, QStringLiteral("the tab is gone"), {});
@@ -3245,6 +3251,7 @@ void main_window::start_investigation(annoyed_dialog *dlg,
 		dlg->ai_finished(solved, summary, inv->trial_rules());
 	});
 	connect(dlg, &annoyed_dialog::ai_stop_requested, inv, &investigation::stop);
+	connect(dlg, &annoyed_dialog::ai_kill_requested, inv, &investigation::kill);
 	wire_trial_ending(dlg, hands);
 	// Received by the run, as Keep is (`wire_trial_ending`): with the window
 	// as receiver every Work On It Again added one, and a second run's
@@ -3272,7 +3279,8 @@ void main_window::start_investigation(annoyed_dialog *dlg,
 		m_pick_for_investigation = true;
 		m_picker->begin(view->url().toString());
 	});
-	inv->start();
+	// Listed with the rest of the AI work; interactive, so it starts now.
+	m_ai_jobs->add(inv);
 }
 
 // Keep and Discard for whatever is in trial on the tab.
@@ -3304,7 +3312,7 @@ void main_window::wire_trial_ending(annoyed_dialog *dlg, tab_investigation *hand
 void main_window::remove_cover(annoyed_dialog *dlg, web_view_backend *view,
                                const QString &host, const QStringList &rules) {
 	if (m_investigation && m_investigation->running())
-		m_investigation->stop();
+		m_investigation->kill();
 	if (!view) {
 		dlg->log_line("error", "The tab this was about has been closed.");
 		dlg->ai_finished(false, QStringLiteral("the tab is gone"), {});
@@ -9751,6 +9759,37 @@ void main_window::open_settings() {
 		m_feed_window->set_acting(settings_store::feed_acting());
 }
 
+void main_window::apply_ai_load(int percent) {
+	settings_store::set_ai_load(percent);
+	if (m_local_ai)
+		m_local_ai->set_load(percent);
+	if (m_external_ai)
+		m_external_ai->set_load(percent);
+	if (m_investigation)
+		m_investigation->set_load(percent);
+	if (m_ai_jobs_ui)
+		m_ai_jobs_ui->set_load(percent);
+	if (m_investigation_window)
+		m_investigation_window->set_load(percent);
+}
+
+void main_window::refresh_ai_jobs_button() {
+	const QString s = ai_jobs_dialog::summary(m_ai_jobs);
+	m_ai_jobs_button->setText(s);
+	m_ai_jobs_button->setVisible(!s.isEmpty());
+}
+
+void main_window::open_ai_jobs() {
+	if (!m_ai_jobs_ui) {
+		m_ai_jobs_ui = new ai_jobs_dialog(m_ai_jobs, this);
+		connect(m_ai_jobs_ui, &ai_jobs_dialog::load_changed, this, &main_window::apply_ai_load);
+	}
+	m_ai_jobs_ui->set_load(settings_store::ai_load());
+	m_ai_jobs_ui->show();
+	m_ai_jobs_ui->raise();
+	m_ai_jobs_ui->activateWindow();
+}
+
 void main_window::open_downloads() {
 	if (!m_downloads_ui) {
 		m_downloads_ui = new downloads_dialog(m_downloads, m_players,
@@ -10427,6 +10466,8 @@ void main_window::open_feed() {
 	keep_site_store(QStringLiteral("Feed"));
 	m_feed_host->start();
 	auto *w = new feed_window(m_feed_host, m_feed, m_messages, this);
+	// Judging waits its turn with the other background AI work (#ai-jobs).
+	w->judge()->set_queue(m_ai_jobs);
 	w->setAttribute(Qt::WA_DeleteOnClose);
 	connect(w, &feed_window::open_in_tab, this, [this](const QUrl &url) { open_url(url); });
 	// A story's video by the person's own player, as Watch hands one over.
