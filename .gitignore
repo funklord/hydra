@@ -84,3 +84,4 @@ deps/
 
 # The /go run's work file: a session's own state, not the project's.
 .claude/go.md
+test/android/assistant_probe/build/

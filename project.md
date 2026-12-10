@@ -43350,8 +43350,42 @@ where to look first.
 
 ### On the phone: buttons on other apps' notifications, and loud alerts {#notification-android}
 
-Status:  open
+Status:  settled 2026-12-10
 Decides: notification-buttons
+
+**Settled by a probe, 2026-12-10, before anything was built on it** (the
+holder: "test the assistant code before fully implementing it in case we
+need to change direction"). **The assistant route is closed to an
+ordinary app, so the app is a notification listener.**
+
+- **Why it is closed.** An assistant must hold
+  `REQUEST_NOTIFICATION_ASSISTANT_SERVICE`. AOSP's
+  `NotificationAssistants.getRequiredPermission` reads "only
+  signature/privileged apps can be bound". When an app lacks it,
+  `setNotificationAssistantAccessGrantedForUserInternal` skips the grant
+  without a word, which is exactly what `cmd notification
+  allow_assistant` did: return 0 and change nothing.
+- **The permission is `signature|privileged|role`** on the emulator and on
+  the holder's Fold3 alike. `pm grant` answers "managed by role". The
+  role, `SYSTEM_NOTIFICATION_INTELLIGENCE`, refused the probe: "Package
+  does not qualify for the role".
+- **So adding buttons to the original notification needs a system app**:
+  a rooted phone or a custom ROM. The phone's own assistant was not
+  touched, and still reads Google's afterwards.
+- **The listener route works, measured on the API 33 emulator** (the same
+  probe, `test/android/assistant_probe/`). `cmd notification
+  allow_listener` binds it. It sees other apps' notifications, and it
+  cancelled a marked one and reposted a copy 19 ms after seeing it. The
+  copy keeps the original's actions and adds ours (`actions=1`); it shows
+  as this app.
+- **Not measured: the flicker on the Fold3.** The original is shown for
+  the moment before it is cancelled. The listener route is the one apps
+  such as BuzzKill take on One UI.
+
+The probe builds with the SDK's own tools (`build.sh`, no Gradle), against
+compile-only stand-ins for the two system classes.
+
+What follows is what was known before the probe.
 
 **Asked by the holder 2026-12-10: "can we add buttons to existing android
 notifications?", and "we also wanna flash lamps/screen and generate loud
