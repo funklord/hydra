@@ -43476,14 +43476,21 @@ the rest -- positive wins, as far as it reaches.
 
 **Not measured, and why:**
 
-- **A copy outlives the app taking its original back.** Once the
-  listener has cancelled the original, the app's own later cancel (a
-  message read on another device) finds nothing posted, and as AOSP's
-  cancel path reads, nothing reaches a listener. `onNotificationRemoved`
-  covers only a withdrawal before the repost. `cmd notification` cannot
-  cancel, so this is read, not measured; needs a test app that cancels.
-- **Tapping a copy** sends the original's content intent; shell
-  notifications carry none, so it is unmeasured.
+- **A copy outlives the app taking its original back** -- measured, with
+  the probe's `ProbePoster` (an app the shell makes post and withdraw):
+  once the listener has cancelled the original, the app's own cancel (a
+  message read on another device) finds nothing posted, no listener
+  hears of it, and the copy stays until dismissed.
+  `onNotificationRemoved` covers only a withdrawal before the repost.
+  **Rejected: snoozing the original instead**, so that a sweep of
+  `getSnoozedNotifications` could see it go. Measured the same day: an
+  app's update of a snoozed notification is swallowed -- no listener
+  sees it and it makes no sound -- so a chat's next message would neither
+  show nor sound. A stale copy is the smaller cost. Whatever the app
+  does through its own intents (a reply, a tap) still reaches it.
+
+Measured too: **tapping a copy sends the original's tap** (the probe
+logged its own intent firing) and the copy clears itself.
 - **The flicker and the double heads-up**: the original is shown, and
   sounds, for the moment before it is cancelled. Only the phone can say
   how that looks.

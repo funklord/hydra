@@ -114,10 +114,13 @@ public class NotificationSorter extends NotificationListenerService {
 		// cancel arrives here as REASON_LISTENER_CANCEL and is not that.
 		// **This sees only a withdrawal before the copy replaced the
 		// original**: once cancelled here, the app's later cancel finds
-		// nothing posted, and as AOSP's cancel path reads nothing reaches a
-		// listener (not yet measured: `cmd notification` cannot cancel). So a
-		// copy outlives
-		// a message read elsewhere -- project.md #notification-android.
+		// nothing posted and reaches no listener, so a copy outlives a
+		// message read elsewhere. Measured on the API 33 emulator with the
+		// probe's poster, 2026-12-10. Snoozing the original instead, and
+		// sweeping for it, was tried and is worse: an app's update of a
+		// snoozed notification is swallowed, unseen by any listener and
+		// silent -- a chat's next message would neither show nor sound.
+		// project.md #notification-android.
 		if (reason == REASON_APP_CANCEL || reason == REASON_APP_CANCEL_ALL)
 			getSystemService(NotificationManager.class).cancel(sbn.getKey(), COPY);
 	}

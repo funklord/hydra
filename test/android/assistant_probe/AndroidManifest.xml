@@ -27,5 +27,9 @@
 			</intent-filter>
 		</service>
 		<receiver android:name=".ProbeAction" android:exported="false" />
+		<!-- Exported so the shell can drive it: an app that posts and then
+		     withdraws its own notification, for following a listener's
+		     copy. -->
+		<receiver android:name=".ProbePoster" android:exported="true" />
 	</application>
 </manifest>
