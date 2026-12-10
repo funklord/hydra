@@ -89,6 +89,9 @@ QString said(const QString &feature) {
 		case 'd': return QStringLiteral("links to %1").arg(what);
 		case 'k': return QStringLiteral("a %1").arg(what);
 		case 'h': return QStringLiteral("with a %1").arg(what);
+		// The notification filter's (notification_filter.cpp).
+		case 'p': return QStringLiteral("from the app %1").arg(what);
+		case 'c': return QStringLiteral("on its channel %1").arg(what);
 	}
 	return what;
 }
@@ -161,8 +164,12 @@ feed_rules feed_rules::from_json(const QJsonObject &o) {
 // --- the learner ------------------------------------------------------------
 
 void feed_learner::teach(const feed_item &item, bool less) {
+	teach(feed_filter::features(item), less);
+}
+
+void feed_learner::teach(const QStringList &features, bool less) {
 	QHash<QString, int> &counts = less ? m_less : m_more;
-	for (const QString &f : feed_filter::features(item)) {
+	for (const QString &f : features) {
 		if (!counts.contains(f) && counts.size() >= k_features_max)
 			continue;
 		++counts[f];
@@ -175,6 +182,11 @@ void feed_learner::forget() { *this = feed_learner(); }
 
 double feed_learner::belief(const feed_item &item, const QHash<QString, int> &background,
                             int background_total, QStringList *why) const {
+	return belief(feed_filter::features(item), background, background_total, why);
+}
+
+double feed_learner::belief(const QStringList &features, const QHash<QString, int> &background,
+                            int background_total, QStringList *why) const {
 	if (m_docs_less < k_examples_min)
 		return -1;
 	// The other class: what was asked for more, weighted, over the feed.
@@ -182,7 +194,7 @@ double feed_learner::belief(const feed_item &item, const QHash<QString, int> &ba
 	const double vocabulary = double(m_less.size() + background.size() + m_more.size()) + 1;
 	double sum = 0;   // log P(features | less) - log P(features | other), equal priors
 	QList<QPair<double, QString>> pushes;
-	for (const QString &f : feed_filter::features(item)) {
+	for (const QString &f : features) {
 		const double l = (m_less.value(f) + 1.0) / (m_total_less + vocabulary);
 		const double o = (m_more.value(f) * double(k_more_weight) + background.value(f) + 1.0) /
 		                 (other_total + vocabulary);

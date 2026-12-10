@@ -43167,6 +43167,108 @@ thinking that still carries out the trial but sends nothing more, Kill at
 the same moment putting nothing in trial, a held question withdrawn with a
 late answer asking nothing, and a question not put once Stop was asked.
 
+
+## The notification filter's core, built where no phone is needed {#notification-filter}
+
+Status:  settled 2026-12-10
+Decides: notification-filter-home
+
+**The holder's plan** (a Claude Doc, *Notification manager for Samsung Fold
+3*, pasted here 2026-12-08) is an Android app that sorts every notification
+into loud, left alone, or hidden until looked up. It works in this order:
+
+1. The person's rules by app, channel and pattern.
+2. What it learned from their taps, swipes and thumbs.
+3. A local model only for what is still ambiguous, never a third party's,
+   since notifications hold codes and private messages.
+
+Anything unsure is left alone, so a vital notification is never hidden on a
+guess. Asked on 2026-12-10, "how about the notification filter parser?",
+after the phone testing it would need turned out to be far off (hull was
+told what its phones lack, inbox 20261210T1402Z, and Samsung's own testing
+is the holder's to ask of it).
+
+**Where it lives: here, as a module of Qt Core alone**
+(`src/notification_filter.*`). It touches nothing of the browser's
+interface, so it moves unchanged into whichever app runs it: the separate
+app this file's handoff recommended, or Hydra. That choice stays the
+holder's. The filter needed no phone to build and none to test, and the
+learner it uses is the feed's (`feed_learner`, given a plain feature list
+for it, 2026-12-10), so building it beside that learner cost one overload.
+
+The pieces:
+
+- **`notification_record`**: what the future listener service will hand
+  over, as JSON (`from_json`, every string bounded, because another app
+  wrote it).
+- **`notification_dump`**: the same records read from what `adb shell
+  dumpsys notification --noredact` prints. The format is AOSP's debug
+  output, not a contract, so it was **measured, not guessed**, on the API
+  33 emulator: four notifications posted with `cmd notification post` in
+  each style, then dumped with and without `--noredact`
+  (`test/fixture/notification/`). What that showed:
+  - A value runs to the last ")" of its line: `String (Yes (on my way))`.
+  - A value with a line break carries on over unindented lines.
+  - A message is `sender=X, text=Y, time=Z` inside a Bundle. The text is
+    taken to the last `, time=`, because a text may hold a comma.
+  - Without `--noredact` every text reads `String [length=N]`. Such a
+    record comes back `redacted`, and the command says to rerun with the
+    flag.
+- **The rules**, one a line, in the person's words:
+
+      loud from "Mamma"
+      hide app com.shop.* text /\d+ ?% off/   # sales
+      hide channel com.news/breaking
+      leave category call
+
+  An action, then field-and-pattern pairs that must all match. The fields
+  are `app` and `channel` (with `*`), `category`, `from` and `text`. A
+  pattern is a word, a quoted phrase or a /regex/, all ignoring case.
+  **The first rule that matches decides**, as a mail filter's do. A line
+  that cannot be read is named, with its line number and why, and left
+  out; the others still apply.
+- **Learning** uses two of the feed's learners: one for "wanted hidden"
+  (thumbs down, or swiped unopened) and one for "wanted loud" (thumbs up).
+  A tap counts against hiding. A notification moves only when a learner is
+  0.9 sure, and loud wins a tie of certainties. The features are the app,
+  app/channel, category, each sender, and each word of three letters or
+  more. A number counts by its length (`w:#6`, a code), so "a six-digit
+  code from the bank" can be learned without learning any code.
+- **An ongoing notification**, or a foreground service's, cannot be
+  dismissed, so a "hide" for one becomes "leave" and says why.
+
+**Tried on the holder's own phone today**, with no app:
+
+    adb shell dumpsys notification --noredact | hydra --sort-notifications rules.txt
+
+It prints, for each notification, `loud`, `leave` or `hide`, the app, what
+it says, and why. Nothing is opened, written or sent.
+
+**Proved**: `test_notification_filter` reads the real dumps: the brackets
+and line breaks above, a record listed twice read once, the redacted one
+flagged, and text that is not a dump giving nothing. It checks a record's
+round trip and its bound, rules with their refusals named by line, first
+match deciding, an ongoing one not hidden, and learning: four thumbs down
+hiding a game's promotions but not a friend's message, four thumbs up
+making a bank's card alerts loud, a rule overriding what was learned, and
+the learning surviving a save.
+
+**Open: an app that floods is hard to learn away.** The learner compares
+what was marked against everything seen, and that is right for a feed of
+many voices. When one app is most of what a phone shows, though, its own
+words are the ordinary ones, and four thumbs down did not move it. The
+suite's first draft observed the same promotion thirty times, and it
+stayed "nothing says otherwise". The suite now uses a realistic mix, where
+it works. Whether a flood should count against itself is for the phone's
+real numbers to answer: `--sort-notifications` on the holder's dump is
+where to look first.
+
+**Not built yet**: the local model for the ambiguous ones (the shape is
+`feed_judge`'s, local-only and refused otherwise). The Android listener,
+overlay and reposting wait on the Android phase. The plan marks two
+things to verify on One UI first: the assistant-service route, and
+running the listener and Qt in one process. Both need the phone.
+
 ## Downloads named by what they are, and none from YouTube on Android
 
 **Named from yt-dlp's metadata**, on the holder's word of 2026-10-10:

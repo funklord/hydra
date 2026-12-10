@@ -113,6 +113,13 @@ struct feed_rules {
 class feed_learner {
 public:
 	void teach(const feed_item &item, bool less);
+	// The same on features made by somebody else -- the notification filter
+	// (notification_filter.h) learns with this algorithm over its own. A
+	// feature is a one-letter kind, a colon and its value, as
+	// `feed_filter::features` makes them.
+	void teach(const QStringList &features, bool less);
+	double belief(const QStringList &features, const QHash<QString, int> &background,
+	              int background_total, QStringList *why = nullptr) const;
 	void forget();
 	int examples(bool less) const { return less ? m_docs_less : m_docs_more; }
 	// 0..1 that `item` is one the person wants less of; -1 while fewer than

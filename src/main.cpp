@@ -45,6 +45,7 @@
 
 #include "main_window.h"
 #include "media_detector.h"   // play_edition
+#include "notification_filter.h"
 #include "touch_scroll.h"
 #include "settings_dialog.h"   // settings_store
 #include "theme.h"
@@ -164,6 +165,11 @@ int main(int argc, char *argv[]) {
 		  "                 a tab, in the order given, ending on the first\n"
 		  "  --version      print the version, the Qt it runs against, and\n"
 		  "                 the copyright holder\n"
+		  "  --sort-notifications [RULES]\n"
+		  "                 read `adb shell dumpsys notification --noredact`\n"
+		  "                 on standard input and print what the notification\n"
+		  "                 filter would do with each: loud, leave or hide,\n"
+		  "                 and why. RULES is a file of rules, one a line\n"
 		  "  --help, -h     print this\n"
 		  "\n"
 		  "Qt's own options are accepted as well and are consumed before any\n"
@@ -175,6 +181,13 @@ int main(int argc, char *argv[]) {
 		  "                         setting.\n");
 		return 0;
 	}
+
+	// **The notification filter, tried on a phone's real notifications**
+	// (project.md, #notification-filter), before any app runs on the phone:
+	// a dump on standard input, the person's rules from a file, a verdict a
+	// line. No window, no engine, no profile: it reads and prints.
+	if (argc > 1 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--sort-notifications"))
+		return notification_sort_command(argc > 2 ? QString::fromLocal8Bit(argv[2]) : QString());
 
 	// Desktop Linux only: force the xcb platform plugin unless the environment
 	// has already chosen one, so the X11 behaviour this design relies on

@@ -56,6 +56,7 @@ OBJSETS_SOURCES = \
 	test/test_media.cpp \
 	test/test_model.cpp \
 	test/test_model_check.cpp \
+	test/test_notification_filter.cpp \
 	test/test_pick.cpp \
 	test/test_picker.cpp \
 	test/test_probe.cpp \
@@ -527,6 +528,12 @@ OBJS_test_model_check = \
 	$(BUILD_DIR)/moc/moc_ollama_provider.o \
 	$(BUILD_DIR)/app/ollama_provider.o \
 	$(BUILD_DIR)/moc/moc_ai_provider.o
+
+OBJS_test_notification_filter = \
+	$(BUILD_DIR)/app/notification_filter.o \
+	$(BUILD_DIR)/app/feed_filter.o \
+	$(BUILD_DIR)/app/feed_ties.o \
+	$(BUILD_DIR)/moc/moc_feed_ties.o
 
 OBJS_test_pick = \
 	$(BUILD_DIR)/app/local_proxy.o \
