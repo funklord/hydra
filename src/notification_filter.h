@@ -3,7 +3,10 @@
 #include "feed_filter.h"
 
 #include <QHash>
+#include <QDate>
+#include <QJsonArray>
 #include <QJsonObject>
+#include <QSet>
 #include <QList>
 #include <QRegularExpression>
 #include <QString>
@@ -76,10 +79,12 @@ public:
 // word, a "quoted phrase", or a /regular expression/; words and phrases
 // match ignoring case, and so does a regular expression.
 //
-// **The first rule that matches decides**, as a mail filter's do, so the
-// order is the person's to set and reads top to bottom.
+// **Positive wins** (holder, 2026-12-10): of every rule that matches, `loud`
+// beats `leave` and `leave` beats `hide`, wherever each is written -- as a
+// mail client's never-block list beats its block list. Of two rules of the
+// same action, the first written is the one named as the reason.
 struct notification_rule {
-	enum class action { loud, leave, hide };
+	enum class action { hide, leave, loud };   // ordered: the greater wins
 	action act = action::leave;
 	struct test {
 		QString field;
@@ -103,56 +108,154 @@ struct notification_rules {
 	static notification_rules parse(const QString &text);
 };
 
-// What the person did with a notification: the training.
-enum class notification_feedback {
-	wanted_loud,   // thumbs up
-	wanted_gone,   // thumbs down
-	opened,        // tapped: it was wanted
-	dismissed,     // swiped away unopened
+// **What the person can do to a notification, from its own view** (holder,
+// 2026-12-10): strengthen, weaken, highlight, ban.
+//
+//   - `highlight` and `ban` are decisions: a rule, loud or hide, for every
+//     notification like this one -- from the same sender in the same app
+//     when it has one, else on the same channel, else from the same app.
+//     The rule is written out as text, so the person can read and change it.
+//   - `strengthen` and `weaken` are nudges: they rank notifications like this
+//     one up or down by what was learned, and once the learner is sure, a
+//     weakened kind is hidden and a strengthened one is never hidden.
+//
+// Marking one again replaces the mark on the same notifications, so a
+// highlight after a ban takes the ban away rather than sitting beside it.
+enum class notification_mark { highlight, strengthen, weaken, ban };
+
+// What the person did without marking: training too, more weakly read.
+enum class notification_seen {
+	opened,       // tapped: it was wanted
+	dismissed,    // swiped away unopened
 };
 
 struct notification_verdict {
 	notification_rule::action act = notification_rule::action::leave;
 	// Why, as said to the person: "rule on line 3: hide app com.shop.*",
-	// "learned: from the app com.shop, "sale"", "nothing says otherwise".
+	// "highlighted: loud app com.chat from "Mamma"", "learned: ...",
+	// "nothing says otherwise".
 	QString reason;
+	// For ordering a list: the action first, then what was learned, from
+	// -1 (weakened, surely) to 1 (strengthened, surely).
+	double rank = 0;
 };
 
-// **Rules, then what was learned, then nothing.** The model the plan puts
-// last, for what neither settles, is the next step and is not here yet;
-// until then an unsure notification is left alone.
+// **Rules and marks, then what was learned, then nothing.** The model the
+// plan puts last, for what neither settles, is not here yet; until then an
+// unsure notification is left alone.
 class notification_filter {
 public:
-	notification_rules rules;
+	notification_rules rules;      // the person's own file
 
 	notification_verdict judge(const notification_record &n) const;
 
 	// Every notification seen, whatever happened to it: the learners'
 	// background, so a word every app uses does not count as a reason.
 	void observe(const notification_record &n);
-	void teach(const notification_record &n, notification_feedback what);
+	// `scope` is how far a highlight or ban reaches, a rule's tests:
+	// `scope_of(n, ...)`, or empty for the narrowest. Strengthen and weaken
+	// ignore it, the learner deciding how far they reach.
+	void mark(const notification_record &n, notification_mark what, const QString &scope = QString());
+	void seen(const notification_record &n, notification_seen what);
+
+	// The highlights and bans, as rule lines; and taking one back -- every
+	// mark whose reach includes `n`.
+	QStringList marks() const { return m_marks; }
+	void unmark(const notification_record &n);
+
+	// **How far a mark reaches** (holder, 2026-12-10: "a specific type of
+	// message only, from an app, with a loud signal, and most others
+	// hidden" -- a ban on the app and a highlight on the type, the highlight
+	// winning). As a rule's tests:
+	//   narrowest  `app P from "S"`, else `app P channel P/C`, else `app P`
+	//   from       `app P from "S"` (the first sender), else as narrowest
+	//   channel    `app P channel P/C`, else `app P`
+	//   app        `app P`
+	//   words      `app P text "WORDS"`: the type, by what it says
+	enum class reach { narrowest, from, channel, app, words };
+	static QString scope_of(const notification_record &n, reach r = reach::narrowest,
+	                        const QString &words = QString());
 
 	// The features it learns from: `p:` the app, `c:` app/channel, `k:` the
 	// category, `a:` each sender, `w:` each word, a number by its length
 	// (`w:#6`, a code).
 	static QStringList features(const notification_record &n);
 
-	QJsonObject to_json() const;     // what was learned; the rules are text
+	QJsonObject to_json() const;     // marks and what was learned; the rules are the person's file
 	void from_json(const QJsonObject &o);
 
 	// How sure the learners must be before they move a notification.
 	static constexpr double k_sure = 0.9;
 	static constexpr int k_background_max = 20000;
+	static constexpr int k_marks_max = 2000;
 
 private:
-	feed_learner m_gone;    // marked: wanted hidden
-	feed_learner m_loud;    // marked: wanted loud
+	void set_marks(const QStringList &lines);
+
+	QStringList        m_marks;
+	notification_rules m_mark_rules;
+	feed_learner m_down;    // marked: weakened, banned, dismissed
+	feed_learner m_up;      // marked: strengthened, highlighted
 	QHash<QString, int> m_background;
 	int m_background_total = 0;
 };
 
-// `hydra --sort-notifications [RULES]`: a dump on standard input, a verdict
-// a line on standard output, rule problems and withheld text on standard
-// error. 0 when it read something, 1 when the input held no notification,
-// 2 when the rules file cannot be read.
-int notification_sort_command(const QString &rules_path);
+// **Every notification seen, kept to be searched** (holder, 2026-12-10: "search
+// a complete history, based on app, properties, keywords"). Bounded by count,
+// the oldest going first, and kept in the clear at 0600 as the site-app store
+// is (#site-app-plaintext): the protection is the account and the disk.
+struct notification_entry {
+	notification_record record;
+	qint64 seen_ms = 0;       // when this history first had it
+	QString id;               // short, stable: for marking from a list
+};
+
+class notification_history {
+public:
+	// False when it was already kept: the same key, posted at the same time.
+	bool add(const notification_record &n, qint64 seen_ms);
+	const QList<notification_entry> &entries() const { return m_entries; }
+	const notification_entry *find(const QString &id) const;
+
+	QJsonArray to_json() const;
+	void from_json(const QJsonArray &a);
+
+	static constexpr int k_max = 50000;
+
+private:
+	QList<notification_entry> m_entries;   // oldest first
+	QSet<QString> m_ids;
+};
+
+// **A search, in the words of a mail search** -- Gmail's operators, which
+// the most people already know:
+//
+//     app:whatsapp from:mamma "on my way" dinner -pizza
+//     is:hidden after:2026-12-01 category:msg channel:promo
+//
+// Every term must hold. `app:`, `channel:`, `category:` and `from:` contain,
+// ignoring case; a bare word or a "phrase" is anywhere in its text; `-`
+// before a term negates it. `is:` asks the verdict now -- `loud`, `hidden`,
+// `left` -- or its state: `ongoing`, `marked` (a highlight or ban reaches
+// it). `after:` and `before:` take a date, when it was posted.
+struct notification_query {
+	struct term { QString field, value; bool negate = false; QDate date; };
+	QList<term> terms;
+	QStringList problems;
+
+	static notification_query parse(const QString &text);
+	bool matches(const notification_entry &e, const notification_filter &f) const;
+};
+
+// The commands, for trying all of this from a desktop on a phone's dumps:
+//
+//   hydra --sort-notifications [--rules FILE] [--keep]   < dump
+//   hydra --notifications [--rules FILE] [QUERY...]
+//   hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark
+//
+// The dump is `adb shell dumpsys notification --noredact`; `--keep` adds what
+// it holds to the history. The rules default to `notification-rules.txt`,
+// the history and marks to `notifications.json`, both in Hydra's data
+// directory. 0 on success, 1 when there was nothing, 2 on a bad argument
+// or a file that cannot be read or written.
+int notification_command(const QStringList &args);

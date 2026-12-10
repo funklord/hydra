@@ -8,6 +8,7 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QDateTime>
 #include <QFileInfo>
 #include <cstdio>
 
@@ -186,7 +187,13 @@ int main(int argc, char **argv) {
 		notification_record mamma_call = make("com.dialer", "Missed call", "Mamma", "call");
 		mamma_call.messages << notification_record::message{ "Mamma", "Missed call" };
 		check(verdict(mamma_call).act == act::loud && verdict(mamma_call).reason.contains("line 2"),
-		       "and when two rules match, the first one written decides");
+		       "and when two rules match, the stronger decides");
+		// **Positive wins** (holder, 2026-12-10), wherever it is written.
+		notification_filter order;
+		order.rules = notification_rules::parse("hide app com.shop\nleave app com.shop text parcel\n");
+		check(order.judge(make("com.shop", "Order", "Your parcel has shipped")).act == act::leave &&
+		          order.judge(make("com.shop", "Deals", "Shoes")).act == act::hide,
+		       "a leave written after a hide still keeps the parcel, and the rest is hidden");
 
 		notification_record sale = make("com.shop.app", "Deals", "50 % off");
 		sale.ongoing = true;
@@ -195,7 +202,7 @@ int main(int argc, char **argv) {
 		       "an ongoing notification is not claimed hidden, and it says why");
 	}
 
-	section("what was learned, and only when sure");
+	section("strengthened and weakened, and only when sure");
 	{
 		notification_filter f;
 		notification_record promo = make("com.game", "Daily reward", "Claim your free gems now", "promo");
@@ -215,26 +222,29 @@ int main(int argc, char **argv) {
 			f.observe(friend_msg);
 		}
 		for (int i = 0; i < 4; ++i) {
-			f.teach(make("com.game", QString("Event %1").arg(i), "Claim your free gems", "promo"),
-			        notification_feedback::wanted_gone);
-			f.teach(make("com.chat", QString("Friend %1").arg(i), "see you soon", "msg"),
-			        notification_feedback::opened);
+			f.mark(make("com.game", QString("Event %1").arg(i), "Claim your free gems", "promo"),
+			       notification_mark::weaken);
+			f.seen(make("com.chat", QString("Friend %1").arg(i), "see you soon", "msg"),
+			       notification_seen::opened);
 		}
 		const notification_verdict v = f.judge(promo);
-		check(v.act == act::hide && v.reason.startsWith("learned:") && v.reason.contains("com.game"),
-		       QString("four thumbs down and the game's promotions are hidden (%1)").arg(v.reason));
+		check(v.act == act::hide && v.reason.startsWith("weakened:") && v.reason.contains("com.game"),
+		       QString("weakened four times, the game's promotions are hidden (%1)").arg(v.reason));
 		check(f.judge(friend_msg).act == act::leave, "a friend's message is not");
+		check(f.judge(friend_msg).rank > v.rank, "and ranks above it");
 
 		for (int i = 0; i < 4; ++i)
-			f.teach(make("com.bank", "Card used", QString("Purchase %1 kr").arg(100 + i), "status"),
-			        notification_feedback::wanted_loud);
-		check(f.judge(make("com.bank", "Card used", "Purchase 990 kr", "status")).act == act::loud,
-		       "four thumbs up and the bank's card alerts are loud");
+			f.mark(make("com.game", "Your build", QString("Building finished in %1 min").arg(i + 2), "status"),
+			       notification_mark::strengthen);
+		const notification_verdict built = f.judge(make("com.game", "Your build", "Building finished in 9 min", "status"));
+		check(built.act == act::leave && built.reason.startsWith("strengthened"),
+		       QString("strengthened, one kind from that app is kept, though the app was weakened (%1)")
+		         .arg(built.reason));
 
 		notification_filter rules_win = f;
 		rules_win.rules = notification_rules::parse(QStringLiteral("leave app com.game\n"));
 		check(rules_win.judge(promo).act == act::leave && rules_win.judge(promo).reason.contains("line 1"),
-		       "a rule overrides what was learned");
+		       "a rule that keeps it overrides a weakening");
 
 		notification_filter again;
 		again.from_json(f.to_json());
@@ -243,6 +253,82 @@ int main(int argc, char **argv) {
 		const QStringList feats = notification_filter::features(make("com.bank", "Code", "Your code is 482913"));
 		check(feats.contains("w:#6") && feats.contains("p:com.bank") && !feats.contains("w:is"),
 		       "a code is learned by its length, and two-letter words are not features");
+	}
+
+	// The holder's case, 2026-12-10: "a specific type of message only, from
+	// an app (with a loud signal), and most others should be hidden".
+	section("one type from an app loud, the rest of it hidden");
+	{
+		notification_filter f;
+		notification_record sale = make("com.shop", "Deals", "Shoes 40% off", QString(), "promotions");
+		notification_record news = make("com.shop", "News", "Spring collection", QString(), "news");
+		notification_record shipped = make("com.shop", "Order 1182", "Your order has shipped", QString(), "orders");
+		f.mark(sale, notification_mark::ban, notification_filter::scope_of(sale, notification_filter::reach::app));
+		f.mark(shipped, notification_mark::highlight,
+		       notification_filter::scope_of(shipped, notification_filter::reach::words, QStringLiteral("has shipped")));
+		check(f.marks() == QStringList({ "hide app \"com.shop\"", "loud app \"com.shop\" text \"has shipped\"" }),
+		       QString("the marks are rules a person can read (%1)").arg(f.marks().join(" | ")));
+		check(f.judge(sale).act == act::hide && f.judge(news).act == act::hide,
+		       "the app's sales and news are hidden by the ban");
+		const notification_verdict v = f.judge(make("com.shop", "Order 1190", "Your order has shipped", QString(), "orders"));
+		check(v.act == act::loud && v.reason.startsWith("highlighted"),
+		       QString("and a new shipping notice is loud, the highlight winning over the ban (%1)").arg(v.reason));
+		check(f.judge(make("com.other", "x", "Your order has shipped")).act == act::leave,
+		       "another app's is not touched");
+
+		f.mark(sale, notification_mark::highlight,
+		       notification_filter::scope_of(sale, notification_filter::reach::app));
+		check(f.marks().size() == 2 && f.marks().first().startsWith("loud app"),
+		       "marking the same reach again replaces the mark there, not beside it");
+		f.unmark(shipped);
+		check(f.marks().isEmpty(), "unmarking takes back every mark that reaches it");
+
+		notification_record lisa = make("com.chat", "Lisa", "hi", "msg");
+		check(notification_filter::scope_of(lisa) == "app \"com.chat\" from \"Lisa\"" &&
+		          notification_filter::scope_of(sale) == "app \"com.shop\" channel \"com.shop/promotions\"",
+		       "the narrowest reach: the sender, else the channel");
+	}
+
+	section("the whole history, searched");
+	{
+		notification_filter f;
+		f.rules = notification_rules::parse("hide app com.shop\nloud from Mamma\n");
+		notification_history h;
+		notification_record a = make("com.chat", "Mamma", "Middag kl 7", "msg");
+		a.when_ms = QDateTime(QDate(2026, 12, 9), QTime(18, 0)).toMSecsSinceEpoch();
+		notification_record b = make("com.shop", "Deals", "Shoes 40% off", QString(), "promotions");
+		b.when_ms = QDateTime(QDate(2026, 12, 10), QTime(9, 0)).toMSecsSinceEpoch();
+		notification_record c = make("com.chat", "Lisa", "dinner at seven?", "msg");
+		c.when_ms = QDateTime(QDate(2026, 12, 10), QTime(12, 0)).toMSecsSinceEpoch();
+		c.ongoing = true;
+		check(h.add(a, 1) && h.add(b, 2) && h.add(c, 3) && !h.add(a, 4),
+		       "each kept once: the same notification again is not a second entry");
+		const auto found = [&](const QString &query) {
+			const notification_query q = notification_query::parse(query);
+			QStringList titles;
+			for (const notification_entry &e : h.entries())
+				if (q.problems.isEmpty() && q.matches(e, f))
+					titles << e.record.title;
+			return titles.join(',');
+		};
+		check(found("app:chat") == "Mamma,Lisa", "by app");
+		check(found("from:mamma") == "Mamma", "by sender");
+		check(found("dinner") == "Lisa" && found("\"kl 7\"") == "Mamma", "by a word and by a phrase");
+		check(found("app:chat -lisa") == "Mamma", "a term excluded");
+		check(found("is:hidden") == "Deals" && found("is:loud") == "Mamma" && found("is:ongoing") == "Lisa",
+		       "by what it is now: hidden, loud, ongoing");
+		check(found("channel:promo category:msg").isEmpty() && found("channel:promo") == "Deals",
+		       "every term must hold");
+		check(found("after:2026-12-10") == "Deals,Lisa" && found("before:2026-12-10") == "Mamma",
+		       "by the day it was posted");
+		const notification_query bad = notification_query::parse("is:maybe after:yesterday");
+		check(bad.problems.size() == 2, QString("what cannot be searched is said (%1)").arg(bad.problems.join(" | ")));
+
+		notification_history back;
+		back.from_json(h.to_json());
+		check(back.entries().size() == 3 && back.find(h.entries().at(1).id) &&
+		          back.find(h.entries().at(1).id)->record.title == "Deals",
+		       "the history survives a save, each under its id");
 	}
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

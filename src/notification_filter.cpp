@@ -1,6 +1,14 @@
 #include "notification_filter.h"
 
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QJsonArray>
 #include <QSet>
 
@@ -456,39 +464,79 @@ QStringList notification_filter::features(const notification_record &n) {
 	return f;
 }
 
+namespace {
+
+// The strongest of the rules that match, and the first written of those.
+const notification_rule *strongest(const notification_rules &rules, const notification_record &n) {
+	const notification_rule *best = nullptr;
+	for (const notification_rule &r : rules.rules)
+		if (r.matches(n) && (!best || r.act > best->act))
+			best = &r;
+	return best;
+}
+
+double tier(notification_rule::action a) {
+	return a == notification_rule::action::loud ? 2 : a == notification_rule::action::leave ? 1 : 0;
+}
+
+QString quoted(const QString &s) {
+	QString q = s;
+	q.remove(QLatin1Char('"'));
+	return QLatin1Char('"') + q + QLatin1Char('"');
+}
+
+}  // namespace
+
 notification_verdict notification_filter::judge(const notification_record &n) const {
+	using action = notification_rule::action;
 	notification_verdict v;
-	for (const notification_rule &r : rules.rules) {
-		if (!r.matches(n))
-			continue;
-		v.act = r.act;
-		v.reason = QStringLiteral("rule on line %1: %2").arg(r.line).arg(r.source);
-		break;
+	const notification_rule *rule = strongest(rules, n);
+	const notification_rule *marked = strongest(m_mark_rules, n);
+	// The person's file and their marks are one list for "positive wins":
+	// the stronger decides, and of equals the file, which they wrote.
+	const notification_rule *decides = rule;
+	bool by_mark = false;
+	if (marked && (!rule || marked->act > rule->act)) {
+		decides = marked;
+		by_mark = true;
 	}
-	if (v.reason.isEmpty()) {
-		const QStringList f = features(n);
-		QStringList why_loud, why_gone;
-		const double loud = m_loud.belief(f, m_background, m_background_total, &why_loud);
-		const double gone = m_gone.belief(f, m_background, m_background_total, &why_gone);
-		// Loud wins a tie of certainties: a vital one missed costs more than
-		// a dull one heard.
-		if (loud >= k_sure) {
-			v.act = notification_rule::action::loud;
-			v.reason = QStringLiteral("learned: ") + why_loud.join(QStringLiteral(", "));
-		} else if (gone >= k_sure && loud < 0.5) {
-			v.act = notification_rule::action::hide;
-			v.reason = QStringLiteral("learned: ") + why_gone.join(QStringLiteral(", "));
-		} else {
-			v.reason = QStringLiteral("nothing says otherwise");
-		}
+
+	const QStringList f = features(n);
+	QStringList why_up, why_down;
+	const double up = m_up.belief(f, m_background, m_background_total, &why_up);
+	const double down = m_down.belief(f, m_background, m_background_total, &why_down);
+	const double learned = (up < 0 ? 0 : up) - (down < 0 ? 0 : down);
+
+	if (decides) {
+		v.act = decides->act;
+		v.reason = by_mark ? QStringLiteral("%1: %2")
+		                       .arg(decides->act == action::loud ? QStringLiteral("highlighted")
+		                                                        : QStringLiteral("banned"),
+		                            decides->source)
+		                   : QStringLiteral("rule on line %1: %2").arg(decides->line).arg(decides->source);
+	} else if (up >= k_sure) {
+		// **Positive wins**: a kind the person strengthened is never hidden,
+		// whatever else was learned about it.
+		v.reason = QStringLiteral("strengthened: ") + why_up.join(QStringLiteral(", "));
+	} else if (down >= k_sure) {
+		v.act = action::hide;
+		v.reason = QStringLiteral("weakened: ") + why_down.join(QStringLiteral(", "));
+	} else {
+		v.reason = QStringLiteral("nothing says otherwise");
+	}
+	// A rule's hide still loses to a strengthening the learner is sure of.
+	if (v.act == action::hide && decides && !by_mark && up >= k_sure) {
+		v.act = action::leave;
+		v.reason = QStringLiteral("strengthened, over ") + v.reason;
 	}
 	// **What cannot be dismissed cannot be hidden**: an ongoing notification
 	// or a foreground service's stays in the shade whatever is decided, so
 	// it is not claimed to be hidden.
-	if (v.act == notification_rule::action::hide && n.ongoing) {
-		v.act = notification_rule::action::leave;
+	if (v.act == action::hide && n.ongoing) {
+		v.act = action::leave;
 		v.reason += QStringLiteral("; it is ongoing, which cannot be hidden");
 	}
+	v.rank = tier(v.act) + learned / 2;
 	return v;
 }
 
@@ -501,36 +549,105 @@ void notification_filter::observe(const notification_record &n) {
 	}
 }
 
-void notification_filter::teach(const notification_record &n, notification_feedback what) {
-	const QStringList f = features(n);
-	switch (what) {
-	case notification_feedback::wanted_loud:
-		m_loud.teach(f, true);
-		m_gone.teach(f, false);
-		break;
-	case notification_feedback::wanted_gone:
-		m_gone.teach(f, true);
-		m_loud.teach(f, false);
-		break;
-	case notification_feedback::opened:
-		m_gone.teach(f, false);
-		break;
-	case notification_feedback::dismissed:
-		m_gone.teach(f, true);
+QString notification_filter::scope_of(const notification_record &n, reach r, const QString &words) {
+	const QString app = QStringLiteral("app ") + quoted(n.package);
+	const QStringList from = n.senders();
+	const QString by_channel = n.channel.isEmpty()
+	  ? app : app + QStringLiteral(" channel ") + quoted(n.package + QLatin1Char('/') + n.channel);
+	switch (r) {
+	case reach::app:
+		return app;
+	case reach::channel:
+		return by_channel;
+	case reach::words:
+		return words.trimmed().isEmpty() ? app : app + QStringLiteral(" text ") + quoted(words.trimmed());
+	case reach::from:
+	case reach::narrowest:
 		break;
 	}
+	return from.isEmpty() ? by_channel : app + QStringLiteral(" from ") + quoted(from.first());
+}
+
+void notification_filter::set_marks(const QStringList &lines) {
+	m_marks = lines.mid(qMax(0, int(lines.size()) - k_marks_max));
+	m_mark_rules = notification_rules::parse(m_marks.join(QLatin1Char('\n')));
+}
+
+void notification_filter::unmark(const notification_record &n) {
+	QStringList kept;
+	for (const QString &l : std::as_const(m_marks)) {
+		const notification_rules one = notification_rules::parse(l);
+		if (one.rules.isEmpty() || !one.rules.first().matches(n))
+			kept << l;
+	}
+	set_marks(kept);
+}
+
+namespace {
+
+// The mark lines left once those with exactly this reach are taken out: a
+// new mark replaces one of the same reach, and leaves wider and narrower
+// ones alone -- a ban on the app and a highlight on one type of it are
+// meant to stand together.
+QStringList without_reach(const QStringList &marks, const QString &scope) {
+	QStringList kept;
+	for (const QString &l : marks)
+		if (l.section(QLatin1Char(' '), 1) != scope)
+			kept << l;
+	return kept;
+}
+
+}  // namespace
+
+void notification_filter::mark(const notification_record &n, notification_mark what, const QString &scope) {
+	const QStringList f = features(n);
+	switch (what) {
+	case notification_mark::highlight:
+	case notification_mark::ban: {
+		const QString reach_text = scope.isEmpty() ? scope_of(n) : scope;
+		QStringList lines = without_reach(m_marks, reach_text);
+		lines << (what == notification_mark::highlight ? QStringLiteral("loud ") : QStringLiteral("hide ")) +
+		           reach_text;
+		set_marks(lines);
+		// A decision is evidence as well, for notifications it does not reach.
+		(what == notification_mark::highlight ? m_up : m_down).teach(f, true);
+		(what == notification_mark::highlight ? m_down : m_up).teach(f, false);
+		break;
+	}
+	case notification_mark::strengthen:
+		m_up.teach(f, true);
+		m_down.teach(f, false);
+		break;
+	case notification_mark::weaken:
+		m_down.teach(f, true);
+		m_up.teach(f, false);
+		break;
+	}
+}
+
+void notification_filter::seen(const notification_record &n, notification_seen what) {
+	const QStringList f = features(n);
+	if (what == notification_seen::opened)
+		m_down.teach(f, false);
+	else
+		m_down.teach(f, true);
 }
 
 QJsonObject notification_filter::to_json() const {
 	QJsonObject bg;
 	for (auto it = m_background.cbegin(); it != m_background.cend(); ++it)
 		bg.insert(it.key(), it.value());
-	return QJsonObject{ { "gone", m_gone.to_json() }, { "loud", m_loud.to_json() }, { "seen", bg } };
+	return QJsonObject{ { "marks", QJsonArray::fromStringList(m_marks) },
+		                { "down", m_down.to_json() }, { "up", m_up.to_json() }, { "seen", bg } };
 }
 
 void notification_filter::from_json(const QJsonObject &o) {
-	m_gone = feed_learner::from_json(o.value("gone").toObject());
-	m_loud = feed_learner::from_json(o.value("loud").toObject());
+	QStringList lines;
+	for (const QJsonValue &v : o.value("marks").toArray())
+		lines << v.toString().left(2000);
+	set_marks(lines);
+	m_down = feed_learner::from_json(o.value("down").toObject());
+	m_up = feed_learner::from_json(o.value("up").toObject());
 	m_background.clear();
 	m_background_total = 0;
 	const QJsonObject bg = o.value("seen").toObject();
@@ -543,46 +660,333 @@ void notification_filter::from_json(const QJsonObject &o) {
 	}
 }
 
-// --- the command ------------------------------------------------------------
+// --- the history ------------------------------------------------------------
 
-int notification_sort_command(const QString &rules_path) {
+namespace {
+
+QString id_of(const notification_record &n) {
+	const QByteArray h = QCryptographicHash::hash((n.key + QLatin1Char('@') + QString::number(n.when_ms)).toUtf8(),
+	                                              QCryptographicHash::Sha256);
+	return QString::fromLatin1(h.toHex().left(8));
+}
+
+}  // namespace
+
+bool notification_history::add(const notification_record &n, qint64 seen_ms) {
+	const QString id = id_of(n);
+	if (m_ids.contains(id))
+		return false;
+	m_entries << notification_entry{ n, seen_ms, id };
+	m_ids.insert(id);
+	while (m_entries.size() > k_max)
+		m_ids.remove(m_entries.takeFirst().id);
+	return true;
+}
+
+const notification_entry *notification_history::find(const QString &id) const {
+	for (const notification_entry &e : m_entries)
+		if (e.id == id)
+			return &e;
+	return nullptr;
+}
+
+QJsonArray notification_history::to_json() const {
+	QJsonArray a;
+	for (const notification_entry &e : m_entries) {
+		QJsonObject o = e.record.to_json();
+		o.insert("seen", double(e.seen_ms));
+		a.append(o);
+	}
+	return a;
+}
+
+void notification_history::from_json(const QJsonArray &a) {
+	m_entries.clear();
+	m_ids.clear();
+	for (const QJsonValue &v : a) {
+		const QJsonObject o = v.toObject();
+		add(notification_record::from_json(o), qint64(o.value("seen").toDouble()));
+	}
+}
+
+// --- the search -------------------------------------------------------------
+
+notification_query notification_query::parse(const QString &text) {
+	notification_query q;
+	static const QStringList fields{ "app", "channel", "category", "from", "is", "after", "before" };
+	int i = 0;
+	const int n = int(text.size());
+	while (i < n) {
+		while (i < n && text.at(i).isSpace())
+			++i;
+		if (i >= n)
+			break;
+		term t;
+		if (text.at(i) == QLatin1Char('-')) {
+			t.negate = true;
+			++i;
+		}
+		// field:value, field:"a phrase", "a phrase", or a word
+		int colon = -1;
+		for (int k = i; k < n && !text.at(k).isSpace() && text.at(k) != QLatin1Char('"'); ++k)
+			if (text.at(k) == QLatin1Char(':')) {
+				colon = k;
+				break;
+			}
+		if (colon > i && fields.contains(text.mid(i, colon - i).toLower())) {
+			t.field = text.mid(i, colon - i).toLower();
+			i = colon + 1;
+		}
+		if (i < n && text.at(i) == QLatin1Char('"')) {
+			const int end = text.indexOf(QLatin1Char('"'), i + 1);
+			t.value = text.mid(i + 1, (end < 0 ? n : end) - i - 1);
+			i = end < 0 ? n : end + 1;
+		} else {
+			int end = i;
+			while (end < n && !text.at(end).isSpace())
+				++end;
+			t.value = text.mid(i, end - i);
+			i = end;
+		}
+		if (t.value.isEmpty()) {
+			q.problems << QStringLiteral("\"%1:\" has nothing after it").arg(t.field);
+			continue;
+		}
+		if (t.field == QLatin1String("after") || t.field == QLatin1String("before")) {
+			t.date = QDate::fromString(t.value, Qt::ISODate);
+			if (!t.date.isValid()) {
+				q.problems << QStringLiteral("%1:%2 is not a date like 2026-12-01").arg(t.field, t.value);
+				continue;
+			}
+		}
+		static const QStringList states{ "loud", "hidden", "left", "ongoing", "marked" };
+		if (t.field == QLatin1String("is") && !states.contains(t.value.toLower())) {
+			q.problems << QStringLiteral("is:%1 is not one of %2").arg(t.value, states.join(QStringLiteral(", ")));
+			continue;
+		}
+		q.terms << t;
+	}
+	return q;
+}
+
+bool notification_query::matches(const notification_entry &e, const notification_filter &f) const {
+	const notification_record &n = e.record;
+	for (const term &t : terms) {
+		bool ok = false;
+		const auto has = [&t](const QString &s) { return s.contains(t.value, Qt::CaseInsensitive); };
+		if (t.field.isEmpty()) {
+			ok = has(n.all_text()) || has(n.package);
+		} else if (t.field == QLatin1String("app")) {
+			ok = has(n.package);
+		} else if (t.field == QLatin1String("channel")) {
+			ok = has(n.channel);
+		} else if (t.field == QLatin1String("category")) {
+			ok = has(n.category);
+		} else if (t.field == QLatin1String("from")) {
+			for (const QString &s : n.senders())
+				ok = ok || has(s);
+		} else if (t.field == QLatin1String("after") || t.field == QLatin1String("before")) {
+			const QDate d = QDateTime::fromMSecsSinceEpoch(n.when_ms ? n.when_ms : e.seen_ms).date();
+			ok = t.field == QLatin1String("after") ? d >= t.date : d < t.date;
+		} else if (t.field == QLatin1String("is")) {
+			const QString s = t.value.toLower();
+			if (s == QLatin1String("ongoing")) {
+				ok = n.ongoing;
+			} else if (s == QLatin1String("marked")) {
+				ok = f.judge(n).reason.startsWith(QLatin1String("highlighted")) ||
+				     f.judge(n).reason.startsWith(QLatin1String("banned"));
+			} else {
+				const notification_rule::action a = f.judge(n).act;
+				ok = (s == QLatin1String("loud") && a == notification_rule::action::loud) ||
+				     (s == QLatin1String("hidden") && a == notification_rule::action::hide) ||
+				     (s == QLatin1String("left") && a == notification_rule::action::leave);
+			}
+		}
+		if (ok == t.negate)
+			return false;
+	}
+	return true;
+}
+
+// --- the commands -----------------------------------------------------------
+
+namespace {
+
+QString data_path(const QString &name) {
+	if (QCoreApplication::applicationName().isEmpty() ||
+	    QCoreApplication::applicationName() == QLatin1String("hydra"))
+		QCoreApplication::setApplicationName(QStringLiteral("Hydra"));
+	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(name);
+}
+
+bool load_rules(const QString &path, bool named, notification_filter *f) {
+	QFile r(path);
+	if (!r.open(QIODevice::ReadOnly)) {
+		if (named) {
+			std::fprintf(stderr, "hydra: cannot read the rules in %s\n", qPrintable(path));
+			return false;
+		}
+		return true;   // no rules of the person's yet
+	}
+	f->rules = notification_rules::parse(QString::fromUtf8(r.read(1 << 20)));
+	for (const QString &p : std::as_const(f->rules.problems))
+		std::fprintf(stderr, "%s: %s\n", qPrintable(path), qPrintable(p));
+	return true;
+}
+
+bool load_state(const QString &path, notification_filter *f, notification_history *h) {
+	QFile in(path);
+	if (!in.exists())
+		return true;
+	if (!in.open(QIODevice::ReadOnly)) {
+		std::fprintf(stderr, "hydra: cannot read %s\n", qPrintable(path));
+		return false;
+	}
+	const QJsonObject o = QJsonDocument::fromJson(in.readAll()).object();
+	f->from_json(o.value("filter").toObject());
+	h->from_json(o.value("history").toArray());
+	return true;
+}
+
+bool save_state(const QString &path, const notification_filter &f, const notification_history &h) {
+	QDir().mkpath(QFileInfo(path).absolutePath());
+	QSaveFile out(path);
+	if (!out.open(QIODevice::WriteOnly)) {
+		std::fprintf(stderr, "hydra: cannot write %s\n", qPrintable(path));
+		return false;
+	}
+	out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+	const QJsonObject o{ { "version", 1 }, { "filter", f.to_json() }, { "history", h.to_json() } };
+	out.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
+	return out.commit();
+}
+
+const char *word_of(notification_rule::action a) {
+	return a == notification_rule::action::loud ? "loud" : a == notification_rule::action::hide ? "hide" : "leave";
+}
+
+QString summary_of(const notification_record &n) {
+	QString what = n.title;
+	const QString body = (n.messages.isEmpty() ? n.text : n.messages.last().text).simplified();
+	if (!body.isEmpty())
+		what += (what.isEmpty() ? QString() : QStringLiteral(": ")) + body;
+	return what.simplified();
+}
+
+}  // namespace
+
+int notification_command(const QStringList &args) {
+	const QString command = args.value(0);
+	QString rules_path = data_path(QStringLiteral("notification-rules.txt"));
+	bool rules_named = false, keep = false;
+	QStringList rest;
+	for (int i = 1; i < args.size(); ++i) {
+		if (args.at(i) == QLatin1String("--rules") && i + 1 < args.size()) {
+			rules_path = args.at(++i);
+			rules_named = true;
+		} else if (args.at(i) == QLatin1String("--keep")) {
+			keep = true;
+		} else {
+			rest << args.at(i);
+		}
+	}
+	const QString state_path = data_path(QStringLiteral("notifications.json"));
 	notification_filter f;
-	if (!rules_path.isEmpty()) {
-		QFile r(rules_path);
-		if (!r.open(QIODevice::ReadOnly)) {
-			std::fprintf(stderr, "hydra: cannot read the rules in %s\n", qPrintable(rules_path));
+	notification_history h;
+	if (!load_rules(rules_path, rules_named, &f) || !load_state(state_path, &f, &h))
+		return 2;
+
+	if (command == QLatin1String("--sort-notifications")) {
+		QFile in;
+		if (!in.open(stdin, QIODevice::ReadOnly))
+			return 1;
+		// A phone's whole dump is a few MB; 64 MB is past any real one.
+		const QList<notification_record> got =
+		  notification_dump::parse(QString::fromUtf8(in.read(64 << 20)));
+		const qint64 now = QDateTime::currentMSecsSinceEpoch();
+		int withheld = 0, added = 0;
+		for (const notification_record &n : got) {
+			withheld += n.redacted ? 1 : 0;
+			const notification_verdict v = f.judge(n);
+			std::printf("%-5s  %-32s  %-50s  %s\n", word_of(v.act), qPrintable(n.package),
+			            qPrintable(summary_of(n).left(50)), qPrintable(v.reason));
+			if (keep && h.add(n, now)) {
+				f.observe(n);
+				++added;
+			}
+		}
+		if (withheld > 0)
+			std::fprintf(stderr, "hydra: %d notification(s) had their text withheld: "
+			                     "run dumpsys with --noredact\n", withheld);
+		if (got.isEmpty()) {
+			std::fprintf(stderr, "hydra: no notification in the input -- "
+			                     "adb shell dumpsys notification --noredact | hydra --sort-notifications\n");
+			return 1;
+		}
+		if (keep) {
+			if (!save_state(state_path, f, h))
+				return 2;
+			std::fprintf(stderr, "hydra: %d new, %d kept in all\n", added, int(h.entries().size()));
+		}
+		return 0;
+	}
+
+	if (command == QLatin1String("--notifications")) {
+		const notification_query q = notification_query::parse(rest.join(QLatin1Char(' ')));
+		for (const QString &p : q.problems)
+			std::fprintf(stderr, "hydra: %s\n", qPrintable(p));
+		if (!q.problems.isEmpty())
+			return 2;
+		int shown = 0;
+		const QList<notification_entry> &all = h.entries();
+		for (auto it = all.crbegin(); it != all.crend(); ++it) {   // newest first
+			if (!q.matches(*it, f))
+				continue;
+			const notification_verdict v = f.judge(it->record);
+			const qint64 when = it->record.when_ms ? it->record.when_ms : it->seen_ms;
+			std::printf("%s  %s  %-5s  %-28s  %-44s  %s\n", qPrintable(it->id),
+			            qPrintable(QDateTime::fromMSecsSinceEpoch(when).toString(QStringLiteral("yyyy-MM-dd HH:mm"))),
+			            word_of(v.act), qPrintable(it->record.package.left(28)),
+			            qPrintable(summary_of(it->record).left(44)), qPrintable(v.reason));
+			++shown;
+		}
+		return shown > 0 ? 0 : 1;
+	}
+
+	if (command == QLatin1String("--mark-notification")) {
+		const notification_entry *e = h.find(rest.value(0));
+		const QString what = rest.value(1).toLower();
+		static const QStringList words{ "highlight", "strengthen", "weaken", "ban", "unmark" };
+		if (!e || !words.contains(what)) {
+			std::fprintf(stderr, "usage: hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark "
+			                     "[app|channel|from|WORDS] (the ID from hydra --notifications)\n");
 			return 2;
 		}
-		f.rules = notification_rules::parse(QString::fromUtf8(r.read(1 << 20)));
-		for (const QString &p : std::as_const(f.rules.problems))
-			std::fprintf(stderr, "%s: %s\n", qPrintable(rules_path), qPrintable(p));
+		// How far: `app`, `channel`, `from`, or the words that make it the
+		// type; none for the narrowest.
+		const QString how = rest.value(2);
+		const QString scope =
+		  how.isEmpty() ? QString()
+		  : how == QLatin1String("app") ? notification_filter::scope_of(e->record, notification_filter::reach::app)
+		  : how == QLatin1String("channel")
+		    ? notification_filter::scope_of(e->record, notification_filter::reach::channel)
+		  : how == QLatin1String("from") ? notification_filter::scope_of(e->record, notification_filter::reach::from)
+		    : notification_filter::scope_of(e->record, notification_filter::reach::words,
+		                                    rest.mid(2).join(QLatin1Char(' ')));
+		if (what == QLatin1String("unmark"))
+			f.unmark(e->record);
+		else
+			f.mark(e->record,
+			       what == QLatin1String("highlight") ? notification_mark::highlight
+			       : what == QLatin1String("strengthen") ? notification_mark::strengthen
+			       : what == QLatin1String("weaken") ? notification_mark::weaken
+			                                         : notification_mark::ban,
+			       scope);
+		if (!save_state(state_path, f, h))
+			return 2;
+		const notification_verdict v = f.judge(e->record);
+		std::printf("%s now %s: %s\n", qPrintable(e->id), word_of(v.act), qPrintable(v.reason));
+		return 0;
 	}
-	QFile in;
-	if (!in.open(stdin, QIODevice::ReadOnly))
-		return 1;
-	// A phone's whole dump is a few MB; 64 MB is past any real one.
-	const QList<notification_record> got =
-	  notification_dump::parse(QString::fromUtf8(in.read(64 << 20)));
-	int withheld = 0;
-	for (const notification_record &n : got) {
-		withheld += n.redacted ? 1 : 0;
-		const notification_verdict v = f.judge(n);
-		const char *word = v.act == notification_rule::action::loud ? "loud"
-		                 : v.act == notification_rule::action::hide ? "hide" : "leave";
-		QString what = n.title;
-		const QString body = (n.messages.isEmpty() ? n.text : n.messages.last().text).simplified();
-		if (!body.isEmpty())
-			what += (what.isEmpty() ? QString() : QStringLiteral(": ")) + body;
-		std::printf("%-5s  %-32s  %-50s  %s\n", word, qPrintable(n.package),
-		            qPrintable(what.simplified().left(50)), qPrintable(v.reason));
-	}
-	if (withheld > 0)
-		std::fprintf(stderr, "hydra: %d notification(s) had their text withheld: "
-		                     "run dumpsys with --noredact\n", withheld);
-	if (got.isEmpty()) {
-		std::fprintf(stderr, "hydra: no notification in the input -- "
-		                     "adb shell dumpsys notification --noredact | hydra --sort-notifications\n");
-		return 1;
-	}
-	return 0;
+	return 2;
 }

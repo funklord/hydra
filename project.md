@@ -43224,34 +43224,75 @@ The pieces:
   An action, then field-and-pattern pairs that must all match. The fields
   are `app` and `channel` (with `*`), `category`, `from` and `text`. A
   pattern is a word, a quoted phrase or a /regex/, all ignoring case.
-  **The first rule that matches decides**, as a mail filter's do. A line
-  that cannot be read is named, with its line number and why, and left
-  out; the others still apply.
-- **Learning** uses two of the feed's learners: one for "wanted hidden"
-  (thumbs down, or swiped unopened) and one for "wanted loud" (thumbs up).
-  A tap counts against hiding. A notification moves only when a learner is
-  0.9 sure, and loud wins a tie of certainties. The features are the app,
-  app/channel, category, each sender, and each word of three letters or
-  more. A number counts by its length (`w:#6`, a code), so "a six-digit
-  code from the bank" can be learned without learning any code.
+  A line that cannot be read is named, with its line number and why, and
+  left out; the others still apply.
+- **Positive wins** (holder, 2026-12-10). Of every rule and mark that
+  matches, `loud` beats `leave` and `leave` beats `hide`, wherever each is
+  written, as a mail client's never-block list beats its block list. This
+  **supersedes "the first rule that matches decides"**, which this section
+  said for its first few hours.
+- **Four marks, from a notification's own view** (holder, 2026-12-10):
+  strengthen, weaken, highlight, ban.
+  - **Highlight and ban are decisions.** Each writes a rule, `loud` or
+    `hide`, that the person can read.
+  - **Strengthen and weaken are nudges** to the learners. Once a learner is
+    0.9 sure, a weakened kind is hidden, and a strengthened kind is never
+    hidden, even over a rule's `hide`.
+  - **A tap and an unopened swipe train as well**, more weakly.
+  - **Features:** the app, app/channel, category, each sender, and each
+    word of three letters or more. A number counts by its length (`w:#6`,
+    a code), so "a six-digit code from the bank" can be learned without
+    learning any code.
+- **How far a mark reaches** is chosen, because the holder's own case
+  needs it: "a specific type of message only, from an app (with a loud
+  signal), and most others should be hidden". That is a ban on the app
+  and a highlight on the type, the highlight winning. The reaches are the
+  sender, the channel, the whole app, or the words that make it the type
+  (`loud app "com.shop" text "has shipped"`). The default is the
+  narrowest: the sender, else the channel. Marking the same reach again
+  replaces the mark there, leaving wider and narrower ones standing.
+  Unmarking takes back every mark that reaches the notification.
+- **The whole history, searched** (holder, 2026-12-10: "search a complete
+  history, based on app, properties, keywords"). Every notification is
+  kept once, up to 50,000, the oldest going first, in the clear at 0600,
+  as the site-app store is. The search uses Gmail's operators, the ones
+  most people already know: `app:`, `from:`, `channel:`, `category:`,
+  `is:loud|hidden|left|ongoing|marked`, `after:` and `before:` a date,
+  words and "phrases", and `-` to exclude. Every term must hold, and the
+  results come newest first.
 - **An ongoing notification**, or a foreground service's, cannot be
   dismissed, so a "hide" for one becomes "leave" and says why.
 
-**Tried on the holder's own phone today**, with no app:
+**Tried from a desktop on the holder's own phone**, with no app:
 
-    adb shell dumpsys notification --noredact | hydra --sort-notifications rules.txt
+    adb shell dumpsys notification --noredact | hydra --sort-notifications --keep
+    hydra --notifications app:shop is:hidden
+    hydra --mark-notification ID ban app
+    hydra --mark-notification ID highlight has shipped
 
-It prints, for each notification, `loud`, `leave` or `hide`, the app, what
-it says, and why. Nothing is opened, written or sent.
+The first prints a verdict a line and, with `--keep`, adds the dump to the
+history. The rules are the person's `notification-rules.txt`, or
+`--rules FILE`; the history and the marks are in `notifications.json`.
+Both live in Hydra's data directory. Nothing is sent anywhere.
 
 **Proved**: `test_notification_filter` reads the real dumps: the brackets
 and line breaks above, a record listed twice read once, the redacted one
 flagged, and text that is not a dump giving nothing. It checks a record's
-round trip and its bound, rules with their refusals named by line, first
-match deciding, an ongoing one not hidden, and learning: four thumbs down
-hiding a game's promotions but not a friend's message, four thumbs up
-making a bank's card alerts loud, a rule overriding what was learned, and
-the learning surviving a save.
+round trip and its bound, rules with their refusals named by line,
+positive winning wherever it is written, and an ongoing one not hidden. On
+learning: four weakenings hide a game's promotions but not a friend's
+message, which ranks above them, and a strengthened kind from that same
+app is kept. A rule that keeps overrides a weakening, and the learning
+survives a save. The holder's case is there whole: the app banned, its
+shipping notices highlighted by their words and loud through the ban,
+another app untouched, a re-mark replacing, and an unmark taking all back.
+The search is checked by app, sender, word, phrase, exclusion, verdict,
+state and day, with every term holding and bad terms named, plus the
+history's round trip. Making the first match decide turns the two
+positive-wins checks red. The commands were run end to end on the
+emulator dump with a scratch data directory: keep, search, ban the app,
+highlight by words, `is:hidden` and `is:loud`, and the file written at
+0600.
 
 **Run on the holder's Fold3, 2026-12-10** (Android 15, One UI; one
 read-only dump, measured by counts and shapes only and deleted after).
