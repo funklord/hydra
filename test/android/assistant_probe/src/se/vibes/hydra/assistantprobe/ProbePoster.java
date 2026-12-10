@@ -16,7 +16,11 @@ import android.util.Log;
 //   am broadcast -n se.vibes.hydra.assistantprobe/.ProbePoster -a cancel --es tag T
 //
 // With `--es group G` the notification is in group G, and a summary for G
-// (tag "summary-G") is posted beside it, as a chat app does.
+// (tag "summary-G") is posted beside it, as a chat app does. `--ei actions K`
+// gives it K buttons, `--ez ongoing true` makes it one that cannot be swiped,
+// and `--ei count N` posts N of them, tagged T-0 to T-<N-1>, as fast as the
+// app can -- past the rate and the number of active notifications the
+// system lets one app have, for a listener's copies to be dropped.
 //
 // A tap on it, or on a listener's copy that kept its intent, logs
 // "pressed: the button on a notification from tapped:T".
@@ -34,18 +38,13 @@ public class ProbePoster extends BroadcastReceiver {
 		}
 		nm.createNotificationChannel(new NotificationChannel(ProbeListener.CHANNEL, "Probe",
 		                                                     NotificationManager.IMPORTANCE_DEFAULT));
-		final Intent tap = new Intent(context, ProbeAction.class).putExtra("pkg", "tapped:" + tag);
-		final PendingIntent pi = PendingIntent.getBroadcast(context, tag.hashCode(), tap,
-		                                                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+		final int count = intent.getIntExtra("count", 0);
+		if (count <= 0)
+			post(context, nm, intent, tag);
+		else
+			for (int i = 0; i < count; ++i)
+				post(context, nm, intent, tag + "-" + i);
 		final String group = intent.getStringExtra("group");
-		final Notification.Builder b = new Notification.Builder(context, ProbeListener.CHANNEL)
-		  .setSmallIcon(android.R.drawable.ic_dialog_email)
-		  .setContentTitle("Probe")
-		  .setContentText(String.valueOf(intent.getStringExtra("text")))
-		  .setContentIntent(pi);
-		if (group != null)
-			b.setGroup(group);
-		nm.notify(tag, 1, b.build());
 		if (group != null)
 			nm.notify("summary-" + group, 1, new Notification.Builder(context, ProbeListener.CHANNEL)
 			  .setSmallIcon(android.R.drawable.ic_dialog_email)
@@ -54,6 +53,24 @@ public class ProbePoster extends BroadcastReceiver {
 			  .setGroup(group)
 			  .setGroupSummary(true)
 			  .build());
-		Log.i(ProbeAssistant.TAG, "posted: " + tag);
+		Log.i(ProbeAssistant.TAG, "posted: " + tag + (count > 0 ? " x" + count : ""));
+	}
+
+	private static void post(Context context, NotificationManager nm, Intent intent, String tag) {
+		final Intent tap = new Intent(context, ProbeAction.class).putExtra("pkg", "tapped:" + tag);
+		final PendingIntent pi = PendingIntent.getBroadcast(context, tag.hashCode(), tap,
+		                                                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+		final String group = intent.getStringExtra("group");
+		final Notification.Builder b = new Notification.Builder(context, ProbeListener.CHANNEL)
+		  .setSmallIcon(android.R.drawable.ic_dialog_email)
+		  .setContentTitle("Probe")
+		  .setContentText(String.valueOf(intent.getStringExtra("text")))
+		  .setContentIntent(pi)
+		  .setOngoing(intent.getBooleanExtra("ongoing", false));
+		for (int i = 0; i < intent.getIntExtra("actions", 0); ++i)
+			b.addAction(new Notification.Action.Builder(null, "Button " + i, pi).build());
+		if (group != null)
+			b.setGroup(group);
+		nm.notify(tag, 1, b.build());
 	}
 }

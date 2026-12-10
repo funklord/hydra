@@ -39,7 +39,8 @@ import org.json.JSONObject;
  * **What it does with the verdict.** `hide` cancels the notification; the
  * history keeps it. `leave` and `loud` cancel it and post a copy as this
  * app, with the original's own content, icon, tap and actions, and one
- * more: Mark..., which opens `NotificationMarks`. A copy of one left is
+ * more: Mark..., which opens `NotificationMarks`. The original goes only when
+ * the copy is seen posted. A copy of one left is
  * silent, since the original has already made its sound; a loud one's copy
  * is on a channel that alerts. Not touched: what cannot be dismissed, a
  * group summary, and one that already carries three actions, the most a
@@ -226,15 +227,42 @@ public class NotificationSorter extends NotificationListenerService {
 		  PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 		b.addAction(new Notification.Action.Builder(
 		  Icon.createWithResource(this, android.R.drawable.ic_menu_sort_by_size), "Mark…", pi).build());
-		// Posted before the original goes, so the shade is never without it.
+		// **The original goes only once the copy is seen posted**, in
+		// onNotificationPosted below, never straight after notify(). The
+		// system drops an app's notification without a word -- past its
+		// limit of active ones, or posting faster than its rate allows --
+		// and a copy that was never shown must not cost the original.
 		nm.notify(sbn.getKey(), COPY, b.build());
-		cancelNotification(sbn.getKey());
+	}
+
+	// A copy of ours is in the shade: the original it stands for may go.
+	// Its tag is the original's key; a key no longer posted is a no-op.
+	private void copy_posted(StatusBarNotification sbn) {
+		final String original = sbn.getTag();
+		if (sbn.getId() != COPY || original == null
+		    || sbn.getNotification().extras.getString(EXTRA_ID) == null)
+			return;
+		StatusBarNotification was = null;
+		final StatusBarNotification[] active = getActiveNotifications(new String[] { original });
+		if (active != null && active.length > 0)
+			was = active[0];
+		cancelNotification(original);
+		// Its group's summary may have nothing left under it now.
+		if (was != null)
+			drop_orphan_summary(was);
 	}
 
 	@Override
 	public void onNotificationPosted(StatusBarNotification sbn) {
-		if (sbn.getPackageName().equals(getPackageName()))
-			return;   // our own: the browser's, and later the copies we post
+		if (sbn.getPackageName().equals(getPackageName())) {
+			// Our own: the browser's, and the copies we post.
+			try {
+				copy_posted(sbn);
+			} catch (Throwable t) {
+				Log.e(TAG, "copy seen, original kept: " + t);
+			}
+			return;
+		}
 		if (!load())
 			return;
 		final long started = System.nanoTime();

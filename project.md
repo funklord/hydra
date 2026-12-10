@@ -43495,6 +43495,32 @@ logged its own intent firing) and the copy clears itself.
   sounds, for the moment before it is cancelled. Only the phone can say
   how that looks.
 
+**No original goes before its copy is seen posted** (holder, 2026-12-11:
+"test it so it doesn't accidentally delete notifications"). The copy was
+posted and the original cancelled on the next line, and the system
+refuses an app's notification without a word: when the app may not post
+(Android 13's `POST_NOTIFICATIONS`, or its channel switched off), past
+the 50 active notifications one app may have, or faster than one app may
+post. Each lost the original for good. **The Fold3 was in the first
+state**: its install had `POST_NOTIFICATIONS` `granted=false`, so the
+listener switched on would have deleted every notification it could
+dismiss. Now the original is cancelled from `onNotificationPosted` when
+the copy itself arrives there (its tag is the original's key), and a copy
+that never arrives costs nothing; an orphaned summary is cleared at that
+point too. `test/android/notification_no_loss.sh SERIAL HYDRA_APK
+PROBE_APK` (emulators only; it takes notification access) posts each
+kind -- with hydra not allowed to post, plain, three buttons, ongoing,
+grouped, banned by a rule, and 80 in two bursts -- and fails for any
+that is neither posted nor copied, unless banned and in the history.
+The build before the fix failed the not-allowed case, the fixed one
+passes all nine (API 33 emulator, 2026-12-11; that system kept all 82
+copies, so the per-app limit was not reached there).
+
+Still able to hide without a rule: **the learner**, by design. Once it
+is 0.9 sure a kind is weakened it hides it, and an unopened swipe of a
+copy trains it, more weakly than a mark. Whether a swipe alone may ever
+lead to hiding is the holder's to say; the history keeps what it hid.
+
 **Two processes on one store** (`notification_store::lock`, `refresh`):
 the listener's `:sorter` and the window's process each hold the store
 in memory, so one writing what it loaded earlier would undo what the
