@@ -43507,6 +43507,19 @@ The commands and the desktop window take the same lock. Measured: a
 rule appended to the file from the shell, outside the listener, decided
 the very next notification.
 
+**What the person does with a copy teaches the learner**, as the plan
+has it -- "learned from the person's own taps, swipes and thumbs": a
+tapped copy is `opened` (wanted), one swiped away on its own is
+`dismissed` (`seenNative`, `notification_filter::seen`, more weakly read
+than a mark). "Clear all" teaches nothing, being about none of them in
+particular, and neither does a ban or an update from here. Measured on
+the emulator: one tap and one swipe, one lesson each way.
+**Each copy is a group of its own**: left ungrouped, Android bundled
+every copy under "Hydra", since they are all this app's, and a swipe of
+the bundle came as `REASON_GROUP_SUMMARY_CANCELED` for each -- bulk, so
+no swipe could say which one was unwanted. With its own group each
+stands alone, as the original did, and a swipe is `REASON_CANCEL`.
+
 **The window is the phone's way to look up what was hidden**: Tools >
 Notifications... in the browser reads the files the listener writes --
 Qt's AppData on Android is the app's `files` directory, measured beside

@@ -119,4 +119,31 @@ Java_se_vibes_hydra_NotificationSorter_markNative(JNIEnv *env, jclass, jstring d
 	                                { "reason", v.reason } });
 }
 
+// What the person did with a copy without marking it -- tapped it
+// (`opened`) or swiped it away (`dismissed`) -- taught to the learner, more
+// weakly than a mark (notification_filter::seen). Answers `{}` or
+// `{"error"}`.
+extern "C" JNIEXPORT jstring JNICALL
+Java_se_vibes_hydra_NotificationSorter_seenNative(JNIEnv *env, jclass, jstring dir, jstring id, jstring what) {
+	QMutexLocker hold(&g_lock);
+	QString why;
+	std::unique_ptr<QLockFile> held;
+	notification_store *s = store_at(from_java(env, dir), &held, &why);
+	if (!s)
+		return answer(env, QJsonObject{ { "error", why } });
+	const notification_entry *e = s->history.find(from_java(env, id));
+	if (!e)
+		return answer(env, QJsonObject{ { "error", QStringLiteral("no such notification in the history") } });
+	const QString w = from_java(env, what);
+	if (w == QLatin1String("opened"))
+		s->filter.seen(e->record, notification_seen::opened);
+	else if (w == QLatin1String("dismissed"))
+		s->filter.seen(e->record, notification_seen::dismissed);
+	else
+		return answer(env, QJsonObject{ { "error", QStringLiteral("opened or dismissed") } });
+	if (!s->save_state(&why))
+		return answer(env, QJsonObject{ { "error", why } });
+	return answer(env, QJsonObject{});
+}
+
 #endif  // Q_OS_ANDROID

@@ -58,6 +58,9 @@ public class NotificationSorter extends NotificationListenerService {
 
 	private static native String sortNative(String dir, String record);
 	private static native String markNative(String dir, String id, String what, String reach);
+	private static native String seenNative(String dir, String id, String what);
+	// The history id a copy stands for, kept in its extras for when it goes.
+	static final String EXTRA_ID = "se.vibes.hydra.notification.id";
 
 	// For NotificationMarks, in this process. Null when the library is
 	// missing, else the verdict's JSON.
@@ -110,6 +113,22 @@ public class NotificationSorter extends NotificationListenerService {
 
 	@Override
 	public void onNotificationRemoved(StatusBarNotification sbn, RankingMap map, int reason) {
+		if (sbn.getPackageName().equals(getPackageName())) {
+			// One of our copies: tapped is wanted, swiped away one by one is
+			// not -- what the learner is taught without a mark. "Clear all"
+			// says nothing about any one of them, and a ban or an update from
+			// here is not the person's gesture on it.
+			final String id = sbn.getNotification().extras.getString(EXTRA_ID);
+			final String seen = reason == REASON_CLICK ? "opened" : reason == REASON_CANCEL ? "dismissed" : null;
+			if (sbn.getId() == COPY && id != null && seen != null && load()) {
+				final String got = seenNative(getFilesDir().getPath(), id, seen);
+				if (got.contains("\"error\""))
+					Log.w(TAG, "not learned from: " + got);
+				else
+					Log.i(TAG, seen + ": learned from");
+			}
+			return;
+		}
 		// The app took its notification back, so its copy goes too. Our own
 		// cancel arrives here as REASON_LISTENER_CANCEL and is not that.
 		// **This sees only a withdrawal before the copy replaced the
@@ -149,12 +168,18 @@ public class NotificationSorter extends NotificationListenerService {
 			return;
 		}
 		// The original's builder: content, style, icon, tap, delete and
-		// actions as the app made them. The group is the app's and means
-		// nothing among ours.
+		// actions as the app made them. **A group of its own**: ungrouped,
+		// Android bundles every copy under "Hydra", since they are all this
+		// app's -- copies of different apps' notifications in one bundle,
+		// and a swipe of it dismissing them all as GROUP_SUMMARY_CANCELED,
+		// so no swipe ever said which one was unwanted (measured, API 33).
 		final Notification.Builder b = Notification.Builder.recoverBuilder(this, n)
 		  .setChannelId(act.equals("loud") ? LOUD : SORTED)
-		  .setGroup(null)
+		  .setGroup(sbn.getKey())
 		  .setAutoCancel(true);
+		final Bundle mine = new Bundle();
+		mine.putString(EXTRA_ID, id);
+		b.addExtras(mine);
 		final CharSequence sub = n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT);
 		if (sub == null || sub.length() == 0)
 			b.setSubText(app_label(sbn.getPackageName()));
