@@ -130,14 +130,29 @@ QString field_in(const QString &header, const QString &name) {
 }  // namespace
 
 QList<notification_record> notification_dump::parse(const QString &dump) {
+	// The tag and the key may hold a line break -- WhatsApp's tags end in
+	// one, measured on a Fold3 with Android 15 (2026-12-10) -- so a header
+	// is matched over the line it starts on and up to two after it.
+	static const QRegularExpression start(QStringLiteral("^\\s*NotificationRecord\\(0x[0-9a-fA-F]+: pkg="));
 	static const QRegularExpression head(
-	  QStringLiteral("^\\s*NotificationRecord\\(0x[0-9a-fA-F]+: pkg=(\\S+) .*?importance=(-?\\d+) key=(\\S+): "
-	                 "Notification\\((.*)\\)\\)\\s*$"));
+	  QStringLiteral("^\\s*NotificationRecord\\(0x[0-9a-fA-F]+: pkg=(\\S+) [\\s\\S]*?importance=(-?\\d+) "
+	                 "key=([\\s\\S]+?): Notification\\((.*)\\)\\)\\s*$"));
 	const QStringList lines = dump.split(QLatin1Char('\n'));
 	QList<notification_record> out;
 	QSet<QString> keys;
 	for (int i = 0; i < lines.size(); ++i) {
-		const QRegularExpressionMatch m = head.match(lines.at(i));
+		if (!start.match(lines.at(i)).hasMatch())
+			continue;
+		QRegularExpressionMatch m;
+		QString joined = lines.at(i);
+		int extra = 0;
+		for (;;) {
+			m = head.match(joined);
+			if (m.hasMatch() || extra == 2 || i + extra + 1 >= lines.size())
+				break;
+			++extra;
+			joined += QLatin1Char('\n') + lines.at(i + extra);
+		}
 		if (!m.hasMatch())
 			continue;
 		notification_record n;
@@ -149,19 +164,33 @@ QList<notification_record> notification_dump::parse(const QString &dump) {
 		n.category = field_in(header, QStringLiteral("category"));
 		if (n.channel == QLatin1String("null"))
 			n.channel.clear();
-		bool ok = false;
-		const uint flags = field_in(header, QStringLiteral("flags")).toUInt(&ok, 16);
-		if (ok) {
-			n.ongoing = (flags & 0x2u) || (flags & 0x40u);   // ONGOING_EVENT, FOREGROUND_SERVICE
-			n.summary = flags & 0x200u;                     // GROUP_SUMMARY
+		// Hex on Android 13 (`flags=0x40`), names from Android 15 on
+		// (`flags=ONGOING_EVENT|ONLY_ALERT_ONCE`), both measured. NO_CLEAR is
+		// undismissable as ONGOING_EVENT is: a listener cannot cancel either.
+		const QString flags_text = field_in(header, QStringLiteral("flags"));
+		bool hex = false;
+		const uint flags = flags_text.toUInt(&hex, 16);
+		if (hex) {
+			n.ongoing = flags & (0x2u | 0x20u | 0x40u);   // ONGOING_EVENT, NO_CLEAR, FOREGROUND_SERVICE
+			n.summary = flags & 0x200u;                   // GROUP_SUMMARY
+		} else {
+			const QStringList names = flags_text.split(QLatin1Char('|'));
+			n.ongoing = names.contains(QLatin1String("ONGOING_EVENT")) ||
+			            names.contains(QLatin1String("NO_CLEAR")) ||
+			            names.contains(QLatin1String("FOREGROUND_SERVICE"));
+			n.summary = names.contains(QLatin1String("GROUP_SUMMARY"));
 		}
 
 		const int record_indent = indent_of(lines.at(i));
-		int j = i + 1;
+		int j = i + 1 + extra;
 		for (; j < lines.size(); ++j) {
 			const QString &l = lines.at(j);
-			if (head.match(l).hasMatch())
+			if (start.match(l).hasMatch())
 				break;
+			// A key whose tag ended in a line break goes on, unindented, as
+			// `|UID`: part of the record, not its end.
+			if (l.startsWith(QLatin1Char('|')))
+				continue;
 			if (!l.trimmed().isEmpty() && indent_of(l) <= record_indent)
 				break;   // the record's block has ended
 			const QString t = l.trimmed();

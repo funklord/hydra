@@ -43253,6 +43253,33 @@ hiding a game's promotions but not a friend's message, four thumbs up
 making a bank's card alerts loud, a rule overriding what was learned, and
 the learning surviving a save.
 
+**Run on the holder's Fold3, 2026-12-10** (Android 15, One UI; one
+read-only dump, measured by counts and shapes only and deleted after).
+The first pass read 36 of 37 records, and the miss showed two things the
+emulator had not:
+
+- **A tag may end in a line break**, as one messaging app's do. That
+  splits the record's header, and its own `key=` line, over two lines,
+  the second beginning `|UID`. The header is now matched over up to three
+  lines, and a `|` line continues the record rather than ending it.
+- **Flags are names from Android 15 on**, `ONGOING_EVENT|ONLY_ALERT_ONCE`
+  where Android 13 printed `0x...`. The hex-only reading had missed every
+  ongoing notification there, which a "hide" would then have claimed to
+  hide. Both forms are read now, and `NO_CLEAR` counts as undismissable
+  too.
+
+After the fix, 37 of 37 are read and 36 have text; the one without draws
+its own view. With `hide app *`, exactly 5 stay as ongoing (system, Play
+services, a weather display). Two things for the design:
+
+- **33 of 37 had no category**, so a category rule will rarely apply and
+  app, channel and text do the work.
+- **The busiest app was 8 of 37**, 22%, not a flood, so on this phone the
+  learner's background is the mixed one it needs.
+
+`test_notification_filter` holds both shapes in a synthetic record with
+none of the phone's data.
+
 **Open: an app that floods is hard to learn away.** The learner compares
 what was marked against everything seen, and that is right for a feed of
 many voices. When one app is most of what a phone shows, though, its own

@@ -92,6 +92,38 @@ int main(int argc, char **argv) {
 
 		check(notification_dump::parse(QStringLiteral("garbage\n  extras={\n}\n")).isEmpty(),
 		       "text that is not a dump gives nothing");
+
+		// **Shaped like a Fold3 on Android 15 (2026-12-10), with none of its
+		// data**: a tag ending in a line break splits the header and the key
+		// over two lines, and flags are names rather than hex.
+		const QString fold = QStringLiteral(
+		  "    NotificationRecord(0x00b52092: pkg=com.chat.app user=UserHandle{0} id=1 tag=QUJDREVGR0g=\n"
+		  " importance=4 key=0|com.chat.app|1|QUJDREVGR0g=\n"
+		  "|10314: Notification(channel=chats_4 shortcut=null defaults=0 flags=ONLY_ALERT_ONCE color=0xff21c063 vis=PRIVATE))\n"
+		  "      uid=10314 userId=0\n"
+		  "      key=0|com.chat.app|1|QUJDREVGR0g=\n"
+		  "|10314\n"
+		  "      notification=\n"
+		  "            extras={\n"
+		  "                android.title=String (Someone)\n"
+		  "                android.text=String (A message)\n"
+		  "            }\n"
+		  "    NotificationRecord(0x01: pkg=com.music user=UserHandle{0} id=2 tag=null importance=2 "
+		  "key=0|com.music|2|null|10200: Notification(channel=playback flags=ONGOING_EVENT|ONLY_ALERT_ONCE vis=PUBLIC))\n"
+		  "      uid=10200 userId=0\n"
+		  "    NotificationRecord(0x02: pkg=com.mail user=UserHandle{0} id=3 tag=null importance=3 "
+		  "key=0|com.mail|3|null|10201: Notification(channel=inbox flags=GROUP_SUMMARY|AUTO_CANCEL vis=PRIVATE))\n"
+		  "      uid=10201 userId=0\n");
+		const QList<notification_record> f15 = notification_dump::parse(fold);
+		check(f15.size() == 3, QString("a header split by a line break in its tag is still read (%1 of 3)")
+		                         .arg(f15.size()));
+		check(f15.size() == 3 && f15.at(0).package == "com.chat.app" && f15.at(0).channel == "chats_4" &&
+		          f15.at(0).title == "Someone" && f15.at(0).text == "A message" && !f15.at(0).ongoing,
+		       "and its body after the broken key line");
+		check(f15.size() == 3 && f15.at(1).ongoing && !f15.at(1).summary,
+		       "ONGOING_EVENT by name marks it ongoing");
+		check(f15.size() == 3 && f15.at(2).summary && !f15.at(2).ongoing,
+		       "GROUP_SUMMARY by name marks it a summary");
 	}
 
 	section("what a listener sends, bounded");
