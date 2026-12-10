@@ -43444,12 +43444,64 @@ notifications posted with `cmd notification post`):
   only the filter would cut that; not done until it is shown to matter
   on the phone.
 
-**Not built yet**, in order: acting on the verdict (cancel what is
-hidden, repost with the mark buttons, alert what is loud); the window
-seeing what the sorter wrote and the sorter seeing the window's marks
-and rules, which are now two processes on one set of files and need a
-lock and a reload; and the phone itself, where One UI's own handling of
-a listener is unmeasured.
+**Acting on the verdict, built 2026-12-10** (the holder: "act on the
+verdict: hide, repost with buttons"). `hide` cancels the original, and
+the history keeps it. `leave` and `loud` cancel it and post a copy
+as this app: `Notification.Builder.recoverBuilder` on the original, so
+its content, style, icon, tap, delete intent and actions are the app's
+own, the app's name as the sub-text, and one action added, **Mark...**,
+which opens `NotificationMarks`: highlight or ban ones like this or
+everything from the app, more or less like this. The same marks and
+reach as the desktop window, applied by the same C++ (`markNative`).
+Decisions:
+
+- **A copy of one left is silent** (its channel has no sound and no
+  vibration): the original has already alerted, and the copy would do
+  it twice. A loud one's copy is on a high-importance channel; what
+  loud does beyond that waits on the profile, still the holder's.
+- **Not touched**: what cannot be dismissed, a group summary, and one
+  already carrying three actions -- the most a notification shows, so a
+  copy would have to drop one of the app's own (a reply, say). Hidden
+  ones are cancelled whatever their actions.
+- **The chooser is a plain Android dialog**, not Qt Widgets: it runs in
+  `:sorter`, where the store is, and Qt cannot start there.
+
+Measured on the API 33 emulator with `cmd notification post`: the
+marked one gone with no copy; the others replaced by copies on the
+quiet channel, a MessagingStyle one still MessagingStyle, `actions=1`;
+Mark... opened the chooser in the shade; a ban took the copy away and
+hid the next of its kind; a highlight of the same app's "from Mamma"
+made the next one loud on the loud channel while the ban still hid
+the rest -- positive wins, as far as it reaches.
+
+**Not measured, and why:**
+
+- **A copy outlives the app taking its original back.** Once the
+  listener has cancelled the original, the app's own later cancel (a
+  message read on another device) finds nothing posted, and as AOSP's
+  cancel path reads, nothing reaches a listener. `onNotificationRemoved`
+  covers only a withdrawal before the repost. `cmd notification` cannot
+  cancel, so this is read, not measured; needs a test app that cancels.
+- **Tapping a copy** sends the original's content intent; shell
+  notifications carry none, so it is unmeasured.
+- **The flicker and the double heads-up**: the original is shown, and
+  sounds, for the moment before it is cancelled. Only the phone can say
+  how that looks.
+
+**Two processes on one store** (`notification_store::lock`, `refresh`):
+the listener's `:sorter` and the window's process each hold the store
+in memory, so one writing what it loaded earlier would undo what the
+other wrote since, and a history both append to stops deduplicating.
+Every read-change-write holds a `QLockFile` beside the files and first
+reloads when they changed since this process last read or wrote them --
+device, inode, size and modification time, the inode because QSaveFile
+replaces a file and two writes in one tick would otherwise look alike.
+The commands and the desktop window take the same lock. Measured: a
+rule appended to the file from the shell, outside the listener, decided
+the very next notification.
+
+**Still not built**: what loud does (the profile), and the phone
+itself, where One UI's handling of a listener is unmeasured.
 
 What follows is what was known before the probe.
 

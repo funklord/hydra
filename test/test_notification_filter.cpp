@@ -444,6 +444,44 @@ int main(int argc, char **argv) {
 		check(QString(notification_action_word(act::loud)) == "loud", "the verdict's word");
 	}
 
+	// Two processes on one store -- on the phone the listener and the window
+	// -- stood in for by two stores on one directory.
+	{
+		QTemporaryDir dir;
+		QString why;
+		notification_store listener(dir.path()), window(dir.path());
+		check(listener.load(&why) && window.load(&why), "both load an empty store");
+		const notification_record sale = make("com.shop", "Deals", "50% off");
+		notification_sort(listener, sale, 1000);
+		bool ok = false;
+		listener.settle(false, &why, &ok);
+		check(ok && listener.save_state(&why), "the listener keeps one");
+
+		bool reloaded = false;
+		check(window.refresh(&why, &reloaded) && reloaded && window.history.entries().size() == 1,
+		      "the window reads it in when it next writes");
+		notification_apply_mark(window.filter, window.history.entries().first().record, "ban", "app");
+		check(window.save_state(&why), "and bans it");
+		check(window.refresh(&why, &reloaded) && !reloaded, "its own write is not news to it");
+
+		// The listener still holds what it loaded: written as it stands, the
+		// ban would be gone.
+		check(listener.filter.judge(sale).act != act::hide, "the listener has not seen the ban yet");
+		check(listener.refresh(&why, &reloaded) && reloaded && listener.filter.judge(sale).act == act::hide,
+		      "and sees it on refreshing");
+		notification_sort(listener, make("com.shop", "More", "70% off"), 2000);
+		listener.settle(false, &why, &ok);
+		check(ok && listener.save_state(&why), "the listener writes again");
+		notification_store fresh(dir.path());
+		check(fresh.load(&why) && fresh.history.entries().size() == 2 && fresh.filter.judge(sale).act == act::hide,
+		      "and the files hold both: the ban and both notifications");
+
+		const std::unique_ptr<QLockFile> first = listener.lock(&why);
+		check(first != nullptr, "one holds the lock");
+		check(window.lock(&why) == nullptr && why.contains("notifications.lock"),
+		      QString("the other is refused while it does (%1)").arg(why));
+	}
+
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
 }

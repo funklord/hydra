@@ -209,5 +209,15 @@
                 <action android:name="android.service.notification.NotificationListenerService"/>
             </intent-filter>
         </service>
+        <!-- The Mark... button on a copied notification. In the listener's
+             process, where the store is; a task of its own and out of the
+             recent list, so it neither brings the browser forward nor
+             stays behind as an entry. -->
+        <activity android:name="se.vibes.hydra.NotificationMarks"
+            android:process=":sorter"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
     </application>
 </manifest>

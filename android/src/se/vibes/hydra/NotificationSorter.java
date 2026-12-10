@@ -1,7 +1,13 @@
 package se.vibes.hydra;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Person;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
@@ -28,15 +34,42 @@ import org.json.JSONObject;
  *
  * **The filter is the C++ one the desktop tests**, in the app's library,
  * loaded here when the system binds this service -- which it does whether
- * or not the browser's window was ever opened. So this asks and logs; it
- * hides, reposts with buttons and alerts in later steps.
+ * or not the browser's window was ever opened.
+ *
+ * **What it does with the verdict.** `hide` cancels the notification; the
+ * history keeps it. `leave` and `loud` cancel it and post a copy as this
+ * app, with the original's own content, icon, tap and actions, and one
+ * more: Mark..., which opens `NotificationMarks`. A copy of one left is
+ * silent, since the original has already made its sound; a loud one's copy
+ * is on a channel that alerts. Not touched: what cannot be dismissed, a
+ * group summary, and one that already carries three actions, the most a
+ * notification shows -- a copy would have to drop one of the app's own.
  */
 public class NotificationSorter extends NotificationListenerService {
 	static final String TAG = "hydra.notifications";
+	static final String SORTED = "hydra.sorted";
+	static final String LOUD   = "hydra.loud";
+	// Each copy is posted with the original's key as its tag and this id, so
+	// an update of the original replaces its copy and a removal finds it.
+	static final int COPY = 1;
+	static final int MOST_ACTIONS = 3;
 
 	private static boolean s_loaded;
 
 	private static native String sortNative(String dir, String record);
+	private static native String markNative(String dir, String id, String what, String reach);
+
+	// For NotificationMarks, in this process. Null when the library is
+	// missing, else the verdict's JSON.
+	static JSONObject mark(android.content.Context c, String id, String what, String reach) {
+		if (!load())
+			return null;
+		try {
+			return new JSONObject(markNative(c.getFilesDir().getPath(), id, what, reach));
+		} catch (org.json.JSONException e) {
+			return null;
+		}
+	}
 
 	// Qt names the app's library for its ABI: libhydra_x86_64.so. Loading it
 	// pulls in Qt's own libraries through the linker, as the activity's
@@ -59,7 +92,81 @@ public class NotificationSorter extends NotificationListenerService {
 
 	@Override
 	public void onListenerConnected() {
+		final NotificationManager nm = getSystemService(NotificationManager.class);
+		// No sound and no vibration: the original made them before it was
+		// replaced, and the copy would make them twice.
+		final NotificationChannel sorted =
+		  new NotificationChannel(SORTED, "Other apps' notifications", NotificationManager.IMPORTANCE_DEFAULT);
+		sorted.setDescription("Copies of other apps' notifications, with a button to mark them.");
+		sorted.setSound(null, null);
+		sorted.enableVibration(false);
+		nm.createNotificationChannel(sorted);
+		final NotificationChannel loud =
+		  new NotificationChannel(LOUD, "Highlighted notifications", NotificationManager.IMPORTANCE_HIGH);
+		loud.setDescription("Other apps' notifications the rules or a highlight made loud.");
+		nm.createNotificationChannel(loud);
 		Log.i(TAG, "listening");
+	}
+
+	@Override
+	public void onNotificationRemoved(StatusBarNotification sbn, RankingMap map, int reason) {
+		// The app took its notification back, so its copy goes too. Our own
+		// cancel arrives here as REASON_LISTENER_CANCEL and is not that.
+		// **This sees only a withdrawal before the copy replaced the
+		// original**: once cancelled here, the app's later cancel finds
+		// nothing posted, and as AOSP's cancel path reads nothing reaches a
+		// listener (not yet measured: `cmd notification` cannot cancel). So a
+		// copy outlives
+		// a message read elsewhere -- project.md #notification-android.
+		if (reason == REASON_APP_CANCEL || reason == REASON_APP_CANCEL_ALL)
+			getSystemService(NotificationManager.class).cancel(sbn.getKey(), COPY);
+	}
+
+	// Who posted it, for the copy's header line, which otherwise names this
+	// app alone.
+	private String app_label(String pkg) {
+		try {
+			final PackageManager pm = getPackageManager();
+			return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+		} catch (PackageManager.NameNotFoundException e) {
+			return pkg;
+		}
+	}
+
+	private void act(StatusBarNotification sbn, String act, String id) {
+		final Notification n = sbn.getNotification();
+		final NotificationManager nm = getSystemService(NotificationManager.class);
+		final boolean summary = (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
+		final int actions = n.actions == null ? 0 : n.actions.length;
+		if (!sbn.isClearable() || summary || (actions >= MOST_ACTIONS && !act.equals("hide")))
+			return;
+		if (act.equals("hide")) {
+			cancelNotification(sbn.getKey());
+			nm.cancel(sbn.getKey(), COPY);
+			return;
+		}
+		// The original's builder: content, style, icon, tap, delete and
+		// actions as the app made them. The group is the app's and means
+		// nothing among ours.
+		final Notification.Builder b = Notification.Builder.recoverBuilder(this, n)
+		  .setChannelId(act.equals("loud") ? LOUD : SORTED)
+		  .setGroup(null)
+		  .setAutoCancel(true);
+		final CharSequence sub = n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT);
+		if (sub == null || sub.length() == 0)
+			b.setSubText(app_label(sbn.getPackageName()));
+		final Intent marks = new Intent(this, NotificationMarks.class)
+		  .putExtra(NotificationMarks.ID, id)
+		  .putExtra(NotificationMarks.KEY, sbn.getKey())
+		  .putExtra(NotificationMarks.APP, app_label(sbn.getPackageName()))
+		  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY);
+		final PendingIntent pi = PendingIntent.getActivity(this, sbn.getKey().hashCode(), marks,
+		  PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+		b.addAction(new Notification.Action.Builder(
+		  Icon.createWithResource(this, android.R.drawable.ic_menu_sort_by_size), "Mark…", pi).build());
+		// Posted before the original goes, so the shade is never without it.
+		nm.notify(sbn.getKey(), COPY, b.build());
+		cancelNotification(sbn.getKey());
 	}
 
 	@Override
@@ -73,10 +180,15 @@ public class NotificationSorter extends NotificationListenerService {
 			final JSONObject verdict =
 			  new JSONObject(sortNative(getFilesDir().getPath(), record(sbn).toString()));
 			final long us = (System.nanoTime() - started) / 1000;
-			if (verdict.has("error"))
+			if (verdict.has("error")) {
+				// Not read, or not kept: leave it as the app posted it rather
+				// than act on a verdict nothing remembers.
 				Log.w(TAG, "left alone: " + verdict.optString("error"));
+				return;
+			}
 			Log.i(TAG, verdict.optString("act") + " " + sbn.getPackageName() + " ("
 			  + verdict.optString("reason") + ") in " + us + " us");
+			act(sbn, verdict.optString("act"), verdict.optString("id"));
 		} catch (Throwable t) {
 			Log.e(TAG, "failed: " + t);
 		}

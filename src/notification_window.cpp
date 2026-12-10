@@ -238,9 +238,7 @@ void notification_window::mark(const QString &what) {
 	QTreeWidgetItem *item = m_list->currentItem();
 	if (!item)
 		return;
-	const notification_entry *e = m_store->history.find(item->data(column::when, Qt::UserRole).toString());
-	if (!e)
-		return;
+	const QString id = item->data(column::when, Qt::UserRole).toString();
 	QString reach = m_reach->currentData().toString();
 	if (reach == QLatin1String("words")) {
 		reach = m_words->text().trimmed();
@@ -249,8 +247,21 @@ void notification_window::mark(const QString &what) {
 			return;
 		}
 	}
-	notification_apply_mark(m_store->filter, e->record, what, reach);
+	// What another process wrote since the window loaded comes in first,
+	// or saving would undo it (notification_store::lock).
 	QString why;
+	const std::unique_ptr<QLockFile> held = m_store->lock(&why);
+	if (!held || !m_store->refresh(&why)) {
+		show_error(QStringLiteral("Not marked: ") + why);
+		return;
+	}
+	const notification_entry *e = m_store->history.find(id);
+	if (!e) {
+		show_error(QStringLiteral("Not marked: it has been forgotten since."));
+		refresh();
+		return;
+	}
+	notification_apply_mark(m_store->filter, e->record, what, reach);
 	show_error(m_store->save_state(&why) ? QString() : why);
 	refresh();
 }
@@ -265,7 +276,8 @@ void notification_window::check_rules() {
 
 void notification_window::save_rules() {
 	QString why;
-	if (!m_store->save_rules(m_rules->toPlainText(), &why)) {
+	const std::unique_ptr<QLockFile> held = m_store->lock(&why);
+	if (!held || !m_store->refresh(&why) || !m_store->save_rules(m_rules->toPlainText(), &why)) {
 		show_error(QStringLiteral("The rules were not saved: ") + why);
 		return;
 	}

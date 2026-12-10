@@ -14,6 +14,8 @@
 
 #include <cstdio>
 
+#include <sys/stat.h>
+
 // --- the record -------------------------------------------------------------
 
 QString notification_record::all_text() const {
@@ -1038,8 +1040,10 @@ bool notification_store::load(QString *why, const QString &rules_file) {
 		return false;
 	}
 	QFile in(state_path);
-	if (!in.exists())
+	if (!in.exists()) {
+		note_files();
 		return true;
+	}
 	if (!in.open(QIODevice::ReadOnly)) {
 		*why = QStringLiteral("cannot read %1").arg(state_path);
 		return false;
@@ -1059,6 +1063,7 @@ bool notification_store::load(QString *why, const QString &rules_file) {
 		settle(true, why, &ok);
 		return ok && save_state(why);
 	}
+	note_files();
 	return true;
 }
 
@@ -1076,6 +1081,7 @@ bool notification_store::save_rules(const QString &text, QString *why) {
 	}
 	rules_text = text;
 	filter.rules = notification_rules::parse(text);
+	note_files();
 	return true;
 }
 
@@ -1093,6 +1099,7 @@ bool notification_store::save_state(QString *why) const {
 		*why = QStringLiteral("cannot write %1").arg(state_path);
 		return false;
 	}
+	note_files();
 	return true;
 }
 
@@ -1103,7 +1110,56 @@ int notification_store::settle(bool rewrite, QString *why, bool *ok) {
 	*ok = (rewrite || !gone.isEmpty()) ? history.save(history_path, &w) : history.append(history_path, &w);
 	if (!*ok)
 		*why = QStringLiteral("cannot write %1: %2").arg(history_path, w);
+	else
+		note_files();
 	return int(gone.size());
+}
+
+QList<qint64> notification_store::stamps() const {
+	QList<qint64> out;
+	for (const QString &p : { rules_path, state_path, history_path }) {
+		struct stat st;
+		if (::stat(QFile::encodeName(p).constData(), &st) != 0) {
+			out << -1 << -1 << -1 << -1 << -1;
+			continue;
+		}
+		out << qint64(st.st_dev) << qint64(st.st_ino) << qint64(st.st_size) << qint64(st.st_mtim.tv_sec)
+		    << qint64(st.st_mtim.tv_nsec);
+	}
+	return out;
+}
+
+std::unique_ptr<QLockFile> notification_store::lock(QString *why) const {
+	const QString dir = QFileInfo(history_path).absolutePath();
+	QDir().mkpath(dir);
+	auto held = std::make_unique<QLockFile>(QDir(dir).filePath(QStringLiteral("notifications.lock")));
+	// A holder that died leaves the file; QLockFile takes it over once its
+	// process is gone, or after this long whatever it says.
+	held->setStaleLockTime(30000);
+	if (!held->tryLock(5000)) {
+		*why = QStringLiteral("another process holds %1").arg(held->fileName());
+		return nullptr;
+	}
+	return held;
+}
+
+bool notification_store::refresh(QString *why, bool *reloaded) {
+	if (reloaded)
+		*reloaded = false;
+	if (stamps() == m_stamps)
+		return true;
+	// Named from the paths, never the default: that asks QStandardPaths,
+	// which on the phone's listener has no Qt context to ask.
+	notification_store again(QFileInfo(history_path).absolutePath());
+	again.rules_path = rules_path;
+	again.state_path = state_path;
+	again.history_path = history_path;
+	if (!again.load(why))
+		return false;
+	*this = std::move(again);
+	if (reloaded)
+		*reloaded = true;
+	return true;
 }
 
 bool notification_apply_mark(notification_filter &f, const notification_record &n, const QString &what,
@@ -1183,7 +1239,9 @@ int notification_command(const QStringList &args) {
 		std::fprintf(stderr, "hydra: %s\n", qPrintable(why));
 		return 2;
 	};
-	if (!store.load(&why, rules_file))
+	// Held to the end: a command reads, changes and writes in one go.
+	const std::unique_ptr<QLockFile> held = store.lock(&why);
+	if (!held || !store.load(&why, rules_file))
 		return fail();
 	for (const QString &p : std::as_const(store.filter.rules.problems))
 		std::fprintf(stderr, "%s: %s\n", qPrintable(store.rules_path), qPrintable(p));

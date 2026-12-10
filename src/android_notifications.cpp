@@ -23,8 +23,8 @@
 
 namespace {
 
-// The listener's calls come on the app's main thread, the browser's from
-// Qt's; one lock keeps them from writing the store at once.
+// The listener's calls and the Mark... dialog's come on this process's
+// main thread; this keeps any other thread out of the one store.
 QMutex g_lock;
 std::unique_ptr<notification_store> g_store;
 
@@ -43,6 +43,30 @@ jstring to_java(JNIEnv *env, const QString &s) {
 
 }  // namespace
 
+namespace {
+
+// The store for `where`, loaded on first use and kept: the listener's
+// process lives as long as it is bound. Null, with `why`, when it cannot be
+// read. Called with g_lock held.
+//
+// The window, in the app's other process, writes the same files: so the
+// caller holds `held` -- the store's lock -- for as long as it uses what
+// this returns, and what the window wrote since is read in first.
+notification_store *store_at(const QString &where, std::unique_ptr<QLockFile> *held, QString *why) {
+	if (!g_store || !g_store->history_path.startsWith(where))
+		g_store = std::make_unique<notification_store>(where);
+	*held = g_store->lock(why);
+	if (!*held || !g_store->refresh(why))
+		return nullptr;
+	return g_store.get();
+}
+
+jstring answer(JNIEnv *env, const QJsonObject &o) {
+	return to_java(env, QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)));
+}
+
+}  // namespace
+
 // `dir` is the app's files directory, from Java: `QStandardPaths` asks Qt's
 // Android context, which is not set until the activity starts Qt, and the
 // listener runs without it. Answers `{"act": "loud|leave|hide", "reason":
@@ -52,26 +76,47 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_se_vibes_hydra_NotificationSorter_sortNative(JNIEnv *env, jclass, jstring dir, jstring record) {
 	QMutexLocker hold(&g_lock);
 	QString why;
-	const QString where = from_java(env, dir);
-	if (!g_store || g_store->history_path.isEmpty() || !g_store->history_path.startsWith(where)) {
-		auto s = std::make_unique<notification_store>(where);
-		if (!s->load(&why))
-			return to_java(env, QString::fromUtf8(QJsonDocument(QJsonObject{ { "error", why } }).toJson(QJsonDocument::Compact)));
-		g_store = std::move(s);
-	}
+	std::unique_ptr<QLockFile> held;
+	notification_store *s = store_at(from_java(env, dir), &held, &why);
+	if (!s)
+		return answer(env, QJsonObject{ { "error", why } });
 	const QJsonObject given = QJsonDocument::fromJson(from_java(env, record).toUtf8()).object();
 	const notification_record n = notification_record::from_json(given);
-	const notification_verdict v = notification_sort(*g_store, n, QDateTime::currentMSecsSinceEpoch());
+	const notification_verdict v = notification_sort(*s, n, QDateTime::currentMSecsSinceEpoch());
 	bool ok = false;
-	g_store->settle(false, &why, &ok);
+	s->settle(false, &why, &ok);
 	if (ok)
-		ok = g_store->save_state(&why);
+		ok = s->save_state(&why);
 	QJsonObject out{ { "act", QString::fromLatin1(notification_action_word(v.act)) },
 		             { "reason", v.reason },
 		             { "id", notification_history::content_id(n) } };
 	if (!ok)
 		out.insert("error", why);
-	return to_java(env, QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+	return answer(env, out);
+}
+
+// A mark from the button on a reposted notification: `id` is its history
+// id, `what` and `reach` the words `--mark-notification` takes. Answers the
+// verdict it now gets, `{"act", "reason"}`, or `{"error"}`.
+extern "C" JNIEXPORT jstring JNICALL
+Java_se_vibes_hydra_NotificationSorter_markNative(JNIEnv *env, jclass, jstring dir, jstring id, jstring what,
+                                                  jstring reach) {
+	QMutexLocker hold(&g_lock);
+	QString why;
+	std::unique_ptr<QLockFile> held;
+	notification_store *s = store_at(from_java(env, dir), &held, &why);
+	if (!s)
+		return answer(env, QJsonObject{ { "error", why } });
+	const notification_entry *e = s->history.find(from_java(env, id));
+	if (!e)
+		return answer(env, QJsonObject{ { "error", QStringLiteral("no such notification in the history") } });
+	if (!notification_apply_mark(s->filter, e->record, from_java(env, what), from_java(env, reach)))
+		return answer(env, QJsonObject{ { "error", QStringLiteral("no such mark") } });
+	if (!s->save_state(&why))
+		return answer(env, QJsonObject{ { "error", why } });
+	const notification_verdict v = s->filter.judge(e->record);
+	return answer(env, QJsonObject{ { "act", QString::fromLatin1(notification_action_word(v.act)) },
+	                                { "reason", v.reason } });
 }
 
 #endif  // Q_OS_ANDROID

@@ -9802,8 +9802,11 @@ void main_window::open_notifications() {
 	// is then in the list.
 	if (!m_notification_store)
 		m_notification_store = std::make_unique<notification_store>();
+	// Under the lock another process writes these under, and read only
+	// when something changed: refresh loads a store never read yet.
 	QString why;
-	if (!m_notification_store->load(&why)) {
+	const std::unique_ptr<QLockFile> held = m_notification_store->lock(&why);
+	if (!held || !m_notification_store->refresh(&why)) {
 		m_status->showMessage(QStringLiteral("Notifications: ") + why, 8000);
 		return;
 	}

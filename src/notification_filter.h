@@ -6,11 +6,14 @@
 #include <QDate>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QSet>
 #include <QList>
 #include <QRegularExpression>
 #include <QString>
 #include <QStringList>
+
+#include <memory>
 
 // **The notification filter's core, which needs no phone** (project.md,
 // #notification-filter). The holder's plan for an Android notification
@@ -310,7 +313,26 @@ public:
 	// went or `rewrite`, else appends what is new. How many went.
 	int settle(bool rewrite, QString *why, bool *ok);
 
+	// **Two processes share these files**: on the phone the listener's and
+	// the window's, on a desktop the window and a command. Each holds the
+	// store in memory, so one writing what it loaded earlier would undo
+	// what the other wrote since, and a history two of them append to
+	// stops deduplicating. So: hold `lock()` while reading, changing and
+	// writing, and `refresh` first, which loads again when another process
+	// has written since this one last read or wrote. Null, with `why`,
+	// when the lock is not had within a few seconds.
+	std::unique_ptr<QLockFile> lock(QString *why) const;
+	bool refresh(QString *why, bool *reloaded = nullptr);
+
 	static QString default_dir();
+
+private:
+	// Device, inode, size and modification time of each file, as this
+	// process last read or wrote them; an inode changes when a file is
+	// replaced, as QSaveFile does, so two writes in one tick still differ.
+	mutable QList<qint64> m_stamps;
+	QList<qint64> stamps() const;
+	void note_files() const { m_stamps = stamps(); }
 };
 
 // A mark by its word -- highlight, strengthen, weaken, ban, unmark -- with a
