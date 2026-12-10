@@ -22,6 +22,10 @@ class qtwebengine_factory : public web_view_factory {
 public:
 	explicit qtwebengine_factory(request_filter *filter);
 	~qtwebengine_factory() override;
+	// It owns the profile and the cookie jar by raw pointer and deletes both
+	// in the destructor, so a copy would delete them twice.
+	qtwebengine_factory(const qtwebengine_factory &) = delete;
+	qtwebengine_factory &operator=(const qtwebengine_factory &) = delete;
 
 	web_view_backend *create_view(QWidget *parent) override;
 	QString user_agent() const override;
