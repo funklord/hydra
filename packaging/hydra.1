@@ -41,6 +41,35 @@ the first.
 .B \-\-version
 Print the version, the Qt it runs against, and the copyright holder.
 .TP
+.B \-\-sort\-notifications \fR[\fB\&\-\-rules \fIFILE\fR] [\fB\&\-\-keep\fR]
+Read the output of
+.B adb shell dumpsys notification \-\-noredact
+on standard input and print what the notification filter would do with
+each notification: loud, leave or hide, and why.
+.B \-\-keep
+adds them to the history.
+.TP
+.B \-\-notifications \fR[\fB\&\-\-rules \fIFILE\fR] [\fIQUERY\fR]
+Search the notification history, newest first, by
+.BR app: ,
+.BR from: ,
+.BR channel: ,
+.BR category: ,
+.BR is: ,
+.BR after: ,
+.BR before: ,
+words and quoted phrases; a leading \- excludes a term.
+.TP
+.B \-\-mark\-notification \fIID\fP highlight\fR|\fPstrengthen\fR|\fPweaken\fR|\fPban\fR|\fPunmark \fR[\fIREACH\fR]
+Mark one notification from the history, and its kind with it.
+.I REACH
+is app, channel, from, or words that make it the type.
+A highlight wins over a ban.
+.TP
+.BR \-\-forget\-notifications " [" \-\-dry\-run ]
+Apply the rules file's forget lines (an age, a size, each with a search)
+to the history now.
+.TP
 .BR \-\-help ", " \-h
 Print a summary of these options.
 .PP
