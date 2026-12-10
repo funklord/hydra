@@ -444,6 +444,33 @@ int main(int argc, char **argv) {
 		check(QString(notification_action_word(act::loud)) == "loud", "the verdict's word");
 	}
 
+	// A download rewrites its text with every step: one entry while it is
+	// ongoing, however often it is updated, and its end an entry of its own.
+	// Ordinary notifications whose text differs stay apart.
+	{
+		QTemporaryDir dir;
+		notification_store s(dir.path());
+		QString why;
+		check(s.load(&why), "an empty store loads");
+		using added = notification_history::added;
+		added how = added::same;
+		int same = 0;
+		for (int step = 0; step <= 100; ++step) {
+			notification_record n = make("com.files", "film.mkv", QString("%1%").arg(step));
+			n.ongoing = true;
+			notification_sort(s, n, 1000 + step, &how);
+			same += how == added::same;
+		}
+		check(s.history.entries().size() == 1 && same == 100,
+		      QString("an ongoing one updated 101 times is one entry (%1 entries)")
+		        .arg(s.history.entries().size()));
+		notification_sort(s, make("com.files", "film.mkv", "Downloaded"), 2000, &how);
+		check(how == added::added && s.history.entries().size() == 2, "its end is an entry of its own");
+		notification_sort(s, make("com.chat", "Mamma", "hi"), 3000);
+		notification_sort(s, make("com.chat", "Mamma", "are you there"), 3001);
+		check(s.history.entries().size() == 4, "two messages with different text are two entries");
+	}
+
 	// Two processes on one store -- on the phone the listener and the window
 	// -- stood in for by two stores on one directory.
 	{

@@ -43516,6 +43516,17 @@ The build before the fix failed the not-allowed case, the fixed one
 passes all nine (API 33 emulator, 2026-12-11; that system kept all 82
 copies, so the per-app limit was not reached there).
 
+**An ongoing notification is one history entry** (2026-12-11, from code
+reading; no phone measured it). A download, a recording or navigation
+rewrites its text with each step, and by content each step was an entry --
+a hundred for one download -- and the listener rewrote the state file
+each time. An ongoing one can be neither hidden nor marked, so its id is
+its app, channel and title, it keeps the text it first had and adds no
+time while posted, and its end (no longer ongoing) is an entry of its
+own. `sortNative` saves the state only when the notification was new.
+`test_notification_filter`: 101 steps of a download are one entry, and
+the check fails with the old id.
+
 Still able to hide without a rule: **the learner**, by design. Once it
 is 0.9 sure a kind is weakened it hides it, and an unopened swipe of a
 copy trains it, more weakly than a mark. Whether a swipe alone may ever

@@ -82,10 +82,13 @@ Java_se_vibes_hydra_NotificationSorter_sortNative(JNIEnv *env, jclass, jstring d
 		return answer(env, QJsonObject{ { "error", why } });
 	const QJsonObject given = QJsonDocument::fromJson(from_java(env, record).toUtf8()).object();
 	const notification_record n = notification_record::from_json(given);
-	const notification_verdict v = notification_sort(*s, n, QDateTime::currentMSecsSinceEpoch());
+	notification_history::added how = notification_history::added::same;
+	const notification_verdict v = notification_sort(*s, n, QDateTime::currentMSecsSinceEpoch(), &how);
 	bool ok = false;
 	s->settle(false, &why, &ok);
-	if (ok)
+	// Nothing learned from one already seen (an update of an ongoing one,
+	// most often), so the state is as it was: not rewritten each time.
+	if (ok && how != notification_history::added::same)
 		ok = s->save_state(&why);
 	QJsonObject out{ { "act", QString::fromLatin1(notification_action_word(v.act)) },
 		             { "reason", v.reason },

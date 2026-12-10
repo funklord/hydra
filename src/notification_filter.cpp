@@ -720,10 +720,22 @@ QJsonArray times_of(const QList<qint64> &t) {
 
 }  // namespace
 
+// **An ongoing notification is one entry, whatever its text does.** A
+// download, a recording or navigation rewrites its text with every step
+// ("45%", "1.2 km"), and by content each step was an entry of its own and
+// a save of the state: a hundred for one download. It cannot be hidden or
+// marked, so what the history needs is that it happened -- its app,
+// channel and title, the text it first had -- and it adds no time while it
+// stays posted.
 QString notification_history::content_id(const notification_record &n) {
-	QStringList parts{ n.package, n.channel, n.title, n.text, n.big_text, n.sub_text, n.conversation };
+	QStringList parts{ n.package, n.channel, n.title };
+	if (n.ongoing)
+		parts << QStringLiteral("ongoing");
+	else
+		parts << n.text << n.big_text << n.sub_text << n.conversation;
 	for (const notification_record::message &m : n.messages)
-		parts << m.from << m.text;
+		if (!n.ongoing)
+			parts << m.from << m.text;
 	const QByteArray h = QCryptographicHash::hash(parts.join(QChar(0x1f)).toUtf8(), QCryptographicHash::Sha256);
 	return QString::fromLatin1(h.toHex().left(12));
 }
@@ -734,7 +746,7 @@ notification_history::added notification_history::add(const notification_record 
 	const auto at = m_index.constFind(id);
 	if (at != m_index.cend()) {
 		notification_entry &e = m_entries[*at];
-		if (e.times.contains(t))
+		if (n.ongoing || e.times.contains(t))
 			return added::same;
 		e.times.insert(std::lower_bound(e.times.begin(), e.times.end(), t), t);
 		const QByteArray l = line_of(QJsonObject{ { "again", id }, { "t", double(t) } });
