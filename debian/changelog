@@ -1,3 +1,13 @@
+hydra-browser (0.10) unstable; urgency=medium
+
+  * Version numbers are MAJOR.NN, and MAJOR.NN-BBB for a later build of
+    a release; 0.1 becomes 0.10. The program shows the version and the
+    day it was raised, no longer the commit it was built from.
+  * Notifications on Android: an original is cancelled only once its
+    copy is seen posted, so a refused copy loses nothing.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 11 Dec 2026 00:10:41 +0100
+
 hydra-browser (0.1) unstable; urgency=medium
 
   * Name the package hydra-browser, not hydra: Debian has shipped a package

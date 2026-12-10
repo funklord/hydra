@@ -39,8 +39,8 @@
 #ifdef HYDRA_STAMPED
 #include "build_stamp.h"
 #endif
-#ifndef HYDRA_BUILD
-#define HYDRA_BUILD ""
+#ifndef HYDRA_DATE
+#define HYDRA_DATE ""
 #endif
 
 #include "main_window.h"
@@ -134,8 +134,8 @@ int main(int argc, char *argv[]) {
 	// answers 2026-07-29.
 	if (argc > 1 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--version")) {
 		std::printf("hydra %s\n", HYDRA_VERSION);
-		if (HYDRA_BUILD[0])
-			std::printf("built from %s\n", HYDRA_BUILD);
+		if (HYDRA_DATE[0])
+			std::printf("version of %s\n", HYDRA_DATE);
 		std::printf("Qt %s (built against %s)\n", qVersion(), QT_VERSION_STR);
 		std::printf("Copyright (C) 2026 Nabeel Sowan <nabeel@vibes.se>\n");
 		return 0;
@@ -311,8 +311,8 @@ int main(int argc, char *argv[]) {
 #endif
 	app.setApplicationName("Hydra");
 	// What the About window says, so it can tell one build from another.
-	app.setApplicationVersion(HYDRA_BUILD[0] ? HYDRA_VERSION " (" HYDRA_BUILD ")"
-	                                         : HYDRA_VERSION);
+	app.setApplicationVersion(HYDRA_DATE[0] ? HYDRA_VERSION " (" HYDRA_DATE ")"
+	                                        : HYDRA_VERSION);
 	// **The name of the desktop entry, which nothing was saying.**
 	// `packaging/se.vibes.hydra.desktop` exists and is installed, and this is the only
 	// call that tells a desktop which entry this process belongs to: Qt sends

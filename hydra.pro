@@ -26,16 +26,19 @@ DEFINES += HYDRA_VERSION=\\\"$$VERSION\\\"
 # `play_edition()` in src/media_detector.h.
 play: DEFINES += HYDRA_PLAY
 
-# **Which commit this binary is, because every package says 0.1.** An installed
-# hydra days older than the tree looked the same as a current one: the holder
-# could not see a feature their build did not have, and it took a search of the
-# binary to find out (2026-11-03). A header rather than a define, since qmake's
-# objects do not depend on flags: only main.cpp includes it, and it is rewritten
-# only when the commit moves. Empty where there is no git, and the program then
-# says nothing about it.
-HYDRA_BUILD = $$system(git -C $$PWD log -1 --format=%h_%cs 2>/dev/null)
-HYDRA_BUILD ~= s/_/ /
-HYDRA_STAMP = "$${LITERAL_HASH}define HYDRA_BUILD \"$$HYDRA_BUILD\""
+# **The day this version was raised**, shown beside it. The version itself
+# tells builds apart now (0.10, 0.10-001: the guidelines' build-and-commit.md,
+# "Version numbers"), so no commit goes into the program: one would keep two
+# binaries of the same source from being compared. It was the commit and the
+# day of the build from 2026-11-03, when every package said 0.1 and an
+# installed hydra days older than the tree looked current. From git's last
+# change to VERSION, else debian/changelog's newest entry (a source tree with
+# no git); empty if neither, and the program then says nothing. A header
+# rather than a define, since qmake's objects do not depend on flags: only
+# main.cpp includes it, and it is rewritten only when the day moves.
+HYDRA_DATE = $$system(git -C $$PWD log -1 --format=%cs -- VERSION 2>/dev/null)
+isEmpty(HYDRA_DATE): HYDRA_DATE = $$system(date -u -d \"`dpkg-parsechangelog -l $$PWD/debian/changelog -S Date 2>/dev/null`\" +%F 2>/dev/null)
+HYDRA_STAMP = "$${LITERAL_HASH}define HYDRA_DATE \"$$HYDRA_DATE\""
 HYDRA_STAMP_OLD = $$cat($$OUT_PWD/build_stamp.h, lines)
 !equals(HYDRA_STAMP_OLD, $$HYDRA_STAMP): write_file($$OUT_PWD/build_stamp.h, HYDRA_STAMP)
 INCLUDEPATH += $$OUT_PWD

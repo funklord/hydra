@@ -46689,7 +46689,14 @@ the About window says the same, so the question has a one-step answer. The
 first line is unchanged, because `version-check` reads it. `hydra.pro` writes
 `build_stamp.h` when the commit moves, and only `main.cpp` includes it, since
 qmake's objects do not depend on flags and a define would not have rebuilt
-anything.
+anything. **Superseded 2026-12-11 by the workspace's version numbers**
+(holder, 2026-12-10; the guidelines' build-and-commit.md, *Version
+numbers*): 0.1 became 0.10, a later build of a release is 0.10-001 and up,
+raised when a changed program is installed somewhere, so the version tells
+builds apart and dpkg sees each as an update. The commit left the program,
+so two binaries of one source can be compared; the second line is `version
+of <day>`, the day VERSION was last changed (debian/changelog's date without
+git). The proposed `+git` package version is not needed.
 
 **Closed: a folder's Properties dialog showed a stray "about:blank" box**
 (reported 2026-11-04). The address edit was built for every row and added to

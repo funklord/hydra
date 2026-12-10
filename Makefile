@@ -450,12 +450,12 @@ $(BUILD_DIR)/flags.source: FORCE
 	fi; \
 	printf '%s\n' "$$want" > '$@'
 
-# The commit and the date too: qmake writes them into build_stamp.h, which is
-# what --version and About report.
+# The version and the day it was raised too: qmake writes the day into
+# build_stamp.h, which --version and About report beside the version.
 $(SOURCE_LIST): FORCE
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(QMAKE_CONFIG)' "$$(git rev-parse --short HEAD 2>/dev/null)" \
-	   "$$(date +%F)" $(sort $(wildcard src/*.cpp src/*.h)) > $@.new
+	@printf '%s\n' '$(QMAKE_CONFIG)' '$(VERSION)' "$$(git log -1 --format=%cs -- VERSION 2>/dev/null)" \
+	   $(sort $(wildcard src/*.cpp src/*.h)) > $@.new
 	@if cmp -s $@.new $@; then rm -f $@.new; else mv $@.new $@; fi
 
 FORCE:
@@ -751,8 +751,11 @@ deb: version-check
 	@# debug file there and only the skipped clean emptied it, so -dbgsym
 	@# would carry the debug files of binaries built before. Not dh_clean,
 	@# which also deletes every *.orig, *.rej and *~ in the tree. `make
-	@# clean deb` is the package from clean.
-	rm -f debian/debhelper-build-stamp
+	@# clean deb` is the package from clean. debian/files too: nothing else
+	@# removes it under -nc, and naming the last version's .buildinfo it
+	@# stops the first package after VERSION moves at "dpkg-genchanges:
+	@# cannot fstat file" (found by situ, 2026-12-10).
+	rm -f debian/debhelper-build-stamp debian/files
 	rm -rf debian/.debhelper
 	DEB_BUILD_DIR=$(DEB_BUILD_DIR) dpkg-buildpackage -b -us -uc -nc
 	@mkdir -p $(BUILD_DIR)/deb
