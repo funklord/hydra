@@ -15,6 +15,9 @@ import android.util.Log;
 //   am broadcast -n se.vibes.hydra.assistantprobe/.ProbePoster -a post   --es tag T --es text X
 //   am broadcast -n se.vibes.hydra.assistantprobe/.ProbePoster -a cancel --es tag T
 //
+// With `--es group G` the notification is in group G, and a summary for G
+// (tag "summary-G") is posted beside it, as a chat app does.
+//
 // A tap on it, or on a listener's copy that kept its intent, logs
 // "pressed: the button on a notification from tapped:T".
 public class ProbePoster extends BroadcastReceiver {
@@ -34,12 +37,23 @@ public class ProbePoster extends BroadcastReceiver {
 		final Intent tap = new Intent(context, ProbeAction.class).putExtra("pkg", "tapped:" + tag);
 		final PendingIntent pi = PendingIntent.getBroadcast(context, tag.hashCode(), tap,
 		                                                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-		nm.notify(tag, 1, new Notification.Builder(context, ProbeListener.CHANNEL)
+		final String group = intent.getStringExtra("group");
+		final Notification.Builder b = new Notification.Builder(context, ProbeListener.CHANNEL)
 		  .setSmallIcon(android.R.drawable.ic_dialog_email)
 		  .setContentTitle("Probe")
 		  .setContentText(String.valueOf(intent.getStringExtra("text")))
-		  .setContentIntent(pi)
-		  .build());
+		  .setContentIntent(pi);
+		if (group != null)
+			b.setGroup(group);
+		nm.notify(tag, 1, b.build());
+		if (group != null)
+			nm.notify("summary-" + group, 1, new Notification.Builder(context, ProbeListener.CHANNEL)
+			  .setSmallIcon(android.R.drawable.ic_dialog_email)
+			  .setContentTitle("Probe summary")
+			  .setContentText("new in " + group)
+			  .setGroup(group)
+			  .setGroupSummary(true)
+			  .build());
 		Log.i(ProbeAssistant.TAG, "posted: " + tag);
 	}
 }

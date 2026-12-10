@@ -43520,6 +43520,15 @@ the bundle came as `REASON_GROUP_SUMMARY_CANCELED` for each -- bulk, so
 no swipe could say which one was unwanted. With its own group each
 stands alone, as the original did, and a swipe is `REASON_CANCEL`.
 
+**An app's group summary goes when nothing is left under it.** A chat
+app posts its messages in a group beneath a summary ("2 new messages").
+Hiding or copying the messages left the summary standing alone -- for a
+hidden message, a stub announcing it. Measured with the probe's grouped
+poster, then fixed: after each grouped notification, and when a summary
+arrives after its children, a clearable summary with no child still
+posted is cancelled. A child left alone (three actions, undismissable)
+keeps its summary.
+
 **The window is the phone's way to look up what was hidden**: Tools >
 Notifications... in the browser reads the files the listener writes --
 Qt's AppData on Android is the app's `files` directory, measured beside

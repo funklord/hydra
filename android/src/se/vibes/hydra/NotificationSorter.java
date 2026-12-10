@@ -155,6 +155,40 @@ public class NotificationSorter extends NotificationListenerService {
 		}
 	}
 
+	// **An app's group summary goes when none of its group is left.** A
+	// chat app posts its messages in a group under a summary ("2 new
+	// messages"); hiding or copying the messages left the summary alone in
+	// the shade -- for a hidden one, a stub that said it had come
+	// (measured, API 33, with the probe's grouped poster). So after each
+	// notification of a group, and when a summary arrives after its
+	// children, a clearable summary with no child still posted is
+	// cancelled.
+	private void drop_orphan_summary(StatusBarNotification sbn) {
+		final String group = sbn.getGroupKey();
+		if (group == null || !sbn.isGroup())
+			return;
+		final StatusBarNotification[] active;
+		try {
+			active = getActiveNotifications();
+		} catch (SecurityException e) {
+			return;   // not bound just now
+		}
+		if (active == null)
+			return;
+		StatusBarNotification summary = null;
+		for (StatusBarNotification s : active) {
+			if (!group.equals(s.getGroupKey()))
+				continue;
+			if ((s.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) == 0)
+				return;   // a child still posted: the summary stands for it
+			summary = s;
+		}
+		if (summary != null && summary.isClearable()) {
+			cancelNotification(summary.getKey());
+			Log.i(TAG, "summary with nothing left under it: cancelled");
+		}
+	}
+
 	private void act(StatusBarNotification sbn, String act, String id) {
 		final Notification n = sbn.getNotification();
 		final NotificationManager nm = getSystemService(NotificationManager.class);
@@ -217,6 +251,7 @@ public class NotificationSorter extends NotificationListenerService {
 			Log.i(TAG, verdict.optString("act") + " " + sbn.getPackageName() + " ("
 			  + verdict.optString("reason") + ") in " + us + " us");
 			act(sbn, verdict.optString("act"), verdict.optString("id"));
+			drop_orphan_summary(sbn);
 		} catch (Throwable t) {
 			Log.e(TAG, "failed: " + t);
 		}
