@@ -190,5 +190,24 @@
         <service android:name="se.vibes.hydra.TransferService"
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
+        <!-- Reads other apps' notifications for the filter, once the person
+             grants notification access. Exported because the system binds
+             it; the permission says only the system may.
+             **In a process of its own**, because Qt cannot start in one
+             where this loaded the app's library first. Measured on the
+             API 33 emulator, 2026-12-10: the listener sorted with the
+             window never opened, and opening it then aborted in Qt's
+             startup, "GetMethodID received NULL jclass" under
+             QtNative.startQtNativeApplication; with the listener off the
+             window opened. Same app, same files directory. -->
+        <service android:name="se.vibes.hydra.NotificationSorter"
+            android:process=":sorter"
+            android:exported="true"
+            android:label="Hydra notification filter"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
     </application>
 </manifest>

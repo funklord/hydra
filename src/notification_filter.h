@@ -320,6 +320,17 @@ public:
 bool notification_apply_mark(notification_filter &f, const notification_record &n, const QString &what,
                              const QString &reach);
 
+// **One notification as it arrives**: judged by what the store holds, then
+// kept in its history, and learned from as background when it is new --
+// judged first, so a notification is not its own evidence. What
+// `--sort-notifications --keep` does for each one in a dump, and the
+// phone's listener for each one posted. Writes nothing; `settle` and
+// `save_state` do. `how`, when given, says what the history made of it.
+notification_verdict notification_sort(notification_store &s, const notification_record &n, qint64 now_ms,
+                                       notification_history::added *how = nullptr);
+// `loud`, `leave` or `hide`.
+const char *notification_action_word(notification_rule::action a);
+
 // The commands, for trying all of this from a desktop on a phone's dumps:
 //
 //   hydra --sort-notifications [--rules FILE] [--keep]   < dump

@@ -1131,12 +1131,27 @@ bool notification_apply_mark(notification_filter &f, const notification_record &
 	return true;
 }
 
+notification_verdict notification_sort(notification_store &s, const notification_record &n, qint64 now_ms,
+                                       notification_history::added *how) {
+	const notification_verdict v = s.filter.judge(n);
+	const notification_history::added a = s.history.add(n, now_ms);
+	if (a != notification_history::added::same)
+		s.filter.observe(n);
+	if (how)
+		*how = a;
+	return v;
+}
+
+const char *notification_action_word(notification_rule::action a) {
+	return a == notification_rule::action::loud ? "loud" : a == notification_rule::action::hide ? "hide" : "leave";
+}
+
 // --- the commands -----------------------------------------------------------
 
 namespace {
 
 const char *word_of(notification_rule::action a) {
-	return a == notification_rule::action::loud ? "loud" : a == notification_rule::action::hide ? "hide" : "leave";
+	return notification_action_word(a);
 }
 
 QString summary_of(const notification_record &n) {
@@ -1184,16 +1199,12 @@ int notification_command(const QStringList &args) {
 		int withheld = 0, added = 0, again = 0;
 		for (const notification_record &n : got) {
 			withheld += n.redacted ? 1 : 0;
-			const notification_verdict v = f.judge(n);
+			notification_history::added a = notification_history::added::same;
+			const notification_verdict v = keep ? notification_sort(store, n, now, &a) : f.judge(n);
 			std::printf("%-5s  %-32s  %-50s  %s\n", word_of(v.act), qPrintable(n.package),
 			            qPrintable(summary_of(n).left(50)), qPrintable(v.reason));
-			if (keep) {
-				const notification_history::added a = h.add(n, now);
-				added += a == notification_history::added::added ? 1 : 0;
-				again += a == notification_history::added::again ? 1 : 0;
-				if (a != notification_history::added::same)
-					f.observe(n);
-			}
+			added += a == notification_history::added::added ? 1 : 0;
+			again += a == notification_history::added::again ? 1 : 0;
 		}
 		if (withheld > 0)
 			std::fprintf(stderr, "hydra: %d notification(s) had their text withheld: "

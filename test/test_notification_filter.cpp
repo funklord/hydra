@@ -418,6 +418,32 @@ int main(int argc, char **argv) {
 		       "and forgetting takes exactly those");
 	}
 
+	// One notification as the phone's listener hands it over: judged by the
+	// store's rules, kept, and back from the files the next time.
+	{
+		QTemporaryDir dir;
+		QFile rules(dir.filePath("notification-rules.txt"));
+		check(rules.open(QIODevice::WriteOnly) && rules.write("hide app com.shop\n") > 0, "rules written");
+		rules.close();
+		notification_store s(dir.path());
+		QString why;
+		check(s.load(&why), "an empty store loads");
+		using added = notification_history::added;
+		added how = added::same;
+		const notification_record sale = make("com.shop", "Deals", "50% off");
+		const notification_verdict v = notification_sort(s, sale, 1000, &how);
+		check(v.act == act::hide && v.reason.contains("com.shop") && how == added::added,
+		      QString("sorted by the rules and kept (%1)").arg(v.reason));
+		notification_sort(s, sale, 1000, &how);
+		check(how == added::same && s.history.entries().size() == 1, "the same posting twice is kept once");
+		bool ok = false;
+		s.settle(false, &why, &ok);
+		check(ok && s.save_state(&why), "and written");
+		notification_store back(dir.path());
+		check(back.load(&why) && back.history.entries().size() == 1, "the next load finds it");
+		check(QString(notification_action_word(act::loud)) == "loud", "the verdict's word");
+	}
+
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
 }

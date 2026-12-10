@@ -43412,6 +43412,45 @@ ordinary app, so the app is a notification listener.**
 The probe builds with the SDK's own tools (`build.sh`, no Gradle), against
 compile-only stand-ins for the two system classes.
 
+**The listener lives in this package, `se.vibes.hydra`** (holder,
+2026-12-10: "Android projects can't share data in any meaningful sense
+(hacks that will cause more problems) so we keep it in the same
+package"). Rejected: an app of its own built from hydra's skeleton, which
+was the recommendation before -- it would need the rules, marks and
+history handed across apps, and every way of doing that (a shared user id,
+a content provider, exported files) is the hack meant. So
+`NotificationSorter.java` is a `NotificationListenerService` in the
+browser's manifest, and it asks the C++ filter the desktop tests, through
+`notification_sort` (`src/android_notifications.cpp`), with the store in
+the app's files directory, handed from Java because `QStandardPaths`
+needs Qt's Android context and the listener runs without it.
+
+**Measured on the API 33 emulator, 2026-12-10** (x86_64 build, a rule
+`hide app com.android.shell text probe-hide` written with `run-as`,
+notifications posted with `cmd notification post`):
+
+- **The C++ filter answers in the listener with the window never
+  opened**: the marked one `hide`, the other `leave`, about 30 ms for the
+  first (the store loading) and 3 to 5 ms after.
+- **But not in the window's process.** Loading the app's library there
+  first, and then opening the window, aborted Qt's start: "GetMethodID
+  received NULL jclass" under `QtNative.startQtNativeApplication`. With
+  the listener off the window opened. **So the listener runs in a process
+  of its own, `:sorter`**; with it, the window opened and the listener
+  went on sorting, the two processes side by side. Same app, same files
+  directory: "the same package" holds.
+- **The sorter process holds about 85 MB resident**, because it loads
+  the whole app library to reach the filter. A smaller library holding
+  only the filter would cut that; not done until it is shown to matter
+  on the phone.
+
+**Not built yet**, in order: acting on the verdict (cancel what is
+hidden, repost with the mark buttons, alert what is loud); the window
+seeing what the sorter wrote and the sorter seeing the window's marks
+and rules, which are now two processes on one set of files and need a
+lock and a reload; and the phone itself, where One UI's own handling of
+a listener is unmeasured.
+
 What follows is what was known before the probe.
 
 **Asked by the holder 2026-12-10: "can we add buttons to existing android
@@ -43455,7 +43494,9 @@ can carry before the phone runs it.
 `feed_judge`'s, local-only and refused otherwise). The Android listener,
 overlay and reposting wait on the Android phase. The plan marks two
 things to verify on One UI first: the assistant-service route, and
-running the listener and Qt in one process. Both need the phone.
+running the listener and Qt in one process. Both were settled on the
+emulator on 2026-12-10, above: the assistant route is closed, and the
+listener runs in a process of its own. The phone is still unmeasured.
 
 ## Downloads named by what they are, and none from YouTube on Android
 
