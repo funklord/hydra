@@ -1,5 +1,6 @@
 #include "notification_window.h"
 
+#include "flow_layout.h"
 #include "notification_filter.h"
 
 #include <QComboBox>
@@ -102,7 +103,11 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	marks->addWidget(m_reach);
 	marks->addWidget(m_words, 1);
 	hv->addLayout(marks);
-	auto *buttons = new QHBoxLayout;
+	// A row that wraps: five buttons in one line are wider than a phone, and
+	// a dialog cannot be made narrower than its widest row, so on the
+	// emulator Unmark and Close were off the screen (as the downloads
+	// dialog's were, flow_layout.h).
+	auto *buttons = new flow_layout;
 	const QList<QPair<QString, QString>> actions{
 		{ QStringLiteral("&Highlight"), QStringLiteral("highlight") },
 		{ QStringLiteral("&Strengthen"), QStringLiteral("strengthen") },
@@ -127,7 +132,6 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		buttons->addWidget(b);
 		m_mark_buttons << b;
 	}
-	buttons->addStretch(1);
 	hv->addLayout(buttons);
 	tabs->addTab(history, QStringLiteral("&History"));
 

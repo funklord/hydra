@@ -2408,8 +2408,8 @@ QMenuBar *main_window::build_menu_bar() {
 	feed->setStatusTip("Facebook's feed, newest first and without ads, without Facebook's page");
 #endif
 	// The notification filter's viewer and rules (project.md,
-	// #notification-filter): its history comes from phone dumps kept with
-	// `hydra --sort-notifications --keep` until the Android app keeps it.
+	// #notification-filter): on the phone the listener keeps its history,
+	// on a desktop phone dumps kept with `hydra --sort-notifications --keep`.
 	QAction *notes = tools_menu->addAction("&Notifications…", this, &main_window::open_notifications);
 	notes->setStatusTip("Search the notifications kept, mark them, and edit the rules that sort them");
 	tools_menu->addSeparator();

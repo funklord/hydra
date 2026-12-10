@@ -43507,6 +43507,15 @@ The commands and the desktop window take the same lock. Measured: a
 rule appended to the file from the shell, outside the listener, decided
 the very next notification.
 
+**The window is the phone's way to look up what was hidden**: Tools >
+Notifications... in the browser reads the files the listener writes --
+Qt's AppData on Android is the app's `files` directory, measured beside
+the browser's own `tree.txt` there. On the emulator it listed the
+listener's history, hidden ones included; a highlight made there decided
+the listener's next notification. It did not fit at first: five mark
+buttons in one row are wider than a phone, so Unmark and Close were off
+the screen; the row is a `flow_layout` now, as the downloads dialog's.
+
 **Still not built**: what loud does (the profile), and the phone
 itself, where One UI's handling of a listener is unmeasured.
 
