@@ -241,6 +241,16 @@ int main(int argc, char **argv) {
 
 		const resolved_media noent = ytdlp_resolver::parse("{\"_type\":\"playlist\",\"entries\":[]}");
 		check(!noent.ok, "an empty playlist is a failure too");
+
+		// An unknown site is not blamed on an old copy; any other failure is.
+		const QString unknown = ytdlp_resolver::failure_note(
+		  "ERROR: Unsupported URL: https://test-videos.co.uk/x", "vendored yt-dlp", 150);
+		check(unknown.contains("does not know this site") && !unknown.contains("newer"),
+		      "an unsupported site says so and sends nobody to update");
+		const QString refused = ytdlp_resolver::failure_note(
+		  "ERROR: [youtube] abc: Sign in to confirm", "yt-dlp on PATH", 150);
+		check(refused.contains("5 months old") && refused.contains("yt-dlp on PATH"),
+		      "another failure names the copy and its age");
 	}
 
 	section("finding the program");

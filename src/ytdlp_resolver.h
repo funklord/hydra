@@ -97,6 +97,10 @@ public:
 	// thing to look at when one fails.
 	static int age_days(const QString &version);
 
+	// What the Media dialog says when a lookup failed: `error` is yt-dlp's
+	// own, `copy` says which yt-dlp ran, `age` is age_days of its version.
+	static QString failure_note(const QString &error, const QString &copy, int age);
+
 	// Asynchronous: exactly one of resolved() / failed() follows.
 	void resolve(const QUrl &page_url);
 	void cancel();

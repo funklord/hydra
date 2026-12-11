@@ -9588,13 +9588,8 @@ void main_window::look_up_media(bool forced) {
 		// one is named as the likely cause. In the dialog now rather than a
 		// box of its own, since the lookup starts by itself and a box
 		// interrupting every page yt-dlp does not know would be noise.
-		QString text = QString("yt-dlp could not read this page: %1 It was %2.")
-		                 .arg(e.trimmed(), m_ytdlp->description());
-		const int age = ytdlp_resolver::age_days(m_ytdlp->version());
-		if (age > 90)
-			text += QString(" That yt-dlp is %1 months old; sites change often "
-			                "and a newer one is the likely fix.")
-			          .arg(age / 30);
+		const QString text = ytdlp_resolver::failure_note(
+		  e, m_ytdlp->description(), ytdlp_resolver::age_days(m_ytdlp->version()));
 		m_lookups.fail(page, text, QDateTime::currentDateTimeUtc());
 		save_lookups();
 		if (m_lookup_page == page)

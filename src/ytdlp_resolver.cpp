@@ -182,6 +182,27 @@ QString ytdlp_resolver::description() const {
 	return QString("vendored yt-dlp%1 (%2)").arg(v, m_origin);
 }
 
+// **"Unsupported URL" is not an old copy.** It is yt-dlp saying it has no
+// reader for the site, which a newer release rarely changes, and the
+// page's own player is then the way in (sec 11.6's tap). Told "5 months
+// old ... a newer one is the likely fix" on the example tree's own video
+// page, a new user would go and update a program that was not at fault
+// (2026-12-11, the walk). The age stays the advice for every other
+// failure, where it is the first thing to look at.
+QString ytdlp_resolver::failure_note(const QString &error, const QString &copy, int age) {
+	if (error.contains(QLatin1String("Unsupported URL"), Qt::CaseInsensitive))
+		return QStringLiteral("yt-dlp does not know this site. If the page "
+		                      "has a player, press play: what it plays is "
+		                      "listed here as it starts.");
+	QString text = QString("yt-dlp could not read this page: %1 It was %2.")
+	                 .arg(error.trimmed(), copy);
+	if (age > 90)
+		text += QString(" That yt-dlp is %1 months old; sites change often "
+		                "and a newer one is the likely fix.")
+		          .arg(age / 30);
+	return text;
+}
+
 int ytdlp_resolver::age_days(const QString &version) {
 	const QDate d = QDate::fromString(version.left(10), QStringLiteral("yyyy.MM.dd"));
 	if (!d.isValid())
