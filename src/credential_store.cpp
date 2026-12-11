@@ -6,6 +6,7 @@
 // a system header, with an error that points at glib and blames nothing that
 // is actually wrong. The alternative is QT_NO_KEYWORDS for the whole target,
 // which would rewrite every `signals:` in the tree to pay for one file.
+#include <atomic>
 #include <libsecret/secret.h>
 #endif
 
@@ -89,6 +90,12 @@ bool decode_pair(const QString &blob, QString *id, QString *key_b64) {
 
 #ifdef HYDRA_HAVE_SECRET
 
+namespace {
+std::atomic<int> g_answered{-1};
+}
+
+int answered() { return g_answered.load(); }
+
 QString unavailable_reason() {
 	// Asked once. It is a blocking call to the session bus, and the answer does
 	// not change while the process runs -- a keyring that appears later is not
@@ -103,6 +110,7 @@ QString unavailable_reason() {
 			                        : QStringLiteral("no Secret Service answered");
 			if (err)
 				g_error_free(err);
+			g_answered = 0;
 			return QStringLiteral(
 			           "No Secret Service is running, so the KeePassXC pairing "
 			           "cannot be stored encrypted and will not survive a "
@@ -110,6 +118,7 @@ QString unavailable_reason() {
 			       why + ")";
 		}
 		g_object_unref(service);
+		g_answered = 1;
 		return QString();
 	}();
 	return reason;
@@ -221,6 +230,7 @@ QString unavailable_reason() {
 }
 
 bool available() { return false; }
+int answered() { return 0; }
 bool save(const QString &, const QString &) { return false; }
 bool load(QString *, QString *) { return false; }
 bool clear() { return false; }

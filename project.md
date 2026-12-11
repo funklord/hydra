@@ -46789,6 +46789,18 @@ fails. The Forget Pairing check passes either way there, because that driver
 stores a pairing before the window exists, so it does not yet prove the
 in-run case.
 
+**The window never waits on the keyring** (2026-12-11, found by starting a
+fresh profile on a virtual screen as a new user would). With no Secret
+Service running, the session bus tries to start one, and the answer takes
+25 s; the window asked twice while it was being built, so a first start
+showed nothing for 23 s, and later the Passwords menu froze on opening for
+whatever was left of the wait. Now the keyring is asked once, off the
+window's thread, at startup; `credential_store::answered()` says without
+asking whether it has answered; the menu and the check on each login form
+use that, and show neutral entries ("still asking the keyring...") until it
+has. Measured on Xvfb with xfwm4: the window in about 1 s instead of 23, and
+the submenu open at once, 1 s after start.
+
 ## Fold, 2026-11-04: where the 2026-11-03 session left things
 
 **CI is green** since `0f858ee`, for the first time in about a month, after

@@ -160,6 +160,7 @@
 #include <QPushButton>
 #include <QActionGroup>
 #include <QAction>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QDir>
@@ -2486,15 +2487,21 @@ QMenuBar *main_window::build_menu_bar() {
 	// no way back would be the wrong half of the feature to build.
 	QAction *kpf = pw_menu->addAction("&Forget Pairing", this,
 	                                   &main_window::forget_keepass_pairing);
-	kpf->setStatusTip(
-	    credential_store::available()
-	        ? QStringLiteral("Remove the stored pairing; KeePassXC will ask "
-	                          "again next time")
-	        : credential_store::unavailable_reason());
-	// Enabled on whether there is one to forget, asked now rather than assumed.
-	kpf->setEnabled(keepass_bridge::supported() &&
-	                keepass_bridge::pairing_is_stored());
+	// **Nothing asked of the keyring here.** Both questions -- is there a
+	// keyring, is a pairing kept in it -- are blocking calls on the session
+	// bus, and with no Secret Service running the bus first tries to start
+	// one: on a fresh profile the window took 23 s to appear (2026-12-11,
+	// a new user's first start). The menu asks when it opens
+	// (refresh_keepass_menu), which is when the answer is read.
+	kpf->setStatusTip(QStringLiteral("Remove the stored pairing; KeePassXC will ask "
+	                                 "again next time"));
+	kpf->setEnabled(keepass_bridge::supported());
 	m_keepass_forget = kpf;
+	// And the keyring asked once now, off this thread, so the menu's first
+	// opening finds the answer kept rather than waiting on the bus itself.
+	// A second asker waits for this one (the answer is a function-local
+	// static, whose initialisation C++ makes thread-safe).
+	QThreadPool::globalInstance()->start([] { credential_store::available(); });
 
 	// The two mirrors together. They are the same feature twice and were four
 	// items apart, so turning both on meant finding the second one by reading.
@@ -3747,8 +3754,10 @@ bool main_window::keepass_link_for_form(std::function<void()> then) {
 	if (!keepass_bridge::supported() ||
 	    (m_keepass_failed.isValid() && m_keepass_failed.elapsed() < 30000))
 		return false;
+	// A keyring that has not answered yet is not asked here, on every login
+	// form, in the window's thread: no pairing is assumed this time.
 	if (!m_keepass->connected() && !m_keepass->associated() &&
-	    !keepass_bridge::pairing_is_stored())
+	    (credential_store::answered() < 0 || !keepass_bridge::pairing_is_stored()))
 		return false;
 	link_keepass(/*ask=*/false, std::move(then));
 	return true;
@@ -3767,6 +3776,24 @@ void main_window::ask_to_pair() {
 void main_window::refresh_keepass_menu() {
 	if (!m_keepass_action || !keepass_bridge::supported())
 		return;
+	// **Not while the keyring has not answered**: asking would freeze the
+	// menu on the bus for as long as the answer takes, 25 s with no Secret
+	// Service running. Neutral entries until then; the next opening has it.
+	if (credential_store::answered() < 0) {
+		const bool live = m_keepass && m_keepass->connected() && m_keepass->associated() &&
+		                  m_keepass_verified;
+		m_keepass_action->setCheckable(true);
+		m_keepass_action->setChecked(live);
+		m_keepass_action->setText(keepass_bridge::menu_label(
+		    live, m_keepass && m_keepass->associated(), true,
+		    m_keepass ? m_keepass->association_id() : QString()));
+		m_keepass_action->setStatusTip(QStringLiteral(
+		    "Pair with a running KeePassXC for autofill (still asking the keyring "
+		    "whether the pairing can be kept)"));
+		if (m_keepass_forget)
+			m_keepass_forget->setEnabled(true);
+		return;
+	}
 	const bool stored = keepass_bridge::pairing_is_stored();
 	const bool live   = m_keepass && m_keepass->connected() &&
 	                    m_keepass->associated() && m_keepass_verified;
@@ -3784,8 +3811,12 @@ void main_window::refresh_keepass_menu() {
 	  ? credential_store::unavailable_reason()
 	  : live ? QStringLiteral("Paired and answering; choose it to check again")
 	         : QStringLiteral("Pair with a running KeePassXC for autofill"));
-	if (m_keepass_forget)
+	if (m_keepass_forget) {
 		m_keepass_forget->setEnabled(stored);
+		m_keepass_forget->setStatusTip(keepable
+		  ? QStringLiteral("Remove the stored pairing; KeePassXC will ask again next time")
+		  : credential_store::unavailable_reason());
+	}
 }
 
 void main_window::forget_keepass_pairing() {

@@ -34,6 +34,11 @@ namespace credential_store {
 // asked once and the answer cached: it is a blocking bus call.
 bool available();
 QString unavailable_reason();
+// **Whether the keyring has answered yet, without asking it**: -1 not yet,
+// 0 no, 1 yes. For the window, which must not wait on the bus: with no
+// Secret Service running, the bus first tries to start one, and the answer
+// can take 25 s (a fresh profile's first start, 2026-12-11).
+int answered();
 
 // Both halves of the pairing, together, so they cannot get out of step. The id
 // is the name the user gave the connection inside KeePassXC and is not itself
