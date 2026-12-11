@@ -44,6 +44,13 @@ whatever you are touching.
   holder's. The feed's Like went live on a Page's video and on a Page's
   post, and its comment on the account's own post (2026-12-05,
   #site-app-feed-act).
+- **On the phone: copy a notification (Mark... on it, header "Hydra •
+  App") or leave the original (the app's own header, no Mark... on it)**
+  (#notification-android, 2026-12-11). Android lets no ordinary app post
+  under another's name, so these are the two choices; a leave-alone
+  original could still be marked from the Notifications window, and taps
+  and swipes on it could still be read. Best guess: a setting, copying by default
+  as now.
 - **Whether Hydra keeps running after its last window closes, to keep
   watching Messenger** (#site-app-background, 2026-12-08). Built: Messenger's
   list is read and new messages told while Hydra runs, with the Messenger
@@ -43585,6 +43592,19 @@ Decisions:
   ones are cancelled whatever their actions.
 - **The chooser is a plain Android dialog**, not Qt Widgets: it runs in
   `:sorter`, where the store is, and Qt cannot start there.
+- **A copy says where it came from as far as Android allows** (the
+  holder, 2026-12-11: "Everything is coming from hydra now, can it not
+  rewrite where it's from?"). It cannot: the header's first word is the
+  app that posted. `Notification.EXTRA_SUBSTITUTE_APP_NAME` would replace
+  it, but needs `SUBSTITUTE_NOTIFICATION_APP_NAME`, a system permission,
+  and the system strips the extra from this app's copies (measured on the
+  API 33 emulator: absent from `dumpsys notification`). So the copy reads
+  "Hydra • WhatsApp" -- the source app's name is the sub-text, always,
+  ahead of any sub-text of the app's own -- with the original's small
+  icon (kept by `recoverBuilder`), and the source app's icon as the large
+  icon when the app gave none. The one way to keep the app's own header
+  is not to copy: leave the original where it is, and lose the Mark...
+  button on it. That trade is the holder's (open register).
 
 Measured on the API 33 emulator with `cmd notification post`: the
 marked one gone with no copy; the others replaced by copies on the

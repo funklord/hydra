@@ -147,6 +147,21 @@ public class NotificationSorter extends NotificationListenerService {
 
 	// Who posted it, for the copy's header line, which otherwise names this
 	// app alone.
+	private Icon app_icon(String pkg) {
+		try {
+			final android.graphics.drawable.Drawable d = getPackageManager().getApplicationIcon(pkg);
+			final int side = 192;
+			final android.graphics.Bitmap bm =
+			  android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888);
+			final android.graphics.Canvas c = new android.graphics.Canvas(bm);
+			d.setBounds(0, 0, side, side);
+			d.draw(c);
+			return Icon.createWithBitmap(bm);
+		} catch (PackageManager.NameNotFoundException e) {
+			return null;
+		}
+	}
+
 	private String app_label(String pkg) {
 		try {
 			final PackageManager pm = getPackageManager();
@@ -221,9 +236,21 @@ public class NotificationSorter extends NotificationListenerService {
 		final Bundle mine = new Bundle();
 		mine.putString(EXTRA_ID, id);
 		b.addExtras(mine);
+		// **Where it came from.** The header's first word is the app that
+		// posted, and that is this one: a substitute name (android.substName)
+		// needs a system permission, and the system drops it from an ordinary
+		// app's notification (measured, API 33). So the source app's name
+		// goes beside it, before any sub-text of the app's own, and its icon
+		// to the right when the app gave none. The small icon is already the
+		// original's, from recoverBuilder.
+		final String label = app_label(sbn.getPackageName());
 		final CharSequence sub = n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT);
-		if (sub == null || sub.length() == 0)
-			b.setSubText(app_label(sbn.getPackageName()));
+		b.setSubText(sub == null || sub.length() == 0 ? label : label + " · " + sub);
+		if (n.getLargeIcon() == null) {
+			final Icon icon = app_icon(sbn.getPackageName());
+			if (icon != null)
+				b.setLargeIcon(icon);
+		}
 		final Intent marks = new Intent(this, NotificationMarks.class)
 		  .putExtra(NotificationMarks.ID, id)
 		  .putExtra(NotificationMarks.KEY, sbn.getKey())
