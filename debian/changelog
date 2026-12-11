@@ -1,3 +1,18 @@
+hydra-browser (0.70) unstable; urgency=medium
+
+  * Release 0.70, set by the copyright holder for everything since 0.10.
+  * Messenger drawn as a chat; a reply that went says Sent.
+  * A page's fullscreen uses the browser's own window on the desktop.
+  * The window no longer waits on the keyring at start.
+  * A first start loads no site by itself; only tabs somebody has been
+    in are warmed.
+  * Help > Keyboard Shortcuts, read from the menus.
+  * Site Controls drops from the shield; clearer Settings, reorganizer
+    and Notifications wording.
+  * A video file or a stopped load is no longer "could not be loaded".
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 11 Dec 2026 16:05:47 +0100
+
 hydra-browser (0.10-001) unstable; urgency=medium
 
   * Notifications: an ongoing one (a download, navigation) is one
