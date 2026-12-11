@@ -113,6 +113,11 @@ public:
 
 	void start();
 	void stop();
+	// **Back to the site after the person answered it in a tab.** Once the
+	// page was sent to a sign-in or a check it stays there, so the window
+	// calls this when it is brought back: from needs_you only, a fresh load
+	// of the start address. Anything else is left as it is.
+	void retry();
 	state current() const { return m_state; }
 	QUrl  page_url() const;
 	site_app *app() const { return m_app; }

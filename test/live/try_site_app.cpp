@@ -735,6 +735,12 @@ int main(int argc, char **argv) {
 		v->load(base.resolved(QUrl("/login/?next=%2Fmessages")));
 	check(wait_for([&] { return host.current() == site_app_host::state::needs_you; }, 10000),
 	      "a login page is reported, not read");
+	// **It stayed there** (2026-12-11, the walk signed out): the window said
+	// "open it in a tab, then come back", and coming back changed nothing.
+	// Brought back, the window asks for the start address again.
+	host.retry();
+	check(wait_for([&] { return host.current() == site_app_host::state::reading; }, 15000),
+	      "and asked again, it is back on the site and reading");
 
 	host.stop();
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

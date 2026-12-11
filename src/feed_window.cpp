@@ -695,6 +695,14 @@ void feed_window::edit_filters() {
 
 // A click on a card's picture, video or link does what it shows; anywhere
 // else it chooses the story, as before.
+// Brought back after the person signed in or answered a check in a tab:
+// the hidden page is still on Facebook's sign-in, so it is sent home again.
+void feed_window::changeEvent(QEvent *e) {
+	if (e->type() == QEvent::ActivationChange && isActiveWindow())
+		m_host->retry();
+	QWidget::changeEvent(e);
+}
+
 bool feed_window::eventFilter(QObject *watched, QEvent *e) {
 	if (watched != m_stories->viewport() || e->type() != QEvent::MouseButtonRelease)
 		return QWidget::eventFilter(watched, e);
@@ -749,7 +757,8 @@ void feed_window::show_state(site_app_host::state s) {
 		case site_app_host::state::reading:   text = QString(); break;
 		case site_app_host::state::needs_you:
 			text = QStringLiteral("Facebook wants you to sign in or confirm something. "
-			                      "Open it in a tab, then come back.");
+			                      "Open it in a tab, then come back: this window tries "
+			                      "again when you do.");
 			break;
 		case site_app_host::state::failed:
 			text = QStringLiteral("Facebook's page stopped working. Close this window and "

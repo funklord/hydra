@@ -220,6 +220,14 @@ void site_app_host::set_away(const away_plan &plan) {
 
 bool site_app_host::awake() const { return m_holder && m_holder->isVisible(); }
 
+void site_app_host::retry() {
+	if (!m_view || m_state != state::needs_you)
+		return;
+	set_state(state::loading);
+	wake();
+	m_view->load(m_app->start_url());
+}
+
 void site_app_host::stop() {
 	if (m_view)
 		m_view->set_script_bridge(nullptr, QString::fromLatin1(site_app_bridge::bridge_name()));

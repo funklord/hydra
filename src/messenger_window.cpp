@@ -210,8 +210,10 @@ void messenger_window::set_let_wait(bool on, const site_app_host::away_plan &pla
 void messenger_window::changeEvent(QEvent *e) {
 	if (e->type() == QEvent::ActivationChange) {
 		apply_away();
-		if (isActiveWindow())
+		if (isActiveWindow()) {
 			emit seen();
+			m_host->retry();
+		}
 	}
 	QWidget::changeEvent(e);
 }
@@ -393,7 +395,8 @@ void messenger_window::show_state(site_app_host::state s) {
 		case site_app_host::state::reading:   text = QString(); break;
 		case site_app_host::state::needs_you:
 			text = QStringLiteral("Messenger wants you to sign in or confirm something. "
-			                      "Open it in a tab, then come back.");
+			                      "Open it in a tab, then come back: this window tries "
+			                      "again when you do.");
 			break;
 		case site_app_host::state::failed:
 			text = QStringLiteral("Messenger's page stopped working. Close this window and "

@@ -78,6 +78,7 @@ signals:
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *e) override;
+	void changeEvent(QEvent *e) override;
 
 private:
 	void choose(const QString &source);
