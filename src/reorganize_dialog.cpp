@@ -63,6 +63,19 @@ void reorganize_dialog::say(const QString &text) {
 void reorganize_dialog::build_ui() {
 	auto *outer = new QVBoxLayout(this);
 
+	// **What pressing Send does**, said before anything else. The dialog
+	// opened on the outline it would send and a bare Send, and a new user
+	// could not tell whether the tree was about to be rearranged under them
+	// (2026-12-11, the walk). The provider note below says where it goes;
+	// this says what comes back and that nothing moves until it is chosen.
+	auto *intro = new QLabel(
+	  "Send asks the model to propose a tidier arrangement of your tabs and "
+	  "folders. Its changes are listed for you to pick from; nothing moves "
+	  "until you press Apply Selected.", this);
+	intro->setObjectName("intro");
+	intro->setWordWrap(true);
+	outer->addWidget(intro);
+
 	m_provider_note = new QLabel(this);
 	m_provider_note->setObjectName("provider_note");
 	m_provider_note->setWordWrap(true);
