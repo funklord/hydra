@@ -418,6 +418,12 @@ bool kiosk_controller::eventFilter(QObject *obj, QEvent *e) {
 		case QEvent::MouseButtonPress:
 			reset_idle_timer();
 			break;
+		// Back in front: the keys go to the page again, so Esc reaches the
+		// application's filter above from a widget in the stage.
+		case QEvent::WindowActivate:
+			if (m_view && m_view->widget())
+				m_view->widget()->setFocus(Qt::ActiveWindowFocusReason);
+			break;
 		default:
 			break;
 	}

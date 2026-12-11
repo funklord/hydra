@@ -120,6 +120,7 @@
 
 #include <QApplication>
 #include <QKeyEvent>
+#include <QLayout>
 #include <QMouseEvent>
 #include <QSplitter>
 #include <QPropertyAnimation>
@@ -2632,6 +2633,25 @@ QMenuBar *main_window::build_menu_bar() {
 void main_window::present_fullscreen(web_view_backend *view, bool on) {
 	if (!view)
 		return;
+#ifndef Q_OS_ANDROID
+	// **On the desktop, in this window** (#page-fullscreen-in-place). The
+	// kiosk stage below moved the page into a window of its own, and moving
+	// a live Chromium view between windows is what Qt WebEngine handles
+	// worst: the holder's video drew wrongly, and after an Alt+Tab the stage
+	// came back over the screen with the keys nowhere, so the browser had to
+	// be killed (2026-12-11). Browsers make their own window fullscreen and
+	// hide their chrome; so does this. Android keeps the stage, measured on
+	// the handset.
+	if (!on) {
+		if (m_fs_in_place && view == m_fs_view)
+			leave_page_fullscreen(false);
+		return;
+	}
+	if (view != current_view() || m_fs_in_place || (m_kiosk && m_kiosk->active()))
+		return;
+	enter_page_fullscreen(view);
+	return;
+#endif
 	if (!on) {
 		// **Keyed on which view the stage holds, never on `current_view()`.**
 		// Entering removes the view from the stack, so while the stage is up
@@ -2656,6 +2676,67 @@ void main_window::present_fullscreen(web_view_backend *view, bool on) {
 		m_page_fullscreen = false;
 		view->exit_fullscreen();
 	}
+}
+
+void main_window::enter_page_fullscreen(web_view_backend *view) {
+	m_page_fullscreen = true;
+	m_fs_in_place = true;
+	m_fs_view = view;
+	m_fs_state = windowState();
+	m_fs_hidden.clear();
+	m_fs_margins.clear();
+	// Up from the page to the window: at each level, every visible sibling
+	// goes (the tree, the toolbars, the menu and status bars, a find bar),
+	// and the layout's margins with them.
+	for (QWidget *a = view->widget(); a && a != this; a = a->parentWidget()) {
+		QWidget *p = a->parentWidget();
+		if (!p)
+			break;
+		for (QObject *o : p->children()) {
+			auto *s = qobject_cast<QWidget *>(o);
+			if (s && s != a && !s->isWindow() && s->isVisible()) {
+				s->hide();
+				m_fs_hidden << s;
+			}
+		}
+		if (QLayout *l = p->layout()) {
+			m_fs_margins.append({ l, l->contentsMargins() });
+			l->setContentsMargins(0, 0, 0, 0);
+		}
+	}
+	showFullScreen();
+	view->widget()->setFocus(Qt::OtherFocusReason);
+	m_kiosk_action->setChecked(true);
+	// On the application, for the way out: a key goes to the page first,
+	// and a page that kept Esc would leave nobody a way out.
+	qApp->installEventFilter(this);
+}
+
+void main_window::leave_page_fullscreen(bool tell_page) {
+	if (!m_fs_in_place)
+		return;
+	m_fs_in_place = false;
+	m_page_fullscreen = false;
+#ifndef Q_OS_ANDROID
+	qApp->removeEventFilter(this);   // Android's stays, for Back
+#endif
+	for (const auto &m : std::as_const(m_fs_margins))
+		if (m.first)
+			m.first->setContentsMargins(m.second);
+	for (const QPointer<QWidget> &w : std::as_const(m_fs_hidden))
+		if (w)
+			w->show();
+	m_fs_hidden.clear();
+	m_fs_margins.clear();
+	setWindowState(m_fs_state);
+	m_kiosk_action->setChecked(false);
+	// Esc or F, or anything else that ended it here: a page never told
+	// keeps its fullscreen layout and its own control stops working.
+	if (tell_page && m_fs_view)
+		m_fs_view->exit_fullscreen();
+	if (m_fs_view)
+		m_fs_view->widget()->setFocus(Qt::OtherFocusReason);
+	m_fs_view = nullptr;
 }
 
 void main_window::reload_ignoring_cache() {
@@ -2720,6 +2801,10 @@ void main_window::toggle_mute() {
 }
 
 void main_window::toggle_kiosk() {
+	if (m_fs_in_place) {
+		leave_page_fullscreen(true);
+		return;
+	}
 	if (!m_kiosk) {
 		m_kiosk = new kiosk_controller(this);
 		// Forgetting between kiosk sessions is profile-wide work, and the
@@ -2799,6 +2884,10 @@ void main_window::toggle_kiosk() {
 		// F as well, as in mplayer and most players -- a page's fullscreen
 		// only, never a kiosk somebody set up, where F is a letter.
 		c.exit_on_f = true;
+		// The pointer the page's own: a player hides it itself, and hidden
+		// for good it made a stage Alt+Tabbed back to look like it had
+		// taken the input (2026-12-11, the holder had to kill the browser).
+		c.hide_cursor = false;
 		c.watchdog = false;
 		c.idle_reset_seconds = 0;
 		// **Nor the forgetting.** Clearing between sessions is a decision
@@ -4666,6 +4755,28 @@ void main_window::set_tree_visible(bool visible) {
 }
 
 bool main_window::eventFilter(QObject *watched, QEvent *event) {
+	// **The way out of a page's fullscreen** (#page-fullscreen-in-place):
+	// Esc and F11 from anything in this window, before the page can keep
+	// them; F only once it reaches the window, which is when the page had
+	// no use for it -- a player's own F and a letter typed into a field
+	// stay the page's, as in mplayer and most players.
+	if (m_fs_in_place && event->type() == QEvent::KeyPress && watched->isWidgetType() &&
+	    static_cast<QWidget *>(watched)->window() == this) {
+		const auto *ke = static_cast<QKeyEvent *>(event);
+		const bool plain = !(ke->modifiers() & ~Qt::KeypadModifier);
+		// Let go by the page: Qt WebEngine hands a key the page did not use
+		// to the engine view's parent, which is our wrapper -- `widget()` --
+		// and it goes up from there. The page's own press lands deeper, on
+		// the engine's input widget, and is never this.
+		auto *at = static_cast<QWidget *>(watched);
+		QWidget *page = m_fs_view ? m_fs_view->widget() : nullptr;
+		const bool let_go = page && (at == page || at->isAncestorOf(page));
+		if (ke->key() == Qt::Key_Escape || ke->key() == Qt::Key_F11 ||
+		    (let_go && ke->key() == Qt::Key_F && plain)) {
+			leave_page_fullscreen(true);
+			return true;
+		}
+	}
 	// **A tap anywhere but the address editor and its list closes it.** The
 	// page under it is a picture in a label, and a label takes no focus -- so
 	// tapping the page left the editor open and the page hidden (emulator,

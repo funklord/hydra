@@ -682,14 +682,15 @@ int main(int argc, char *argv[]) {
 		// it, which needs a user gesture no driver here can produce.
 		emit view->fullscreen_requested(true);
 		spin(5000);
-		const bool entered = !w.isVisible();
+		// In this window, fullscreen (#page-fullscreen-in-place).
+		const bool entered = w.isFullScreen();
 		check(entered,
 		      "the page got the screen -- so the guard was reached rather than "
 		      "the whole path being skipped");
 
 		emit view->fullscreen_requested(false);
 		spin(5000);
-		check(w.isVisible(), "and the window came back when the page let go");
+		check(!w.isFullScreen(), "and the window came back when the page let go");
 
 		const QStringList said = g_kiosk_log.mid(log_before);
 		for (const QString &line : said)

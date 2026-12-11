@@ -115,7 +115,9 @@ int main(int argc, char *argv[]) {
 		spin(1500);
 		view->widget()->setFocus();
 		spin(300);
-		return !w.isVisible();
+		// In this window (#page-fullscreen-in-place): fullscreen, with the
+		// tree and the toolbars out of sight.
+		return w.isVisible() && w.isFullScreen() && !w.findChild<QTreeView *>()->isVisible();
 	};
 	auto field = [&] {
 		QString got;
@@ -128,18 +130,24 @@ int main(int argc, char *argv[]) {
 	};
 
 	check(enter(), "the page has the screen");
+	// Nothing in the page has the focus, said rather than assumed: the
+	// page keeps its own focus in this window, where moving it to the
+	// kiosk stage used to reset it (#page-fullscreen-in-place).
+	view->run_probe("document.activeElement && document.activeElement.blur();'ok'", [](const QString &) {});
+	spin(300);
 	press(Qt::Key_F, "f");
-	check(w.isVisible(), "F leaves it, the page having no use for the key");
+	check(!w.isFullScreen() && w.findChild<QTreeView *>()->isVisible(),
+	      "F leaves it, the page having no use for the key, and the tree is back");
 
 	check(enter(), "the page has the screen again");
 	view->run_probe("document.getElementById('q').focus();'ok'", [](const QString &) {});
 	spin(500);
 	press(Qt::Key_F, "f");
-	check(!w.isVisible() && field() == "f",
+	check(w.isFullScreen() && field() == "f",
 	      QString("F typed into a field stays there, and fullscreen stays (field '%1')")
 	          .arg(field()));
 	press(Qt::Key_Escape, QString());
-	check(w.isVisible(), "and Esc leaves, from the field");
+	check(!w.isFullScreen(), "and Esc leaves, from the field");
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;

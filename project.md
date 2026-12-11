@@ -1641,6 +1641,33 @@ configure" below. This line went on claiming otherwise for as long as the
 section describing the fix sat a thousand lines further down, which is the third
 time this file has contradicted itself about work it records elsewhere.
 
+### A page's fullscreen, in its own window (2026-12-11) {#page-fullscreen-in-place}
+
+Reported by the holder: a video made fullscreen on a site drew wrongly,
+and after an Alt+Tab the window titled "Hydra — kiosk" came back over the
+screen, cursor hidden, keys reaching nothing; the browser had to be
+killed. A page's fullscreen went through the kiosk stage: the live view
+was moved into a frameless window of its own and the browser window
+hidden. Moving a Chromium view between top-level windows is what Qt
+WebEngine handles worst, and the stage was a second window the desktop
+could lose the focus of.
+
+**On the desktop it is now the browser's own window**, as browsers do:
+`showFullScreen()`, and every visible sibling on the way up from the page
+-- tree, toolbars, menu and status bars, find bar -- hidden along with
+the layouts' margins, all put back on leaving, with the window's state.
+Esc and F11 leave from anything in the window before the page sees them;
+F leaves when the page had no use for it. Nothing moves, so there is no
+second window to Alt+Tab back into, and a video on one screen stays
+fullscreen while another window is used. **Android keeps the stage**,
+measured on the handset, now without hiding the pointer. A kiosk somebody
+set up keeps the stage everywhere; the stage now gives the page the keys
+when it is active again.
+
+`try_fullscreen_keys` and `try_forget` assert the window fullscreen with
+the tree hidden, rather than the window hidden. Whether the video draws
+rightly now is the holder's to see: offscreen has no GPU to draw it.
+
 ## AI reorganizer (step 5, done)
 
 **Tools → Reorganize Tree with AI…**  The pipeline is arch §9.2 verbatim:

@@ -15,6 +15,7 @@
 #include <QWidget>
 #include <QHash>
 #include <QElapsedTimer>
+#include <QMargins>
 #include <QPointer>
 #include <QUrl>
 #include <QSet>
@@ -37,6 +38,7 @@ class notification_store;
 class notification_window;
 struct investigation_evidence;
 class tab_tree_view;
+class QLayout;
 class QSplitter;
 class QStackedWidget;
 class QLineEdit;
@@ -1048,6 +1050,16 @@ public:
 	QString             m_page_after_delete;
 	bool                m_page_fullscreen = false;
 	web_view_backend   *m_kiosk_view      = nullptr;
+	// **A page's fullscreen, in this window** (desktop; #page-fullscreen-in-place):
+	// the window goes fullscreen with everything but the page hidden, and
+	// what was hidden, the layouts' margins and the window's state come back.
+	bool                m_fs_in_place = false;
+	QPointer<web_view_backend> m_fs_view;
+	QList<QPointer<QWidget>> m_fs_hidden;
+	QList<QPair<QPointer<QLayout>, QMargins>> m_fs_margins;
+	Qt::WindowStates    m_fs_state;
+	void enter_page_fullscreen(web_view_backend *view);
+	void leave_page_fullscreen(bool tell_page);
 	QAction            *m_key_action    = nullptr;
 	session_mirror     *m_fx_mirror     = nullptr;
 	session_mirror     *m_cr_mirror     = nullptr;
