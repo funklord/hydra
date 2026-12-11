@@ -780,6 +780,55 @@ int main(int argc, char **argv) {
 		                                 : clashes.join("; ")));
 	}
 
+	section("Help lists the keys, read from the menus");
+	{
+		// **Help held only About** (2026-12-11, the walk as a new user), so
+		// the keys were learnable only by opening every menu. The list is
+		// read from the menus, so it is checked against them: every action
+		// with a key appears, under its menu, with that key.
+		main_window w3(&factory, &policy, &filter);
+		w3.show();
+		spin(100);
+		const QList<QStringList> rows = w3.shortcut_rows();
+		int keyed = 0;
+		QStringList missing;
+		for (QMenu *m : w3.findChildren<QMenu *>())
+			for (QAction *a : m->actions()) {
+				if (a->menu() || a->shortcut().isEmpty())
+					continue;
+				++keyed;
+				const QString keys = a->shortcut().toString(QKeySequence::NativeText);
+				bool found = false;
+				for (const QStringList &r : rows)
+					if (r.value(2).contains(keys))
+						found = true;
+				if (!found)
+					missing << a->text().remove('&');
+			}
+		check(rows.size() >= 20 && missing.isEmpty(),
+		      QString("every key in a menu is listed (%1 rows, %2 keyed actions, "
+		              "missing: %3)").arg(rows.size()).arg(keyed)
+		                             .arg(missing.isEmpty() ? "none" : missing.join(", ")));
+		bool new_tab = false;
+		for (const QStringList &r : rows)
+			if (r.value(0) == "File" && r.value(1) == "New Tab" && !r.value(2).isEmpty())
+				new_tab = true;
+		check(new_tab, "under its menu and its name, File: New Tab");
+		bool in_help = false;
+		for (QMenu *m : w3.findChildren<QMenu *>())
+			for (QAction *a : m->actions())
+				if (a->text().remove('&') == "Keyboard Shortcuts")
+					in_help = true;
+		check(in_help, "and Help has the entry that shows them");
+		w3.show_shortcuts();
+		spin(50);
+		QTreeWidget *list = w3.findChild<QTreeWidget *>("shortcut_list");
+		check(list && list->topLevelItemCount() > rows.size(),
+		      "which opens a list of them, with a heading for each menu");
+		if (list)
+			list->window()->close();
+	}
+
 	section("a tab that had no address takes the one it is showing");
 
 	// **Reported from use: tabs came back as `about:blank`, then later that

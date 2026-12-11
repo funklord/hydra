@@ -135,6 +135,10 @@ public:
 	// (Settings' own choice still applies); off for a tree just seeded from
 	// the example, whose tabs nobody has used.
 	void set_warm_tabs(bool on) { m_warm_tabs = on; }
+	// Help > Keyboard Shortcuts: the keys, read from the menus. The rows
+	// are {menu, command, keys}, one per action that has a key.
+	void show_shortcuts();
+	QList<QStringList> shortcut_rows() const;
 	// **A web notification was clicked** (project.md, #web-push): the window
 	// comes forward and the site's tab is shown -- the one seen most recently,
 	// or a new one at the site -- since a service worker cannot open anything

@@ -146,6 +146,9 @@
 #include <QProgressBar>
 #include <QMenu>
 #include <QMenuBar>
+#include <QDialog>
+#include <QScreen>
+#include <QTreeWidget>
 #include <QStatusBar>
 #include <QStyle>
 #include <QClipboard>
@@ -2624,6 +2627,8 @@ QMenuBar *main_window::build_menu_bar() {
 
 	// ---- Help ---------------------------------------------------------------
 	QMenu *help_menu = menu->addMenu("&Help");
+	help_menu->addAction("&Keyboard Shortcuts", this, &main_window::show_shortcuts)
+	  ->setStatusTip("Every key this window answers to, by menu");
 	help_menu->addAction("&About", this, &main_window::on_about);
 
 	return menu;
@@ -4052,6 +4057,75 @@ void main_window::start_element_picker() {
 	}
 	m_status->showMessage("Click the element to block — Escape cancels.", 0);
 	m_picker->begin(v->url().toString());
+}
+
+// **Every key the window answers to, read from the menus themselves.** Help
+// held only About, so the keys were learnable only by opening each menu in
+// turn (2026-12-11, the walk as a new user). Read rather than written out:
+// a second list would drift from the first the day a key changed, and every
+// key here is in a menu already (`test_rotation` holds the drawer's to it).
+static void collect_shortcut_rows(QMenu *m, const QString &where,
+                                  QList<QStringList> &out) {
+	for (QAction *a : m->actions()) {
+		if (a->isSeparator())
+			continue;
+		QString name = a->text().remove(QLatin1Char('&'));
+		if (name.endsWith(QStringLiteral("…")))
+			name.chop(1);
+		if (QMenu *sub = a->menu()) {
+			collect_shortcut_rows(sub, where + QStringLiteral(" › ") + name, out);
+			continue;
+		}
+		QStringList keys;
+		for (const QKeySequence &k : a->shortcuts())
+			if (!k.isEmpty())
+				keys << k.toString(QKeySequence::NativeText);
+		if (!keys.isEmpty())
+			out << QStringList{ where, name, keys.join(QStringLiteral(", ")) };
+	}
+}
+
+QList<QStringList> main_window::shortcut_rows() const {
+	QList<QStringList> rows;
+	if (QMenuBar *bar = findChild<QMenuBar *>())
+		for (QAction *top : bar->actions())
+			if (QMenu *m = top->menu())
+				collect_shortcut_rows(m, top->text().remove(QLatin1Char('&')), rows);
+	return rows;
+}
+
+void main_window::show_shortcuts() {
+	auto *d = new QDialog(this);
+	d->setAttribute(Qt::WA_DeleteOnClose);
+	d->setWindowTitle(QStringLiteral("Keyboard Shortcuts"));
+	auto *v = new QVBoxLayout(d);
+	auto *list = new QTreeWidget(d);
+	list->setObjectName(QStringLiteral("shortcut_list"));
+	list->setColumnCount(2);
+	list->setHeaderLabels({ QStringLiteral("Command"), QStringLiteral("Keys") });
+	list->setRootIsDecorated(false);
+	list->setSelectionMode(QAbstractItemView::NoSelection);
+	QTreeWidgetItem *group = nullptr;
+	for (const QStringList &r : shortcut_rows()) {
+		if (!group || group->text(0) != r[0]) {
+			group = new QTreeWidgetItem(list, { r[0] });
+			QFont f = group->font(0);
+			f.setBold(true);
+			group->setFont(0, f);
+			group->setFirstColumnSpanned(true);
+		}
+		new QTreeWidgetItem(list, { QStringLiteral("    ") + r[1], r[2] });
+	}
+	list->resizeColumnToContents(0);
+	v->addWidget(list);
+	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, d);
+	connect(buttons, &QDialogButtonBox::rejected, d, &QDialog::close);
+	v->addWidget(buttons);
+	QSize want(460, 560);
+	if (const QScreen *s = screen())
+		want = want.boundedTo(s->availableGeometry().size() - QSize(40, 60));
+	d->resize(want);
+	d->show();
 }
 
 void main_window::on_about() {
