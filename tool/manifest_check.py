@@ -48,6 +48,25 @@ NEEDED_CONFIG = {
 }
 
 
+def sdk_config_changes(makefile_text):
+	"""Every configChanges flag the SDK the package is built against knows,
+	and where that list was read; ([], why) when there is no SDK here."""
+	import os
+	sdk = Path(os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME")
+	           or Path.home() / "Android" / "Sdk")
+	mk = (ROOT / "tool" / "android.mk").read_text(encoding="utf-8")
+	api = make_var(makefile_text, "ANDROID_TARGET_API") or make_var(mk, "ANDROID_TARGET_API")
+	attrs = sdk / "platforms" / ("android-%s" % api) / "data" / "res" / "values" / "attrs_manifest.xml"
+	if not attrs.is_file():
+		return [], "no %s" % attrs
+	for attr in ET.parse(attrs).iter("attr"):
+		if attr.get("name") == "configChanges":
+			flags = [f.get("name") for f in attr.iter("flag")]
+			if flags:
+				return flags, str(attrs)
+	return [], "no configChanges in %s" % attrs
+
+
 def make_var(text, name):
 	"""`NAME = value` from a Makefile, first definition wins."""
 	m = re.search(r"^%s\s*[:?]?=\s*(\S+)" % re.escape(name), text, re.M)
@@ -105,6 +124,21 @@ def main():
 			                 "resizing it -- test_rotation tests the resize"
 			                 % (key, why))
 
+	# 1b. **Every change the SDK knows**, not only the rotation's: one not
+	# listed has Android recreate the activity, which Qt answers by exiting
+	# and starting over. Qt's template stopped at density, and a wallpaper's
+	# colours are assetsPaths (beerssh, API 36, 2026-12-11). Compared with
+	# the SDK built against, so a change Android adds is found here.
+	known, read_from = sdk_config_changes(makefile)
+	sdk_note = ""
+	if not known:
+		sdk_note = "; not compared with an SDK (%s)" % read_from
+	for key in known:
+		if declared and key not in declared:
+			problems.append("android:configChanges does not list %s, which %s "
+			                 "knows: a change of it recreates the activity and "
+			                 "Qt restarts the program" % (key, read_from))
+
 	# 2. Every class the manifest names must be there to start.
 	named = set()
 	for el in root.iter():
@@ -147,9 +181,10 @@ def main():
 		return 1
 
 	print("manifest-check: %d config change(s) declared including the %d the "
-	       "rotation design needs, %d class(es) named and present, lib_name and "
-	       "package match the build"
-	       % (len(declared), len(NEEDED_CONFIG), len(named)))
+	       "rotation design needs%s, %d class(es) named and present, lib_name "
+	       "and package match the build"
+	       % (len(declared), len(NEEDED_CONFIG),
+	          ", all %d the SDK knows" % len(known) if known else sdk_note, len(named)))
 	return 0
 
 

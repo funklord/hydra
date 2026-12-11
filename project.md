@@ -15199,6 +15199,24 @@ Back puts the keyboard away and the second closes the editor, with hydra
 still in front. `test_rotation` drives the tree half: Back stays in a tab
 with history, goes up from one without, and is not consumed at the top.
 
+**Open, and Android's deferral holds it** (2026-12-11, from the guidelines'
+android-build skill, found by bbq-predictor on API 36 with Qt 6.12): **Back
+0 to 200 ms after a tap that opens a drop-down freezes a Qt app for good.**
+Qt delivers Back synchronously on Android's main thread while Qt's thread
+waits for the popup's surface, which only that thread can make. Hydra has
+nothing in the way of it -- its Back is the event filter above -- so it
+most likely has the fault; not yet reproduced here. bbq-predictor's cure,
+no freeze in 70 tries: `android:enableOnBackInvokedCallback="false"`, a
+proxy round the window's `Window.Callback` that takes the key, and
+`Key_Back` queued (its `BackKey.java` and `src/ui/back_key.cpp`).
+
+**Every configuration change is listed now**, the same day: Qt's template
+manifest stopped at density, and a change it leaves out -- a new
+wallpaper's colours are `assetsPaths` -- has Android recreate the
+activity, which Qt answers by exiting and starting over with everything
+open gone (beerssh, API 36). `tool/manifest_check.py` compares the list with
+the SDK built against: 20 of 20, and it fails with `assetsPaths` taken out.
+
 ## The standing answer: request desktop site as a site rule
 
 The View menu's toggle is per tab and forgotten, which is right for a one-off

@@ -100,9 +100,16 @@
         android:icon="@mipmap/ic_launcher"
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="true">
+        <!-- Every configuration change the SDK knows, so none recreates the
+             activity: Qt answers a recreation by exiting and starting over,
+             and everything open is gone. Qt's template stops at density;
+             touchscreen, colorMode, grammaticalGender, fontWeightAdjustment,
+             assetsPaths and resourcesUnused came later, and a new wallpaper's
+             colours are assetsPaths (beerssh, API 36, 2026-12-11).
+             tool/manifest_check.py compares this with the SDK's list. -->
         <activity android:name="se.vibes.hydra.HydraActivity"
             android:label="Hydra"
-            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density|touchscreen|colorMode|grammaticalGender|fontWeightAdjustment|assetsPaths|resourcesUnused"
             android:launchMode="singleTop"
             android:exported="true">
             <intent-filter>
