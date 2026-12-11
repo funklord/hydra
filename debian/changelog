@@ -1,3 +1,12 @@
+hydra-browser (0.71) unstable; urgency=medium
+
+  * Android: other apps' notifications are left as they posted them; no
+    more copies under Hydra's name. Hidden ones are still taken away, and
+    a tap or a swipe on any other one still teaches the filter. Marking
+    is Tools > Notifications... in the browser.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 11 Dec 2026 21:25:07 +0100
+
 hydra-browser (0.70-002) unstable; urgency=medium
 
   * Notifications: a copy names the app it came from beside Hydra's name,
