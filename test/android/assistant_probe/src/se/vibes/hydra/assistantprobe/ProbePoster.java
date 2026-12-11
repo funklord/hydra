@@ -17,7 +17,7 @@ import android.util.Log;
 //
 // With `--es group G` the notification is in group G, and a summary for G
 // (tag "summary-G") is posted beside it, as a chat app does. `--ei actions K`
-// gives it K buttons, `--ez ongoing true` makes it one that cannot be swiped,
+// gives it K buttons, `--ez opens true` a tap that opens the date settings, `--ez ongoing true` makes it one that cannot be swiped,
 // and `--ei count N` posts N of them, tagged T-0 to T-<N-1>, as fast as the
 // app can -- past the rate and the number of active notifications the
 // system lets one app have, for a listener's copies to be dropped.
@@ -58,8 +58,16 @@ public class ProbePoster extends BroadcastReceiver {
 
 	private static void post(Context context, NotificationManager nm, Intent intent, String tag) {
 		final Intent tap = new Intent(context, ProbeAction.class).putExtra("pkg", "tapped:" + tag);
-		final PendingIntent pi = PendingIntent.getBroadcast(context, tag.hashCode(), tap,
-		                                                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+		// `--ez opens true`: a tap opens a screen, as most apps' do -- the
+		// case Android guards, since an app in the background may not start
+		// an activity unless the notification's tap is what started it.
+		final PendingIntent pi = intent.getBooleanExtra("opens", false)
+		  ? PendingIntent.getActivity(context, tag.hashCode(),
+		                              new Intent(android.provider.Settings.ACTION_DATE_SETTINGS)
+		                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+		                              PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)
+		  : PendingIntent.getBroadcast(context, tag.hashCode(), tap,
+		                               PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 		final String group = intent.getStringExtra("group");
 		final Notification.Builder b = new Notification.Builder(context, ProbeListener.CHANNEL)
 		  .setSmallIcon(android.R.drawable.ic_dialog_email)

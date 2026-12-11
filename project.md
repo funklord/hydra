@@ -43605,6 +43605,14 @@ Decisions:
   icon when the app gave none. The one way to keep the app's own header
   is not to copy: leave the original where it is, and lose the Mark...
   button on it. That trade is the holder's (open register).
+- **A tap on a copy opens what the app's tap opens** (measured
+  2026-12-11 on API 33 and 36 emulators: the probe's `--ez opens true`
+  tap, a screen of another app, opened from the copy in the shade; the
+  system logged the start as allowed, BAL_ALLOW_NON_APP_VISIBLE_WINDOW).
+  The copy keeps the original's `contentIntent`, so a notification
+  posted with `cmd notification post` -- which has none -- opens
+  nothing either way: a poor test of this, as the first try on the
+  Fold3 showed.
 
 Measured on the API 33 emulator with `cmd notification post`: the
 marked one gone with no copy; the others replaced by copies on the
