@@ -46735,7 +46735,15 @@ raised when a changed program is installed somewhere, so the version tells
 builds apart and dpkg sees each as an update. The commit left the program,
 so two binaries of one source can be compared; the second line is `version
 of <day>`, the day VERSION was last changed (debian/changelog's date without
-git). The proposed `+git` package version is not needed.
+git). The proposed `+git` package version is not needed. **The version is
+in `build_stamp.h` too**, not a `-D` (2026-12-11): as a define it went
+stale when `VERSION` moved, since make kept `main.o`, and the 0.10-001
+package and phone build said 0.10 inside while the desktop build, which
+happened to recompile, said 0.10-001 (found by the claude-guidelines
+session running the packaged program). `hydra.pro` reruns qmake when
+`VERSION` changes, and `make deb` now asks the packaged program for its
+version and refuses a package that says anything else, after taking the
+older version's packages out of `build/deb`.
 
 **Closed: a folder's Properties dialog showed a stray "about:blank" box**
 (reported 2026-11-04). The address edit was built for every row and added to

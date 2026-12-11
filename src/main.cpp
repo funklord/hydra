@@ -6,9 +6,22 @@
  * is main.cpp. Naming it here rather than in a build file keeps the fact where
  * the entry point is.
  */
+// The version and the day it was raised, from `hydra.pro`, which says why. A
+// build that reads the sources alone has no stamp and falls back below.
+//
+// **Asked for by name, not found wherever one lies.** `__has_include` took
+// any `build_stamp.h` on the include path, and fmake, building the desktop
+// from the tree, keeps the headers of an Android build directory on its path:
+// the desktop binary would have named the commit the phone's build was made
+// from (fmake's report, 2026-11-09, confirmed with a fixture). Only the qmake
+// build that writes the stamp defines HYDRA_STAMPED.
+#ifdef HYDRA_STAMPED
+#include "build_stamp.h"
+#endif
+
 // **A version to fall back on when the build does not supply one.**
 //
-// `hydra.pro` passes `-DHYDRA_VERSION="<the VERSION file>"`, and a build that
+// `hydra.pro` writes `HYDRA_VERSION` into build_stamp.h, and a build that
 // reads the sources rather than the project file cannot know that: fmake got
 // 135 of these 136 sources compiled and stopped here, on the one line that
 // reads the macro, with the only error in the run.
@@ -27,18 +40,6 @@
 #define HYDRA_VERSION "unknown (built without a version)"
 #endif
 
-// The commit and its date, from `hydra.pro`, which says why. A build that reads
-// the sources alone has no stamp and says nothing.
-//
-// **Asked for by name, not found wherever one lies.** `__has_include` took
-// any `build_stamp.h` on the include path, and fmake, building the desktop
-// from the tree, keeps the headers of an Android build directory on its path:
-// the desktop binary would have named the commit the phone's build was made
-// from (fmake's report, 2026-11-09, confirmed with a fixture). Only the qmake
-// build that writes the stamp defines HYDRA_STAMPED.
-#ifdef HYDRA_STAMPED
-#include "build_stamp.h"
-#endif
 #ifndef HYDRA_DATE
 #define HYDRA_DATE ""
 #endif

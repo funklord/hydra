@@ -17,10 +17,12 @@ TARGET   = hydra
 # Read rather than restated: the Makefile, debian/changelog and this file
 # would otherwise be three places to change one number.
 VERSION  = $$cat(VERSION, singleline)
-# **And handed to the program**, because qmake's VERSION does nothing for an
-# app target beyond naming artifacts: without this the binary cannot say what
-# it is. One source still -- the file -- read once here.
-DEFINES += HYDRA_VERSION=\\\"$$VERSION\\\"
+# **And handed to the program, in build_stamp.h below**, because qmake's
+# VERSION does nothing for an app target beyond naming artifacts: without it
+# the binary cannot say what it is. It was a define until 2026-12-11, and a
+# define on the command line goes stale: when VERSION moved, make kept
+# main.o, and the 0.10-001 package and phone build said 0.10 inside
+# (found by the claude-guidelines session running the packaged program).
 # The Play edition (`make android-aab`, or ANDROID_EDITION=play): what Google
 # Play's policies forbid is left out of it, and nothing else. See
 # `play_edition()` in src/media_detector.h.
@@ -33,14 +35,21 @@ play: DEFINES += HYDRA_PLAY
 # day of the build from 2026-11-03, when every package said 0.1 and an
 # installed hydra days older than the tree looked current. From git's last
 # change to VERSION, else debian/changelog's newest entry (a source tree with
-# no git); empty if neither, and the program then says nothing. A header
+# no git); empty if neither, and the program then says nothing. The author
+# date (%as), which a rebase leaves alone, not the commit date. A header
 # rather than a define, since qmake's objects do not depend on flags: only
-# main.cpp includes it, and it is rewritten only when the day moves.
-HYDRA_DATE = $$system(git -C $$PWD log -1 --format=%cs -- VERSION 2>/dev/null)
+# main.cpp includes it, and it is rewritten only when the version or the
+# day moves -- and a change to VERSION reruns qmake by itself (the last
+# line), so a plain make is enough.
+HYDRA_DATE = $$system(git -C $$PWD log -1 --format=%as -- VERSION 2>/dev/null)
 isEmpty(HYDRA_DATE): HYDRA_DATE = $$system(date -u -d \"`dpkg-parsechangelog -l $$PWD/debian/changelog -S Date 2>/dev/null`\" +%F 2>/dev/null)
-HYDRA_STAMP = "$${LITERAL_HASH}define HYDRA_DATE \"$$HYDRA_DATE\""
+HYDRA_STAMP = "$${LITERAL_HASH}define HYDRA_VERSION \"$$VERSION\"" \
+              "$${LITERAL_HASH}define HYDRA_DATE \"$$HYDRA_DATE\""
+HYDRA_STAMP_NOW = $$join(HYDRA_STAMP, "|")
 HYDRA_STAMP_OLD = $$cat($$OUT_PWD/build_stamp.h, lines)
-!equals(HYDRA_STAMP_OLD, $$HYDRA_STAMP): write_file($$OUT_PWD/build_stamp.h, HYDRA_STAMP)
+HYDRA_STAMP_OLD = $$join(HYDRA_STAMP_OLD, "|")
+!equals(HYDRA_STAMP_OLD, $$HYDRA_STAMP_NOW): write_file($$OUT_PWD/build_stamp.h, HYDRA_STAMP)
+QMAKE_INTERNAL_INCLUDED_FILES += $$PWD/VERSION
 INCLUDEPATH += $$OUT_PWD
 # main.cpp includes the stamp only when told it was written here, so a build
 # that did not write one cannot pick up another build's.

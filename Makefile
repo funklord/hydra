@@ -454,7 +454,7 @@ $(BUILD_DIR)/flags.source: FORCE
 # build_stamp.h, which --version and About report beside the version.
 $(SOURCE_LIST): FORCE
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(QMAKE_CONFIG)' '$(VERSION)' "$$(git log -1 --format=%cs -- VERSION 2>/dev/null)" \
+	@printf '%s\n' '$(QMAKE_CONFIG)' '$(VERSION)' "$$(git log -1 --format=%as -- VERSION 2>/dev/null)" \
 	   $(sort $(wildcard src/*.cpp src/*.h)) > $@.new
 	@if cmp -s $@.new $@; then rm -f $@.new; else mv $@.new $@; fi
 
@@ -759,11 +759,29 @@ deb: version-check
 	rm -rf debian/.debhelper
 	DEB_BUILD_DIR=$(DEB_BUILD_DIR) dpkg-buildpackage -b -us -uc -nc
 	@mkdir -p $(BUILD_DIR)/deb
+	@# **The last version's packages go first**, this package's names only:
+	@# while the version stood still each build overwrote the last, and now
+	@# they would lie side by side, and `apt-get install ./*.deb` takes the
+	@# last file named -- 0.10_ sorts after 0.10-001_, so the OLD one.
+	@rm -f $(BUILD_DIR)/deb/hydra-browser_*.deb $(BUILD_DIR)/deb/hydra-browser-dbgsym_*.deb \
+	       $(BUILD_DIR)/deb/hydra-browser_*.buildinfo $(BUILD_DIR)/deb/hydra-browser_*.changes
 	@for f in ../hydra-browser_$(VERSION)_*.deb ../hydra-browser-dbgsym_$(VERSION)_*.deb \
 	          ../hydra-browser_$(VERSION)_*.buildinfo ../hydra-browser_$(VERSION)_*.changes; do \
 		[ -e "$$f" ] && mv -f "$$f" $(BUILD_DIR)/deb/ || true; \
 	done
 	@ls -1 $(BUILD_DIR)/deb/*.deb
+	@# **The packaged program is asked what it is.** A version-check that
+	@# read only files passed while the 0.10-001 package said 0.10 inside
+	@# (2026-12-11): the package's tree had kept an object compiled before.
+	@x=$(BUILD_DIR)/deb/unpacked; \
+	 test -n "$(BUILD_DIR)" && rm -rf "$$x" && mkdir -p "$$x" && \
+	 dpkg-deb -x $(BUILD_DIR)/deb/hydra-browser_$(VERSION)_*.deb "$$x" || exit 1; \
+	 said=$$($(HEADLESS) "$$x/usr/bin/hydra" --version 2>/dev/null | sed -n '1s/^hydra //p'); \
+	 rm -rf "$$x"; \
+	 if [ "$$said" != "$(VERSION)" ]; then \
+		echo "deb: the packaged hydra says '$$said', VERSION says $(VERSION)" >&2; exit 1; \
+	 fi; \
+	 echo "deb: the packaged hydra says $$said"
 
 # The VERSION file is the source; debian/changelog is checked against it.
 #
@@ -813,8 +831,8 @@ version-check:
 		echo "               VERSION; the two will drift" >&2; \
 		exit 1; \
 	fi; \
-	if ! grep -q 'DEFINES *+= *HYDRA_VERSION' hydra.pro; then \
-		echo "version-check: hydra.pro no longer defines HYDRA_VERSION, so" >&2; \
+	if ! grep -q 'define HYDRA_VERSION' hydra.pro; then \
+		echo "version-check: hydra.pro no longer stamps HYDRA_VERSION, so" >&2; \
 		echo "               main.cpp's #ifndef fallback decides what the" >&2; \
 		echo "               program reports -- silently, since the guard" >&2; \
 		echo "               is what stops that being a compile error" >&2; \
