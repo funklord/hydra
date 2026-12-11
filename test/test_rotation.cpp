@@ -5795,6 +5795,25 @@ int main(int argc, char **argv) {
 		qunsetenv("HYDRA_MAX_LIVE_VIEWS");
 	}
 
+	section("a new tab is the one row selected, Ctrl still held");
+	{
+		// **Two rows lit after Ctrl+T** (2026-12-11, a new user on a virtual
+		// screen): under ExtendedSelection `setCurrentIndex` asks the keyboard,
+		// and the Ctrl of Ctrl+T toggled the new row in beside the old.
+		main_window p(&factory, &policy, &filter);
+		p.show();
+		spin(50);
+		node *first = p.m_model->add_tab(nullptr, "first", "https://first.example/");
+		emit p.m_tree->activated(p.m_proxy->mapFromSource(p.m_model->index_for_node(first)));
+		spin(100);
+		QTest::keyPress(p.m_tree, Qt::Key_Control);   // held, as during Ctrl+T
+		p.new_tab();
+		spin(100);
+		const int selected = int(p.m_tree->selectionModel()->selectedRows().size());
+		QTest::keyRelease(p.m_tree, Qt::Key_Control);
+		check(selected == 1, QString("one row selected, not the old one too (%1)").arg(selected));
+	}
+
 	section("warming loads only tabs somebody has been in");
 	{
 		// **A new person's first start loaded six sites by itself** (2026-12-11,
@@ -6805,10 +6824,11 @@ int main(int argc, char **argv) {
 				// was missing from the list, so Back fell through to leaving.
 				if (pv) {
 					emit pv->fullscreen_requested(true);
-					check(w.m_kiosk && w.m_kiosk->active(),
-					      "a page's fullscreen takes the screen");
-					check(w.handle_back() && !(w.m_kiosk && w.m_kiosk->active()),
-					      "and Back leaves it, keeping the app");
+					// In this window on the desktop, in the kiosk stage on
+					// Android (#page-fullscreen-in-place): either covers the screen.
+					const auto full = [&] { return w.m_fs_in_place || (w.m_kiosk && w.m_kiosk->active()); };
+					check(full(), "a page's fullscreen takes the screen");
+					check(w.handle_back() && !full(), "and Back leaves it, keeping the app");
 				}
 			}
 		}

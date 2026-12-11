@@ -349,7 +349,8 @@ void tab_tree_view::reopen_folders() {
 		if (node *cur = src->node_by_id(m_current_id)) {
 			const QModelIndex idx = view_index(cur);
 			if (idx.isValid())
-				setCurrentIndex(idx);
+				selectionModel()->setCurrentIndex(
+				  idx, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
 		}
 	}
 	reveal_current();
@@ -375,7 +376,13 @@ void tab_tree_view::show_node(node *n) {
 		chain.prepend(p);
 	for (const QModelIndex &p : chain)
 		setExpanded(p, true);
-	setCurrentIndex(idx);
+	// **The row shown, and only it**, said outright. `setCurrentIndex` asks
+	// the keyboard which way to select, and under ExtendedSelection a Ctrl
+	// still held from Ctrl+T toggled the new row into the selection beside
+	// the old one: two rows lit, no telling which tab was in front
+	// (2026-12-11, a new user's Ctrl+T on a virtual screen).
+	selectionModel()->setCurrentIndex(idx, QItemSelectionModel::ClearAndSelect |
+	                                       QItemSelectionModel::Rows);
 	scrollTo(idx, QAbstractItemView::EnsureVisible);
 }
 

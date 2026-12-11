@@ -4968,6 +4968,12 @@ bool main_window::handle_back() {
 	// player leaves fullscreen (2026-11-02, seen on the emulator). A locked
 	// kiosk keeps Back: not leaving is what locked means, and closing the
 	// app would be the same escape by another door.
+	// A page's fullscreen in this window (the desktop's, a mouse's Back
+	// button) is left the same way (#page-fullscreen-in-place).
+	if (m_fs_in_place) {
+		leave_page_fullscreen(true);
+		return true;
+	}
 	if (m_kiosk && m_kiosk->active()) {
 		if (m_page_fullscreen || settings_store::kiosk().allow_escape)
 			toggle_kiosk();
@@ -7239,6 +7245,15 @@ void main_window::on_load_finished(bool ok) {
 void main_window::update_window_title() {
 	web_view_backend *v = current_view();
 	QString page = v ? v->page_title().trimmed() : QString();
+	// **An empty page is named as its row is**, "New tab": Chromium titles
+	// it with its address, and the window said "about:blank -- Hydra" over a
+	// row that said "New tab" (2026-12-11, a new user's Ctrl+T).
+	if (v && (v->url().isEmpty() || v->url().scheme() == QLatin1String("about") ||
+	          page.startsWith(QLatin1String("about:")))) {
+		node *n = m_model ? m_model->node_by_id(m_views_by_id.key(v)) : nullptr;
+		page = n ? m_model->index_for_node(n).data(Qt::DisplayRole).toString().trimmed()
+		         : QString();
+	}
 	if (page.isEmpty() && v)
 		page = v->url().host();
 	if (page.size() > 70)

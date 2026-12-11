@@ -1665,8 +1665,11 @@ set up keeps the stage everywhere; the stage now gives the page the keys
 when it is active again.
 
 `try_fullscreen_keys` and `try_forget` assert the window fullscreen with
-the tree hidden, rather than the window hidden. Whether the video draws
-rightly now is the holder's to see: offscreen has no GPU to draw it.
+the tree hidden, rather than the window hidden. The holder saw video draw
+rightly this way on two sites (Abyss, StreamMain), which offscreen cannot
+show, having no GPU to draw it. **The Back key leaves it too**
+(`Qt::Key_Back`, a keyboard's or a remote's; `handle_back`), as it leaves
+the stage on Android; it had been missed when the in-place path was added.
 
 ## AI reorganizer (step 5, done)
 
