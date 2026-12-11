@@ -26,6 +26,7 @@
 #include <QMessageBox>
 #include <QMetaEnum>
 #include <QPointer>
+#include <QWebEngineLoadingInfo>
 #include <QPushButton>
 #include <QSslCertificate>
 #include <QWebEngineHistory>
@@ -479,10 +480,30 @@ qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
 	// mailto: or tel: to the desktop and then ends the navigation as a failed
 	// load, and the window said "could not be loaded" about a page that was
 	// fine. Measured in try_route.
+	//
+	// **Nor is a load that stopped rather than failed.** Chromium ends a
+	// navigation to a video or audio file with ERR_ABORTED and "stopped",
+	// then plays the file in its own player -- measured with plain Qt
+	// WebEngine on an .mp4 (2026-12-11), and the window said "could not be
+	// loaded" over a video that was playing. Pressing Stop ends the same way,
+	// and is not a failure either. Qt says loadFinished(false) *before*
+	// loadingChanged says why, so a failure is decided on the next turn of
+	// the event loop, once both have arrived.
+	connect(m_view->page(), &QWebEnginePage::loadingChanged, this,
+	        [this](const QWebEngineLoadingInfo &info) {
+		if (info.status() == QWebEngineLoadingInfo::LoadStoppedStatus)
+			m_load_stopped = true;
+		else if (info.status() == QWebEngineLoadingInfo::LoadStartedStatus)
+			m_load_stopped = false;
+	});
 	connect(m_view, &QWebEngineView::loadFinished, this, [this](bool ok) {
 		const bool handed = m_handed_out.isValid() && m_handed_out.elapsed() < 3000;
 		m_handed_out.invalidate();
-		emit load_finished(ok || handed);
+		if (ok || handed) {
+			emit load_finished(true);
+			return;
+		}
+		QTimer::singleShot(0, this, [this] { emit load_finished(m_load_stopped); });
 	});
 	// Qt gives the page's own title, and falls back to the url when a document
 	// has none -- which is the right label either way, so it is passed on as it

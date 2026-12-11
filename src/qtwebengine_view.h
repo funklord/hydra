@@ -117,6 +117,7 @@ private:
 	certificate_chooser m_certificate_chooser;
 	QWebEngineView *m_view = nullptr;
 	QElapsedTimer m_handed_out;   // a link just given to another app
+	bool          m_load_stopped = false;   // the last load stopped, not failed
 	QWebEnginePage *m_page = nullptr;
 	view_settings   m_settings;
 	bool            m_noise_installed = false;   // the fingerprint noise script

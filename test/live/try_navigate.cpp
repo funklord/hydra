@@ -490,5 +490,41 @@ int main(int argc, char *argv[]) {
 		settings_store::set_search_engine(saved);
 	}
 
+	section("a video file opened as a page is not a failed load");
+	{
+		// **Chromium stops the navigation and plays the file itself**:
+		// ERR_ABORTED, then the video plays. The window said "could not be
+		// loaded" over a video that was playing (2026-12-11, the example
+		// tree's own video page). A file that is not there still fails, and
+		// says so -- the control that this checks the message at all.
+		// **Not offscreen**: there Chromium's in-process GPU thread segfaults
+		// at exit once a video document has been shown -- measured with and
+		// without the fix, inside libQt6WebEngineCore, and not on X -- and a
+		// crash at exit would read as this driver failing. On a display the
+		// check fails without the fix and passes with it (2026-12-11, Xvfb).
+		if (QGuiApplication::platformName() == QLatin1String("offscreen")) {
+			std::printf("  --    not checked offscreen: the engine crashes at exit "
+			            "after a video document; run with a display\n");
+		} else {
+			QStatusBar *bar = w.findChild<QStatusBar *>();
+			const auto said_after = [&](const QUrl &u) {
+				if (bar)
+					bar->clearMessage();
+				address->setText(u.toString());
+				emit address->returnPressed();
+				wait_for(address, u.fileName());
+				spin(1500);
+				return bar ? bar->currentMessage() : QString("(no status bar)");
+			};
+			const QString video = QString::fromUtf8(HYDRA_SRC_DIR "/../test/fixture/media/tiny.webm");
+			const QString played = said_after(QUrl::fromLocalFile(video));
+			check(QFile::exists(video) && !played.contains("could not be loaded"),
+			      QString("the video's page is not called a failure (%1)").arg(played));
+			const QString missing = said_after(QUrl::fromLocalFile(out + "/no-such-page.html"));
+			check(missing.contains("could not be loaded"),
+			      QString("and a page that is not there still is (%1)").arg(missing));
+		}
+	}
+
 	return report();
 }
