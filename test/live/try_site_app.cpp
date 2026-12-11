@@ -558,8 +558,30 @@ int main(int argc, char **argv) {
 		      QString("Open in a Tab asks for that conversation's page (%1)")
 		          .arg(asked.isEmpty() ? QString() : asked.at(0).at(0).toUrl().toString()));
 		const QString shot = QString::fromLocal8Bit(qgetenv("HYDRA_SHOTS"));
-		if (!shot.isEmpty())
+		if (!shot.isEmpty()) {
 			w.grab().save(shot + "/messenger-window.png");
+			// And with a dark desktop's colours, which is what the holder
+			// sees (#messenger-design): every colour the window draws with
+			// comes from the palette, so this is the dark window.
+			QPalette dark;
+			dark.setColor(QPalette::Window, QColor(0x2f, 0x31, 0x34));
+			dark.setColor(QPalette::WindowText, QColor(0xe8, 0xe8, 0xe8));
+			dark.setColor(QPalette::Base, QColor(0x23, 0x25, 0x28));
+			dark.setColor(QPalette::AlternateBase, QColor(0x2b, 0x2d, 0x30));
+			dark.setColor(QPalette::Text, QColor(0xe8, 0xe8, 0xe8));
+			dark.setColor(QPalette::PlaceholderText, QColor(0x9a, 0x9d, 0xa2));
+			dark.setColor(QPalette::Button, QColor(0x35, 0x37, 0x3a));
+			dark.setColor(QPalette::ButtonText, QColor(0xe8, 0xe8, 0xe8));
+			dark.setColor(QPalette::Highlight, QColor(0x3d, 0xae, 0xe9));
+			dark.setColor(QPalette::HighlightedText, QColor(0xff, 0xff, 0xff));
+			dark.setColor(QPalette::Mid, QColor(0x50, 0x52, 0x56));
+			const QPalette was = w.palette();
+			w.setPalette(dark);
+			spin(300);
+			w.grab().save(shot + "/messenger-window-dark.png");
+			w.setPalette(was);
+			spin(100);
+		}
 
 		// **Another conversation chosen while one is shown** (#messenger-
 		// misfiled, reported by the holder 2026-12-11: "loading different

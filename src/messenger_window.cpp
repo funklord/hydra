@@ -2,6 +2,7 @@
 
 #include "message_store.h"
 #include "messenger_app.h"
+#include "messenger_cards.h"
 
 #include <QEvent>
 #include <QKeyEvent>
@@ -58,7 +59,9 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	auto *split = new QSplitter(this);
 	m_threads = new QListWidget(split);
 	m_threads->setAccessibleName(QStringLiteral("Conversations"));
-	m_threads->setWordWrap(true);
+	m_threads->setItemDelegate(new messenger_cards::thread_delegate(m_threads));
+	m_threads->setUniformItemSizes(true);
+	m_threads->setMouseTracking(true);   // hover, for the delegate
 
 	auto *right = new QWidget(split);
 	auto *rv = new QVBoxLayout(right);
@@ -67,20 +70,28 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	m_title = new QLabel(right);
 	QFont bold = m_title->font();
 	bold.setBold(true);
+	if (bold.pointSizeF() > 0)
+		bold.setPointSizeF(bold.pointSizeF() * 1.2);
 	m_title->setFont(bold);
+	head->setContentsMargins(6, 4, 6, 4);
 	head->addWidget(m_title, 1);
 	m_older = new QPushButton(QStringLiteral("Load &Older"), right);
+	m_older->setFlat(true);
 	m_older->setToolTip(QStringLiteral("Read further back in this conversation"));
 	m_open = new QPushButton(QStringLiteral("Open in a &Tab"), right);
+	m_open->setFlat(true);
 	m_open->setToolTip(QStringLiteral("Reply, call or see photos on Messenger's own page"));
 	head->addWidget(m_older);
 	head->addWidget(m_open);
 	rv->addLayout(head);
 	m_lines = new QListWidget(right);
 	m_lines->setAccessibleName(QStringLiteral("Messages"));
-	m_lines->setWordWrap(true);
+	m_lines->setItemDelegate(new messenger_cards::line_delegate(m_lines));
 	m_lines->setSelectionMode(QAbstractItemView::NoSelection);
 	m_lines->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+	m_lines->setFrameShape(QFrame::NoFrame);
+	// Sizes depend on the width: laid out again when it changes.
+	m_lines->setResizeMode(QListView::Adjust);
 	m_lines->setIconSize(QSize(4 * k_photo_h, k_photo_h));
 	rv->addWidget(m_lines, 1);
 	m_note = new QLabel(QStringLiteral("Read-only here: reply with Open in a Tab."), right);
@@ -397,11 +408,10 @@ void messenger_window::refresh_threads() {
 		             (when.isEmpty() ? QString() : QStringLiteral("  ") + when)),
 		  m_threads);
 		item->setData(k_thread_role, t.id);
-		if (t.unread) {
-			QFont f = item->font();
-			f.setBold(true);
-			item->setFont(f);
-		}
+		item->setData(messenger_cards::title_role, t.title.isEmpty() ? t.id : t.title);
+		item->setData(messenger_cards::snippet_role, t.snippet);
+		item->setData(messenger_cards::when_role, when);
+		item->setData(messenger_cards::unread_role, t.unread);
 		if (t.id == m_thread)
 			m_threads->setCurrentItem(item);
 	}
@@ -434,24 +444,27 @@ void messenger_window::refresh_lines() {
 	m_open->setEnabled(true);
 	if (m_thread.isEmpty())
 		return;
+	using namespace messenger_cards;
 	const QLocale here;
 	QDate day;
-	// **One's own lines on a tint of the highlight, in the text's colour.**
-	// They were the highlight made lighter with the text left as it was:
-	// on a dark desktop, white text on light blue, which the holder could
-	// not read (2026-12-11). A quarter of the highlight over the base keeps
-	// the background on the base's side of the text, light or dark.
-	const QColor base = palette().color(QPalette::Base), accent = palette().color(QPalette::Highlight);
-	const QColor mine = QColor::fromRgbF(base.redF() * 0.75f + accent.redF() * 0.25f,
-	                                     base.greenF() * 0.75f + accent.greenF() * 0.25f,
-	                                     base.blueF() * 0.75f + accent.blueF() * 0.25f);
-	const QColor ink = palette().color(QPalette::Text);
+	// The last message drawn, so a run of one sender's lines shows the name
+	// once and closes with a wider gap (#messenger-design).
+	QListWidgetItem *last = nullptr;
+	QString last_who;
+	bool last_own = false;
+	const auto close_run = [&] {
+		if (last)
+			last->setData(run_end_role, true);
+		last = nullptr;
+	};
 	for (const site_line &l : m_store->lines(m_app->id(), m_thread)) {
-		// A day heading where the day changes, as the site's own breaks do.
+		// A day label where the day changes, as the site's own breaks are.
 		if (l.when.valid() && l.when.how != site_time::precision::rough &&
 		    l.when.when.date() != day) {
 			day = l.when.when.date();
+			close_run();
 			auto *h = new QListWidgetItem(here.toString(day, QLocale::LongFormat), m_lines);
+			h->setData(day_role, true);
 			h->setTextAlignment(Qt::AlignHCenter);
 			h->setFlags(Qt::NoItemFlags);
 		}
@@ -464,21 +477,38 @@ void messenger_window::refresh_lines() {
 		                         : QString();
 		const QString who = l.outgoing ? QString()
 		                               : (l.sender.isEmpty() ? QString() : l.sender + QLatin1Char('\n'));
-		const QString failed = l.extra.value(QLatin1String("failed")).toBool()
-		                           ? QStringLiteral("\n(Messenger couldn't send this)") : QString();
+		const bool failed = l.extra.value(QLatin1String("failed")).toBool();
+		const QString failed_text = failed ? QStringLiteral("\n(Messenger couldn't send this)") : QString();
 		// Earlier wording kept when the message was unsent or edited
 		// (#site-app-unsent): shown under it, oldest first.
 		QString earlier;
+		QStringList earlier_lines;
 		for (const QJsonValue &pv : l.extra.value(QLatin1String("prior")).toArray()) {
 			const QString was = pv.toObject().value(QLatin1String("text")).toString();
-			if (!was.isEmpty())
+			if (!was.isEmpty()) {
 				earlier += QStringLiteral("\n— earlier: ") + was;
+				earlier_lines << QStringLiteral("earlier: ") + was;
+			}
 		}
-		auto *item = new QListWidgetItem(who + l.text + failed + earlier +
+		// The whole line as text, for a screen reader and the drivers.
+		auto *item = new QListWidgetItem(who + l.text + failed_text + earlier +
 		                                   (time.isEmpty() ? QString() : QStringLiteral("\n") + time),
 		                                 m_lines);
+		const bool starts = !last || last_own != l.outgoing || last_who != l.sender;
+		if (starts)
+			close_run();
+		item->setData(run_start_role, starts);
+		item->setData(sender_role, l.sender);
+		item->setData(text_role, l.text);
+		item->setData(time_role, time);
+		item->setData(outgoing_role, l.outgoing);
+		item->setData(failed_role, failed);
+		item->setData(earlier_role, earlier_lines.join(QLatin1Char('\n')));
+		last = item;
+		last_who = l.sender;
+		last_own = l.outgoing;
 		// A message's photos, as the page decrypted them (#messenger-photos):
-		// drawn side by side beside its words.
+		// drawn side by side in its bubble.
 		const QList<QImage> pics = m_app->photos(m_thread, l.id);
 		QList<QImage> shown;
 		for (const QImage &p : pics)
@@ -488,7 +518,7 @@ void messenger_window::refresh_lines() {
 			int w = 0;
 			for (const QImage &p : shown)
 				w += p.width() + 4;
-			QPixmap strip(w, k_photo_h);
+			QPixmap strip(w - 4, k_photo_h);
 			strip.fill(Qt::transparent);
 			QPainter paint(&strip);
 			int x = 0;
@@ -498,19 +528,16 @@ void messenger_window::refresh_lines() {
 			}
 			paint.end();
 			item->setIcon(QIcon(strip));
+			item->setData(photos_role, strip);
 			if (l.text.trimmed().isEmpty())
 				item->setText(item->text().isEmpty() ? QStringLiteral("[photo]")
 				                                     : who + QStringLiteral("[photo]") +
 				                                         (time.isEmpty() ? QString() : QStringLiteral("\n") + time));
 		}
-		item->setTextAlignment(l.outgoing ? Qt::AlignRight : Qt::AlignLeft);
-		if (l.outgoing) {
-			item->setBackground(mine);
-			item->setForeground(ink);
-		}
 		item->setToolTip(l.when.valid() ? here.toString(l.when.when, QLocale::LongFormat)
 		                                : QString());
 	}
+	close_run();
 	if (at_bottom)
 		m_lines->scrollToBottom();
 }

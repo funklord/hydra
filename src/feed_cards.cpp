@@ -161,7 +161,15 @@ void delegate::paint(QPainter *p, const QStyleOptionViewItem &option,
 	QPainterPath frame;
 	frame.addRoundedRect(card, 6, 6);
 	p->setRenderHint(QPainter::Antialiasing);
-	p->fillPath(frame, selected ? pal.color(QPalette::Highlight).lighter(185) : pal.color(QPalette::Base));
+	// **Selected: a quarter of the highlight over the base**, the text in
+	// its own colour. It was the highlight made lighter, which on a dark
+	// desktop put the light text on a light blue (2026-12-11, the same
+	// fault the holder could not read in Messenger's own lines).
+	const QColor base = pal.color(QPalette::Base), accent = pal.color(QPalette::Highlight);
+	const QColor chosen = QColor::fromRgbF(base.redF() * 0.75f + accent.redF() * 0.25f,
+	                                       base.greenF() * 0.75f + accent.greenF() * 0.25f,
+	                                       base.blueF() * 0.75f + accent.blueF() * 0.25f);
+	p->fillPath(frame, selected ? chosen : base);
 	p->setPen(pal.color(QPalette::Mid));
 	p->drawPath(frame);
 

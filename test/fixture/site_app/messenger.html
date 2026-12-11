@@ -188,9 +188,9 @@ document.querySelectorAll('nav a').forEach(function (a) {
   a.addEventListener('click', function (e) {
     e.preventDefault();
     history.pushState({}, '', a.getAttribute('href'));
-    var mark = document.createElement('span');
-    mark.textContent = ' (open)';
-    a.appendChild(mark);
+    // Marked as the real list marks the chosen row: with no words of its
+    // own, so the conversation's last line is not changed by it.
+    a.appendChild(document.createElement('i'));
     setTimeout(load, 1500);
   });
 });

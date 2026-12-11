@@ -28227,6 +28227,45 @@ counts Ana's lines under Ben: 0.
   same day): the highlight made lighter, the text left as it was. Now a
   quarter of the highlight over the base, in the text's colour.
 
+### The Messenger window, drawn as a chat (2026-12-11) {#messenger-design}
+
+The holder: "the GUI has hardly any design gone into it". It was two plain
+lists of text. Decided here, after the chat programs people already know
+(Pidgin's conversation list, the bubbles every messenger since iChat has
+used), and drawn by two delegates in `messenger_cards`:
+
+- **A conversation is a row**: a circle with the person's initials in a
+  colour of their name's own (the same every time, dark enough for white
+  letters), the name -- bold when unread -- the time on the right, the last
+  line under it, and a dot when unread. The chosen row is a tint, in the
+  text's own colour, with the highlight as a bar at its edge: the style's
+  selection put white on the holder's light-blue highlight. A name's colour
+  is FNV-1a of it, since Qt seeds its string hash per process and the same
+  person changed colour between runs.
+- **A message is a bubble**: one's own on the right on a quarter of the
+  highlight over the base, another's on the left on a faint tint of the text
+  over the base -- both in the text's own colour, which is what reads on a
+  light desktop and a dark one. The sender's name, in their colour, once per
+  run of their lines; a wider gap where a run ends; the time small in the
+  bubble's corner; photos inside it; a message Messenger could not send
+  outlined in red and said "Not sent"; earlier wordings in small italics.
+- **A day is a small label in the middle.**
+- **Every item keeps its whole text** as before, which is what a screen
+  reader and the drivers read; the delegates only draw.
+
+The feed's selected card had the Messenger fault -- the highlight made
+lighter under the text's colour -- and takes the same tint.
+
+`try_site_app` saves the window light and dark under `HYDRA_SHOTS`, the dark
+one by giving the window a dark desktop's palette, which every colour drawn
+comes from. **It exits 139 after passing, and did before this work**: built
+from 7aaab03, the commit before, it passed 53 and crashed the same way,
+SIGSEGV in `Chrome_InProcGpuThread` inside libQt6WebEngineCore on the way
+out -- Qt's; drawing the canvas in software, try_fingerprint's cure, did not
+change it. Its four reply checks failed in two of five runs today, one of
+them on the committed code, passing in the others: a timing fault in the
+test or the window's wait for the line, not yet read.
+
 ### Against the real Messenger, read-only (2026-12-03) {#site-app-live}
 
 The holder lent their profile read-only. `try_site_live` ran on a copy of it
