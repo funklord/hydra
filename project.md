@@ -44,13 +44,6 @@ whatever you are touching.
   holder's. The feed's Like went live on a Page's video and on a Page's
   post, and its comment on the account's own post (2026-12-05,
   #site-app-feed-act).
-- **On the phone: copy a notification (Mark... on it, header "Hydra •
-  App") or leave the original (the app's own header, no Mark... on it)**
-  (#notification-android, 2026-12-11). Android lets no ordinary app post
-  under another's name, so these are the two choices; a leave-alone
-  original could still be marked from the Notifications window, and taps
-  and swipes on it could still be read. Best guess: a setting, copying by default
-  as now.
 - **Whether Hydra keeps running after its last window closes, to keep
   watching Messenger** (#site-app-background, 2026-12-08). Built: Messenger's
   list is read and new messages told while Hydra runs, with the Messenger
@@ -43571,6 +43564,35 @@ notifications posted with `cmd notification post`):
   only the filter would cut that; not done until it is shown to matter
   on the phone.
 
+**No copies: the originals are left alone** (holder, 2026-12-11:
+"leave the originals alone, don't copy"). `hide` still cancels the original, and the history keeps it; `leave`
+and `loud` now touch nothing, so a notification keeps its app's own
+header, icon, sound and buttons. What went with the copies: the Mark...
+button in the shade (marking is Tools > Notifications... in the
+browser, which the phone build has -- below) and the `NotificationMarks`
+dialog, and the two channels the copies were posted on, which the
+listener deletes when it connects. What stays: **a tap or a swipe on
+the original teaches the learner**, as one on a copy did -- the
+listener keeps each posted one's history id by its key, and
+`onNotificationRemoved` reads `REASON_CLICK` and `REASON_CANCEL` on
+another app's notification as it did on a copy. A hidden one's group
+summary still goes when nothing is left under it. Measured on the API 33
+emulator the same day: `notification_no_loss.sh` passes all eight
+(originals kept, the hidden one's summary gone, hydra posting nothing); a
+swipe on an original was learned as `dismissed`, and a tap as `opened`
+while opening the app's screen -- **but only from a notification the tap
+takes away** (auto-cancel, as chat apps set): one that stays after its
+tap is never removed, so Android reports nothing and nothing is learned.
+A copy always took itself away; an original does as its app chose. The
+test now posts one burst of 40, not two: left alone, the second round
+lost 36 to the system's limit of 50 per app, which copies had been
+working around by taking originals off the probe's count. Rejected with this:
+a setting to choose copying (the best guess before the holder's
+answer) -- two behaviours to test for a header nobody wanted. Loud
+does nothing beyond the original's own alert until the loud profile is
+settled. Everything below about copies records what was built and
+measured until then, and is history.
+
 **Acting on the verdict, built 2026-12-10** (the holder: "act on the
 verdict: hide, repost with buttons"). `hide` cancels the original, and
 the history keeps it. `leave` and `loud` cancel it and post a copy
@@ -43604,7 +43626,7 @@ Decisions:
   icon (kept by `recoverBuilder`), and the source app's icon as the large
   icon when the app gave none. The one way to keep the app's own header
   is not to copy: leave the original where it is, and lose the Mark...
-  button on it. That trade is the holder's (open register).
+  button on it. The holder chose that, 2026-12-11 (above).
 - **A tap on a copy opens what the app's tap opens** (measured
   2026-12-11 on API 33 and 36 emulators: the probe's `--ez opens true`
   tap, a screen of another app, opened from the copy in the shade; the
@@ -43677,7 +43699,7 @@ the check fails with the old id.
 
 Still able to hide without a rule: **the learner**, by design. Once it
 is 0.9 sure a kind is weakened it hides it, and an unopened swipe of a
-copy trains it, more weakly than a mark. Whether a swipe alone may ever
+notification trains it, more weakly than a mark. Whether a swipe alone may ever
 lead to hiding is the holder's to say; the history keeps what it hid.
 
 **Two processes on one store** (`notification_store::lock`, `refresh`):

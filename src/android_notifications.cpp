@@ -23,7 +23,7 @@
 
 namespace {
 
-// The listener's calls and the Mark... dialog's come on this process's
+// The listener's calls come on this process's
 // main thread; this keeps any other thread out of the one store.
 QMutex g_lock;
 std::unique_ptr<notification_store> g_store;
@@ -98,31 +98,7 @@ Java_se_vibes_hydra_NotificationSorter_sortNative(JNIEnv *env, jclass, jstring d
 	return answer(env, out);
 }
 
-// A mark from the button on a reposted notification: `id` is its history
-// id, `what` and `reach` the words `--mark-notification` takes. Answers the
-// verdict it now gets, `{"act", "reason"}`, or `{"error"}`.
-extern "C" JNIEXPORT jstring JNICALL
-Java_se_vibes_hydra_NotificationSorter_markNative(JNIEnv *env, jclass, jstring dir, jstring id, jstring what,
-                                                  jstring reach) {
-	QMutexLocker hold(&g_lock);
-	QString why;
-	std::unique_ptr<QLockFile> held;
-	notification_store *s = store_at(from_java(env, dir), &held, &why);
-	if (!s)
-		return answer(env, QJsonObject{ { "error", why } });
-	const notification_entry *e = s->history.find(from_java(env, id));
-	if (!e)
-		return answer(env, QJsonObject{ { "error", QStringLiteral("no such notification in the history") } });
-	if (!notification_apply_mark(s->filter, e->record, from_java(env, what), from_java(env, reach)))
-		return answer(env, QJsonObject{ { "error", QStringLiteral("no such mark") } });
-	if (!s->save_state(&why))
-		return answer(env, QJsonObject{ { "error", why } });
-	const notification_verdict v = s->filter.judge(e->record);
-	return answer(env, QJsonObject{ { "act", QString::fromLatin1(notification_action_word(v.act)) },
-	                                { "reason", v.reason } });
-}
-
-// What the person did with a copy without marking it -- tapped it
+// What the person did with one without marking it -- tapped it
 // (`opened`) or swiped it away (`dismissed`) -- taught to the learner, more
 // weakly than a mark (notification_filter::seen). Answers `{}` or
 // `{"error"}`.

@@ -17,7 +17,9 @@ import android.util.Log;
 //
 // With `--es group G` the notification is in group G, and a summary for G
 // (tag "summary-G") is posted beside it, as a chat app does. `--ei actions K`
-// gives it K buttons, `--ez opens true` a tap that opens the date settings, `--ez ongoing true` makes it one that cannot be swiped,
+// gives it K buttons, `--ez opens true` a tap that opens the date settings,
+// `--ez autocancel true` one a tap takes away (as a chat app's), `--ez
+// ongoing true` makes it one that cannot be swiped,
 // and `--ei count N` posts N of them, tagged T-0 to T-<N-1>, as fast as the
 // app can -- past the rate and the number of active notifications the
 // system lets one app have, for a listener's copies to be dropped.
@@ -74,7 +76,8 @@ public class ProbePoster extends BroadcastReceiver {
 		  .setContentTitle("Probe")
 		  .setContentText(String.valueOf(intent.getStringExtra("text")))
 		  .setContentIntent(pi)
-		  .setOngoing(intent.getBooleanExtra("ongoing", false));
+		  .setOngoing(intent.getBooleanExtra("ongoing", false))
+		  .setAutoCancel(intent.getBooleanExtra("autocancel", false));
 		for (int i = 0; i < intent.getIntExtra("actions", 0); ++i)
 			b.addAction(new Notification.Action.Builder(null, "Button " + i, pi).build());
 		if (group != null)

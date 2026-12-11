@@ -1,8 +1,8 @@
 #!/bin/sh
 # No notification is lost to the listener: each one another app posts is,
-# once the listener has acted, still in the shade -- as the app's own or as
-# hydra's copy of it -- unless a rule the person wrote hid it, and then the
-# history has it.
+# once the listener has acted, still in the shade as the app posted it --
+# hydra copies none (holder, 2026-12-11) -- unless a rule the person wrote
+# hid it, and then the history has it.
 #
 #   test/android/notification_no_loss.sh SERIAL HYDRA_APK PROBE_APK
 #
@@ -47,17 +47,9 @@ history_has() { sh_ run-as "$hydra" cat files/notification-history.jsonl 2> /dev
 pass() { echo "ok   $1"; }
 fail() { echo "FAIL $1" >&2; failed=1; }
 
-# Kept: the original under its own tag, or a copy whose tag is its key.
-kept() {
-	printf '%s\n' "$now" | awk -v p="$probe" -v h="$hydra" -v t="$1" '
-		($1 == p && $2 == t) || ($1 == h && $2 ~ ("\\|" p "\\|1\\|" t "\\|")) { n++ }
-		END { exit n ? 0 : 1 }'
-}
-is_copy() {
-	printf '%s\n' "$now" | awk -v h="$hydra" -v p="$probe" -v t="$1" '
-		$1 == h && $2 ~ ("\\|" p "\\|1\\|" t "\\|") { n++ } END { exit n ? 0 : 1 }'
-}
 is_original() { printf '%s\n' "$now" | awk -v p="$probe" -v t="$1" '$1 == p && $2 == t { n++ } END { exit n ? 0 : 1 }'; }
+# Anything of hydra's in the shade: a copy, which there must never be.
+hydra_posted() { printf '%s\n' "$now" | awk -v h="$hydra" '$1 == h { n++ } END { print n + 0 }'; }
 
 # Wait until the listener has acted on everything: nothing of the probe's
 # changes for three seconds running, or $settle seconds have gone.
@@ -88,46 +80,39 @@ done
 printf 'hide app "%s" text "banme"\n' "$probe" |
 	a shell "run-as $hydra sh -c 'cat > files/notification-rules.txt'"
 
-# Hydra not allowed to post: every copy is refused, without an error.
-# The Fold3 was in this state on 2026-12-10, its first install.
-post --es tag refused --es text refused
-wait_quiet
-is_original refused && pass "with hydra not allowed to post, the original stays" \
-	|| fail "with hydra not allowed to post, the original stays"
 sh_ pm grant "$hydra" android.permission.POST_NOTIFICATIONS
-sh_ am broadcast -n "$probe/.ProbePoster" -a cancel --es tag refused > /dev/null
 
 post --es tag single --es text plain
 post --es tag buttons --es text three --ei actions 3
 post --es tag stuck --es text ongoing --ez ongoing true
 post --es tag chat --es text grouped --es group g1
+post --es tag banchat --es text banme --es group g2
 post --es tag banned --es text banme
-# Two rounds of 40: the probe stays under the system's limit of 50 active
-# notifications per app, so all it posts is posted, and hydra's copies go
-# past it, at the rate one app's burst allows. The API 33 emulator kept all
-# 82 of hydra's (2026-12-10); a system that drops some must cost no original.
+# A burst of 40, at the rate one app may post. With the rest above, the
+# probe stays under the system's limit of 50 active notifications per app:
+# past it the system drops the app's own, which says nothing of hydra. (Two
+# rounds of 40 were posted while hydra copied, since its copies took the
+# originals off the probe's count; left alone, the second round lost 36 to
+# that limit, API 33, 2026-12-11.)
 post --es tag burst --es text many --ei count 40
 wait_quiet
-post --es tag again --es text more --ei count 40
-wait_quiet
 
-is_copy single && ! is_original single && pass "a plain one is replaced by its copy" \
-	|| fail "a plain one is replaced by its copy"
+is_original single && pass "a plain one is left as it is" || fail "a plain one is left as it is"
 is_original buttons && pass "one with three buttons is left as it is" || fail "one with three buttons is left as it is"
 is_original stuck && pass "an ongoing one is left as it is" || fail "an ongoing one is left as it is"
-kept chat && pass "a grouped one is kept" || fail "a grouped one is kept"
-! is_original summary-g1 && pass "its group's summary, with nothing left under it, goes" \
-	|| fail "its group's summary, with nothing left under it, goes"
-! kept banned && [ "$(history_has banme)" -ge 1 ] && pass "a banned one is hidden, and in the history" \
+is_original chat && is_original summary-g1 && pass "a grouped one is kept, and its summary" \
+	|| fail "a grouped one is kept, and its summary"
+! is_original banchat && ! is_original summary-g2 \
+	&& pass "a hidden one's group summary, with nothing left under it, goes" \
+	|| fail "a hidden one's group summary, with nothing left under it, goes"
+! is_original banned && [ "$(history_has banme)" -ge 1 ] && pass "a banned one is hidden, and in the history" \
 	|| fail "a banned one is hidden, and in the history"
-lost=0; copies=0
-for t in burst again; do
-	for n in $(seq 0 39); do
-		kept "$t-$n" || lost=$((lost + 1))
-		is_copy "$t-$n" && copies=$((copies + 1))
-	done
+lost=0
+for n in $(seq 0 39); do
+	is_original "burst-$n" || lost=$((lost + 1))
 done
-echo "     80 in two bursts: $copies copied, $((80 - copies - lost)) left as posted, $lost lost"
-[ "$lost" -eq 0 ] && pass "none of 80 in two bursts is lost" || fail "none of 80 in two bursts is lost"
+echo "     40 in a burst: $lost lost"
+[ "$(hydra_posted)" -eq 0 ] && pass "hydra posts no copy" || fail "hydra posts no copy"
+[ "$lost" -eq 0 ] && pass "none of 40 in a burst is lost" || fail "none of 40 in a burst is lost"
 
 exit "$failed"
