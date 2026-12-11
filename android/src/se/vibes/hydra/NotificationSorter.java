@@ -164,7 +164,13 @@ public class NotificationSorter extends NotificationListenerService {
 	// notification of a group, and when a summary arrives after its
 	// children, a clearable summary with no child still posted is
 	// cancelled.
-	private void drop_orphan_summary(StatusBarNotification sbn) {
+	//
+	// **`gone` is a key just cancelled, and not counted.** cancelNotification
+	// is handed to the system to do later, so the original this listener has
+	// just taken down is still among the active ones when asked at once, and
+	// read as "a child still posted": the summary stayed, every time, on API
+	// 33 (2026-12-11, notification_no_loss.sh, two runs out of two).
+	private void drop_orphan_summary(StatusBarNotification sbn, String gone) {
 		final String group = sbn.getGroupKey();
 		if (group == null || !sbn.isGroup())
 			return;
@@ -178,7 +184,7 @@ public class NotificationSorter extends NotificationListenerService {
 			return;
 		StatusBarNotification summary = null;
 		for (StatusBarNotification s : active) {
-			if (!group.equals(s.getGroupKey()))
+			if (!group.equals(s.getGroupKey()) || s.getKey().equals(gone))
 				continue;
 			if ((s.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) == 0)
 				return;   // a child still posted: the summary stands for it
@@ -249,7 +255,7 @@ public class NotificationSorter extends NotificationListenerService {
 		cancelNotification(original);
 		// Its group's summary may have nothing left under it now.
 		if (was != null)
-			drop_orphan_summary(was);
+			drop_orphan_summary(was, original);
 	}
 
 	@Override
@@ -278,8 +284,11 @@ public class NotificationSorter extends NotificationListenerService {
 			}
 			Log.i(TAG, verdict.optString("act") + " " + sbn.getPackageName() + " ("
 			  + verdict.optString("reason") + ") in " + us + " us");
-			act(sbn, verdict.optString("act"), verdict.optString("id"));
-			drop_orphan_summary(sbn);
+			final String act = verdict.optString("act");
+			act(sbn, act, verdict.optString("id"));
+			// A hidden one was just cancelled by act(), and is not a child
+			// still posted.
+			drop_orphan_summary(sbn, act.equals("hide") && sbn.isClearable() ? sbn.getKey() : null);
 		} catch (Throwable t) {
 			Log.e(TAG, "failed: " + t);
 		}

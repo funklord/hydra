@@ -1,3 +1,10 @@
+hydra-browser (0.70-001) unstable; urgency=medium
+
+  * Notifications: a chat's summary goes once the messages under it are
+    copied or hidden, instead of staying alone in the shade.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 11 Dec 2026 16:20:02 +0100
+
 hydra-browser (0.70) unstable; urgency=medium
 
   * Release 0.70, set by the copyright holder for everything since 0.10.

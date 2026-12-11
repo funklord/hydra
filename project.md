@@ -43686,6 +43686,14 @@ arrives after its children, a clearable summary with no child still
 posted is cancelled. A child left alone (three actions, undismissable)
 keeps its summary.
 
+**Since the original went only once its copy was seen (5023d25), the
+summary stayed.** The check ran straight after cancelling the original,
+and `cancelNotification` is done later by the system, so the original was
+still active and read as a child still posted. Measured 2026-12-11 on the
+API 33 emulator: `notification_no_loss.sh` failed this one case two runs
+out of two on 0.70, and passes all nine once the key just cancelled is
+left out of the count.
+
 **The window is the phone's way to look up what was hidden**: Tools >
 Notifications... in the browser reads the files the listener writes --
 Qt's AppData on Android is the app's `files` directory, measured beside
