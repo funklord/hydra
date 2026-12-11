@@ -1400,6 +1400,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	shield_act->setToolTip("Site controls");
 	shield_act->setStatusTip("Permissions and filtering for this site");
 	connect(shield_act, &QAction::triggered, this, &main_window::open_site_controls);
+	m_shield_button = bar->widgetForAction(shield_act);
 
 	outer->addWidget(bar);
 
@@ -10358,7 +10359,24 @@ void main_window::open_site_controls() {
 	if (web_view_backend *v = current_view())
 		host = v->url().host();
 	m_policy_dialog->set_host(host);
-	m_policy_dialog->move(m_address->mapToGlobal(QPoint(0, m_address->height() + 2)));
+	// **Dropped from the button that opens it**, its right edge under the
+	// shield's, as a toolbar button's menu drops. It used to open from the
+	// address bar's left end, the far side of the window from the shield, over
+	// the tree (2026-12-11, walked as a new user): a click on the right and a
+	// panel on the left read as something else having happened. Kept on the
+	// screen, and under the address bar's row either way.
+	// Its own size, which set_host has just fitted to what the rows say.
+	const QSize size = m_policy_dialog->size();
+	QPoint at = m_address->mapToGlobal(QPoint(0, m_address->height() + 2));
+	if (m_shield_button && m_shield_button->isVisible())
+		at.setX(m_shield_button->mapToGlobal(QPoint(m_shield_button->width(), 0)).x()
+		        - size.width());
+	if (const QScreen *s = screen()) {
+		const QRect avail = s->availableGeometry();
+		at.setX(qBound(avail.left(), at.x(), qMax(avail.left(), avail.right() + 1 - size.width())));
+		at.setY(qBound(avail.top(), at.y(), qMax(avail.top(), avail.bottom() + 1 - size.height())));
+	}
+	m_policy_dialog->move(at);
 	m_policy_dialog->show();
 	m_policy_dialog->raise();
 }

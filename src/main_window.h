@@ -1058,6 +1058,7 @@ public:
 	QString             m_page_after_delete;
 	bool                m_page_fullscreen = false;
 	bool                m_warm_tabs = true;
+	QWidget            *m_shield_button = nullptr;   // where Site Controls drops from
 	web_view_backend   *m_kiosk_view      = nullptr;
 	// **A page's fullscreen, in this window** (desktop; #page-fullscreen-in-place):
 	// the window goes fullscreen with everything but the page hidden, and

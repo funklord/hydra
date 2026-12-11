@@ -829,6 +829,33 @@ int main(int argc, char **argv) {
 			list->window()->close();
 	}
 
+	section("Site Controls drops from the shield");
+	{
+		// **It opened from the address bar's left end**, the far side of the
+		// window from the shield that was pressed (2026-12-11, the walk).
+		// Inside the offscreen screen (800x600), so that keeping the panel
+		// on the screen does not move it for its own reasons.
+		main_window w4(&factory, &policy, &filter);
+		w4.setGeometry(0, 0, 780, 580);
+		w4.show();
+		spin(150);
+		for (QAction *a : w4.findChildren<QAction *>())
+			if (a->text() == "Shield")
+				a->trigger();      // the toolbar's own action, as a click is
+		spin(50);
+		QWidget *panel = w4.m_policy_dialog;
+		QWidget *shield = w4.m_shield_button;
+		const int panel_right = panel ? panel->geometry().right() : -1;
+		const int shield_right = shield
+		  ? shield->mapToGlobal(QPoint(shield->width(), 0)).x() - 1 : -2;
+		check(panel && shield && panel->isVisible() &&
+		      qAbs(panel_right - shield_right) <= 2,
+		      QString("its right edge is the shield's (%1 against %2)")
+		        .arg(panel_right).arg(shield_right));
+		if (panel)
+			panel->hide();
+	}
+
 	section("a tab that had no address takes the one it is showing");
 
 	// **Reported from use: tabs came back as `about:blank`, then later that
