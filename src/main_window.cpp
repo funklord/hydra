@@ -1365,7 +1365,10 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	m_annoyed_action->setIcon(themed_icon("annoyed", { "face-angry", "face-sad",
 		                                       "emblem-important" }, style(),
 	                                             QStyle::SP_MessageBoxWarning));
-	m_annoyed_action->setToolTip("Something got through here");
+	// Says what "something" is and what pressing does: the bare phrase left
+	// a new user guessing (2026-12-11).
+	m_annoyed_action->setToolTip("Something got through here — an ad, a popup, a "
+	                             "cookie banner? Press to say so and pick a fix");
 	m_annoyed_action->setStatusTip("Record what this page was doing, and pick a "
 	                                "tool if one fits");
 	connect(m_annoyed_action, &QAction::triggered, this,

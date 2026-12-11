@@ -752,7 +752,14 @@ settings_dialog::settings_dialog(player_launcher *players,
     m_downloads(downloads), m_torrents(torrents), m_local_ai(local_ai),
     m_external_ai(external_ai) {
 	setWindowTitle("Settings");
-	resize(660, 620);
+	// **Room for the explanations**, which are most of what is here: at
+	// 660 wide they wrapped into a narrow column beside each control
+	// (2026-12-11, read as a new user would). No larger than the screen
+	// leaves, so a phone still gets one that fits.
+	QSize want(820, 700);
+	if (const QScreen *s = screen())
+		want = want.boundedTo(s->availableGeometry().size() - QSize(40, 60));
+	resize(want);
 
 	// A category list beside a stack, not tabs. Every browser that outgrew four
 	// preference tabs made this move -- Firefox, Chrome and Vivaldi all present a
@@ -2727,9 +2734,9 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 void settings_dialog::build_kiosk_page(QWidget *page) {
 	auto *v = new QVBoxLayout(page);
 	auto *intro = new QLabel(
-	  "Kiosk mode (View → Kiosk Mode, F11) shows a page fullscreen with no "
-	  "browser furniture. These are its defaults; until now they were only "
-	  "reachable by editing the source.", page);
+	  "Kiosk mode (View → Kiosk Mode, F11) shows one page fullscreen with no "
+	  "browser controls, for a screen left showing it — a display, a shop "
+	  "counter. This is what it shows and how.", page);
 	intro->setWordWrap(true);
 	v->addWidget(intro);
 
@@ -2737,7 +2744,7 @@ void settings_dialog::build_kiosk_page(QWidget *page) {
 
 	m_kiosk_home = new QLineEdit(page);
 	m_kiosk_home->setObjectName("kiosk_home");
-	m_kiosk_home->setPlaceholderText("blank = whatever tab you were on");
+	m_kiosk_home->setPlaceholderText("Empty: the tab you were on");
 	v->addWidget(settings_row(
 	  "Home page",
 	  "Where kiosk mode starts, and where it returns to when left alone.",
@@ -2756,16 +2763,17 @@ void settings_dialog::build_kiosk_page(QWidget *page) {
 	v->addWidget(section_heading("How it is scaled", page));
 
 	m_kiosk_scale = new QComboBox(page);
-	m_kiosk_scale->addItem("Reflow — one zoom factor, the page re-lays out",
-	                        int(scale_mode::reflow));
-	m_kiosk_scale->addItem("None — native size, cropped by the stage",
-	                        int(scale_mode::none));
-	m_kiosk_scale->addItem("Geometric — exact transform (test on the target GPU)",
-	                        int(scale_mode::geometric));
+	// Short names, so the choice shows whole in its box; what each does is
+	// the description under it (2026-12-11: "Reflow -- one zoom factor, th"
+	// was all a new user saw).
+	m_kiosk_scale->addItem("Reflow", int(scale_mode::reflow));
+	m_kiosk_scale->addItem("None (cropped)", int(scale_mode::none));
+	m_kiosk_scale->addItem("Geometric", int(scale_mode::geometric));
 	m_kiosk_scale->setObjectName("kiosk_scale");
-	// **A combo's minimum width is its longest item**, and the longest here is
-	// "Geometric -- exact transform (test on the target GPU)". That one line
-	// made this page 439 pixels wide at minimum, which is why the settings
+	// **A combo's minimum width is its longest item**, and the longest here
+	// was "Geometric -- exact transform (test on the target GPU)" until the
+	// items took short names (2026-12-11). That one line made this page 439
+	// pixels wide at minimum, which is why the settings
 	// window would not fit a phone and why its text came out clipped -- the
 	// page overflowed the scroll area it sits in and had to be scrolled
 	// sideways to read.
@@ -2773,15 +2781,16 @@ void settings_dialog::build_kiosk_page(QWidget *page) {
 	// Costs the desktop nothing: this is a `wide` row, so the control is given
 	// a share of the width by the layout's stretch rather than by its own size
 	// hint. Lowering the hint changes what it will *accept*, not what it gets.
-	// Twelve characters is enough to show that something is selected; the
-	// popup still lists every option in full, which is where they are read.
+	// Kept with the short names, against a long one coming back: twelve
+	// characters show what is selected, and the description says what each
+	// one does.
 	m_kiosk_scale->setSizeAdjustPolicy(
 	  QComboBox::AdjustToMinimumContentsLengthWithIcon);
 	m_kiosk_scale->setMinimumContentsLength(12);
 	v->addWidget(settings_row(
 	  "Scaling",
 	  "Reflow re-lays the page out at a zoom factor and is the robust choice. "
-	  "Geometric transforms the pixels exactly, and is the one that has "
+	  "None shows it at its own size, cropped to the screen. Geometric transforms the pixels exactly, and is the one that has "
 	  "historically rendered black on some GPUs — try it on the hardware you "
 	  "will deploy on.",
 	  m_kiosk_scale, page, /*wide=*/true));
