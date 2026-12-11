@@ -1,3 +1,10 @@
+hydra-browser (0.70-002) unstable; urgency=medium
+
+  * Notifications: a copy names the app it came from beside Hydra's name,
+    and shows that app's icon when the notification has no picture.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 11 Dec 2026 18:53:07 +0100
+
 hydra-browser (0.70-001) unstable; urgency=medium
 
   * Notifications: a chat's summary goes once the messages under it are
