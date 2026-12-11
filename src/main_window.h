@@ -266,6 +266,7 @@ private slots:
 	void restore_histories(node *from = nullptr);
 	void new_folder();
 	node *selected_parent() const;
+	void update_selection_actions();
 	node *selected_node() const;
 	void import_firefox_tabs();
 	void import_chromium_tabs();
@@ -1094,6 +1095,8 @@ public:
 	QAction            *m_kiosk_action  = nullptr;
 	QAction            *m_undo_action   = nullptr;
 	QAction            *m_reopen_action = nullptr;
+	// Copy Address, Duplicate, Rename, Delete: greyed with nothing selected.
+	QList<QPointer<QAction>> m_selection_actions;
 	QAction            *m_undo_delete_action = nullptr;
 	QToolButton        *m_undo_delete_button = nullptr;
 	QTimer             *m_undo_delete_timer = nullptr;

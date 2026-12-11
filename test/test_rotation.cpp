@@ -829,6 +829,34 @@ int main(int argc, char **argv) {
 			list->window()->close();
 	}
 
+	section("Edit's tab actions are greyed with nothing selected");
+	{
+		// **They sat enabled on a first start and did nothing** (2026-12-11,
+		// the walk as a new user): Rename, Delete, Duplicate, Copy Address.
+		main_window w5(&factory, &policy, &filter);
+		w5.show();
+		spin(100);
+		QAction *ren = nullptr;
+		for (QAction *a : w5.findChildren<QAction *>())
+			if (a->text() == QString("&Rename…"))
+				ren = a;
+		if (QItemSelectionModel *s = w5.m_tree->selectionModel())
+			s->clearSelection();
+		spin(10);
+		check(ren && !ren->isEnabled(), "Rename is greyed with nothing selected");
+		w5.m_model->add_tab(nullptr, "a tab to rename", "https://example.org/");
+		spin(10);
+		check(ren && !ren->isEnabled(), "nor when a row arrives unselected");
+		const QModelIndex first = w5.m_tree->model()->index(0, 0);
+		w5.m_tree->selectionModel()->setCurrentIndex(
+		  first, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+		spin(10);
+		check(ren && ren->isEnabled(), "and offered once a row is selected");
+		w5.m_tree->selectionModel()->clearSelection();
+		spin(10);
+		check(ren && !ren->isEnabled(), "and greyed again when it is not");
+	}
+
 	section("Site Controls drops from the shield");
 	{
 		// **It opened from the address bar's left end**, the far side of the

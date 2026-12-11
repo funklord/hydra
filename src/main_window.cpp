@@ -1454,6 +1454,18 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	if (QItemSelectionModel *sel = m_tree->selectionModel())
 		connect(sel, &QItemSelectionModel::currentChanged,
 		        this, &main_window::save_view_soon);
+	// **Edit's tab actions follow the selection.** Selection and structure
+	// both move what is selected: a delete or a filter drops rows without the
+	// selection model saying so.
+	if (QItemSelectionModel *sel = m_tree->selectionModel())
+		connect(sel, &QItemSelectionModel::selectionChanged,
+		        this, &main_window::update_selection_actions);
+	connect(m_model, &tab_tree_model::structure_changed,
+	        this, &main_window::update_selection_actions);
+	connect(m_proxy, &QAbstractItemModel::layoutChanged,
+	        this, &main_window::update_selection_actions);
+	connect(m_proxy, &QAbstractItemModel::modelReset,
+	        this, &main_window::update_selection_actions);
 	// Locking the tab that is showing changes what Back and Forward may do, and
 	// the toolbar has no other reason to look again. Cheap enough to run for
 	// every structural change rather than adding a signal that means "a lock
@@ -2225,6 +2237,9 @@ QMenuBar *main_window::build_menu_bar() {
 		m_tree->confirm_and_remove_selection();
 	});
 	del_act->setStatusTip("Remove the selection and everything inside it");
+	// **Greyed with nothing selected** (update_selection_actions).
+	m_selection_actions = { copy_addr, dup_act, ren_act, del_act };
+	update_selection_actions();
 	edit_menu->addSeparator();
 	// **Ctrl+F searches the page**, which is what it does in every browser and
 	// therefore what somebody arrives already expecting. The tree filter had it
@@ -8423,6 +8438,16 @@ void main_window::flush_blobs() {
 // Both exist because the menu needs the first and creation needs the second, and
 // one standing in for the other is how "New Folder" started making siblings of
 // the thing that was clicked.
+// **Greyed with nothing selected**, as the toolbar's buttons are: on a first
+// start nothing is, and Copy Address, Duplicate, Rename and Delete sat enabled
+// and did nothing when chosen (2026-12-11, the walk as a new user).
+void main_window::update_selection_actions() {
+	const bool any = m_tree && selected_node() != nullptr;
+	for (const QPointer<QAction> &a : m_selection_actions)
+		if (a)
+			a->setEnabled(any);
+}
+
 node *main_window::selected_node() const {
 	const QModelIndexList sel = m_tree->selectionModel()
 	  ? m_tree->selectionModel()->selectedIndexes() : QModelIndexList();
