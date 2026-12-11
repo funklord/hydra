@@ -105,4 +105,5 @@ private:
 	QHash<QString, QList<QImage>> m_photos;
 	QSet<QString> m_encrypted;
 	QHash<QString, bool> m_writable;
+	bool m_repaired = false;   // drop_misfiled run on this store
 };

@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -259,6 +260,56 @@ QList<site_line> message_store::lines(const QString &site, const QString &thread
 
 site_thread message_store::thread(const QString &site, const QString &id) const {
 	return m_sites.value(site).value(id).head;
+}
+
+QString message_store::thread_holding(const QString &site, const QString &line_id,
+                                     const QString &except) const {
+	const auto s = m_sites.constFind(site);
+	if (s == m_sites.cend() || line_id.isEmpty())
+		return QString();
+	for (auto c = s->cbegin(); c != s->cend(); ++c)
+		if (c.key() != except && c->index.contains(line_id))
+			return c.key();
+	return QString();
+}
+
+int message_store::drop_misfiled(const QString &site) {
+	auto s = m_sites.find(site);
+	if (s == m_sites.end())
+		return 0;
+	// Where each id was read first: its conversation and when.
+	struct first { QString thread; QDateTime at; };
+	QHash<QString, first> owner;
+	QSet<QString> shared;
+	for (auto c = s->cbegin(); c != s->cend(); ++c)
+		for (const site_line &l : c->lines) {
+			auto o = owner.find(l.id);
+			if (o == owner.end()) {
+				owner.insert(l.id, { c.key(), l.first_seen });
+				continue;
+			}
+			shared.insert(l.id);
+			if (l.first_seen.isValid() && (!o->at.isValid() || l.first_seen < o->at))
+				*o = { c.key(), l.first_seen };
+		}
+	if (shared.isEmpty())
+		return 0;
+	int gone = 0;
+	for (auto c = s->begin(); c != s->end(); ++c) {
+		const int before = c->lines.size();
+		c->lines.removeIf([&](const site_line &l) {
+			if (!shared.contains(l.id) || !l.first_seen.isValid())
+				return false;
+			const first &o = owner.value(l.id);
+			return o.at.isValid() && o.thread != c.key();
+		});
+		if (c->lines.size() != before) {
+			gone += before - c->lines.size();
+			reindex(*c);
+			emit lines_changed(site, c.key());
+		}
+	}
+	return gone;
 }
 
 void message_store::keep_newest(const QString &site, const QString &thread, int keep) {

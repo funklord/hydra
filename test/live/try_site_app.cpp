@@ -380,10 +380,16 @@ int main(int argc, char **argv) {
 	check(opened, QString("the open conversation's lines arrive (%1)")
 	                  .arg(store.lines("messenger", "100").size()));
 	const int first_screen = int(store.lines("messenger", "100").size());
-	// Scrolled back screenful by screenful until nothing new comes.
+	// Scrolled back screenful by screenful until nothing new comes. Asked
+	// by probe, not by command, so nothing wakes the page for it: kept
+	// drawing a round at a time, as the page that opened the conversation by
+	// loading was.
+	// Opened in place, as the real page does (#messenger-misfiled), it fell
+	// asleep five seconds in and the last screenful never came.
 	int before = -1;
 	for (int round = 0; round < 10 && before != int(store.lines("messenger", "100").size()); ++round) {
 		before = int(store.lines("messenger", "100").size());
+		host.stay_awake(2500);   // a round at a time, so it can sleep after
 		// Asked directly, so a refusal is printed rather than read as "nothing
 		// older": a scroller the script could not find looks exactly like a
 		// conversation read to its start.
@@ -554,6 +560,34 @@ int main(int argc, char **argv) {
 		const QString shot = QString::fromLocal8Bit(qgetenv("HYDRA_SHOTS"));
 		if (!shot.isEmpty())
 			w.grab().save(shot + "/messenger-window.png");
+
+		// **Another conversation chosen while one is shown** (#messenger-
+		// misfiled, reported by the holder 2026-12-11: "loading different
+		// people into the same chat log"). The page's address moves at once
+		// and its log a moment later; nothing read in between may land in
+		// the conversation chosen.
+		{
+			for (int i = 0; threads && i < threads->count(); ++i)
+				if (threads->item(i)->text().startsWith("Ben Ek"))
+					threads->setCurrentRow(i);
+			const bool there = wait_for([&] {
+				return host.page_url().path() == "/messages/e2ee/t/200/" &&
+				       !store.lines("messenger", "200").isEmpty(); }, 15000);
+			spin(2500);
+			int foreign = 0;
+			for (const site_line &l : store.lines("messenger", "200"))
+				foreign += l.id.startsWith("mid.100.");
+			int shown_ana = 0;
+			for (int i = 0; msgs && i < msgs->count(); ++i)
+				shown_ana += msgs->item(i)->text().startsWith("Ana Lind");
+			check(there && foreign == 0 && shown_ana == 0,
+			      QString("choosing another conversation shows only its own lines "
+			              "(%1 of Ana's stored under Ben, %2 shown)").arg(foreign).arg(shown_ana));
+			w.show_thread("100");
+			check(wait_for([&] { return host.page_url().path() == "/messages/t/100/"; }, 15000),
+			      "and back to the first");
+			spin(2500);
+		}
 
 		// **Against the stand-in only** (holder, 2026-12-03: built, not sent
 		// yet). Nothing here reaches a real conversation.

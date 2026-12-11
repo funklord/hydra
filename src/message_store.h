@@ -72,6 +72,17 @@ public:
 
 	void mark_read(const QString &site, const QString &thread, const QString &line_id);
 
+	// **For a site whose line ids are unique across conversations**
+	// (Messenger's): which conversation other than `except` already holds
+	// `line_id`, or empty. A line arriving for a second conversation was
+	// read from a page still showing the first (#messenger-misfiled).
+	QString thread_holding(const QString &site, const QString &line_id, const QString &except) const;
+	// Each line held by more than one conversation of `site` stays only in
+	// the one that read it first -- the conversation that was open when it
+	// was read; the later copies were misfiled. Lines with no first-read
+	// time decide nothing and stay. Returns how many copies went.
+	int drop_misfiled(const QString &site);
+
 	// **Keep the earlier text when a line's words are replaced** (a message
 	// unsent, or edited), for the named site only, in each line's `extra`
 	// under `prior` (#site-app-unsent). Off until set, and set from a

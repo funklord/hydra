@@ -242,6 +242,31 @@ int main(int argc, char **argv) {
 		      "the kept text round-trips through the store's JSON");
 	}
 
+	// **One person's lines filed under another's conversation**
+	// (#messenger-misfiled): read from a page whose address had moved and
+	// whose log had not. Each copy stays where it was read first.
+	section("a line filed under two conversations stays where it was read first");
+	{
+		message_store s;
+		const QDateTime t0 = QDateTime::fromString("2026-12-11T10:00:00", Qt::ISODate);
+		auto read = [](const char *id, const QDateTime &at) {
+			site_line l = line(id, id);
+			l.first_seen = at;
+			return l;
+		};
+		s.take_lines("m", "ana", { read("a1", t0), read("a2", t0) });
+		s.take_lines("m", "ben", { read("a1", t0.addSecs(5)), read("a2", t0.addSecs(5)), read("b1", t0.addSecs(6)) });
+		check(s.thread_holding("m", "a1", "ben") == "ana" && s.thread_holding("m", "b1", "ben").isEmpty(),
+		      "which other conversation holds a line");
+		check(s.drop_misfiled("m") == 2 && order(s, "ben") == "b1" && order(s, "ana") == "a1,a2",
+		      QString("the later copies go (ana %1, ben %2)").arg(order(s, "ana"), order(s, "ben")));
+		check(s.drop_misfiled("m") == 0, "and a second pass finds nothing");
+		message_store none;
+		none.take_lines("m", "x", { line("n1", "n1") });
+		none.take_lines("m", "y", { line("n1", "n1") });
+		check(none.drop_misfiled("m") == 0, "lines with no first-read time decide nothing");
+	}
+
 	section("the conversation list");
 	{
 		message_store s;

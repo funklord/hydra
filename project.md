@@ -28172,6 +28172,34 @@ that keeps a WebView working and out of sight; the diet there would go
 through `shouldInterceptRequest`, which sees an `Accept` header but no
 resource type.
 
+### One person's lines in another's conversation, fixed (2026-12-11) {#messenger-misfiled}
+
+Reported by the holder: choosing a conversation in the window showed other
+people's messages in its log. Not the window -- it clears and redraws from
+the store -- but the store: **a click on a conversation moves the page's
+address at once and redraws its log a moment later**, and the capture,
+which takes the conversation from the address, read the previous
+conversation's lines in between and filed them under the new one. The
+stand-in page navigated whole on a click, so the fixture runs could not see
+it; it now changes the address and redraws in place 1.5 s later, as the
+real page does, and `try_site_app` chooses Ben while Ana is shown and
+counts Ana's lines under Ben: 0.
+
+- **The capture** remembers what it read for the conversation before, and
+  reads no log still holding any of it.
+- **The app** takes no line another conversation already holds: Messenger's
+  message ids are unique across conversations. Messenger only; a feed
+  story is rightly under more than one source.
+- **What earlier builds misfiled is repaired** once per run of the site app,
+  before anything is filtered against it: a line held by two conversations
+  stays in the one that read it first (`first_seen`), the conversation that
+  was open when it was read. A line misfiled before its own conversation
+  was ever read is not caught until that conversation is read; one never
+  read again stays where it was put.
+- **Own lines were white on light blue** on a dark desktop (the holder, the
+  same day): the highlight made lighter, the text left as it was. Now a
+  quarter of the highlight over the base, in the text's colour.
+
 ### Against the real Messenger, read-only (2026-12-03) {#site-app-live}
 
 The holder lent their profile read-only. `try_site_live` ran on a copy of it

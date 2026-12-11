@@ -135,11 +135,29 @@ const char k_capture[] = R"JS(
     return '';
   };
 
+  // **The address moves before the log does** (#messenger-misfiled). A click
+  // on another conversation changes location at once, and the page draws
+  // its messages a moment later; read in between, the previous
+  // conversation's lines were filed under the new one, and the window then
+  // showed one person's messages in another's chat. So what was read for
+  // the conversation before is remembered when the address changes, and a
+  // log still holding any of it is not read until it has been redrawn.
+  var shown = { thread: '', ids: {} }, stale = null;
   var lines = function () {
     var thread = thread_of(location.pathname);
     if (!thread) return;
+    if (thread !== shown.thread) {
+      stale = shown.ids;
+      shown = { thread: thread, ids: {} };
+    }
     var log = document.querySelector('[role="log"]');
     if (!log) return;
+    if (stale) {
+      var held = log.querySelectorAll('[data-message-id]');
+      for (var s = 0; s < held.length; ++s)
+        if (stale[held[s].getAttribute('data-message-id').slice(0, 300)]) return;
+      if (held.length) stale = null;
+    }
     var box = log.getBoundingClientRect();
     var middle = box.left + box.width / 2;
     var nodes = log.querySelectorAll('[data-message-id], [role="row"], [role="heading"], h2, h3, h4');
@@ -161,6 +179,7 @@ const char k_capture[] = R"JS(
                    side: (r.left + r.width / 2) > middle ? 'right' : 'left',
                    label: label_of(n).slice(0, 600), brk: brk.slice(0, 60) });
     }
+    for (var k = 0; k < items.length; ++k) shown.ids[items[k].id] = true;
     if (items.length) send({ kind: 'lines', thread: thread, items: items });
   };
 
@@ -445,6 +464,13 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		}
 		store()->take_threads(id(), threads);
 	} else if (kind == QLatin1String("lines")) {
+		// Copies misfiled by builds before the capture knew better are
+		// taken out of the conversations they were wrongly put in, once,
+		// and before anything is filtered against them.
+		if (!m_repaired) {
+			m_repaired = true;
+			store()->drop_misfiled(id());
+		}
 		const QString thread = field(record, "thread");
 		QList<site_line> lines;
 		for (const QJsonValue &v : record.value(QLatin1String("items")).toArray()) {
@@ -485,7 +511,12 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			if (o.value(QLatin1String("failed")).toBool())
 				l.extra.insert(QStringLiteral("failed"), true);
 			l.first_seen = read_at;
-			if (!l.id.isEmpty())
+			// **Not a line another conversation already holds**: Messenger's
+			// ids are unique across conversations, so one arriving here was
+			// read from a page still drawing the conversation before
+			// (#messenger-misfiled). The capture refuses such a screenful;
+			// this keeps the store right whatever reaches it.
+			if (!l.id.isEmpty() && store()->thread_holding(id(), l.id, thread).isEmpty())
 				lines << l;
 		}
 		store()->take_lines(id(), thread, lines);

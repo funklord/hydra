@@ -36,7 +36,16 @@ main { flex: 1; }
        <div role="button" aria-label="Press enter to send" id="go" hidden>Send</div></div>
 </main>
 <script>
-(function () {
+// **A click on a conversation changes the address at once and draws its
+// messages a moment later**, as the real page does with its own routing: the
+// list on the left is redrawn first (the chosen row marked), while the log
+// still shows the conversation before. Read in that moment, one person's
+// lines were filed under another (#messenger-misfiled).
+// Each drawing is a generation: what an earlier one left listening (the
+// composer, the scroll) does nothing once another has drawn.
+var generation = 0;
+var load = function () {
+  var mine = ++generation;
   var m = /\/messages\/(?:e2ee\/)?t\/([^\/]+)/.exec(location.pathname);
   if (!m) return;
   var thread = m[1];
@@ -82,6 +91,7 @@ main { flex: 1; }
     }
   });
   var box = document.getElementById('scroll');
+  if (mine !== generation) return;
   var shown = 15, start = Math.max(0, items.length - shown), busy = false;
   var plain = function (html) { var d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
   var render = function () {
@@ -112,9 +122,11 @@ main { flex: 1; }
   // What changes the DOM without going through beforeinput -- execCommand,
   // which raises none, or text set by hand -- is put back, as Lexical does.
   composer.addEventListener('input', function () {
+    if (mine !== generation) return;
     if (composer.innerText.replace(/\s+$/, '') !== model.replace(/\s+$/, '')) composer.innerText = model;
   });
   composer.addEventListener('beforeinput', function (e) {
+    if (mine !== generation) return;
     e.preventDefault();
     var t = e.inputType, d = e.data || '';
     setTimeout(function () {
@@ -132,6 +144,7 @@ main { flex: 1; }
   });
   var sent = 0;
   var fire = function () {
+    if (mine !== generation) return;
     if (!typed) return;
     // An id of its own: the driver adds lines of its own to the page too.
     // A message saying [fail] does not go, as the first live send did not
@@ -155,9 +168,11 @@ main { flex: 1; }
   };
   go.addEventListener('click', fire);
   composer.addEventListener('keydown', function (e) {
+    if (mine !== generation) return;
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fire(); }
   });
   box.addEventListener('scroll', function () {
+    if (mine !== generation) return;
     if (box.scrollTop > 0 || busy || start === 0) return;
     busy = true;
     setTimeout(function () {
@@ -167,6 +182,17 @@ main { flex: 1; }
       busy = false;
     }, 300);
   });
-})();
+};
+load();
+document.querySelectorAll('nav a').forEach(function (a) {
+  a.addEventListener('click', function (e) {
+    e.preventDefault();
+    history.pushState({}, '', a.getAttribute('href'));
+    var mark = document.createElement('span');
+    mark.textContent = ' (open)';
+    a.appendChild(mark);
+    setTimeout(load, 1500);
+  });
+});
 </script>
 </body></html>

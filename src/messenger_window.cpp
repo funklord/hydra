@@ -436,7 +436,16 @@ void messenger_window::refresh_lines() {
 		return;
 	const QLocale here;
 	QDate day;
-	const QColor mine = palette().color(QPalette::Highlight).lighter(170);
+	// **One's own lines on a tint of the highlight, in the text's colour.**
+	// They were the highlight made lighter with the text left as it was:
+	// on a dark desktop, white text on light blue, which the holder could
+	// not read (2026-12-11). A quarter of the highlight over the base keeps
+	// the background on the base's side of the text, light or dark.
+	const QColor base = palette().color(QPalette::Base), accent = palette().color(QPalette::Highlight);
+	const QColor mine = QColor::fromRgbF(base.redF() * 0.75f + accent.redF() * 0.25f,
+	                                     base.greenF() * 0.75f + accent.greenF() * 0.25f,
+	                                     base.blueF() * 0.75f + accent.blueF() * 0.25f);
+	const QColor ink = palette().color(QPalette::Text);
 	for (const site_line &l : m_store->lines(m_app->id(), m_thread)) {
 		// A day heading where the day changes, as the site's own breaks do.
 		if (l.when.valid() && l.when.how != site_time::precision::rough &&
@@ -495,8 +504,10 @@ void messenger_window::refresh_lines() {
 				                                         (time.isEmpty() ? QString() : QStringLiteral("\n") + time));
 		}
 		item->setTextAlignment(l.outgoing ? Qt::AlignRight : Qt::AlignLeft);
-		if (l.outgoing)
+		if (l.outgoing) {
 			item->setBackground(mine);
+			item->setForeground(ink);
+		}
 		item->setToolTip(l.when.valid() ? here.toString(l.when.when, QLocale::LongFormat)
 		                                : QString());
 	}
