@@ -152,6 +152,15 @@ const char k_capture[] = R"JS(
   };
   document.addEventListener('DOMContentLoaded', inline);
   setTimeout(inline, 4000);
+  // **Signed out, the feed's own address shows the sign-in form**: no
+  // redirect to /login for owns() to see, so the window sat empty and said
+  // nothing (2026-12-11, the walk). A password field on the page says so.
+  // After the load has finished, which would otherwise read as "reading".
+  var signed_out = function () {
+    if (document.querySelector('input[type="password"]')) send({ kind: 'signed_out' });
+  };
+  setTimeout(signed_out, 1500);
+  setTimeout(signed_out, 5000);
 
   // **A like or a comment, on the story's own page** (#site-app-feed-act),
   // and only when the browser asks -- which it does only with the setting

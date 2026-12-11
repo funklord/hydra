@@ -116,7 +116,12 @@ protected:
 			asked << url.toString();
 			const QString f = QUrlQuery(url).queryItemValue("filter");
 			QByteArray body, type = "text/html; charset=utf-8";
-			if (url.path() == "/") {
+			if (url.path() == "/" && f == "signedout") {
+				// Facebook's sign-in form, at the feed's own address.
+				body = "<!doctype html><html><body><form action=\"/login/\">"
+				       "<input name=email><input type=password name=pass>"
+				       "</form></body></html>";
+			} else if (url.path() == "/") {
 				const QString src = f.isEmpty() ? QStringLiteral("home") : f;
 				// The first screen inline, nested as the page's bootstrap is.
 				const QByteArray inline_data =
@@ -807,6 +812,22 @@ int main(int argc, char **argv) {
 		      QString("a command brings it back with one load, and is carried out once it has "
 		              "(%1 answers, %2)").arg(site.answers - answers_before)
 		        .arg(ids(kept, "favorites").join(',')));
+		h.stop();
+	}
+
+	section("signed out, the feed's own address is a sign-in form");
+	{
+		// **The window sat empty and said nothing** (2026-12-11, the walk
+		// signed out): no redirect to /login, so the page counted as read.
+		message_store kept;
+		quick_feed quick(&kept, base);
+		site_app_host h(&factory, &quick);
+		h.start();
+		check(wait_for([&] { return h.current() == site_app_host::state::reading; }, 20000),
+		      "the feed is being read");
+		h.view()->load(base.resolved(QUrl("/?filter=signedout&sk=h_chr")));
+		check(wait_for([&] { return h.current() == site_app_host::state::needs_you; }, 10000),
+		      "a sign-in form at its address wants the person");
 		h.stop();
 	}
 

@@ -31,8 +31,15 @@ site_app_host::site_app_host(web_view_factory *factory, site_app *app, QObject *
 	m_bridge->set_limit(app->record_max());
 	connect(m_bridge, &site_app_bridge::record, this, [this](const QJsonObject &r) {
 		// A record from a page that has left the site is not this site's.
-		if (m_view && m_app->owns(m_view->url()))
-			m_app->take(r, QDateTime::currentDateTime());
+		if (!m_view || !m_app->owns(m_view->url()))
+			return;
+		// **The page says it is a sign-in**, at an address the site owns --
+		// the feed's, signed out. The same as being sent to /login.
+		if (r.value(QStringLiteral("kind")).toString() == QLatin1String("signed_out")) {
+			set_state(state::needs_you);
+			return;
+		}
+		m_app->take(r, QDateTime::currentDateTime());
 	});
 }
 
