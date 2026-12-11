@@ -11,6 +11,7 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <QEventLoop>
+#include <QElapsedTimer>
 #include <QTimer>
 #include <cstdio>
 
@@ -25,6 +26,18 @@ static void settle(int ms) {
 	QEventLoop l;
 	QTimer::singleShot(ms, &l, &QEventLoop::quit);
 	l.exec();
+}
+
+// Until `done` holds, or `most_ms` has gone: a fixed wait for an end state
+// failed under ASan on a loaded machine (2026-12-11, 120 ms read before the
+// first job ended or after the second had), and the check after it is what
+// says whether the state came.
+template <typename F>
+static void settle_until(F done, int most_ms = 5000) {
+	QElapsedTimer t;
+	t.start();
+	while (!done() && t.elapsed() < most_ms)
+		QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents, 5);
 }
 
 // Three items, each taking `item_ms`, counted as they finish.
@@ -120,16 +133,18 @@ int main(int argc, char **argv) {
 	section("background work runs one job at a time, oldest first");
 	{
 		ai_job_queue q;
-		toy_job a(QStringLiteral("first")), b(QStringLiteral("second"));
+		// The second's items are long, so it is still running when the
+		// first is seen to end, however late that is seen.
+		toy_job a(QStringLiteral("first")), b(QStringLiteral("second"), false, 300);
 		q.add(&a);
 		q.add(&b);
 		check(a.current() == ai_job::state::running && b.current() == ai_job::state::queued,
 		       "the first runs and the second waits its turn");
 		check(q.active() == 2, "both count as AI work in progress");
-		settle(120);
+		settle_until([&] { return a.outcome() == "done"; });
 		check(a.outcome() == "done" && b.current() == ai_job::state::running,
 		       "when the first ends, the second starts");
-		settle(120);
+		settle_until([&] { return b.outcome() == "done"; });
 		check(b.outcome() == "done" && q.active() == 0, "and then nothing is left running");
 		q.add(&a);
 		check(a.current() == ai_job::state::running && q.jobs().last() == &a,
@@ -165,7 +180,7 @@ int main(int argc, char **argv) {
 		q.add(&k);
 		settle(10);
 		k.kill();
-		settle(80);
+		settle_until([&] { return k.outcome() == "killed"; });
 		check(k.items_done == 0 && k.abandoned == 1 && k.outcome() == "killed",
 		       "Kill abandons the item in flight: none finished");
 
@@ -174,7 +189,7 @@ int main(int argc, char **argv) {
 		settle(10);
 		both.stop();
 		both.kill();
-		settle(100);
+		settle_until([&] { return both.outcome() == "killed"; });
 		check(both.items_done == 0 && both.outcome() == "killed",
 		       "Kill while stopping does not wait for the item either");
 
@@ -247,7 +262,7 @@ int main(int argc, char **argv) {
 		judge.want(stories(18), QStringLiteral("anything selling something"));
 		check(judge.current() == ai_job::state::running && judge.total() == 18,
 		       QString("eighteen stories make a run of 18 (%1)").arg(judge.total()));
-		settle(200);
+		settle_until([&] { return judge.current() == ai_job::state::ended; });
 		check(model.sends == 3 && judge.outcome() == "asked about 18 stories" &&
 		          judge.hides(QStringLiteral("anything selling something")).size() == 3,
 		       QString("three requests of six, and one in each six left out (%1, %2)")
@@ -259,7 +274,7 @@ int main(int argc, char **argv) {
 		stopped.set_ai(&m2);
 		stopped.want(stories(18), QStringLiteral("politics"));
 		stopped.stop();
-		settle(200);
+		settle_until([&] { return stopped.current() == ai_job::state::ended; });
 		check(m2.sends == 1 && stopped.done() == 6 &&
 		          stopped.outcome() == "stopped; 12 not asked about",
 		       QString("Stop: the six asked about are answered and kept, the rest dropped (%1)")
@@ -271,7 +286,7 @@ int main(int argc, char **argv) {
 		killed.set_ai(&m3);
 		killed.want(stories(18), QStringLiteral("politics"));
 		killed.kill();
-		settle(200);
+		settle_until([&] { return killed.current() == ai_job::state::ended; });
 		check(m3.cancels == 1 && killed.done() == 0 && killed.outcome() == "killed" &&
 		          killed.hides(QStringLiteral("politics")).isEmpty(),
 		       "Kill: the request is cancelled and nothing is kept from it");
@@ -290,7 +305,7 @@ int main(int argc, char **argv) {
 		second.want(stories(6), QStringLiteral("b"));
 		check(second.current() == ai_job::state::queued,
 		       "two feeds' judging take turns on the one model");
-		settle(150);
+		settle_until([&] { return second.current() == ai_job::state::ended; });
 		check(first.outcome() == "asked about 6 stories" && second.outcome() == "asked about 6 stories",
 		       "and both are done");
 	}
