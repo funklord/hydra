@@ -95,7 +95,29 @@ int main(int argc, char **argv) {
 		check(problems && problems->isVisibleTo(&w) && problems->text().contains("is:maybe") &&
 		          list->topLevelItemCount() == 0,
 		       "a search that cannot be read says why and lists nothing");
+		search->setText("app:nosuchappzq");
+		auto *empty = list->viewport()->findChild<QLabel *>("empty_state");
+		check(list->topLevelItemCount() == 0 && empty &&
+		          empty->text().contains("Nothing matches"),
+		       QString("a search matching nothing says so, not that nothing was kept (%1)")
+		         .arg(empty ? empty->text().left(40) : QString("no label")));
 		search->clear();
+	}
+
+	section("an empty history says whose notifications these are");
+	{
+		QTemporaryDir none;
+		notification_store nothing(none.path());
+		QString why_none;
+		nothing.load(&why_none);
+		notification_window blank(&nothing);
+		auto *blank_list = blank.findChild<QTreeWidget *>("notification_list");
+		auto *empty = blank_list ? blank_list->viewport()->findChild<QLabel *>("empty_state")
+		                         : nullptr;
+		check(empty && empty->text().contains("No notifications kept yet") &&
+		          empty->text().contains("phone"),
+		       QString("it says nothing is kept yet, and where they come from (%1)")
+		         .arg(empty ? empty->text().left(60) : QString("no label")));
 	}
 
 	section("one type loud, the rest of the app hidden, from the buttons");

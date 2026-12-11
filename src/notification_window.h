@@ -2,6 +2,7 @@
 
 #include <QDialog>
 
+class empty_state;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -42,6 +43,7 @@ private:
 	QLineEdit      *m_search = nullptr;
 	QLabel         *m_search_problems = nullptr;
 	QTreeWidget    *m_list = nullptr;
+	empty_state    *m_empty = nullptr;
 	QLabel         *m_count = nullptr;
 	QComboBox      *m_reach = nullptr;
 	QLineEdit      *m_words = nullptr;

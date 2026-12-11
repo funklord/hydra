@@ -1,5 +1,6 @@
 #include "notification_window.h"
 
+#include "empty_state.h"
 #include "flow_layout.h"
 #include "notification_filter.h"
 
@@ -74,6 +75,7 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	m_list->setHeaderLabels({ QStringLiteral("When"), QStringLiteral("Times"), QStringLiteral("Now"),
 	                          QStringLiteral("App"), QStringLiteral("Notification"), QStringLiteral("Why") });
 	m_list->setRootIsDecorated(false);
+	m_empty = new empty_state(m_list, this);
 	m_list->setUniformRowHeights(true);
 	m_list->setAlternatingRowColors(true);
 	// The short columns as wide as what they hold; the notification itself
@@ -234,6 +236,24 @@ void notification_window::refresh() {
 	if (current)
 		m_list->setCurrentItem(current);
 	m_count->setText(QStringLiteral("%1 of %2").arg(rows.size()).arg(all.size()));
+	// **What an empty list means, and where the rows come from.** It opened
+	// as a bare table, which said nothing to a new user about whose
+	// notifications these are (2026-12-11, the walk). A search that matched
+	// nothing is a different empty, and is said as one.
+	if (!all.isEmpty())
+		m_empty->set_text(QStringLiteral("Nothing matches the search."));
+	else
+#ifdef Q_OS_ANDROID
+		m_empty->set_text(QStringLiteral(
+		  "No notifications kept yet.\n\nOnce Hydra has notification access, "
+		  "what arrives is listed here, with what the rules did with it."));
+#else
+		m_empty->set_text(QStringLiteral(
+		  "No notifications kept yet.\n\nThis lists a phone's notifications "
+		  "and what the rules did with them. Hydra keeps them on the phone "
+		  "itself; to read a phone's here, run\nadb shell dumpsys notification "
+		  "--noredact | hydra --sort-notifications --keep"));
+#endif
 	m_marks->clear();
 	m_marks->addItems(f.marks());
 }
