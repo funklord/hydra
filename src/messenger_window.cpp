@@ -333,11 +333,15 @@ void messenger_window::check_delivered() {
 			}
 			// Drawn is not gone: it has to stand a while unrefused.
 			const QDateTime now = QDateTime::currentDateTime();
-			if (!m_out.seen.isValid()) {
-				m_out.seen = now;
-				m_out_wait->stop();
-				const QString nonce = m_out.nonce;
-				QTimer::singleShot(k_settle_ms, this, [this, nonce] {
+			// **A precise timer, and an early look sets another for the
+			// rest.** The default single shot is coarse and may fire up to
+			// 5% early; the look then found the line not yet settled, fell
+			// back to the twenty-second wait, and a reply that had gone
+			// said "Messenger has not shown it yet" -- try_site_app's reply
+			// checks failed in some runs from it (2026-12-11).
+			const QString nonce = m_out.nonce;
+			const auto look_again = [this, nonce](qint64 in_ms) {
+				QTimer::singleShot(int(qMax<qint64>(1, in_ms)), Qt::PreciseTimer, this, [this, nonce] {
 					if (m_out.nonce != nonce)
 						return;
 					check_delivered();
@@ -345,10 +349,18 @@ void messenger_window::check_delivered() {
 					if (m_out.nonce == nonce)
 						m_out_wait->start();
 				});
+			};
+			if (!m_out.seen.isValid()) {
+				m_out.seen = now;
+				m_out_wait->stop();
+				look_again(k_settle_ms);
 				return;
 			}
-			if (m_out.seen.msecsTo(now) >= k_settle_ms - 50)
+			const qint64 waited = m_out.seen.msecsTo(now);
+			if (waited >= k_settle_ms - 50)
 				sending_done(QStringLiteral("Sent."), true);
+			else
+				look_again(k_settle_ms - waited);
 			return;
 		}
 }

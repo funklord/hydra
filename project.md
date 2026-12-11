@@ -28262,9 +28262,14 @@ comes from. **It exits 139 after passing, and did before this work**: built
 from 7aaab03, the commit before, it passed 53 and crashed the same way,
 SIGSEGV in `Chrome_InProcGpuThread` inside libQt6WebEngineCore on the way
 out -- Qt's; drawing the canvas in software, try_fingerprint's cure, did not
-change it. Its four reply checks failed in two of five runs today, one of
-them on the committed code, passing in the others: a timing fault in the
-test or the window's wait for the line, not yet read.
+change it. Its four reply checks failed in some runs, on the old code
+too: **a real fault in the window**, traced the same day. "Sent" waits for
+the line to stand six seconds, and the wait was a default single shot,
+which is coarse and may fire up to 5% early; the look then found the line
+not settled and fell back to the twenty-second wait, so a reply that had
+gone said "Messenger has not shown it yet". The wait is a precise timer now,
+and an early look sets another for the rest: four runs of four pass with
+the screenshots taken, the setting that had failed about half the time.
 
 ### Against the real Messenger, read-only (2026-12-03) {#site-app-live}
 
