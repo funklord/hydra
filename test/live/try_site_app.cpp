@@ -742,6 +742,31 @@ int main(int argc, char **argv) {
 	check(wait_for([&] { return host.current() == site_app_host::state::reading; }, 15000),
 	      "and asked again, it is back on the site and reading");
 
+	section("a page that stopped working is tried again when asked");
+	{
+		// **Closing and opening the window did not**, with the page kept in
+		// the background: the host outlives its window (2026-12-11). A site
+		// that does not answer is what "failed" means here.
+		QTcpServer gone;
+		gone.listen(QHostAddress::LocalHost);
+		const QUrl dead(QStringLiteral("http://127.0.0.1:%1/").arg(gone.serverPort()));
+		gone.close();
+		message_store kept;
+		messenger_app dead_app(&kept, dead);
+		site_app_host dead_host(&factory, &dead_app);
+		dead_host.start();
+		check(wait_for([&] { return dead_host.current() == site_app_host::state::failed; }, 15000),
+		      "a site that does not answer: failed");
+		int loading = 0;
+		QObject::connect(&dead_host, &site_app_host::state_changed, [&loading](site_app_host::state st) {
+			loading += st == site_app_host::state::loading;
+		});
+		dead_host.retry();
+		check(loading == 1 && wait_for([&] { return dead_host.current() == site_app_host::state::failed; }, 15000),
+		      "asked again, it loads again -- and, still unanswered, says so again");
+		dead_host.stop();
+	}
+
 	host.stop();
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;

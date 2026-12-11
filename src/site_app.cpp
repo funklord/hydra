@@ -228,8 +228,9 @@ void site_app_host::set_away(const away_plan &plan) {
 bool site_app_host::awake() const { return m_holder && m_holder->isVisible(); }
 
 void site_app_host::retry() {
-	if (!m_view || m_state != state::needs_you)
+	if (!m_view || (m_state != state::needs_you && m_state != state::failed))
 		return;
+	m_restarts = 0;
 	set_state(state::loading);
 	wake();
 	m_view->load(m_app->start_url());

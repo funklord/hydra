@@ -115,8 +115,11 @@ public:
 	void stop();
 	// **Back to the site after the person answered it in a tab.** Once the
 	// page was sent to a sign-in or a check it stays there, so the window
-	// calls this when it is brought back: from needs_you only, a fresh load
-	// of the start address. Anything else is left as it is.
+	// calls this when it is brought back, and when it is opened: from
+	// needs_you or failed only, a fresh load of the start address. Anything
+	// else is left as it is. Opened, because a page kept running in the
+	// background outlives its window, and "close this window and open it
+	// again" found it still failed.
 	void retry();
 	state current() const { return m_state; }
 	QUrl  page_url() const;

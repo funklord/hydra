@@ -10742,6 +10742,7 @@ void main_window::open_messenger() {
 	}
 	make_messenger();
 	m_messenger_host->start();
+	m_messenger_host->retry();
 	auto *w = new messenger_window(m_messenger_host, m_messenger, m_messages, this);
 	w->setAttribute(Qt::WA_DeleteOnClose);
 	connect(w, &messenger_window::open_in_tab, this, [this](const QUrl &url) { open_url(url); });
