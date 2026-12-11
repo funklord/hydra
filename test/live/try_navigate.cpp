@@ -33,6 +33,10 @@
 #include <QApplication>
 #include <QStatusBar>
 
+#ifndef HYDRA_SRC_DIR
+#define HYDRA_SRC_DIR "../src"
+#endif
+
 int main(int argc, char *argv[]) {
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
