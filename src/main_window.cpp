@@ -5392,7 +5392,7 @@ static void collect_loadable_tabs(node *p, QList<node *> &out) {
 // they were used, and warming the top of the tree would warm whatever happens
 // to be filed first.
 void main_window::preload_recent_tabs() {
-	if (!m_model || !settings_store::preload_background_tabs())
+	if (!m_model || !m_warm_tabs || !settings_store::preload_background_tabs())
 		return;
 	// **One slot left free for the tab the person opens next.** Filling the
 	// cap would mean the very first click goes over it, evicting a warmed
@@ -5412,6 +5412,12 @@ void main_window::preload_recent_tabs() {
 	for (node *n : rows) {
 		if (warmed >= room)
 			break;
+		// **Only a tab somebody has been in**: seen after it was made. One
+		// never looked at since -- the example's, a link filed for later --
+		// is not "where the person was", and loading it uninvited is the
+		// browser fetching sites nobody asked for (2026-12-11).
+		if (!(n->last_seen > n->created))
+			continue;
 		const int before = int(m_views_by_id.size());
 		preload_node(n);
 		// **Counted from what happened, not from what was attempted.**

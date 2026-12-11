@@ -110,7 +110,13 @@ int main(int argc, char **argv) {
 				for (node *c : p->children) {
 					if (c->id.isEmpty())
 						++no_id;
-					if (c->title.trimmed().isEmpty())
+					// Nor a title that is a page's placeholder: the first tab
+					// of the seed was called "about:blank", seen as such on a
+					// new profile's first start once nothing loaded it
+					// (2026-12-11).
+					if (c->title.trimmed().isEmpty() ||
+					    c->title.startsWith(QLatin1String("about:")) ||
+					    c->title.contains(QLatin1String("://")))
 						++no_title;
 					if (!c->url.isEmpty()) {
 						const QUrl u(c->url);

@@ -2360,8 +2360,12 @@ int main(int argc, char **argv) {
 		{
 			QFile f(tree);
 			f.open(QIODevice::WriteOnly | QIODevice::Text);
+			// One was seen after it was made, so loading warms it; Two never
+			// was, and stays a row (warming loads only tabs somebody has
+			// been in).
 			f.write("- [f1] folder | Kept open\n"
-			        "  - [t1] unopened_tab | One | https://one.example/\n"
+			        "  - [t1] unopened_tab | One | https://one.example/"
+			        " | created=2026-01-01T09:00:00 | seen=2026-01-02T09:00:00\n"
 			        "- [f2] folder | Kept shut\n"
 			        "  - [t2] unopened_tab | Two | https://two.example/\n");
 		}
@@ -2379,7 +2383,8 @@ int main(int argc, char **argv) {
 				node *n = w.m_model->node_by_id(id);
 				return n && w.m_proxy->mapFromSource(w.m_model->index_for_node(n)).isValid();
 			};
-			// Loading a tree opens its first tab, so One is open and Two is not.
+			// Loading the tree warms the tab that was used, so One is open
+			// and Two is not.
 			w.m_show_box->setCurrentIndex(1);   // open tabs
 			spin(50);
 			check(shown("t1") && shown("f1") && !shown("t2") && !shown("f2"),
@@ -5790,6 +5795,47 @@ int main(int argc, char **argv) {
 		qunsetenv("HYDRA_MAX_LIVE_VIEWS");
 	}
 
+	section("warming loads only tabs somebody has been in");
+	{
+		// **A new person's first start loaded six sites by itself** (2026-12-11,
+		// a fresh profile on a virtual screen): the example's tabs carried
+		// made-up "seen" times. A tab is warmed only if it was seen after it
+		// was made, and a start that seeded the tree warms nothing.
+		const bool was_on = settings_store::preload_background_tabs();
+		settings_store::set_preload_background_tabs(true);
+		qputenv("HYDRA_MAX_LIVE_VIEWS", "8");
+		auto make = [&](main_window &p, node **used, node **never) {
+			const QDateTime made = QDateTime::currentDateTime().addDays(-3);
+			*used = p.m_model->add_tab(nullptr, "used", "https://used.example/");
+			*never = p.m_model->add_tab(nullptr, "never", "https://never.example/");
+			(*used)->created = made;
+			(*used)->last_seen = made.addDays(1);
+			(*never)->created = made;
+			(*never)->last_seen = made;
+		};
+		{
+			main_window p(&factory, &policy, &filter);
+			node *used = nullptr, *never = nullptr;
+			make(p, &used, &never);
+			p.warm_recent_tabs();
+			spin(100);
+			check(live_view(p, used), "a tab seen after it was made is warmed");
+			check(!live_view(p, never), "one never looked at since it was made is not");
+		}
+		{
+			main_window p(&factory, &policy, &filter);
+			p.set_warm_tabs(false);
+			node *used = nullptr, *never = nullptr;
+			make(p, &used, &never);
+			p.warm_recent_tabs();
+			spin(100);
+			check(!live_view(p, used) && !live_view(p, never),
+			      "and on a start that seeded the tree, none is");
+		}
+		qunsetenv("HYDRA_MAX_LIVE_VIEWS");
+		settings_store::set_preload_background_tabs(was_on);
+	}
+
 	section("warming never costs a page somebody is using");
 	{
 		// **The trade this must not make.** A preload that went over the cap
@@ -5935,6 +5981,10 @@ int main(int argc, char **argv) {
 		node *newest = p.m_model->add_tab(nullptr, "newest",
 		                                   "https://new.example/");
 		const QDateTime now = QDateTime::currentDateTime();
+		// Made a month ago, as a restored session's tabs were: a tab seen
+		// before it was made is not one, and is not warmed.
+		for (node *n : { oldest, middle, newest })
+			n->created = now.addDays(-30);
 		oldest->last_seen = now.addDays(-9);
 		middle->last_seen = now.addDays(-5);
 		newest->last_seen = now.addSecs(-60);

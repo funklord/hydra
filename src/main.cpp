@@ -100,6 +100,7 @@
 #include "address_input.h"
 
 #include <QLocale>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QtGlobal>
@@ -598,7 +599,9 @@ int main(int argc, char *argv[]) {
 	// because two answers to one question is how they drift.
 	// **A function, because it is now wanted in two places**: when no argument
 	// names a tree, and when the argument turned out not to be one.
-	const auto default_tree = [] {
+	// Set when the personal tree was seeded from the example on this start.
+	bool seeded = false;
+	const auto default_tree = [&seeded] {
 		const QString dir =
 		  QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 		QDir().mkpath(dir);
@@ -619,9 +622,15 @@ int main(int argc, char *argv[]) {
 				QFile seed(from);
 				if (!seed.open(QIODevice::ReadOnly))
 					continue;
+				// Without the example's "seen" times, which say somebody used
+				// these tabs: nobody has, and warming and the Recently Seen
+				// sort would both believe them.
+				QString text = QString::fromUtf8(seed.readAll());
+				static const QRegularExpression seen(QStringLiteral(" \\| seen=[^|\\n]*"));
+				text.remove(seen);
 				QFile out(path);
-				if (out.open(QIODevice::WriteOnly))
-					out.write(seed.readAll());
+				if (out.open(QIODevice::WriteOnly) && out.write(text.toUtf8()) > 0)
+					seeded = true;
 				break;
 			}
 		}
@@ -661,6 +670,12 @@ int main(int argc, char *argv[]) {
 	// the first run must not change; it does not: the personal tree is
 	// seeded and never reaches this, only an explicit argument does.
 	const bool named_but_absent = !tree_arg.isEmpty() && !QFileInfo::exists(tree_path);
+	// **A new person's first start loads no site by itself.** The example's
+	// tabs carry made-up "last seen" times, so warming took them for a
+	// session somebody had been in and loaded six sites in the background
+	// before the person had asked for one (2026-12-11, a fresh profile on a
+	// virtual screen). Asked before load_tree, which schedules the warming.
+	w.set_warm_tabs(!seeded);
 	if (w.load_tree(tree_path)) {
 		if (named_but_absent)
 			w.note_new_tree(tree_path);
@@ -670,6 +685,7 @@ int main(int argc, char *argv[]) {
 		QString tried = tree_path;
 		if (fallback != tree_path) {
 			qCritical("tree: opening %s instead", qPrintable(fallback));
+			w.set_warm_tabs(!seeded);
 			loaded = w.load_tree(fallback);
 			tried  = fallback;
 		}

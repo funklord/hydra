@@ -131,6 +131,10 @@ public:
 	~main_window() override;
 
 	bool load_tree(const QString &path);
+	// Whether load_tree warms recently used tabs in the background
+	// (Settings' own choice still applies); off for a tree just seeded from
+	// the example, whose tabs nobody has used.
+	void set_warm_tabs(bool on) { m_warm_tabs = on; }
 	// **A web notification was clicked** (project.md, #web-push): the window
 	// comes forward and the site's tab is shown -- the one seen most recently,
 	// or a new one at the site -- since a service worker cannot open anything
@@ -1049,6 +1053,7 @@ public:
 	QAction            *m_close_tab_action = nullptr;
 	QString             m_page_after_delete;
 	bool                m_page_fullscreen = false;
+	bool                m_warm_tabs = true;
 	web_view_backend   *m_kiosk_view      = nullptr;
 	// **A page's fullscreen, in this window** (desktop; #page-fullscreen-in-place):
 	// the window goes fullscreen with everything but the page hidden, and
