@@ -128,6 +128,17 @@ static void check(bool ok, const QString &w) {
 	else    { ++g_fail; std::printf("  FAIL  %s\n", qPrintable(w)); }
 }
 static void section(const char *n) { std::printf("\n== %s ==\n", n); }
+// Counts the Show events a widget gets: a page put on screen.
+class show_count : public QObject {
+public:
+	int shows = 0;
+	bool eventFilter(QObject *, QEvent *e) override {
+		if (e->type() == QEvent::Show)
+			++shows;
+		return false;
+	}
+};
+
 static void spin(int ms) {
 	QEventLoop l;
 	QTimer::singleShot(ms, &l, &QEventLoop::quit);
@@ -5498,6 +5509,48 @@ int main(int argc, char **argv) {
 			  R"({"tag":"DIV","id":"x","selector":"div#x"})");
 			check(picked.count() == 0,
 			       "and a pick after the switch is a no-op, not a rule for A");
+		}
+	}
+
+	section("kiosk takes the page without showing another tab's");
+
+	// **Taking the page out of the stack showed the next one.** Kiosk, and on
+	// Android a page's fullscreen, hand the current page to the stage; the
+	// stack then put another tab's page up, hidden again when the window
+	// went -- seen in the phone's view trace as another WebView shown and
+	// hidden behind a video going fullscreen (2026-12-12).
+	{
+		main_window w10(&factory, &policy, &filter);
+		w10.resize(900, 600);
+		w10.show();
+		spin(150);
+		auto open10 = [&](node *n) {
+			emit w10.m_tree->activated(
+			  w10.m_proxy->mapFromSource(w10.m_model->index_for_node(n)));
+			spin(200);
+		};
+		node *a = w10.m_model->add_tab(nullptr, "A", "https://a.example/");
+		node *b = w10.m_model->add_tab(nullptr, "B", "https://b.example/");
+		open10(b);
+		open10(a);
+		web_view_backend *va = w10.m_views_by_id.value(a->id, nullptr);
+		web_view_backend *vb = w10.m_views_by_id.value(b->id, nullptr);
+		check(va && vb && w10.m_stack->currentWidget() == va->widget(),
+		      "A in front, B's page kept behind it");
+		if (va && vb && w10.m_kiosk_action) {
+			show_count counter;
+			vb->widget()->installEventFilter(&counter);
+			w10.m_kiosk_action->trigger();
+			spin(150);
+			check(w10.m_kiosk && w10.m_kiosk->active() && w10.m_kiosk->view() == va,
+			      "kiosk holds A");
+			check(counter.shows == 0,
+			      QString("and B's page was never put up (%1 shows)").arg(counter.shows));
+			w10.m_kiosk_action->trigger();
+			spin(150);
+			check(w10.m_stack->currentWidget() == va->widget(),
+			      "leaving it brings A back in front");
+			vb->widget()->removeEventFilter(&counter);
 		}
 	}
 

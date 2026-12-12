@@ -1,3 +1,10 @@
+hydra-browser (0.72-002) unstable; urgency=medium
+
+  * Kiosk mode, and on Android a page's fullscreen, no longer put another
+    tab's page on screen for a moment as they take the current one.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sat, 12 Dec 2026 12:06:11 +0100
+
 hydra-browser (0.72-001) unstable; urgency=medium
 
   * Android: each page's view says in the phone's log (hydra.view) when

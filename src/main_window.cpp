@@ -2936,6 +2936,13 @@ void main_window::toggle_kiosk() {
 		c.home = v->url();
 	m_kiosk->set_config(c);
 
+	// **The placeholder in front first, then the page out.** Taking the
+	// current page out of the stack makes the stack show another, so another
+	// tab's page was shown, and hidden again a moment later when the window
+	// went: on Android its WebView put up and taken down behind a video going
+	// fullscreen (hydra.view trace, emulator, 2026-12-12), and a page shown
+	// is a page whose paused media may play again.
+	m_stack->setCurrentWidget(m_placeholder);
 	m_stack->removeWidget(v->widget());   // the controller takes it from here
 	m_kiosk_view = v;                      // the only record of what to restore
 	if (m_kiosk->enter(v, m_stack)) {
@@ -2943,6 +2950,7 @@ void main_window::toggle_kiosk() {
 		hide();                            // the stage is its own fullscreen window
 	} else {
 		m_stack->addWidget(v->widget());
+		m_stack->setCurrentWidget(v->widget());
 		m_kiosk_action->setChecked(false);
 	}
 }
