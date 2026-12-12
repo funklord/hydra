@@ -1,3 +1,12 @@
+hydra-browser (0.72) unstable; urgency=medium
+
+  * Android: a loud notification flashes the torch and wakes the screen,
+    and sounds an alarm where the rules ask for it, until it is tapped,
+    swiped or a minute has gone. Tools > Notifications..., Rules, has the
+    three as boxes, and Try.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sat, 12 Dec 2026 01:02:59 +0100
+
 hydra-browser (0.71) unstable; urgency=medium
 
   * Android: other apps' notifications are left as they posted them; no
