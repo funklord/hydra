@@ -1,3 +1,12 @@
+hydra-browser (0.72-005) unstable; urgency=medium
+
+  * Messenger: thousands of lines drawn fast, older ones loaded by scrolling
+    up; people's pictures and who is active; calls drawn as calls, one name
+    per person; reactions, stickers, theme colours and backgrounds; emoji
+    in colour.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 13 Dec 2026 00:01:20 +0100
+
 hydra-browser (0.72-004) unstable; urgency=medium
 
   * A page whose tab is switched away from is told the pointer left, and
