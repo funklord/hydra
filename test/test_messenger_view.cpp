@@ -186,6 +186,21 @@ int main(int argc, char **argv) {
 		      "reactions are drawn with their counts, and said to a reader");
 	}
 
+	section("emoji are found, to be drawn in colour");
+	{
+		using messenger_cards::emoji_spans;
+		const QString text = QString::fromUtf8("great \u2764\uFE0F ok \U0001F606 \U0001F44D\U0001F3FD and \u2764 plain");
+		const auto spans = emoji_spans(text);
+		QStringList found;
+		for (const auto &sp : spans)
+			found << text.mid(sp.first, sp.second);
+		check(spans.size() == 3 && found.value(0) == QString::fromUtf8("\u2764\uFE0F") &&
+		          found.value(1) == QString::fromUtf8("\U0001F606") &&
+		          found.value(2) == QString::fromUtf8("\U0001F44D\U0001F3FD"),
+		      QString("a heart with its selector, a face, a thumb with its tone; a bare text heart is text (%1)")
+		          .arg(found.join('|')));
+	}
+
 	section("a long conversation is measured once per width");
 	{
 		QListView view;

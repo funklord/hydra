@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QColor>
+#include <QList>
+#include <QPair>
 #include <QPalette>
 #include <QString>
 #include <QStyledItemDelegate>
@@ -60,6 +62,12 @@ struct call_reading {
 	QString detail;   // "9:57 PM", "9 mins"; empty when none
 };
 call_reading call_of(const QString &text);
+
+// **The emoji in a text**, as UTF-16 (start, length) spans: a character
+// followed by U+FE0F, or a pictograph from the supplementary planes, with
+// the selectors, joiners and skin tones that join it. Drawn in the
+// desktop's colour emoji font (#messenger-emoji).
+QList<QPair<int, int>> emoji_spans(const QString &text);
 
 // **One name per person in a conversation** (holder, 2026-12-12: "the
 // names are weird"). The page labels one person's lines with the first name

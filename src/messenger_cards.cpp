@@ -3,7 +3,10 @@
 #include "messenger_lines.h"
 
 #include <QAbstractItemView>
+#include <QFontDatabase>
 #include <QFontMetrics>
+#include <QTextLayout>
+#include <cmath>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -51,6 +54,95 @@ int bubble_max(const QRect &rect) {
 	return qMax(120, rect.width() * 7 / 10);
 }
 
+// **Emoji in colour** (holder, 2026-12-12). Qt 6.8 takes a character's
+// glyph from the text's font when that font has one, emoji selector or not,
+// so a heart with U+FE0F after it -- the commonest reaction -- was drawn as
+// a black text heart (DejaVu has one). The runs that are emoji are drawn in
+// the desktop's colour emoji font instead: a character followed by U+FE0F,
+// or one from the planes' pictographic blocks, with what joins it.
+QString emoji_family() {
+	static const QString family = [] {
+		for (const QString &f : QFontDatabase::families())
+			if (f.contains(QLatin1String("Color Emoji"), Qt::CaseInsensitive) ||
+			    f.compare(QLatin1String("Twemoji"), Qt::CaseInsensitive) == 0 ||
+			    f.contains(QLatin1String("Apple Color Emoji")))
+				return f;
+		return QString();
+	}();
+	return family;
+}
+
+bool pictographic(char32_t c) {
+	return (c >= 0x1F000 && c <= 0x1FAFF) || (c >= 0x2600 && c <= 0x27BF) || (c >= 0x2B00 && c <= 0x2BFF) ||
+	       c == 0x2764 || c == 0x2122 || c == 0x2139 || (c >= 0x2194 && c <= 0x21AA) ||
+	       (c >= 0x231A && c <= 0x23FF) || c == 0x3030 || c == 0x303D;
+}
+
+// The emoji runs in `text`, as ranges in a layout's terms.
+QList<QTextLayout::FormatRange> emoji_runs(const QString &text, const QFont &font) {
+	QList<QTextLayout::FormatRange> runs;
+	const QString family = emoji_family();
+	if (family.isEmpty())
+		return runs;
+	QTextCharFormat colour;
+	colour.setFontFamilies(QStringList{ family });
+	colour.setFontPointSize(font.pointSizeF() > 0 ? font.pointSizeF() : 10);
+	for (const QPair<int, int> &span : emoji_spans(text))
+		runs.append({ span.first, span.second, colour });
+	return runs;
+}
+
+// Wrapped text with its emoji runs in colour: laid out to `width`, its
+// height said, and drawn at `at` when a painter is given.
+int emoji_text(QPainter *p, const QPoint &at, const QString &text, const QFont &font, int width,
+               const QColor &ink = QColor()) {
+	QTextLayout layout(text, font);
+	QTextOption option;
+	option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+	layout.setTextOption(option);
+	layout.setFormats(emoji_runs(text, font));
+	layout.beginLayout();
+	qreal y = 0;
+	const qreal leading = QFontMetricsF(font).leading();
+	for (;;) {
+		QTextLine line = layout.createLine();
+		if (!line.isValid())
+			break;
+		line.setLineWidth(width);
+		line.setPosition(QPointF(0, y));
+		y += line.height() + leading;
+	}
+	layout.endLayout();
+	if (p) {
+		p->save();
+		if (ink.isValid())
+			p->setPen(ink);
+		layout.draw(p, at);
+		p->restore();
+	}
+	return int(std::ceil(y));
+}
+
+// The width the widest line takes, for a bubble that fits its words.
+int emoji_text_width(const QString &text, const QFont &font, int width) {
+	QTextLayout layout(text, font);
+	QTextOption option;
+	option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+	layout.setTextOption(option);
+	layout.setFormats(emoji_runs(text, font));
+	layout.beginLayout();
+	qreal widest = 0;
+	for (;;) {
+		QTextLine line = layout.createLine();
+		if (!line.isValid())
+			break;
+		line.setLineWidth(width);
+		widest = qMax(widest, line.naturalTextWidth());
+	}
+	layout.endLayout();
+	return int(std::ceil(widest));
+}
+
 // A handset, or a camera for a video call, drawn rather than taken from a
 // font, so it is there on every desktop.
 void draw_call_glyph(QPainter *p, const QRectF &r, bool video, const QColor &c) {
@@ -86,6 +178,31 @@ void draw_call_glyph(QPainter *p, const QRectF &r, bool video, const QColor &c) 
 }
 
 }  // namespace
+
+QList<QPair<int, int>> emoji_spans(const QString &text) {
+	QList<QPair<int, int>> spans;
+	const auto codes = text.toUcs4();
+	int at = 0;   // UTF-16 position of codes[i]
+	int start = -1;
+	for (qsizetype i = 0; i < codes.size(); ++i) {
+		const char32_t c = codes[i];
+		const int width = c > 0xFFFF ? 2 : 1;
+		const bool next_vs = i + 1 < codes.size() && codes[i + 1] == 0xFE0F;
+		const bool joins = c == 0xFE0F || c == 0x200D || (c >= 0x1F3FB && c <= 0x1F3FF) ||
+		                   (c >= 0xE0020 && c <= 0xE007F) || c == 0x20E3;
+		const bool emoji = joins ? start >= 0 : (next_vs || (c >= 0x1F000 && pictographic(c)));
+		if (emoji && start < 0)
+			start = at;
+		if (!emoji && start >= 0) {
+			spans.append({ start, at - start });
+			start = -1;
+		}
+		at += width;
+	}
+	if (start >= 0)
+		spans.append({ start, at - start });
+	return spans;
+}
 
 call_reading call_of(const QString &text) {
 	call_reading c;
@@ -349,7 +466,7 @@ line_delegate::layout line_delegate::lay_out(const QRect &rect, const QFont &fon
 		inner_w = qMax(inner_w, text_r.width());
 		inner_h += text_r.height();
 	} else if (!text.isEmpty()) {
-		text_r = fm.boundingRect(QRect(0, 0, inner_max, 1 << 20), Qt::TextWordWrap, text);
+		text_r = QRect(0, 0, emoji_text_width(text, font, inner_max), emoji_text(nullptr, {}, text, font, inner_max));
 		inner_w = qMax(inner_w, text_r.width());
 		if (inner_h)
 			inner_h += k_gap;
@@ -398,7 +515,9 @@ line_delegate::layout line_delegate::lay_out(const QRect &rect, const QFont &fon
 	const QString reactions = index.data(reactions_role).toString();
 	int below = 0;
 	if (!reactions.isEmpty()) {
-		const int pw = sm.horizontalAdvance(reactions) + 2 * k_pad, ph = sm.lineSpacing() + 4;
+		const QFont small_font = smaller(font);
+		const int pw = emoji_text_width(reactions, small_font, 1 << 16) + 2 * k_pad,
+		          ph = qMax(sm.lineSpacing(), emoji_text(nullptr, {}, reactions, small_font, 1 << 16)) + 4;
 		const int px = own ? l.bubble.left() + k_pad / 2 : l.bubble.right() - pw - k_pad / 2;
 		l.reactions = QRect(qMax(rect.left(), px), y + bh - ph / 2, pw, ph);
 		below = ph / 2 + 2;
@@ -550,7 +669,7 @@ void line_delegate::paint(QPainter *p, const QStyleOptionViewItem &option,
 		p->setFont(option.font);
 		p->setPen(ink);
 	} else if (!l.text.isEmpty()) {
-		p->drawText(l.text, Qt::TextWordWrap | Qt::AlignLeft, index.data(text_role).toString());
+		emoji_text(p, l.text.topLeft(), index.data(text_role).toString(), option.font, l.text.width(), ink);
 	}
 	if (!l.earlier.isEmpty()) {
 		QFont was = small;
@@ -567,7 +686,11 @@ void line_delegate::paint(QPainter *p, const QStyleOptionViewItem &option,
 		p->drawPath(pill);
 		p->setFont(small);
 		p->setPen(pal.color(QPalette::Text));
-		p->drawText(l.reactions, Qt::AlignCenter, index.data(reactions_role).toString());
+		const QString said = index.data(reactions_role).toString();
+		const int tw = emoji_text_width(said, small, 1 << 16);
+		const int th = emoji_text(nullptr, {}, said, small, 1 << 16);
+		emoji_text(p, QPoint(l.reactions.center().x() - tw / 2, l.reactions.center().y() - th / 2), said, small,
+		           1 << 16, pal.color(QPalette::Text));
 		p->setFont(option.font);
 	}
 	if (!l.foot.isEmpty()) {

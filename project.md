@@ -28403,6 +28403,16 @@ other person's name over each run, which the app does not.
   times" are not calls: the digit is not glued. Read on display, so the
   lines already stored are drawn right without being read again.
 
+**Qt 6.8 drew some of them as black text glyphs**, measured the same day:
+it takes a character's glyph from the text's font when that font has one,
+emoji selector or not, so a heart with U+FE0F after it -- the commonest
+reaction -- came out as DejaVu's black heart. The window draws a bubble's
+words and its reactions through a text layout whose emoji runs
+(`messenger_cards::emoji_spans`: a character followed by U+FE0F, or a
+supplementary-plane pictograph, with its joiners and skin tones) are set in
+the desktop's colour emoji font; a bare text heart stays text, as typed.
+The conversation list's one-line snippets are not drawn this way yet.
+
 ### Stickers and the art in messages (2026-12-12) {#messenger-art}
 
 Status:  settled 2026-12-12
