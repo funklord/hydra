@@ -30,6 +30,8 @@
 
 #include <QApplication>
 #include <QImage>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -205,6 +207,70 @@ static const char *k_art_probe = R"JS(
   })()
 )JS";
 
+// The second look (2026-12-12), from what the first found: which hosts the
+// pictures are on (host names only), where a reaction and a sender's small
+// picture sit relative to the message element, and the data: sticker.
+static const char *k_art_probe2 = R"JS(
+  (function () {
+    var shape = function (t) { return String(t || '').replace(/\p{L}+/gu, 'a').replace(/[0-9]+/g, '9')
+                                  .replace(/[^\x00-\x7f]+/g, '*').slice(0, 40); };
+    var ui = /^(seen|seen by|sent|delivered|edited|replied|reply|react|more|forward|you|active|now|ago|reacted|to|this|see|who|with|reaction|reactions|message|actions|sticker|gif|photo|video|link|unsent|a|an|the|and|on|in)$/i;
+    var said = function (t) { t = String(t || '').trim(); var w = t.split(/\s+/);
+      return w.every(function (x) { return ui.test(x.replace(/[^\p{L}]/gu, '')) || /^[0-9]+$/.test(x) || !/\p{L}/u.test(x); }) ? t.slice(0, 60) : shape(t); };
+    var count = function (o, k) { o[k] = (o[k] || 0) + 1; };
+    var out = { hosts: {}, reaction_where: {}, small_where: {}, data_where: {}, short_labels: {}, header_leaves: {} };
+    var pics = document.querySelectorAll('img');
+    for (var i = 0; i < pics.length; ++i) {
+      var src = pics[i].currentSrc || pics[i].src || '';
+      var m = /^https:\/\/([^\/]+)/.exec(src);
+      var r = pics[i].getBoundingClientRect();
+      if (m) count(out.hosts, m[1].replace(/^[a-z0-9\-]+\.(xx\.)?fbcdn/, '*.fbcdn').replace(/-[a-z0-9]+-[0-9]\./, '-*.') + ' ' + Math.round(r.width));
+    }
+    var depth_to = function (e, sel) { var d = 0; for (var u = e; u; u = u.parentElement, ++d) if (u.matches && u.matches(sel)) return d; return -1; };
+    var msg_rel = function (e) {
+      var inside = e.closest('[data-message-id]');
+      if (inside) return 'inside message, depth ' + depth_to(e, '[data-message-id]');
+      // The nearest ancestor holding exactly one message.
+      for (var u = e.parentElement, d = 1; u && d < 12; u = u.parentElement, ++d) {
+        var n = u.querySelectorAll('[data-message-id]').length;
+        if (n === 1) return 'beside one message, common ancestor up ' + d;
+        if (n > 1) return 'among ' + n + ' messages, up ' + d;
+      }
+      return 'no message near';
+    };
+    var lb = document.querySelectorAll('[aria-label]');
+    for (var i = 0; i < lb.length; ++i) {
+      var l = lb[i].getAttribute('aria-label');
+      if (/reaction/i.test(l)) {
+        count(out.reaction_where, msg_rel(lb[i]) + ' | ' + l.replace(/[0-9]+/g, '9').replace(/\p{L}+/gu, function (w) { return ui.test(w) ? w : 'a'; }).slice(0, 60) +
+              ' | imgs ' + lb[i].querySelectorAll('img').length + ' text ' + shape(lb[i].textContent));
+      } else if (l.split(/\s+/).length <= 4 && !lb[i].closest('nav, [role="navigation"]')) {
+        count(out.short_labels, said(l));
+      }
+    }
+    for (var i = 0; i < pics.length; ++i) {
+      var r = pics[i].getBoundingClientRect();
+      var src = pics[i].currentSrc || pics[i].src || '';
+      if (r.width >= 24 && r.width <= 32) count(out.small_where, msg_rel(pics[i]) + ' alt ' + shape(pics[i].getAttribute('alt')));
+      if (src.indexOf('data:') === 0) count(out.data_where, msg_rel(pics[i]) + ' ' + src.slice(0, 20) + ' len ' + src.length +
+            ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' alt ' + shape(pics[i].getAttribute('alt')));
+    }
+    var m = document.querySelector('[role="main"]');
+    if (m) {
+      var top = m.getBoundingClientRect().top;
+      var leaves = m.querySelectorAll('span, div');
+      for (var i = 0; i < leaves.length; ++i) {
+        if (leaves[i].children.length) continue;
+        var rr = leaves[i].getBoundingClientRect();
+        if (rr.top - top > 80 || rr.height === 0) continue;
+        var t = (leaves[i].textContent || '').trim();
+        if (t) count(out.header_leaves, said(t));
+      }
+    }
+    return JSON.stringify(out, null, 1);
+  })()
+)JS";
+
 static QString probe(web_view_backend *v, const char *js) {
 	struct answer { QString text; bool done = false; };
 	auto a = std::make_shared<answer>();
@@ -234,6 +300,12 @@ int main(int argc, char **argv) {
 	qtwebengine_factory factory(&filter);
 	message_store       store;
 	messenger_app       messenger(&store);
+	// Pictures the page fetched with its own session (#messenger-pictures).
+	int page_pictures = 0, page_largest = 0;
+	QObject::connect(&messenger, &messenger_app::picture, [&](const QUrl &, const QImage &i) {
+		++page_pictures;
+		page_largest = qMax(page_largest, qMax(i.width(), i.height()));
+	});
 	const double base_mib = engine_rss_mib();
 	std::printf("engine processes before any page: %.0f MiB\n", base_mib);
 
@@ -506,6 +578,58 @@ int main(int argc, char **argv) {
 	  })()
 	)JS")));
 	std::printf("art in the list:\n%s\n", qPrintable(probe(v, k_art_probe)));
+	{
+		int pictured = 0, active = 0;
+		for (const site_thread &t : store.threads("messenger")) {
+			pictured += !t.picture.isEmpty();
+			active += t.active;
+		}
+		spin(4000);
+		std::printf("conversations read with a picture: %d, active: %d, of %d; "
+		            "pictures the page fetched: %d, largest side %d\n", pictured, active,
+		            int(store.threads("messenger").size()), page_pictures, page_largest);
+		// **Can Hydra fetch them without the person's cookies?** Three, by
+		// host only, and what came: a picture's size, or nothing.
+		// As site_pictures asks: a manager with no cookie jar of the
+		// person's, so nothing of the account goes with it.
+		QNetworkAccessManager net;
+		int n = 0;
+		for (const site_thread &t : store.threads("messenger")) {
+			if (t.picture.isEmpty() || n++ >= 3)
+				continue;
+			QNetworkReply *r = net.get(QNetworkRequest(QUrl(t.picture)));
+			wait_for([&] { return r->isFinished(); }, 20000);
+			const QImage i = QImage::fromData(r->readAll());
+			std::printf("  picture on %s: HTTP %d, %s\n", qPrintable(QUrl(t.picture).host()),
+			            r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(),
+			            i.isNull() ? "no picture" : qPrintable(QString("%1x%2").arg(i.width()).arg(i.height())));
+			delete r;
+		}
+	}
+	// How a list picture on the site's own host can be fetched by the page:
+	// each mode's outcome, never the picture or its address.
+	{
+		const QString start = probe(v, R"JS(
+		  (function () {
+		    var a = document.querySelector('a[href*="/t/"] img');
+		    var url = a && (a.currentSrc || a.src);
+		    if (!url) return 'no picture';
+		    window.__hydra_pic_probe = {};
+		    ['include', 'same-origin', 'omit'].forEach(function (mode) {
+		      fetch(url, { credentials: mode }).then(function (r) {
+		        var host = ''; try { host = new URL(r.url).host.replace(/^[a-z0-9\-]+\.(xx\.)?fbcdn/, '*.fbcdn'); } catch (e) {}
+		        return r.blob().then(function (b) {
+		          window.__hydra_pic_probe[mode] = r.status + ' ' + r.type + ' redirected ' + r.redirected + ' to ' + host + ' ' + b.type + ' ' + b.size;
+		        });
+		      }).catch(function (e) { window.__hydra_pic_probe[mode] = 'failed: ' + String(e && e.message).slice(0, 80); });
+		    });
+		    return 'asked';
+		  })()
+		)JS");
+		spin(6000);
+		std::printf("a list picture fetched by the page (%s):\n%s\n", qPrintable(start),
+		            qPrintable(probe(v, "JSON.stringify(window.__hydra_pic_probe || {}, null, 1)")));
+	}
 	if (qgetenv("HYDRA_SITE_LIST_ONLY") == "1") {
 		host.stop();
 		return 0;
@@ -594,6 +718,7 @@ int main(int argc, char **argv) {
 				std::printf("photos copied out: %d, in %d messages, largest side %d px\n", count, with, largest);
 			}
 			std::printf("art in the conversation:\n%s\n", qPrintable(probe(v, k_art_probe)));
+			std::printf("the second look:\n%s\n", qPrintable(probe(v, k_art_probe2)));
 			std::printf("pictures in messages:\n%s\n", qPrintable(probe(v, R"JS(
 			  (function () {
 			    var kinds = {}, loaded = 0, big = 0, n = 0, alts = {};
@@ -642,6 +767,21 @@ int main(int argc, char **argv) {
 			spin(6000);
 		}
 		summarise("after three scrolls back");
+		{
+			int reacted = 0, faced = 0, art = 0;
+			for (const site_line &l : store.lines("messenger", open)) {
+				reacted += l.extra.contains("reactions");
+				faced += l.extra.contains("face");
+				art += l.extra.contains("art");
+			}
+			const messenger_app::looks look = messenger.looks_of(open);
+			std::printf("lines with reactions: %d, with the sender's picture: %d, with art: %d\n"
+			            "the conversation's header presence: %s; theme colour %s; background %s\n",
+			            reacted, faced, art,
+			            look.presence.isEmpty() ? "none" : qPrintable(QString(look.presence).replace(QRegularExpression("\\d+"), "9")),
+			            look.colour.isValid() ? qPrintable(look.colour.name()) : "none",
+			            look.background.isEmpty() ? "none" : qPrintable(look.background.host()));
+		}
 	}
 	std::printf("records the bridge dropped: see the counts above; app state %d\n",
 	            int(host.current()));

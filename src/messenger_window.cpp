@@ -55,6 +55,17 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	resize(900, 640);
 
 	m_pictures = new site_pictures(site_pictures::disk_dir(), this);
+	// Hydra asks only the site's image servers; a picture on the site's own
+	// host needs the page's session, and the page sends it (picture).
+	m_pictures->set_fetchable([](const QUrl &url) {
+		const QString host = url.host().toLower();
+		return host == QLatin1String("fbcdn.net") || host.endsWith(QLatin1String(".fbcdn.net"));
+	});
+	connect(m_app, &messenger_app::picture, m_pictures, &site_pictures::put);
+	connect(m_app, &messenger_app::looks_changed, this, [this](const QString &thread) {
+		if (thread == m_thread)
+			show_head();
+	});
 	auto *outer = new QVBoxLayout(this);
 	m_status = new QLabel(this);
 	m_status->setWordWrap(true);
@@ -105,6 +116,7 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	});
 	m_lines->setModel(m_model);
 	m_lines->setUniformItemSizes(false);
+	m_lines->viewport()->installEventFilter(this);
 	m_lines->setAccessibleName(QStringLiteral("Messages"));
 	m_lines->setItemDelegate(new messenger_cards::line_delegate(m_lines));
 	m_lines->setSelectionMode(QAbstractItemView::NoSelection);
@@ -220,9 +232,11 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	});
 	// A picture arrived: the list's rows carry theirs as data, so are made
 	// again; the lines ask for theirs when drawn.
-	connect(m_pictures, &site_pictures::arrived, this, [this] {
+	connect(m_pictures, &site_pictures::arrived, this, [this](const QUrl &url) {
 		refresh_threads();
 		m_lines->viewport()->update();
+		if (url == m_app->looks_of(m_thread).background)
+			show_background();
 	});
 	connect(m_store, &message_store::threads_changed, this, [this](const QString &site) {
 		if (site == m_app->id())
@@ -310,6 +324,10 @@ void messenger_window::set_sending(bool on) {
 }
 
 bool messenger_window::eventFilter(QObject *watched, QEvent *e) {
+	// The background is drawn to the conversation's size.
+	if (m_lines && watched == m_lines->viewport() && e->type() == QEvent::Resize &&
+	    !m_app->looks_of(m_thread).background.isEmpty())
+		QTimer::singleShot(0, this, &messenger_window::show_background);
 	if (watched == m_box && e->type() == QEvent::KeyPress) {
 		auto *k = static_cast<QKeyEvent *>(e);
 		if ((k->key() == Qt::Key_Return || k->key() == Qt::Key_Enter) &&
@@ -587,8 +605,14 @@ void messenger_window::show_head() {
 		return;
 	const site_thread t = m_store->thread(m_app->id(), m_thread);
 	m_face->setVisible(!m_thread.isEmpty());
-	m_presence->setVisible(!m_thread.isEmpty() && t.active);
-	m_presence->setText(QStringLiteral("Active now"));
+	// What the conversation's own header said, else the list's dot.
+	const messenger_app::looks look = m_app->looks_of(m_thread);
+	const QString presence = !look.presence.isEmpty() ? look.presence
+	                         : t.active                ? QStringLiteral("Active now")
+	                                                   : QString();
+	m_presence->setVisible(!m_thread.isEmpty() && !presence.isEmpty());
+	m_presence->setText(presence);
+	show_theme();
 	if (m_thread.isEmpty())
 		return;
 	const qreal dpr = devicePixelRatioF();
@@ -602,4 +626,40 @@ void messenger_window::show_head() {
 	                             t.title.isEmpty() ? m_thread : t.title, pic, t.active, palette());
 	p.end();
 	m_face->setPixmap(face);
+}
+
+
+void messenger_window::show_theme() {
+	// **One's own bubbles in the conversation's theme colour**, where it
+	// has one of its own; the default theme keeps the window's look
+	// (holder, 2026-12-12: "It looks great, don't change that").
+	const QColor theme = m_app->looks_of(m_thread).colour;
+	QPalette pal = palette();
+	if (theme.isValid() && theme != messenger_app::default_colour())
+		pal.setColor(QPalette::Highlight, theme);
+	m_lines->setPalette(pal);
+	show_background();
+}
+
+void messenger_window::show_background() {
+	// **The theme's background picture**, filling the conversation and
+	// washed toward the window's own base so the bubbles stay readable.
+	const QUrl at = m_app->looks_of(m_thread).background;
+	const QImage pic = at.isEmpty() ? QImage() : m_pictures->get(at);
+	QPalette pal = m_lines->palette();
+	const QColor base = palette().color(QPalette::Base);
+	if (pic.isNull() || m_lines->viewport()->size().isEmpty()) {
+		pal.setBrush(QPalette::Base, base);
+	} else {
+		const QSize size = m_lines->viewport()->size();
+		QImage fill = pic.scaled(size, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation)
+		                .copy(QRect(QPoint(0, 0), size));
+		QPainter wash(&fill);
+		QColor veil = base;
+		veil.setAlphaF(0.55f);
+		wash.fillRect(fill.rect(), veil);
+		wash.end();
+		pal.setBrush(QPalette::Base, QBrush(QPixmap::fromImage(fill)));
+	}
+	m_lines->setPalette(pal);
 }

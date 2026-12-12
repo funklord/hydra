@@ -93,6 +93,8 @@ private:
 	void choose(const QString &thread);
 	bool near_top() const;
 	void show_head();
+	void show_theme();
+	void show_background();
 	void want_older();
 	void back_to_newest();
 

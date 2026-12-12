@@ -16,7 +16,8 @@ bool messenger_lines::row::same(const row &o) const {
 	       time == o.time && earlier == o.earlier && day == o.day &&
 	       outgoing == o.outgoing && failed == o.failed && run_start == o.run_start &&
 	       run_end == o.run_end && name_shown == o.name_shown && call.is == o.call.is &&
-	       photo_keys == o.photo_keys && art == o.art && art_sizes == o.art_sizes;
+	       photo_keys == o.photo_keys && art == o.art && art_sizes == o.art_sizes &&
+	       reactions == o.reactions && face == o.face;
 }
 
 QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lines,
@@ -40,6 +41,13 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 			people << full;
 	}
 	const bool group = people.size() > 1;
+	// Each person's picture as their own lines carry it, the newest kept.
+	QHash<QString, QUrl> faces;
+	for (const site_line &l : lines) {
+		const QString at = l.extra.value(QLatin1String("face")).toString();
+		if (!at.isEmpty() && !l.outgoing)
+			faces.insert(name.value(l.sender, l.sender), QUrl(at));
+	}
 	out.reserve(lines.size() + lines.size() / 8 + 1);
 	const QLocale here;
 	QHash<int, QString> clocks;
@@ -121,6 +129,17 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 		}
 		r.bare = !r.art.isEmpty() && rest.trimmed().isEmpty() && l.extra.value(QLatin1String("prior")).toArray().isEmpty();
 		r.sender = l.outgoing ? l.sender : name.value(l.sender, l.sender);
+		if (!l.outgoing)
+			r.face = faces.value(r.sender);
+		{
+			QStringList said;
+			for (const QJsonValue &rv : l.extra.value(QLatin1String("reactions")).toArray()) {
+				const QJsonObject rx = rv.toObject();
+				const int n = rx.value(QLatin1String("n")).toInt();
+				said << rx.value(QLatin1String("e")).toString() + (n > 1 ? QStringLiteral(" %1").arg(n) : QString());
+			}
+			r.reactions = said.join(QLatin1Char(' '));
+		}
 		r.name_shown = group;
 		static const QStringMatcher call_word(QStringLiteral("call"), Qt::CaseInsensitive);
 		if (call_word.indexIn(l.text) >= 0)
@@ -144,6 +163,7 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 		                         ? l.text
 		                         : QStringLiteral("[photo]");
 		r.display = who + said + (r.failed ? QStringLiteral("\n(Messenger couldn't send this)") : QString()) +
+		            (r.reactions.isEmpty() ? QString() : QStringLiteral("\nReactions: ") + r.reactions) +
 		            earlier + (r.time.isEmpty() ? QString() : QStringLiteral("\n") + r.time);
 		if (l.when.valid())
 			r.at = l.when.when;   // said in full when asked (data)
@@ -320,10 +340,20 @@ QVariant messenger_lines::data(const QModelIndex &index, int role) const {
 	}
 	case bare_role:
 		return r.bare;
-	case avatar_role:
-		if (r.outgoing || r.day || !r.run_end || !m_faces)
+	case reactions_role:
+		return r.reactions;
+	case avatar_role: {
+		if (r.outgoing || r.day || !r.run_end)
 			return {};
-		return m_faces(r.sender);
+		// The sender's own picture from their lines, else the one their
+		// conversation with the reader has.
+		if (r.face.isValid() && m_art) {
+			const QImage own = m_art(r.face);
+			if (!own.isNull())
+				return own;
+		}
+		return m_faces ? QVariant(m_faces(r.sender)) : QVariant();
+	}
 	}
 	return {};
 }

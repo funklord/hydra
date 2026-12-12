@@ -177,6 +177,13 @@ int main(int argc, char **argv) {
 		      "with words of its own, they stay");
 		sticker.data(messenger_cards::art_role);
 		check(asked == 1, "its picture is asked for when drawn");
+		QList<site_line> rx = span(0, 2);
+		rx[0].extra.insert("reactions", QJsonArray{ QJsonObject{ { "e", "x" }, { "n", 2 } },
+		                                            QJsonObject{ { "e", "y" }, { "n", 1 } } });
+		m.set_lines(rx);
+		check(m.index(1).data(messenger_cards::reactions_role).toString() == "x 2 y" &&
+		          m.index(1).data(Qt::DisplayRole).toString().contains("Reactions: x 2 y"),
+		      "reactions are drawn with their counts, and said to a reader");
 	}
 
 	section("a long conversation is measured once per width");

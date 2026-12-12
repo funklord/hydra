@@ -53,15 +53,62 @@ const char k_capture[] = R"JS(
         return true;
     return false;
   };
+  // **A reaction is drawn inside the message element** (measured 2026-12-12:
+  // "1 reaction with <emoji>; see who reacted to this.", an image of the
+  // emoji in it), so its emoji ran into the message's words. Taken out of
+  // the text and said as the line's reactions.
+  var reaction_label = /^(\d+) reactions? with (.+?);/i;
+  var reactions_of = function (el) {
+    var out = [];
+    var found = el.querySelectorAll('[aria-label]');
+    for (var i = 0; i < found.length && out.length < 8; ++i) {
+      var m = reaction_label.exec(found[i].getAttribute('aria-label') || '');
+      if (m) out.push({ e: m[2].slice(0, 16), n: Math.min(parseInt(m[1], 10) || 1, 9999) });
+    }
+    return out;
+  };
+  // A sender's small picture beside their message, its alt their name. Its
+  // width is the one the page asked for where it says, since an image the
+  // diet kept from loading may be drawn as its alt text instead.
+  var face_width = function (img) {
+    return parseInt(img.getAttribute('width'), 10) || img.getBoundingClientRect().width;
+  };
+  var face_of = function (el) {
+    var pics = el.querySelectorAll('img');
+    for (var i = 0; i < pics.length; ++i) {
+      var fw = face_width(pics[i]);
+      var alt = pics[i].getAttribute('alt') || '';
+      var src = pics[i].currentSrc || pics[i].src || '';
+      if (fw >= 20 && fw <= 40 && alt && /\p{L}/u.test(alt) && /^https?:/.test(src)) {
+        want_picture(src);
+        return { src: src.slice(0, 2000), name: alt.slice(0, 300) };
+      }
+    }
+    return null;
+  };
   var text_of = function (el) {
     var c = el.cloneNode(true);
+    var marks = c.querySelectorAll('[aria-label]');
+    for (var k = 0; k < marks.length; ++k)
+      if (reaction_label.test(marks[k].getAttribute('aria-label') || '')) marks[k].remove();
     var leaves = c.querySelectorAll('div, span');
     for (var j = 0; j < leaves.length; ++j)
       if (!leaves[j].children.length && status_words.test((leaves[j].textContent || '').trim()))
         leaves[j].remove();
+    // A sender's face, its alt their name, is not words of the message:
+    // found by its drawn size on the page, matched in the copy by address.
+    var face_srcs = {};
+    var originals = el.querySelectorAll('img[alt]');
+    for (var f = 0; f < originals.length; ++f) {
+      var fw = face_width(originals[f]);
+      if (fw >= 20 && fw <= 40 && /\p{L}/u.test(originals[f].getAttribute('alt')))
+        face_srcs[originals[f].getAttribute('src')] = 1;
+    }
     var imgs = c.querySelectorAll('img[alt]');
-    for (var i = 0; i < imgs.length; ++i)
+    for (var i = 0; i < imgs.length; ++i) {
+      if (face_srcs[imgs[i].getAttribute('src')]) { imgs[i].remove(); continue; }
       imgs[i].replaceWith(document.createTextNode(imgs[i].getAttribute('alt')));
+    }
     return (c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20000);
   };
   var clock = /^(\d{1,2}:\d{2}\s*([ap]m)?|\d+\s*[mhdwy]|(just )?now|yesterday.*|today.*|(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b.*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d.*)$/i;
@@ -93,16 +140,62 @@ const char k_capture[] = R"JS(
   var active_of = function (a) {
     if (/active now|online/i.test(a.getAttribute('aria-label') || '') ||
         a.querySelector('[aria-label*="ctive now"], [aria-label*="nline"]')) return true;
-    var all = a.querySelectorAll('div, span, i');
+    // Any element, not only a leaf: measured 2026-12-12, the real dot is
+    // 18 pixels square and holds an element of its own.
+    var all = a.querySelectorAll('*');
     for (var i = 0; i < all.length; ++i) {
       var e = all[i];
-      if (e.children.length) continue;
       var r = e.getBoundingClientRect();
       if (r.width < 6 || r.width > 20 || Math.abs(r.width - r.height) > 2) continue;
       var m = /rgba?\((\d+), (\d+), (\d+)/.exec(getComputedStyle(e).backgroundColor);
       if (m && +m[2] > 150 && +m[1] < 120 && +m[3] < 120) return true;
     }
     return false;
+  };
+
+  // **A picture on the site's own host is fetched by the page** (measured
+  // 2026-12-12: the list's pictures are on www.facebook.com, which answers
+  // 403 to an ask without the session's cookies). fetch() is not an image
+  // load, so the diet lets it through; it goes with the page's own session
+  // to the site, as the image would have, and the bytes come back as a record. A
+  // picture elsewhere -- the site's image servers -- Hydra fetches itself.
+  // Once each, two at a time, 400 at most, 300 kB at most.
+  var pic_sent = {}, pic_queue = [], pic_busy = 0, pic_count = 0;
+  var pic_pump = function () {
+    while (pic_busy < 2 && pic_queue.length) {
+      var url = pic_queue.shift();
+      ++pic_busy;
+      // same-origin, not include (measured 2026-12-12): the site's address
+      // redirects to its image servers, which allow any origin but not one
+      // that sends credentials there -- include failed, same-origin brought
+      // the picture, omit a 403.
+      fetch(url, { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.blob() : null; })
+        .then(function (b) {
+          if (!b || b.size > 300000 || !/^image\//.test(b.type)) return null;
+          return new Promise(function (done) {
+            var fr = new FileReader();
+            fr.onload = function () { done(fr.result); };
+            fr.onerror = function () { done(null); };
+            fr.readAsDataURL(b);
+          });
+        })
+        .then((function (u) { return function (data) {
+          if (data) send({ kind: 'picture', url: u, data: data });
+        }; })(url))
+        .catch(function () {})
+        .then(function () { --pic_busy; pic_pump(); });
+    }
+  };
+  var want_picture = function (url) {
+    if (!url || pic_sent[url] || pic_count >= 400) return;
+    var u;
+    try { u = new URL(url); } catch (e) { return; }
+    if (u.origin !== location.origin) return;
+    pic_sent[url] = 1;
+    ++pic_count;
+    pic_queue.push(url);
+    pic_pump();
   };
 
   var threads = function () {
@@ -151,6 +244,7 @@ const char k_capture[] = R"JS(
       items.push({ id: id, title: title.slice(0, 300), snippet: snippet.slice(0, 300),
                    time: time.slice(0, 60), unread: unread, e2ee: e2ee,
                    picture: picture_of(a), active: active_of(a) });
+      want_picture(items[items.length - 1].picture);
     }
     if (items.length) send({ kind: 'threads', items: items });
   };
@@ -216,6 +310,7 @@ const char k_capture[] = R"JS(
       var r = n.getBoundingClientRect();
       photos(thread, id.slice(0, 300), n);
       items.push({ id: id.slice(0, 300), text: text_of(n), failed: failed_of(n), art: art_of(n),
+                   reactions: reactions_of(n), face: face_of(n),
                    side: (r.left + r.width / 2) > middle ? 'right' : 'left',
                    label: label_of(n).slice(0, 600), brk: brk.slice(0, 60) });
     }
@@ -243,6 +338,7 @@ const char k_capture[] = R"JS(
       var w = Math.round(Math.max(r.width, parseInt(p.getAttribute('width'), 10) || 0));
       var h = Math.round(Math.max(r.height, parseInt(p.getAttribute('height'), 10) || 0));
       if (w < 48 || h < 48) continue;
+      want_picture(src);
       out.push({ src: src.slice(0, 2000), w: Math.min(w, 2000), h: Math.min(h, 2000),
                  alt: (p.getAttribute('alt') || p.getAttribute('aria-label') || '').slice(0, 300) });
     }
@@ -263,7 +359,10 @@ const char k_capture[] = R"JS(
     for (var i = 0; i < imgs.length && n < 4; ++i) {
       var img = imgs[i];
       var src = img.currentSrc || img.src || '';
-      if (src.indexOf('blob:') !== 0 || !img.complete || img.naturalWidth < 64) continue;
+      // A blob: the page decrypted, or a data: picture it holds itself
+      // (measured 2026-12-12: five in one conversation): neither is a fetch.
+      if ((src.indexOf('blob:') !== 0 && src.indexOf('data:image/') !== 0) ||
+          !img.complete || img.naturalWidth < 64) continue;
       var key = id + '#' + n;
       ++n;
       if (sent_photos[key]) continue;
@@ -319,11 +418,52 @@ const char k_capture[] = R"JS(
     send({ kind: 'composer', thread: thread, writable: w, e2ee: /\/e2ee\//.test(location.pathname) });
   };
 
+  // **How the open conversation looks** (holder, 2026-12-12): whether the
+  // person is active -- the header says "Active now" or "Active 9m ago" --
+  // its theme's colour for one's own bubbles, a CSS variable on the page,
+  // and a background picture where the theme has one: an element in the
+  // conversation with a background image covering half of it or more.
+  var said_looks = '';
+  var looks = function () {
+    var thread = thread_of(location.pathname);
+    var main = document.querySelector('[role="main"]');
+    var log = document.querySelector('[role="log"]');
+    if (!thread || !main || !log) return;
+    var top = main.getBoundingClientRect().top, presence = '';
+    var leaves = main.querySelectorAll('span, div');
+    for (var i = 0; i < leaves.length && !presence; ++i) {
+      if (leaves[i].children.length) continue;
+      var r = leaves[i].getBoundingClientRect();
+      if (r.height === 0 || r.top - top > 90) continue;
+      var t = (leaves[i].textContent || '').trim();
+      if (/^active (now|\d+\s*\w+ ago)$/i.test(t)) presence = t.slice(0, 60);
+    }
+    var colour = getComputedStyle(main).getPropertyValue('--chat-outgoing-message-bubble-background-color').trim();
+    if (!/^#[0-9a-f]{3,8}$|^rgba?\([\d.,\s%]+\)$/i.test(colour)) colour = '';
+    var background = '';
+    var lr = log.getBoundingClientRect(), area = lr.width * lr.height;
+    var all = main.querySelectorAll('div');
+    for (var j = 0; j < all.length && !background && area > 0; ++j) {
+      var bg = getComputedStyle(all[j]).backgroundImage;
+      if (!bg || bg.indexOf('url(') !== 0) continue;
+      var br = all[j].getBoundingClientRect();
+      if (br.width * br.height < area / 2) continue;
+      var m = /^url\("?([^")]+)"?\)/.exec(bg);
+      if (m && /^https?:/.test(m[1])) background = m[1].slice(0, 2000);
+    }
+    if (background) want_picture(background);
+    var key = thread + '|' + presence + '|' + colour + '|' + background;
+    if (key === said_looks) return;
+    said_looks = key;
+    send({ kind: 'looks', thread: thread, presence: presence, colour: colour.slice(0, 40),
+           background: background });
+  };
+
   var scan = function () {
     timer = 0;
     // Each on its own: one that throws on a page it did not expect must
     // not keep the others from saying what they found.
-    [threads, lines, prompt, composer].forEach(function (f) { try { f(); } catch (e) {} });
+    [threads, lines, prompt, composer, looks].forEach(function (f) { try { f(); } catch (e) {} });
   };
   var soon = function () { if (!timer) timer = setTimeout(scan, 400); };
 
@@ -610,6 +750,22 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			}
 			if (!art.isEmpty())
 				l.extra.insert(QStringLiteral("art"), art);
+			// Its reactions, as the emoji and how many (#messenger-art).
+			QJsonArray reactions;
+			for (const QJsonValue &rv : o.value(QLatin1String("reactions")).toArray()) {
+				const QJsonObject rx = rv.toObject();
+				const QString e = field(rx, "e", 16);
+				const int n = qBound(1, rx.value(QLatin1String("n")).toInt(), 9999);
+				if (!e.isEmpty() && reactions.size() < 8)
+					reactions.append(QJsonObject{ { QStringLiteral("e"), e }, { QStringLiteral("n"), n } });
+			}
+			if (!reactions.isEmpty())
+				l.extra.insert(QStringLiteral("reactions"), reactions);
+			// The sender's small picture beside it (#messenger-pictures).
+			const QJsonObject face = o.value(QLatin1String("face")).toObject();
+			const QUrl face_at(field(face, "src", 2000));
+			if (picture_allowed(face_at))
+				l.extra.insert(QStringLiteral("face"), face_at.toString());
 			l.first_seen = read_at;
 			// **Not a line another conversation already holds**: Messenger's
 			// ids are unique across conversations, so one arriving here was
@@ -620,6 +776,33 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 				lines << l;
 		}
 		store()->take_lines(id(), thread, lines);
+	} else if (kind == QLatin1String("picture")) {
+		// A picture the page fetched with its own session: one on the
+		// site's own host, which answers no ask without it.
+		const QUrl at(field(record, "url", 2000));
+		const QString data = record.value(QLatin1String("data")).toString();
+		const qsizetype comma = data.indexOf(QLatin1Char(','));
+		if (!picture_allowed(at) || !data.startsWith(QLatin1String("data:image/")) || comma < 0 ||
+		    data.size() > 450000)
+			return;
+		const QImage image = QImage::fromData(QByteArray::fromBase64(data.mid(comma + 1).toLatin1()));
+		if (image.isNull() || qint64(image.width()) * image.height() > 4096ll * 4096)
+			return;
+		emit picture(at, image);
+	} else if (kind == QLatin1String("looks")) {
+		looks l;
+		l.presence = field(record, "presence", 60);
+		const QColor colour = QColor::fromString(field(record, "colour", 40));
+		if (colour.isValid())
+			l.colour = colour;
+		const QUrl bg(field(record, "background", 2000));
+		if (picture_allowed(bg))
+			l.background = bg;
+		const QString thread = field(record, "thread");
+		if (!thread.isEmpty()) {
+			m_looks.insert(thread, l);
+			emit looks_changed(thread);
+		}
 	} else if (kind == QLatin1String("photo")) {
 		const QString line = field(record, "id");
 		const int n = record.value(QLatin1String("n")).toInt();

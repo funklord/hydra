@@ -2,7 +2,9 @@
 
 #include "site_app.h"
 
+#include <QColor>
 #include <QHash>
+#include <QUrl>
 #include <QImage>
 #include <QSet>
 
@@ -79,6 +81,11 @@ signals:
 	void sent(const QString &nonce, bool ok, const QString &why);
 	// A photo of a message arrived (#messenger-photos).
 	void photo(const QString &thread, const QString &line);
+	// A picture the page fetched itself, with its own session: one on the
+	// site's own host (#messenger-pictures).
+	void picture(const QUrl &url, const QImage &image);
+	// How a conversation looks changed: looks(thread).
+	void looks_changed(const QString &thread);
 	// Whether the open conversation has a message box on the page: the
 	// account's conversation with itself has none (#site-app-send).
 	void writable_changed(const QString &thread, bool writable);
@@ -105,10 +112,25 @@ public:
 	// true until it has been seen without one.
 	bool writable(const QString &thread) const { return m_writable.value(thread, true); }
 
+	// **How a conversation looks, as its page last showed it** (holder,
+	// 2026-12-12): "Active now" or "Active 9m ago" from its header, its
+	// theme's colour for one's own bubbles, and its background picture.
+	// Read only while it is open, kept for the session.
+	struct looks {
+		QString presence;
+		QColor  colour;
+		QUrl    background;
+	};
+	looks looks_of(const QString &thread) const { return m_looks.value(thread); }
+	// The colour a conversation with no theme of its own has (measured
+	// 2026-12-12): drawn as one's own bubbles already are.
+	static QColor default_colour() { return QColor(0x08, 0x66, 0xff); }
+
 private:
 	QUrl m_base;
 	QHash<QString, QList<QImage>> m_photos;
 	QSet<QString> m_encrypted;
 	QHash<QString, bool> m_writable;
+	QHash<QString, looks> m_looks;
 	bool m_repaired = false;   // drop_misfiled run on this store
 };

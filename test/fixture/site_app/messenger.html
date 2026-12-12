@@ -30,6 +30,7 @@ main { flex: 1; }
   <a href="/messages/e2ee/t/200/"><img src="/avatar/ben.png" alt="" width="40" height="40"><span style="font-weight:600">Ben Ek</span><span style="font-weight:600">Did you get it? &#xB7; Mon</span></a>
 </nav>
 <main role="main">
+  <div><span id="presence"></span></div>
   <video src="/media/clip.mp4" autoplay muted></video>
   <div role="log"><div class="scroll" id="scroll"></div></div>
   <div><div role="textbox" contenteditable="true" aria-label="Message" id="box"></div>
@@ -49,6 +50,12 @@ var load = function () {
   var m = /\/messages\/(?:e2ee\/)?t\/([^\/]+)/.exec(location.pathname);
   if (!m) return;
   var thread = m[1];
+  // How the conversation looks (#messenger-pictures): its header says who is
+  // active, and a theme sets one's own bubbles' colour as the real page does,
+  // by a CSS variable; conversation 200 has the default theme.
+  document.getElementById('presence').textContent = thread === '100' ? 'Active 9m ago' : '';
+  document.querySelector('main').style.setProperty('--chat-outgoing-message-bubble-background-color',
+                                                   thread === '100' ? '#ff7a00' : '#0866FF');
   // Conversation 400 takes no reply here, as the real account's conversation
   // with itself did (2026-12-04): its lines, a notice, a Continue button, and
   // no message box.
@@ -86,6 +93,12 @@ var load = function () {
       if (n === 33 && thread === '100') text = 'hello <img src="/emoji/1f600.png" alt="&#x1F600;"> again';
       // A sticker, as the site sends one: a picture from its own servers,
       // drawn large, its name as alt text (#messenger-art).
+      // A reaction, drawn inside the message as the real page draws it, and
+      // the sender's small picture with their name as its alt (2026-12-12).
+      if (n === 34 && thread === '100')
+        text = 'line 34<span aria-label="1 reaction with &#x2764;&#xFE0F;; see who reacted to this."><img src="/emoji/2764.png" alt="&#x2764;&#xFE0F;"></span>';
+      if (n === 36 && thread === '100')
+        text = 'line 36<img src="/avatar/ana-small.png" width="28" height="28" alt="Ana Lind">';
       if (n === 35 && thread === '100') text = '<img src="/sticker/squirrel.png" width="120" height="120" alt="Squirrel waving">';
       // A photo, as an encrypted chat shows one: decrypted by the page into
       // a blob: address of its own.

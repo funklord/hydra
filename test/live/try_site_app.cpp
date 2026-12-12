@@ -23,6 +23,7 @@
 
 #include <QApplication>
 #include <QBuffer>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QDate>
 #include <QDir>
@@ -76,6 +77,7 @@ public:
 	QByteArray  page;
 	QStringList asked;         // by the page: Chromium's own asks
 	QStringList hydra_asked;   // by Hydra itself, which is not a browser
+	QStringList page_fetched;  // by the page's own fetch(), with its session
 	QByteArray  picture;       // served at /avatar/ana.png
 
 protected:
@@ -85,7 +87,11 @@ protected:
 		connect(s, &QTcpSocket::readyRead, s, [this, s] {
 			const QByteArray head = s->readAll();
 			const QByteArray path = head.split(' ').value(1);
-			(head.contains("Chrome/") ? asked : hydra_asked) << QString::fromUtf8(path);
+			// The page's fetch() of a picture (Sec-Fetch-Dest: empty) is
+			// not an image load, which is what the diet refuses.
+			(!head.contains("Chrome/")                 ? hydra_asked
+			 : head.contains("Sec-Fetch-Dest: empty") ? page_fetched
+			                                           : asked) << QString::fromUtf8(path);
 			if ((path == "/avatar/ana.png" || path == "/sticker/squirrel.png") && !picture.isEmpty())
 				s->write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
 				         "Content-Length: " + QByteArray::number(picture.size()) +
@@ -532,8 +538,9 @@ int main(int argc, char **argv) {
 		      QString("both conversations listed, newest activity first (%1)")
 		          .arg(threads ? threads->item(0)->text().section('\n', 0, 0) : QString()));
 		// **Their picture and whether they are active** (holder, 2026-12-12;
-		// #messenger-pictures): read from the row, fetched by Hydra once, not
-		// by the page.
+		// #messenger-pictures): read from the row; one on the site's own host
+		// fetched once by the page with its session, never loaded as an image
+		// and never asked by Hydra, which has no session.
 		{
 			const auto row_of = [&](const char *name) -> QListWidgetItem * {
 				for (int i = 0; threads && i < threads->count(); ++i)
@@ -552,9 +559,13 @@ int main(int argc, char **argv) {
 			check(a && b && a->data(messenger_cards::active_role).toBool() &&
 			          !b->data(messenger_cards::active_role).toBool(),
 			      "and the one with the green dot is active, the other not");
-			check(site.hydra_asked.count("/avatar/ana.png") == 1 && count_asked(site, "/avatar/") == 0,
-			      QString("fetched once by Hydra, never by the page (%1 / %2)")
-			          .arg(site.hydra_asked.count("/avatar/ana.png")).arg(count_asked(site, "/avatar/")));
+			// Once each time the page is loaded: the stand-in loads again on
+			// every move between list and conversation, as the real one does not.
+			check(site.page_fetched.count("/avatar/ana.png") >= 1 && count_asked(site, "/avatar/") == 0 &&
+			          site.hydra_asked.isEmpty(),
+			      QString("fetched by the page itself, not as an image, not by Hydra (%1 / %2 / %3)")
+			          .arg(site.page_fetched.count("/avatar/ana.png")).arg(count_asked(site, "/avatar/"))
+			          .arg(site.hydra_asked.size()));
 		}
 		// Chosen as a person chooses: a click on the row.
 		for (int i = 0; threads && i < threads->count(); ++i)
@@ -626,9 +637,36 @@ int main(int argc, char **argv) {
 						          return l.extra;
 				          return QJsonObject{ { "missing", true } };
 			          }()).toJson(QJsonDocument::Compact))));
-			check(site.hydra_asked.count("/sticker/squirrel.png") == 1 && count_asked(site, "/sticker/") == 0,
-			      QString("fetched once by Hydra, not by the page (%1 / %2)")
-			          .arg(site.hydra_asked.count("/sticker/squirrel.png")).arg(count_asked(site, "/sticker/")));
+			check(site.page_fetched.count("/sticker/squirrel.png") >= 1 && count_asked(site, "/sticker/") == 0,
+			      QString("fetched by the page's own fetch, never loaded as an image (%1 / %2)")
+			          .arg(site.page_fetched.count("/sticker/squirrel.png")).arg(count_asked(site, "/sticker/")));
+		}
+		// **A reaction and a sender's face are not words** (2026-12-12): the
+		// page draws both inside the message element.
+		{
+			site_line reacted, faced;
+			for (const site_line &l : store.lines("messenger", "100")) {
+				if (l.id == "mid.100.34")
+					reacted = l;
+				if (l.id == "mid.100.36")
+					faced = l;
+			}
+			const QJsonArray rx = reacted.extra.value("reactions").toArray();
+			check(reacted.text == "line 34" && rx.size() == 1 &&
+			          rx.first().toObject().value("e").toString() == QString::fromUtf8("\u2764\uFE0F"),
+			      QString("a reaction is kept as one, out of the words (%1)").arg(reacted.text));
+			check(faced.text == "line 36" &&
+			          faced.extra.value("face").toString().endsWith("/avatar/ana-small.png"),
+			      QString("a sender's small picture is kept as theirs, out of the words (%1)").arg(faced.text));
+			QString presence;
+			for (QLabel *l : w.findChildren<QLabel *>())
+				if (l->isVisible() && l->text().startsWith("Active"))
+					presence = l->text();
+			check(presence == "Active 9m ago",
+			      QString("the header says what the conversation's own header says (%1)").arg(presence));
+			check(msgs && msgs->palette().color(QPalette::Highlight) == QColor("#ff7a00"),
+			      QString("one's own bubbles take the conversation's theme colour (%1)")
+			          .arg(msgs ? msgs->palette().color(QPalette::Highlight).name() : QString()));
 		}
 		QSignalSpy asked(&w, &messenger_window::open_in_tab);
 		for (QPushButton *b : w.findChildren<QPushButton *>())

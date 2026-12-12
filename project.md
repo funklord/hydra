@@ -28415,8 +28415,9 @@ or more inside the message element, not a decrypted photo (`blob:`,
 #messenger-photos) and not an emoji, which is small and kept as its
 character. The capture sends two at most a message, by address and the
 size the page drew it; only addresses a picture may be fetched from are
-kept (#messenger-pictures), in the line's `extra.art`; Hydra fetches them
-through the same `site_pictures`. Drawn at the page's size, no taller than
+kept (#messenger-pictures), in the line's `extra.art`, fetched as the
+pictures are: by the page where it is on the site's own host, by Hydra on
+the image servers. Drawn at the page's size, no taller than
 160 pixels, a faint place held until it arrives. **A sticker alone stands
 on the page with no bubble behind it**, as the app draws it: a line whose
 words are only its art's alt texts -- which the capture keeps as text, so a
@@ -28434,30 +28435,61 @@ vendoring one into qtkit would be a change to that tree, for every program
 using it, to cover a desktop that has none, which a package's Recommends
 already does.
 
-### People's pictures and who is active (2026-12-12) {#messenger-pictures}
+### People's pictures, who is active, and how a conversation looks (2026-12-12) {#messenger-pictures}
 
 Status:  settled 2026-12-12
 Decides: messenger-pictures
 
 The holder asked for "the online state and the little picture of the
-person". The hidden page is kept from loading images (its diet), so the
-capture reads each list row's largest picture by its address, and whether
-the row carries a small green dot or a label saying active. **Hydra fetches
-the picture itself** (`site_pictures`): once each, with no cookie of the
-person's sent (the address is signed by the site and needs none), only an
-address on the site's image servers (`*.fbcdn.net`) or the site's own
-(`messenger_app::picture_allowed`) -- anything else a page put in the field
-is not fetched -- four at a time, a reply over 4 MiB or not a picture
-dropped. They are kept as a browser keeps them, in a disk cache of 64 MiB
-under the cache directory (`site-pictures`), and decoded in memory up to 48
-MB. Rejected: lifting the diet for pictures, which would have the page load
-every picture it holds, seen or not.
+person", and whether "the background and other art" could be loaded. The
+hidden page is kept from loading images (its diet), so the capture reads
+pictures by their addresses. Measured on the real page the same day
+(`try_site_live`, shapes and counts only, on a copy of the holder's
+profile):
 
-Drawn: the picture in the list's circle in place of the initials, with the
-app's green dot at its edge when active; in the header beside the name,
-with "Active now"; and beside the last bubble of another's run, as the app
-draws it, a person's picture found by the conversation titled with their
-name. A picture not yet come shows the initials as before.
+- **The list's pictures are on www.facebook.com**, 56 pixels, one a row,
+  and the site answers **403** to an ask without the session's cookies.
+  **So the page fetches them itself**: `fetch()` is not an image load and
+  the diet lets it through. `credentials: 'same-origin'`, because the
+  address redirects to the image servers, which allow any origin but not
+  one sending credentials there: `include` failed, `same-origin` brought the
+  picture, `omit` a 403. The bytes come back as a record (300 kB at most,
+  400 a page, two at a time); 14 of 16 had come four seconds after the list
+  was read. **A picture on the image servers (`*.fbcdn.net`) Hydra fetches
+  itself** (`site_pictures`): no cookie, 4 MiB at most, four at a time,
+  in a 64 MiB disk cache under `site-pictures` and 48 MB decoded in memory;
+  Clear browsing data empties it. Nothing else a page names is fetched
+  (`messenger_app::picture_allowed`). Rejected: lifting the diet for
+  pictures, which loads every picture the page holds, seen or not.
+- **Active is an 18-pixel green dot on the row's picture**, an element
+  holding another, so any element of that size and colour counts: 6 of 16
+  rows, where looking at leaves only found none.
+- **The open conversation's header says "Active now" or "Active 9h
+  ago"**, read and shown under the name.
+- **A sender's own 28-pixel picture sits inside their message**, its alt
+  their name, and **a reaction too** -- "1 reaction with <emoji>; see who
+  reacted to this.", the emoji an image in it. Both had been running into
+  the message's words: the name, and the emoji at its end. Both are taken
+  out now, and kept as the line's `face` and `reactions`; 20 and 19 lines
+  of 56 in the conversation read. A re-read that holds only part of an old
+  text is not taken for an edit (`message_store`), so the cleaner words do
+  not show as "earlier" wordings.
+- **A theme's colour is a CSS variable on the page**,
+  `--chat-outgoing-message-bubble-background-color` -- `#0866FF` in a
+  conversation with no theme of its own. Where it differs, one's own
+  bubbles take it; the default keeps the window's look (holder: "It looks
+  great, don't change that"). **A theme's background** is taken where an
+  element of the conversation has a background picture covering half of it
+  or more, and drawn behind the lines washed toward the window's base; the
+  conversation measured had none, so only the stand-in has shown one.
+- **Page-local `data:` pictures** -- five JPEGs in the conversation
+  measured -- are copied out as the decrypted photos are (#messenger-photos).
+
+Drawn: the picture in the list's circle with the app's green dot; in the
+header beside the name, with what the header said; beside the last bubble
+of another's run, their own picture or else their conversation's; a
+reaction as a small pill on the bubble's lower edge. A picture not yet come
+shows the initials as before.
 
 ### Against the real Messenger, read-only (2026-12-03) {#site-app-live}
 

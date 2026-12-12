@@ -38,6 +38,7 @@ enum role {
 	art_sizes_role,             // QVariantList of QSize: stickers and pictures, as drawn
 	art_role,                   // QVariantList of QImage, null where not come yet
 	bare_role,                  // art and nothing else: drawn with no bubble behind it
+	reactions_role,             // "<emoji> 2 <emoji>": the reactions, drawn on the bubble's edge
 };
 
 // A person's picture in a circle of `size`, or their initials on their
@@ -94,7 +95,7 @@ public:
 
 	// Where a message's parts land, for drawing and for its height.
 	struct layout {
-		QRect name, bubble, photos, art, text, earlier, foot;
+		QRect name, bubble, photos, art, text, earlier, foot, reactions;
 		int height = 0;
 	};
 	static layout lay_out(const QRect &rect, const QFont &font, const QModelIndex &index);

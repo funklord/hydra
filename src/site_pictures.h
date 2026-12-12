@@ -28,6 +28,13 @@ public:
 	// The picture at `url` if it has arrived; otherwise a null image, and it
 	// is asked for unless it already failed or is on its way.
 	QImage get(const QUrl &url);
+	// A picture got another way -- the page fetched it with its own
+	// session -- kept as if it had been fetched here.
+	void put(const QUrl &url, const QImage &image);
+	// Which addresses this may ask the network for; the rest wait for put.
+	// All, until set.
+	void set_fetchable(const std::function<bool(const QUrl &)> &fetchable) { m_fetchable = fetchable; }
+
 	// Where the window keeps them, and Clear browsing data's half: every
 	// file in that directory, by name, and nothing outside it.
 	static QString disk_dir();
@@ -53,5 +60,6 @@ private:
 	QSet<QString> m_asked;     // queued or on its way
 	QSet<QString> m_failed;
 	int m_running = 0;
+	std::function<bool(const QUrl &)> m_fetchable;
 	int m_fetched = 0;
 };

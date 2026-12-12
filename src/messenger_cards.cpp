@@ -393,7 +393,17 @@ line_delegate::layout line_delegate::lay_out(const QRect &rect, const QFont &fon
 		l.earlier = QRect(in.x(), in.y() + earlier_r.top(), inner_w, earlier_r.height());
 	if (!foot_r.isNull())
 		l.foot = QRect(in.x(), in.y() + foot_r.top(), inner_w, foot_r.height());
-	y += bh + (index.data(run_end_role).toBool() ? k_run_gap / 2 : k_gap / 2);
+	// Reactions: a small pill on the bubble's lower edge, half over it, at
+	// the side toward the middle, as the app draws them.
+	const QString reactions = index.data(reactions_role).toString();
+	int below = 0;
+	if (!reactions.isEmpty()) {
+		const int pw = sm.horizontalAdvance(reactions) + 2 * k_pad, ph = sm.lineSpacing() + 4;
+		const int px = own ? l.bubble.left() + k_pad / 2 : l.bubble.right() - pw - k_pad / 2;
+		l.reactions = QRect(qMax(rect.left(), px), y + bh - ph / 2, pw, ph);
+		below = ph / 2 + 2;
+	}
+	y += bh + below + (index.data(run_end_role).toBool() ? k_run_gap / 2 : k_gap / 2);
 	l.height = y - rect.top();
 	return l;
 }
@@ -548,6 +558,17 @@ void line_delegate::paint(QPainter *p, const QStyleOptionViewItem &option,
 		p->setFont(was);
 		p->setPen(soft);
 		p->drawText(l.earlier, Qt::TextWordWrap | Qt::AlignLeft, index.data(earlier_role).toString());
+	}
+	if (!l.reactions.isEmpty()) {
+		QPainterPath pill;
+		pill.addRoundedRect(l.reactions, l.reactions.height() / 2.0, l.reactions.height() / 2.0);
+		p->fillPath(pill, pal.color(QPalette::Base));
+		p->setPen(QPen(their_bubble(pal).darker(dark(pal) ? 70 : 115), 1));
+		p->drawPath(pill);
+		p->setFont(small);
+		p->setPen(pal.color(QPalette::Text));
+		p->drawText(l.reactions, Qt::AlignCenter, index.data(reactions_role).toString());
+		p->setFont(option.font);
 	}
 	if (!l.foot.isEmpty()) {
 		p->setFont(small);

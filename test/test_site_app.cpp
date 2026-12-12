@@ -229,6 +229,13 @@ int main(int argc, char **argv) {
 		c.take_lines("m", "t", { line("a", "haha 😄") });
 		check(prior(c, "a").isEmpty(),
 		      "a fuller reading of the same message keeps nothing");
+		// A cleaner re-read: a reaction's emoji or a sender's name, once read
+		// into the words, left out now (2026-12-12). Not an edit either.
+		c.take_lines("m", "t", { line("b", "see you Ana Lind"), line("c", "great ❤️") });
+		c.take_lines("m", "t", { line("b", "see you"), line("c", "great") });
+		check(prior(c, "b").isEmpty() && prior(c, "c").isEmpty() &&
+		          c.lines("m", "t").at(1).text == "see you",
+		      "a cleaner reading that leaves something out keeps nothing, and takes the words");
 		// Off by default: the same unsend keeps nothing.
 		message_store off;
 		off.take_lines("m", "t", { line("a", "secret") });

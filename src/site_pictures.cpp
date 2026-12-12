@@ -31,12 +31,20 @@ QImage site_pictures::get(const QUrl &url) {
 	const QString key = url.toString();
 	if (const QImage *have = m_images.object(key))
 		return *have;
-	if (m_asked.contains(key) || m_failed.contains(key))
+	if (m_asked.contains(key) || m_failed.contains(key) || (m_fetchable && !m_fetchable(url)))
 		return {};
 	m_asked.insert(key);
 	m_queue << url;
 	pump();
 	return {};
+}
+
+void site_pictures::put(const QUrl &url, const QImage &image) {
+	if (image.isNull())
+		return;
+	const int cost = int(qMin<qint64>(image.sizeInBytes(), k_memory_max));
+	m_images.insert(url.toString(), new QImage(image), cost);
+	emit arrived(url);
 }
 
 void site_pictures::pump() {

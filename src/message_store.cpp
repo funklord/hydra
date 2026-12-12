@@ -144,8 +144,13 @@ int message_store::take_lines(const QString &site, const QString &thread,
 				// `contains` lets that pass unrecorded (the comment's old
 				// "emoji resolved late"). The earlier text goes in `prior`,
 				// bounded like any field a page fills.
+				// Nor a cleaner re-read that holds only part of the old text:
+				// a capture that learned to leave a reaction's emoji or a
+				// sender's name out of the words (2026-12-12) reads every such
+				// message again shorter, and those are not edits. An edit that
+				// only deletes is missed by this, which is the smaller harm.
 				if (m_keep_replaced.contains(site) && !have.text.isEmpty() &&
-				    !l.text.contains(have.text)) {
+				    !l.text.contains(have.text) && !have.text.contains(l.text)) {
 					QJsonArray prior = have.extra.value(QLatin1String("prior")).toArray();
 					const QDateTime seen =
 					  l.first_seen.isValid() ? l.first_seen : QDateTime::currentDateTimeUtc();
