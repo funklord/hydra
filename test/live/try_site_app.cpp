@@ -14,6 +14,7 @@
 #include "messenger_window.h"
 #include "messenger_watch.h"
 #include "messenger_app.h"
+#include "messenger_cards.h"
 #include "policy_engine.h"
 #include "qtwebengine_factory.h"
 #include "request_filter.h"
@@ -21,6 +22,8 @@
 #include "web_view_backend.h"
 
 #include <QApplication>
+#include <QBuffer>
+#include <QJsonDocument>
 #include <QDate>
 #include <QDir>
 #include <QEventLoop>
@@ -71,7 +74,9 @@ static bool wait_for(const std::function<bool()> &done, int ms) {
 class fixture_site : public QTcpServer {
 public:
 	QByteArray  page;
-	QStringList asked;
+	QStringList asked;         // by the page: Chromium's own asks
+	QStringList hydra_asked;   // by Hydra itself, which is not a browser
+	QByteArray  picture;       // served at /avatar/ana.png
 
 protected:
 	void incomingConnection(qintptr fd) override {
@@ -80,8 +85,12 @@ protected:
 		connect(s, &QTcpSocket::readyRead, s, [this, s] {
 			const QByteArray head = s->readAll();
 			const QByteArray path = head.split(' ').value(1);
-			asked << QString::fromUtf8(path);
-			if (path.startsWith("/messages/"))
+			(head.contains("Chrome/") ? asked : hydra_asked) << QString::fromUtf8(path);
+			if ((path == "/avatar/ana.png" || path == "/sticker/squirrel.png") && !picture.isEmpty())
+				s->write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
+				         "Content-Length: " + QByteArray::number(picture.size()) +
+				         "\r\nConnection: close\r\n\r\n" + picture);
+			else if (path.startsWith("/messages/"))
 				// no-store, as Facebook's own pages say: a page loaded
 				// again is fetched again, not taken from the cache.
 				s->write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
@@ -129,6 +138,13 @@ int main(int argc, char **argv) {
 		      "the conversation id out of both sites' addresses");
 		message_store s;
 		messenger_app fb(&s);
+		check(fb.picture_allowed(QUrl("https://scontent-arn2-1.xx.fbcdn.net/v/t39.30808-1/a.jpg?stp=x")) &&
+		          !fb.picture_allowed(QUrl("http://scontent.xx.fbcdn.net/a.jpg")) &&
+		          !fb.picture_allowed(QUrl("https://evil.example/fbcdn.net/a.jpg")) &&
+		          !fb.picture_allowed(QUrl("https://fbcdn.net.evil.example/a.jpg")) &&
+		          !fb.picture_allowed(QUrl("https://user@scontent.xx.fbcdn.net/a.jpg")) &&
+		          !fb.picture_allowed(QUrl("file:///etc/passwd")),
+		      "a picture is fetched only from the site's image servers, over https");
 		check(fb.owns(QUrl("https://www.facebook.com/messages/t/1/")) &&
 		          fb.owns(QUrl("https://www.messenger.com/t/1/")) &&
 		          !fb.owns(QUrl("https://www.facebook.com/login/?next=x")) &&
@@ -138,6 +154,14 @@ int main(int argc, char **argv) {
 	}
 
 	fixture_site site;
+	{
+		// A person's picture, blue, for Hydra to fetch (#messenger-pictures).
+		QImage pic(48, 48, QImage::Format_RGB32);
+		pic.fill(QColor(0, 90, 200));
+		QBuffer buf(&site.picture);
+		buf.open(QIODevice::WriteOnly);
+		pic.save(&buf, "PNG");
+	}
 	QFile f(QString::fromUtf8(HYDRA_SRC_DIR "/../test/fixture/site_app/messenger.html"));
 	if (!f.open(QIODevice::ReadOnly) || !site.listen(QHostAddress::LocalHost, 0)) {
 		std::printf("no fixture or no port\n");
@@ -495,14 +519,43 @@ int main(int argc, char **argv) {
 		check(w.current_thread().isEmpty() && host.page_url().path() == "/messages/t/",
 		      QString("focusing the list opens no conversation, unread or not (%1)").arg(host.page_url().path()));
 		QListWidget *threads = w.findChild<QListWidget *>();
-		QListWidget *msgs = nullptr;
-		for (QListWidget *l : w.findChildren<QListWidget *>())
+		QListView *msgs = nullptr;
+		for (QListView *l : w.findChildren<QListView *>())
 			if (l->accessibleName() == "Messages")
 				msgs = l;
+		// The messages are a model now (#messenger-history): a row's text,
+		// flags and picture as the view has them.
+		const auto msg_count = [&] { return msgs ? msgs->model()->rowCount() : 0; };
+		const auto msg_text = [&](int i) { return msgs->model()->index(i, 0).data().toString(); };
 		check(threads && threads->count() == 2 &&
 		          threads->item(0)->text().startsWith("Ana Lind"),
 		      QString("both conversations listed, newest activity first (%1)")
 		          .arg(threads ? threads->item(0)->text().section('\n', 0, 0) : QString()));
+		// **Their picture and whether they are active** (holder, 2026-12-12;
+		// #messenger-pictures): read from the row, fetched by Hydra once, not
+		// by the page.
+		{
+			const auto row_of = [&](const char *name) -> QListWidgetItem * {
+				for (int i = 0; threads && i < threads->count(); ++i)
+					if (threads->item(i)->text().startsWith(name))
+						return threads->item(i);
+				return nullptr;
+			};
+			const bool came = wait_for([&] {
+				QListWidgetItem *a = row_of("Ana Lind");
+				return a && !a->data(messenger_cards::picture_role).value<QImage>().isNull();
+			}, 10000);
+			QListWidgetItem *a = row_of("Ana Lind"), *b = row_of("Ben Ek");
+			const QImage pic = a ? a->data(messenger_cards::picture_role).value<QImage>() : QImage();
+			check(came && !pic.isNull() && QColor(pic.pixel(20, 20)).blue() > 180,
+			      "a conversation's picture is drawn in its row");
+			check(a && b && a->data(messenger_cards::active_role).toBool() &&
+			          !b->data(messenger_cards::active_role).toBool(),
+			      "and the one with the green dot is active, the other not");
+			check(site.hydra_asked.count("/avatar/ana.png") == 1 && count_asked(site, "/avatar/") == 0,
+			      QString("fetched once by Hydra, never by the page (%1 / %2)")
+			          .arg(site.hydra_asked.count("/avatar/ana.png")).arg(count_asked(site, "/avatar/")));
+		}
 		// Chosen as a person chooses: a click on the row.
 		for (int i = 0; threads && i < threads->count(); ++i)
 			if (threads->item(i)->text().startsWith("Ana Lind")) {
@@ -518,8 +571,8 @@ int main(int argc, char **argv) {
 		      "a click on a conversation opens it");
 		spin(1500);
 		int dated = 0, said = 0;
-		for (int i = 0; msgs && i < msgs->count(); ++i) {
-			if (msgs->item(i)->flags() == Qt::NoItemFlags)
+		for (int i = 0; msgs && i < msg_count(); ++i) {
+			if (msgs->model()->flags(msgs->model()->index(i, 0)) == Qt::NoItemFlags)
 				++dated;
 			else
 				++said;
@@ -542,12 +595,40 @@ int main(int argc, char **argv) {
 			        .arg(pics.size()).arg(c.name()));
 			spin(300);
 			bool drawn = false;
-			for (int i = 0; msgs && i < msgs->count(); ++i)
-				if (!msgs->item(i)->icon().isNull() && msgs->item(i)->text().contains("[photo]"))
+			for (int i = 0; msgs && i < msg_count(); ++i)
+				if (!msgs->model()->index(i, 0).data(Qt::DecorationRole).isNull() && msg_text(i).contains("[photo]"))
 					drawn = true;
 			check(drawn, "and the window shows it with the message, said as a photo");
 			check(count_asked(site, "/emoji/") + count_asked(site, "/avatar/") == 0,
 			      "with no picture fetched for it");
+		}
+		// **A sticker, drawn as one** (#messenger-art): its picture fetched by
+		// Hydra, the line shown with no words and no bubble.
+		{
+			int row = -1;
+			const bool came = wait_for([&] {
+				for (int i = 0; msgs && i < msg_count(); ++i) {
+					const QVariantList art = msgs->model()->index(i, 0).data(messenger_cards::art_role).toList();
+					if (!art.isEmpty() && !art.first().value<QImage>().isNull()) {
+						row = i;
+						return true;
+					}
+				}
+				return false;
+			}, 10000);
+			const QModelIndex at = msgs && row >= 0 ? msgs->model()->index(row, 0) : QModelIndex();
+			check(came && at.data(messenger_cards::bare_role).toBool() &&
+			          at.data(Qt::DisplayRole).toString().contains("Squirrel waving"),
+			      QString("a sticker arrives as a picture, with its name for a reader (%1)")
+			          .arg(QString::fromUtf8(QJsonDocument([&] {
+				          for (const site_line &l : store.lines("messenger", "100"))
+					          if (l.id == "mid.100.35")
+						          return l.extra;
+				          return QJsonObject{ { "missing", true } };
+			          }()).toJson(QJsonDocument::Compact))));
+			check(site.hydra_asked.count("/sticker/squirrel.png") == 1 && count_asked(site, "/sticker/") == 0,
+			      QString("fetched once by Hydra, not by the page (%1 / %2)")
+			          .arg(site.hydra_asked.count("/sticker/squirrel.png")).arg(count_asked(site, "/sticker/")));
 		}
 		QSignalSpy asked(&w, &messenger_window::open_in_tab);
 		for (QPushButton *b : w.findChildren<QPushButton *>())
@@ -600,8 +681,8 @@ int main(int argc, char **argv) {
 			for (const site_line &l : store.lines("messenger", "200"))
 				foreign += l.id.startsWith("mid.100.");
 			int shown_ana = 0;
-			for (int i = 0; msgs && i < msgs->count(); ++i)
-				shown_ana += msgs->item(i)->text().startsWith("Ana Lind");
+			for (int i = 0; msgs && i < msg_count(); ++i)
+				shown_ana += msg_text(i).startsWith("Ana Lind");
 			check(there && foreign == 0 && shown_ana == 0,
 			      QString("choosing another conversation shows only its own lines "
 			              "(%1 of Ana's stored under Ben, %2 shown)").arg(foreign).arg(shown_ana));
@@ -655,10 +736,10 @@ int main(int argc, char **argv) {
 		const bool refused_there = wait_for([&] {
 			return status && status->text().startsWith("Messenger couldn't send it"); }, 15000);
 		bool marked = false;
-		for (int i = 0; msgs && i < msgs->count(); ++i)
-			marked |= msgs->item(i)->text().contains("this one does not go [fail]") &&
-			          msgs->item(i)->text().contains("couldn't send this") &&
-			          !msgs->item(i)->text().contains("You sent");
+		for (int i = 0; msgs && i < msg_count(); ++i)
+			marked |= msg_text(i).contains("this one does not go [fail]") &&
+			          msg_text(i).contains("couldn't send this") &&
+			          !msg_text(i).contains("You sent");
 		check(refused_there && box->toPlainText() == "this one does not go [fail]",
 		      QString("a line Messenger could not send is said so, never Sent, and its text kept (%1)")
 		        .arg(status ? status->text() : QString("no status")));

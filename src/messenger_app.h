@@ -96,6 +96,11 @@ public:
 	// copy that takes no reply (measured 2026-12-04).
 	bool encrypted(const QString &thread) const { return m_encrypted.contains(thread); }
 	QUrl address(const QString &thread) const;
+	// **What may be fetched as a picture** (#messenger-pictures): an
+	// address on the site's own image servers (fbcdn.net), or on the site
+	// itself, and nothing else a page could name.
+	bool picture_allowed(const QUrl &url) const;
+
 	// Whether the page last showed a message box in that conversation;
 	// true until it has been seen without one.
 	bool writable(const QString &thread) const { return m_writable.value(thread, true); }

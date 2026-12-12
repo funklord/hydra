@@ -76,6 +76,7 @@
 #include "messenger_window.h"
 #include "messenger_watch.h"
 #include "site_app.h"
+#include "site_pictures.h"
 #include "capture_source.h"
 #include "extractor_signals.h"
 #include "extractor_dialog.h"
@@ -7768,6 +7769,9 @@ void main_window::forget_shell_caches() {
 	// one this browser keeps.
 	if (m_messages)
 		m_messages->forget_all();
+	// And the pictures fetched for them: whose faces were in the list
+	// (#messenger-pictures). The directory is named, and only its files go.
+	site_pictures::forget_disk(site_pictures::disk_dir());
 
 	// **The allowance goes with the record of it, or the two disagree.**
 	// `m_antiadblock_fixed` is only the note that a host has been dealt with;

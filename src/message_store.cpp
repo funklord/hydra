@@ -76,8 +76,12 @@ void message_store::take_threads(const QString &site, const QList<site_thread> &
 		else
 			h.last = site_time::better(h.last, t.last);
 		h.unread = t.unread;
+		if (!t.picture.isEmpty())
+			h.picture = capped(t.picture, k_link_max);
+		h.active = t.active;
 		changed = changed || h.title != before.title || h.snippet != before.snippet ||
-		          h.last.when != before.last.when || h.unread != before.unread;
+		          h.last.when != before.last.when || h.unread != before.unread ||
+		          h.picture != before.picture || h.active != before.active;
 	}
 	if (changed)
 		emit threads_changed(site);
@@ -421,6 +425,7 @@ QByteArray message_store::to_json() const {
 				                        { "last", stamp_json(c.head.last) },
 				                        { "unread", c.head.unread },
 				                        { "read", c.head.read_up_to },
+				                        { "picture", c.head.picture },
 				                        { "lines", lines } });
 		}
 		sites.insert(site, convs);
@@ -457,6 +462,7 @@ bool message_store::from_json(const QByteArray &json) {
 			t.snippet = c.value("snippet").toString();
 			t.last    = stamp_of(c.value("last").toObject());
 			t.unread  = c.value("unread").toBool();
+			t.picture = c.value("picture").toString();
 			heads << t;
 			QList<site_line> lines;
 			for (const QJsonValue &lv : c.value("lines").toArray()) {

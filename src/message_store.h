@@ -51,6 +51,12 @@ struct site_thread {
 	site_time::stamp last;
 	bool    unread = false;
 	QString read_up_to;  // a line id: fuzznet's read position
+	// **The person's picture and whether they are active now**, as the list
+	// shows them (holder, 2026-12-12). The picture is an address on the
+	// site's image server, signed and short-lived, so it is replaced at each
+	// reading; "active" is only as fresh as the last reading.
+	QString picture;
+	bool    active = false;
 };
 
 class message_store : public QObject {

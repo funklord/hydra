@@ -30,7 +30,42 @@ enum role {
 	run_start_role,             // first of a run of one sender's lines: name shown
 	run_end_role,               // last of the run: the space after it is wider
 	photos_role,                // QPixmap: the message's photos side by side
+	name_shown_role,            // a group: the sender's name over their run
+	call_role,                  // a call, drawn as one (call_of)
+	picture_role,               // QImage: the person's picture, when it has come
+	active_role,                // the list: active now
+	avatar_role,                // a line: QImage beside the last of their run
+	art_sizes_role,             // QVariantList of QSize: stickers and pictures, as drawn
+	art_role,                   // QVariantList of QImage, null where not come yet
+	bare_role,                  // art and nothing else: drawn with no bubble behind it
 };
+
+// A person's picture in a circle of `size`, or their initials on their
+// colour while there is none; a green dot at its edge when active.
+void draw_avatar(QPainter *p, const QRect &circle, const QString &name, const QImage &picture,
+                 bool active, const QPalette &pal);
+
+// **A call, out of the line the page printed for it** (holder, 2026-12-12:
+// "phonecalls look like ordinary text"). The page writes a call as a line
+// of its own whose parts run together -- "Missed video call9:57 PM",
+// "Ana called9 mins" -- so a call is a short line ending in "call" or
+// "called" with a time or a length glued to it, or one of the few phrases
+// it prints with neither.
+struct call_reading {
+	bool is = false;
+	bool missed = false;
+	bool video = false;
+	QString what;     // "Missed video call"
+	QString detail;   // "9:57 PM", "9 mins"; empty when none
+};
+call_reading call_of(const QString &text);
+
+// **One name per person in a conversation** (holder, 2026-12-12: "the
+// names are weird"). The page labels one person's lines with the first name
+// in some places and the whole name in others; a name that is the first
+// word or words of another sender's, or of the conversation's title, is
+// that longer name. Returns the name to show for `sender`.
+QString full_name(const QString &sender, const QStringList &others, const QString &title);
 
 // Up to two letters for a person or a group: "Ana Lind" -> "AL".
 QString initials(const QString &name);
@@ -59,7 +94,7 @@ public:
 
 	// Where a message's parts land, for drawing and for its height.
 	struct layout {
-		QRect name, bubble, photos, text, earlier, foot;
+		QRect name, bubble, photos, art, text, earlier, foot;
 		int height = 0;
 	};
 	static layout lay_out(const QRect &rect, const QFont &font, const QModelIndex &index);

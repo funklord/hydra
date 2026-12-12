@@ -5,10 +5,14 @@
 
 #include <QDateTime>
 #include <QHash>
+#include <QUrl>
 #include <QWidget>
 
 class QLabel;
+class QListView;
 class QListWidget;
+class messenger_lines;
+class site_pictures;
 class QPlainTextEdit;
 class QPushButton;
 class QTimer;
@@ -57,8 +61,12 @@ public:
 	// under it before the window says Sent: the page draws it at once,
 	// before it has gone (2026-12-04).
 	static constexpr int k_settle_ms = 6000;
-	static constexpr int k_photo_h = 160;   // a message's photos, drawn this tall
 	static constexpr int k_send_max = 5000;
+	// How long an ask for older lines is given to bring them, and how many
+	// asks in a row that bring none mean the start has been reached.
+	static constexpr int k_older_wait_ms = 2500;
+	static constexpr int k_older_misses = 3;
+	static constexpr int k_face_h = 36;   // the header's picture
 
 signals:
 	// The person wants the real page: a reply, a call, a photo, a setting.
@@ -83,6 +91,10 @@ private:
 	void refresh_lines();
 	void show_state(site_app_host::state s);
 	void choose(const QString &thread);
+	bool near_top() const;
+	void show_head();
+	void want_older();
+	void back_to_newest();
 
 	site_app_host  *m_host;
 	messenger_app  *m_app;
@@ -106,12 +118,20 @@ private:
 	};
 	outgoing        m_out;
 	QTimer         *m_out_wait = nullptr;
+	QTimer         *m_older_wait = nullptr;
+	int             m_older_rows = 0;     // rows when older lines were last asked for
+	int             m_older_misses = 0;   // asks in a row that brought none
+	bool            m_older_asked = false;   // the page scrolled back since at newest
 
 	QLabel      *m_status  = nullptr;
 	QListWidget *m_threads = nullptr;
 	QLabel      *m_title   = nullptr;
-	QListWidget *m_lines   = nullptr;
-	QPushButton *m_older   = nullptr;
+	QListView   *m_lines   = nullptr;
+	messenger_lines *m_model = nullptr;
+	site_pictures *m_pictures = nullptr;
+	QHash<QString, QUrl> m_faces;   // a person's picture, by the name shown
+	QLabel      *m_face    = nullptr;
+	QLabel      *m_presence = nullptr;
 	QPushButton *m_open    = nullptr;
 	QLabel      *m_note    = nullptr;
 	QWidget     *m_compose = nullptr;

@@ -66,6 +66,45 @@ const char k_capture[] = R"JS(
   };
   var clock = /^(\d{1,2}:\d{2}\s*([ap]m)?|\d+\s*[mhdwy]|(just )?now|yesterday.*|today.*|(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b.*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d.*)$/i;
 
+  // **A row's picture and its "active now" dot** (holder, 2026-12-12). The
+  // picture is the row's largest image -- an <img>, or an SVG <image> as a
+  // round avatar often is -- by its address, which the diet leaves
+  // unloaded: Hydra fetches it itself, once (#messenger-pictures). Active is
+  // a small green dot on it, or a label saying so.
+  var picture_of = function (a) {
+    var best = '', area = 0;
+    var pics = a.querySelectorAll('img, image');
+    for (var i = 0; i < pics.length; ++i) {
+      var p = pics[i];
+      // Resolved against the page: an <img>'s src property, an SVG
+      // <image>'s href.
+      var src = p.currentSrc || (typeof p.src === 'string' ? p.src : '') ||
+                (p.href && p.href.baseVal ? new URL(p.href.baseVal, location.href).href : '');
+      if (!/^https?:/.test(src)) continue;
+      var r = p.getBoundingClientRect();
+      var w = r.width || parseInt(p.getAttribute('width'), 10) || 0;
+      var h = r.height || parseInt(p.getAttribute('height'), 10) || 0;
+      if (w < 24 || w * h <= area) continue;
+      area = w * h;
+      best = src;
+    }
+    return best.slice(0, 2000);
+  };
+  var active_of = function (a) {
+    if (/active now|online/i.test(a.getAttribute('aria-label') || '') ||
+        a.querySelector('[aria-label*="ctive now"], [aria-label*="nline"]')) return true;
+    var all = a.querySelectorAll('div, span, i');
+    for (var i = 0; i < all.length; ++i) {
+      var e = all[i];
+      if (e.children.length) continue;
+      var r = e.getBoundingClientRect();
+      if (r.width < 6 || r.width > 20 || Math.abs(r.width - r.height) > 2) continue;
+      var m = /rgba?\((\d+), (\d+), (\d+)/.exec(getComputedStyle(e).backgroundColor);
+      if (m && +m[2] > 150 && +m[1] < 120 && +m[3] < 120) return true;
+    }
+    return false;
+  };
+
   var threads = function () {
     var seen = {}, items = [];
     var links = document.querySelectorAll('a[href*="/t/"]');
@@ -110,7 +149,8 @@ const char k_capture[] = R"JS(
       // are kept for a page that says it.
       var unread = unread_of(a);
       items.push({ id: id, title: title.slice(0, 300), snippet: snippet.slice(0, 300),
-                   time: time.slice(0, 60), unread: unread, e2ee: e2ee });
+                   time: time.slice(0, 60), unread: unread, e2ee: e2ee,
+                   picture: picture_of(a), active: active_of(a) });
     }
     if (items.length) send({ kind: 'threads', items: items });
   };
@@ -175,12 +215,38 @@ const char k_capture[] = R"JS(
       if (n.parentElement && n.parentElement.closest('[data-message-id]')) continue;
       var r = n.getBoundingClientRect();
       photos(thread, id.slice(0, 300), n);
-      items.push({ id: id.slice(0, 300), text: text_of(n), failed: failed_of(n),
+      items.push({ id: id.slice(0, 300), text: text_of(n), failed: failed_of(n), art: art_of(n),
                    side: (r.left + r.width / 2) > middle ? 'right' : 'left',
                    label: label_of(n).slice(0, 600), brk: brk.slice(0, 60) });
     }
     for (var k = 0; k < items.length; ++k) shown.ids[items[k].id] = true;
     if (items.length) send({ kind: 'lines', thread: thread, items: items });
+  };
+
+  // **A message's art: a sticker, a GIF, a picture from the site's servers**
+  // (holder, 2026-12-12: "the squirrel and stickers"; #messenger-art). Not
+  // the page's decrypted photos (blob:, below) and not emoji, which are
+  // small and kept as their characters: an https picture drawn 48 pixels or
+  // more, by its address and its drawn size, which the diet leaves unloaded
+  // and Hydra fetches itself. Two at most.
+  var art_of = function (node) {
+    var out = [];
+    var pics = node.querySelectorAll('img, image');
+    for (var i = 0; i < pics.length && out.length < 2; ++i) {
+      var p = pics[i];
+      var src = p.currentSrc || (typeof p.src === 'string' ? p.src : '') ||
+                (p.href && p.href.baseVal ? new URL(p.href.baseVal, location.href).href : '');
+      if (!/^https?:/.test(src)) continue;
+      var r = p.getBoundingClientRect();
+      // The larger of the box drawn and the size the page asked for: an
+      // image the diet kept from loading may be drawn as its alt text.
+      var w = Math.round(Math.max(r.width, parseInt(p.getAttribute('width'), 10) || 0));
+      var h = Math.round(Math.max(r.height, parseInt(p.getAttribute('height'), 10) || 0));
+      if (w < 48 || h < 48) continue;
+      out.push({ src: src.slice(0, 2000), w: Math.min(w, 2000), h: Math.min(h, 2000),
+                 alt: (p.getAttribute('alt') || p.getAttribute('aria-label') || '').slice(0, 300) });
+    }
+    return out;
   };
 
   // **A message's photos** (#messenger-photos). In an encrypted chat the page
@@ -377,6 +443,18 @@ QString field(const QJsonObject &o, const char *key, int max = 300) {
 messenger_app::messenger_app(message_store *store, const QUrl &base, QObject *parent)
   : site_app(store, parent), m_base(base) {}
 
+bool messenger_app::picture_allowed(const QUrl &url) const {
+	if (!url.isValid() || !url.userInfo().isEmpty())
+		return false;
+	const QString host = url.host().toLower();
+	if (url.scheme() == QLatin1String("https") &&
+	    (host == QLatin1String("fbcdn.net") || host.endsWith(QLatin1String(".fbcdn.net"))))
+		return true;
+	// The site's own address: the stand-in a suite serves.
+	return url.scheme() == m_base.scheme() && host == m_base.host().toLower() &&
+	       url.port() == m_base.port();
+}
+
 QUrl messenger_app::start_url() const {
 	return m_base.resolved(QUrl(QStringLiteral("/messages/t/")));
 }
@@ -454,6 +532,12 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			t.snippet = field(o, "snippet");
 			t.last    = site_time::resolve(field(o, "time", 60), read_at);
 			t.unread  = o.value(QLatin1String("unread")).toBool();
+			t.active  = o.value(QLatin1String("active")).toBool();
+			// Only the site's own image server: anything else a page put in
+			// the field is not fetched (#messenger-pictures).
+			const QUrl pic(field(o, "picture", 2000));
+			if (picture_allowed(pic))
+				t.picture = pic.toString();
 			if (t.id.isEmpty())
 				continue;
 			if (o.value(QLatin1String("e2ee")).toBool())
@@ -510,6 +594,22 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			// Messenger said under it that it could not send it.
 			if (o.value(QLatin1String("failed")).toBool())
 				l.extra.insert(QStringLiteral("failed"), true);
+			// Its art, by address -- only addresses a picture may be fetched
+			// from -- and the size the page drew it (#messenger-art).
+			QJsonArray art;
+			for (const QJsonValue &av : o.value(QLatin1String("art")).toArray()) {
+				const QJsonObject a = av.toObject();
+				const QUrl at(field(a, "src", 2000));
+				const int w = qBound(0, a.value(QLatin1String("w")).toInt(), 2000);
+				const int h = qBound(0, a.value(QLatin1String("h")).toInt(), 2000);
+				if (!picture_allowed(at) || w < 48 || h < 48 || art.size() >= 2)
+					continue;
+				art.append(QJsonObject{ { QStringLiteral("src"), at.toString() },
+				                        { QStringLiteral("w"), w }, { QStringLiteral("h"), h },
+				                        { QStringLiteral("alt"), field(a, "alt") } });
+			}
+			if (!art.isEmpty())
+				l.extra.insert(QStringLiteral("art"), art);
 			l.first_seen = read_at;
 			// **Not a line another conversation already holds**: Messenger's
 			// ids are unique across conversations, so one arriving here was

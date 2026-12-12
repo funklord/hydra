@@ -28345,6 +28345,120 @@ gone said "Messenger has not shown it yet". The wait is a precise timer now,
 and an early look sets another for the rest: four runs of four pass with
 the screenshots taken, the setting that had failed about half the time.
 
+### A long conversation, read by scrolling (2026-12-12) {#messenger-history}
+
+Status:  settled 2026-12-12
+Decides: messenger-history
+
+The holder: "view thousands of messages in the history and fast without
+loading through a button". Two changes.
+
+- **The lines are a model** (`messenger_lines`), not a list rebuilt. The
+  window cleared its list and made every item again whenever a screenful
+  arrived, and the view then measured every bubble again. Now a new set of
+  lines is compared with the rows shown, by head and tail, and only what lies
+  between is inserted, removed or redrawn: older lines are an insert at the
+  top, a new message one at the bottom. Each row keeps its height for the
+  width it was measured at, so a relayout measures nothing twice.
+  `test_messenger_view` lays out 5000 lines, each row measured about once,
+  and a new line after them measures only what is new.
+- **Older lines come by scrolling up.** "Load Older" is gone. Within half a
+  screen of the top the page is asked for more (`older`, which scrolls its
+  log to the top), again each time they arrive while the person is still
+  there, and no more after three asks in a row bring nothing -- the start,
+  or as far back as Messenger goes. The view is held on the line that was at
+  its top while they arrive above it. A conversation shorter than the window
+  asks at once. Scrolled back down, the page is sent to its newest
+  (`newest`), since a page scrolled back does not draw what arrives.
+
+The store already kept up to 100 000 lines a conversation, so what was read
+once stays readable without the page.
+
+### Names and calls as the app shows them (2026-12-12) {#messenger-calls}
+
+Status:  settled 2026-12-12
+Decides: messenger-names, messenger-calls
+
+The holder: "the names are weird and phonecalls look like ordinary text".
+Measured on the store, letters masked: in three of five conversations with
+lines, one person's lines were labelled with the first name in some places
+and the whole name in others (12 and 11 lines in one), which broke runs and
+gave one person two colours; and every one-to-one conversation printed the
+other person's name over each run, which the app does not.
+
+- **One name per person**: a name that is the first word or words of
+  another sender's, or of the conversation's title, is that longer name
+  (`messenger_cards::full_name`). A name only alike ("Anders", "Ana Lind")
+  is not.
+- **Names over runs only in a group** -- more than one other person in the
+  conversation. A one-to-one conversation shows the person's picture beside
+  their runs instead (#messenger-pictures).
+- **A call is drawn as one**: a round icon -- a handset, or a camera for a
+  video call, drawn, not taken from a font -- red when missed, with what it
+  was in bold and its clock or length under it. The page prints a call as a
+  line whose parts run together ("Missed video call9:57 PM", "<name>
+  called9 mins"), so a call is a short line ending in "call" or "called" with
+  a clock or a length glued on, or one of the few phrases printed with
+  neither (`messenger_cards::call_of`). "call me at 5" and "I called 3
+  times" are not calls: the digit is not glued. Read on display, so the
+  lines already stored are drawn right without being read again.
+
+### Stickers and the art in messages (2026-12-12) {#messenger-art}
+
+Status:  settled 2026-12-12
+Decides: messenger-art
+
+The holder: "Can we load the background and other art that is sent? like
+the squirrel and stickers?" A message's art -- a sticker, a GIF's still,
+a picture from the site's servers -- is an https picture drawn 48 pixels
+or more inside the message element, not a decrypted photo (`blob:`,
+#messenger-photos) and not an emoji, which is small and kept as its
+character. The capture sends two at most a message, by address and the
+size the page drew it; only addresses a picture may be fetched from are
+kept (#messenger-pictures), in the line's `extra.art`; Hydra fetches them
+through the same `site_pictures`. Drawn at the page's size, no taller than
+160 pixels, a faint place held until it arrives. **A sticker alone stands
+on the page with no bubble behind it**, as the app draws it: a line whose
+words are only its art's alt texts -- which the capture keeps as text, so a
+reader still hears "Squirrel waving" -- shows the art and no words.
+
+### Emoji: the desktop's own colour font (2026-12-12) {#messenger-emoji}
+
+Emoji are drawn from the desktop's colour emoji font. The holder
+asked whether a full set should go into qtkit. The capture already turns
+Messenger's emoji pictures back into their characters, and Qt draws them
+from a colour emoji font when one is installed -- Noto Color Emoji here,
+Android's own on a phone -- so the package recommends
+`fonts-noto-color-emoji` rather than carrying a 10 MB font of its own;
+vendoring one into qtkit would be a change to that tree, for every program
+using it, to cover a desktop that has none, which a package's Recommends
+already does.
+
+### People's pictures and who is active (2026-12-12) {#messenger-pictures}
+
+Status:  settled 2026-12-12
+Decides: messenger-pictures
+
+The holder asked for "the online state and the little picture of the
+person". The hidden page is kept from loading images (its diet), so the
+capture reads each list row's largest picture by its address, and whether
+the row carries a small green dot or a label saying active. **Hydra fetches
+the picture itself** (`site_pictures`): once each, with no cookie of the
+person's sent (the address is signed by the site and needs none), only an
+address on the site's image servers (`*.fbcdn.net`) or the site's own
+(`messenger_app::picture_allowed`) -- anything else a page put in the field
+is not fetched -- four at a time, a reply over 4 MiB or not a picture
+dropped. They are kept as a browser keeps them, in a disk cache of 64 MiB
+under the cache directory (`site-pictures`), and decoded in memory up to 48
+MB. Rejected: lifting the diet for pictures, which would have the page load
+every picture it holds, seen or not.
+
+Drawn: the picture in the list's circle in place of the initials, with the
+app's green dot at its edge when active; in the header beside the name,
+with "Active now"; and beside the last bubble of another's run, as the app
+draws it, a person's picture found by the conversation titled with their
+name. A picture not yet come shows the initials as before.
+
 ### Against the real Messenger, read-only (2026-12-03) {#site-app-live}
 
 The holder lent their profile read-only. `try_site_live` ran on a copy of it

@@ -1,0 +1,329 @@
+#include "messenger_lines.h"
+
+#include "messenger_cards.h"
+
+#include <QIcon>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QLocale>
+#include <QPainter>
+#include <QStringMatcher>
+
+messenger_lines::messenger_lines(QObject *parent) : QAbstractListModel(parent) {}
+
+bool messenger_lines::row::same(const row &o) const {
+	return key == o.key && display == o.display && sender == o.sender && text == o.text &&
+	       time == o.time && earlier == o.earlier && day == o.day &&
+	       outgoing == o.outgoing && failed == o.failed && run_start == o.run_start &&
+	       run_end == o.run_end && name_shown == o.name_shown && call.is == o.call.is &&
+	       photo_keys == o.photo_keys && art == o.art && art_sizes == o.art_sizes;
+}
+
+QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lines,
+                                                     const photo_lookup &photos,
+                                                     const QString &title) {
+	QList<row> out;
+	// **One name per person, and names only where there is more than one
+	// other person** (holder, 2026-12-12: "the names are weird"): the page
+	// says "Ana" on some lines and "Ana Lind" on others, and a one-to-one
+	// conversation in the app names nobody over the bubbles.
+	QStringList others;
+	for (const site_line &l : lines)
+		if (!l.outgoing && !l.sender.isEmpty() && !others.contains(l.sender))
+			others << l.sender;
+	QHash<QString, QString> name;
+	QStringList people;
+	for (const QString &o : others) {
+		const QString full = messenger_cards::full_name(o, others, title);
+		name.insert(o, full);
+		if (!people.contains(full))
+			people << full;
+	}
+	const bool group = people.size() > 1;
+	out.reserve(lines.size() + lines.size() / 8 + 1);
+	const QLocale here;
+	QHash<int, QString> clocks;
+	QDate day;
+	// The last message, so a run of one sender's lines shows the name once
+	// and closes with a wider gap (#messenger-design).
+	int last = -1;
+	QString last_who;
+	bool last_own = false;
+	const auto close_run = [&] {
+		if (last >= 0)
+			out[last].run_end = true;
+		last = -1;
+	};
+	for (const site_line &l : lines) {
+		// Its date and clock, each converted from the time zone once: that
+		// conversion, repeated, was most of a long conversation's cost.
+		const bool dated = l.when.valid();
+		const QDateTime local = dated ? l.when.when.toLocalTime() : QDateTime();
+		const QDate on = dated ? local.date() : QDate();
+		const QTime clock = dated ? local.time() : QTime();
+		// A day label where the day changes, as the site's own breaks are.
+		if (dated && l.when.how != site_time::precision::rough && on != day) {
+			day = on;
+			close_run();
+			row d;
+			d.day = true;
+			d.key = QStringLiteral("day:") + QString::number(day.toJulianDay());
+			d.display = here.toString(day, QLocale::LongFormat);
+			out << d;
+		}
+		row r;
+		r.key = l.id;
+		// A rough time is a line whose day break never shared a screenful
+		// with it: its clock, from its own label, is right, and only its day
+		// is unsure -- so the clock is shown and the line gets no heading.
+		if (l.when.how == site_time::precision::minute || l.when.how == site_time::precision::rough) {
+			// **Formatted once per minute of the day**: a locale's clock is
+			// most of what making thousands of rows cost (measured
+			// 2026-12-12, test_messenger_view).
+			const int minute = clock.hour() * 60 + clock.minute();
+			auto it = clocks.constFind(minute);
+			if (it == clocks.constEnd())
+				it = clocks.insert(minute, here.toString(QTime(clock.hour(), clock.minute()), QLocale::ShortFormat));
+			r.time = it.value();
+		}
+		const QString shown_name = l.outgoing ? QString() : name.value(l.sender, l.sender);
+		const QString who = shown_name.isEmpty() ? QString() : shown_name + QLatin1Char('\n');
+		r.failed = l.extra.value(QLatin1String("failed")).toBool();
+		// Earlier wording kept when the message was unsent or edited
+		// (#site-app-unsent): shown under it, oldest first.
+		QString earlier;
+		QStringList earlier_lines;
+		for (const QJsonValue &pv : l.extra.value(QLatin1String("prior")).toArray()) {
+			const QString was = pv.toObject().value(QLatin1String("text")).toString();
+			if (!was.isEmpty()) {
+				earlier += QStringLiteral("\n— earlier: ") + was;
+				earlier_lines << QStringLiteral("earlier: ") + was;
+			}
+		}
+		r.earlier = earlier_lines.join(QLatin1Char('\n'));
+		// Its art (#messenger-art), at the size the page drew it, no taller
+		// than k_art_h. A line whose words are only the art's own alt texts
+		// -- the capture keeps them as text -- is the art alone.
+		QString rest = l.text;
+		for (const QJsonValue &av : l.extra.value(QLatin1String("art")).toArray()) {
+			const QJsonObject a = av.toObject();
+			const QUrl at(a.value(QLatin1String("src")).toString());
+			QSize size(a.value(QLatin1String("w")).toInt(), a.value(QLatin1String("h")).toInt());
+			if (!at.isValid() || size.isEmpty())
+				continue;
+			if (size.height() > k_art_h)
+				size = size.scaled(QSize(4 * k_art_h, k_art_h), Qt::KeepAspectRatio);
+			r.art << at;
+			r.art_sizes << size;
+			const QString alt = a.value(QLatin1String("alt")).toString();
+			if (!alt.isEmpty())
+				rest.remove(alt);
+		}
+		r.bare = !r.art.isEmpty() && rest.trimmed().isEmpty() && l.extra.value(QLatin1String("prior")).toArray().isEmpty();
+		r.sender = l.outgoing ? l.sender : name.value(l.sender, l.sender);
+		r.name_shown = group;
+		static const QStringMatcher call_word(QStringLiteral("call"), Qt::CaseInsensitive);
+		if (call_word.indexIn(l.text) >= 0)
+			r.call = messenger_cards::call_of(l.text);
+		r.text = l.text;
+		r.outgoing = l.outgoing;
+		// A call stands on its own, as the app draws it.
+		const bool starts = last < 0 || last_own != l.outgoing || last_who != r.sender ||
+		                    r.call.is || out[last].call.is;
+		if (starts)
+			close_run();
+		r.run_start = starts;
+		if (photos)
+			for (const QImage &p : photos(l.id))
+				if (!p.isNull()) {
+					r.photos << p;
+					r.photo_keys << p.cacheKey();
+				}
+		// The whole line as text, for a screen reader and the drivers.
+		const QString said = r.photos.isEmpty() || !l.text.trimmed().isEmpty()
+		                         ? l.text
+		                         : QStringLiteral("[photo]");
+		r.display = who + said + (r.failed ? QStringLiteral("\n(Messenger couldn't send this)") : QString()) +
+		            earlier + (r.time.isEmpty() ? QString() : QStringLiteral("\n") + r.time);
+		if (l.when.valid())
+			r.at = l.when.when;   // said in full when asked (data)
+		out << r;
+		last = out.size() - 1;
+		last_who = r.sender;
+		last_own = l.outgoing;
+	}
+	close_run();
+	return out;
+}
+
+int messenger_lines::set_lines(const QList<site_line> &lines, const photo_lookup &photos,
+                               const QString &title) {
+	QList<row> next = rows_of(lines, photos, title);
+	// **Only what changed.** The common head and tail are kept as they are,
+	// with their measured heights; what lies between is replaced. Older lines
+	// arriving are an insertion at the top, a new message one at the bottom
+	// (the row above it changing too, when it continues that run).
+	const int old_n = int(m_rows.size()), new_n = int(next.size());
+	int head = 0;
+	while (head < old_n && head < new_n && m_rows[head].same(next[head]))
+		++head;
+	int tail = 0;
+	while (tail < old_n - head && tail < new_n - head &&
+	       m_rows[old_n - 1 - tail].same(next[new_n - 1 - tail]))
+		++tail;
+	const int old_mid = old_n - head - tail, new_mid = new_n - head - tail;
+	if (old_mid == 0 && new_mid == 0)
+		return 0;
+	// Keep a changed row's measurement only if its key and content are the
+	// same: `same` failed, so they are not; nothing to carry.
+	if (old_mid == new_mid) {
+		for (int i = 0; i < new_mid; ++i)
+			m_rows[head + i] = next[head + i];
+		reindex();
+		emit dataChanged(index(head), index(head + new_mid - 1));
+		return new_mid;
+	}
+	if (old_mid > 0) {
+		beginRemoveRows({}, head, head + old_mid - 1);
+		m_rows.remove(head, old_mid);
+		reindex();
+		endRemoveRows();
+	}
+	if (new_mid > 0) {
+		beginInsertRows({}, head, head + new_mid - 1);
+		for (int i = 0; i < new_mid; ++i)
+			m_rows.insert(head + i, next[head + i]);
+		reindex();
+		endInsertRows();
+	}
+	return old_mid + new_mid;
+}
+
+void messenger_lines::clear() {
+	if (m_rows.isEmpty())
+		return;
+	beginResetModel();
+	m_rows.clear();
+	m_index.clear();
+	endResetModel();
+}
+
+void messenger_lines::reindex() {
+	m_index.clear();
+	m_index.reserve(m_rows.size());
+	for (int i = 0; i < m_rows.size(); ++i)
+		m_index.insert(m_rows[i].key, i);
+}
+
+int messenger_lines::rowCount(const QModelIndex &parent) const {
+	return parent.isValid() ? 0 : int(m_rows.size());
+}
+
+QString messenger_lines::key(int r) const {
+	return r >= 0 && r < m_rows.size() ? m_rows[r].key : QString();
+}
+
+int messenger_lines::row_of(const QString &k) const {
+	return m_index.value(k, -1);
+}
+
+int messenger_lines::cached_height(int r, int width) const {
+	if (r < 0 || r >= m_rows.size() || m_rows[r].measured_w != width)
+		return -1;
+	return m_rows[r].measured_h;
+}
+
+void messenger_lines::cache_height(int r, int width, int height) const {
+	if (r < 0 || r >= m_rows.size())
+		return;
+	m_rows[r].measured_w = width;
+	m_rows[r].measured_h = height;
+	++m_measured;
+}
+
+QPixmap messenger_lines::strip_of(const QList<QImage> &photos) {
+	QList<QImage> shown;
+	for (const QImage &p : photos)
+		shown << p.scaledToHeight(qMin(p.height(), k_photo_h), Qt::SmoothTransformation);
+	int w = 0;
+	for (const QImage &p : shown)
+		w += p.width() + 4;
+	QPixmap strip(qMax(1, w - 4), k_photo_h);
+	strip.fill(Qt::transparent);
+	QPainter paint(&strip);
+	int x = 0;
+	for (const QImage &p : shown) {
+		paint.drawImage(x, 0, p);
+		x += p.width() + 4;
+	}
+	return strip;
+}
+
+Qt::ItemFlags messenger_lines::flags(const QModelIndex &index) const {
+	if (!index.isValid() || m_rows[index.row()].day)
+		return Qt::NoItemFlags;
+	return Qt::ItemIsEnabled;
+}
+
+QVariant messenger_lines::data(const QModelIndex &index, int role) const {
+	if (!index.isValid() || index.row() >= m_rows.size())
+		return {};
+	using namespace messenger_cards;
+	const row &r = m_rows[index.row()];
+	switch (role) {
+	case Qt::DisplayRole:
+		return r.display;
+	case Qt::ToolTipRole:
+		return r.at.isValid() ? QVariant(QLocale().toString(r.at, QLocale::LongFormat)) : QVariant();
+	case Qt::TextAlignmentRole:
+		return r.day ? QVariant(int(Qt::AlignHCenter)) : QVariant();
+	case Qt::DecorationRole:
+	case photos_role:
+		if (r.photos.isEmpty())
+			return {};
+		if (r.strip.isNull())
+			r.strip = strip_of(r.photos);
+		return role == photos_role ? QVariant(r.strip) : QVariant(QIcon(r.strip));
+	case day_role:
+		return r.day;
+	case sender_role:
+		return r.sender;
+	case text_role:
+		return r.bare ? QString() : r.text;
+	case time_role:
+		return r.time;
+	case outgoing_role:
+		return r.outgoing;
+	case failed_role:
+		return r.failed;
+	case earlier_role:
+		return r.earlier;
+	case run_start_role:
+		return r.run_start;
+	case run_end_role:
+		return r.run_end;
+	case name_shown_role:
+		return r.name_shown;
+	case call_role:
+		return r.call.is;
+	case art_sizes_role: {
+		QVariantList out;
+		for (const QSize &z : r.art_sizes)
+			out << z;
+		return out;
+	}
+	case art_role: {
+		QVariantList out;
+		for (const QUrl &u : r.art)
+			out << (m_art ? m_art(u) : QImage());
+		return out;
+	}
+	case bare_role:
+		return r.bare;
+	case avatar_role:
+		if (r.outgoing || r.day || !r.run_end || !m_faces)
+			return {};
+		return m_faces(r.sender);
+	}
+	return {};
+}

@@ -1,0 +1,224 @@
+// The Messenger window's drawing half, with no page: a conversation of
+// thousands of lines as a model, what changes when screenfuls arrive, and
+// how much the view measures again (project.md, #messenger-history).
+#include "message_store.h"
+#include "messenger_cards.h"
+#include "messenger_lines.h"
+#include "site_time.h"
+
+#include <QApplication>
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QListView>
+#include <QScrollBar>
+#include <QSignalSpy>
+#include <cstdio>
+
+static int g_pass = 0, g_fail = 0;
+static void check(bool ok, const QString &w) {
+	if (ok) { ++g_pass; std::printf("  ok    %s\n", qPrintable(w)); }
+	else    { ++g_fail; std::printf("  FAIL  %s\n", qPrintable(w)); }
+}
+static void section(const char *n) { std::printf("\n== %s ==\n", n); }
+
+// Line `n` of a long conversation: three a day, two people taking turns in
+// runs of a few, every tenth a long one that wraps.
+static site_line nth(int n) {
+	site_line l;
+	l.id = QStringLiteral("mid.%1").arg(n, 6, 10, QLatin1Char('0'));
+	l.outgoing = (n / 3) % 2;
+	l.sender = l.outgoing ? QStringLiteral("You") : QStringLiteral("Ana Lind");
+	l.text = n % 10 ? QStringLiteral("line %1").arg(n)
+	                : QStringLiteral("a longer line that wraps over several rows of the bubble, %1 ").arg(n).repeated(4);
+	l.when.when = QDateTime(QDate(2024, 1, 1).addDays(n / 3), QTime(9 + n % 3, 0));
+	l.when.how = site_time::precision::minute;
+	return l;
+}
+
+static QList<site_line> span(int from, int to) {
+	QList<site_line> out;
+	for (int i = from; i < to; ++i)
+		out << nth(i);
+	return out;
+}
+
+int main(int argc, char **argv) {
+	QApplication app(argc, argv);
+
+	section("a conversation as rows: days and lines");
+	{
+		messenger_lines m;
+		check(m.set_lines(span(0, 9)) == 12 && m.rowCount() == 12,
+		      QString("nine lines over three days make twelve rows (%1)").arg(m.rowCount()));
+		check(m.index(0).data(messenger_cards::day_role).toBool() && m.key(0).startsWith("day:"),
+		      "a day label first");
+		check(m.index(1).data(messenger_cards::run_start_role).toBool() &&
+		          m.index(3).data(messenger_cards::run_end_role).toBool(),
+		      "a run of one sender's lines opens and closes");
+		check(m.flags(m.index(0)) == Qt::NoItemFlags && m.flags(m.index(1)) != Qt::NoItemFlags,
+		      "a day is not a line");
+	}
+
+	section("screenfuls change only what changed");
+	{
+		messenger_lines m;
+		m.set_lines(span(999, 3998));
+		const int rows = m.rowCount();
+		check(rows == 2999 + 1000, QString("2999 lines over 1000 days (%1 rows)").arg(rows));
+		QSignalSpy reset(&m, &QAbstractItemModel::modelReset);
+		QSignalSpy inserted(&m, &QAbstractItemModel::rowsInserted);
+		QSignalSpy changed(&m, &QAbstractItemModel::dataChanged);
+		check(m.set_lines(span(999, 3998)) == 0 && inserted.isEmpty() && changed.isEmpty(),
+		      "the same lines again change nothing");
+		// A new line continuing the last run: inserted at the end, and the
+		// row before it no longer ends the run.
+		const int n = m.set_lines(span(999, 3999));
+		check(reset.isEmpty() && !inserted.isEmpty() && n <= 3 && m.rowCount() == rows + 1,
+		      QString("a new line is an insert at the bottom, %1 rows touched").arg(n));
+		inserted.clear();
+		// Older lines arriving above, as scrolling back brings them.
+		const int k = m.set_lines(span(699, 3999));
+		const bool at_top = !inserted.isEmpty() && inserted.first().at(1).toInt() == 0;
+		check(reset.isEmpty() && at_top && m.rowCount() == rows + 1 + 300 + 100,
+		      QString("older lines are an insert at the top (%1 rows touched)").arg(k));
+		check(m.row_of(nth(999).id) == 400 + 1 && m.key(400 + 1) == nth(999).id,
+		      QString("a line is found by its id after the insert (%1)").arg(m.row_of(nth(999).id)));
+		// An edited text redraws that line only.
+		QList<site_line> edited = span(699, 3999);
+		edited[1500].text = QStringLiteral("changed");
+		changed.clear();
+		inserted.clear();
+		check(m.set_lines(edited) == 1 && changed.size() == 1 && inserted.isEmpty(),
+		      "an edited line is one row changed");
+	}
+
+	section("a call is drawn as one (holder: \"phonecalls look like ordinary text\")");
+	{
+		using messenger_cards::call_of;
+		// The shapes the store holds, the page's parts run together.
+		const auto c1 = call_of("Missed video call9:57 PM");
+		check(c1.is && c1.missed && c1.video && c1.what == "Missed video call" && c1.detail == "9:57 PM",
+		      QString("a missed video call and its clock (%1 | %2)").arg(c1.what, c1.detail));
+		const auto c2 = call_of("Hans-Erik called9 mins");
+		check(c2.is && !c2.missed && !c2.video && c2.what == "Hans-Erik called" && c2.detail == "9 mins",
+		      QString("a call and its length (%1 | %2)").arg(c2.what, c2.detail));
+		const auto c3 = call_of("Missed audio call12:04");
+		check(c3.is && c3.missed && c3.detail == "12:04", "a 24-hour clock");
+		check(call_of("Missed call").is && call_of("The video call ended").is,
+		      "the lines printed with neither");
+		check(!call_of("call me at 5").is && !call_of("can you call me tomorrow?").is &&
+		          !call_of("I called 3 times").is && !call_of("").is,
+		      "an ordinary line about calling is not one");
+	}
+
+	section("one name per person, and names only in a group (holder: \"the names are weird\")");
+	{
+		using messenger_cards::full_name;
+		check(full_name("Ana", { "Ana", "Ana Lind" }, "Ana Lind") == "Ana Lind" &&
+		          full_name("Ana", { "Ana" }, "Ana Lind") == "Ana Lind" &&
+		          full_name("Ben", { "Ben", "Ana Lind" }, "Ana Lind, Ben Ek") == "Ben",
+		      "a first name is the whole name the conversation knows");
+		check(full_name("Anders", { "Ana Lind" }, "Ana Lind") == "Anders",
+		      "a name only alike is not another's");
+		messenger_lines m;
+		QList<site_line> one = span(0, 6);
+		one[1].sender = "Ana";   // the page's first name, mid-run
+		m.set_lines(one, {}, "Ana Lind");
+		bool named = false, same = true;
+		for (int r = 0; r < m.rowCount(); ++r) {
+			const QModelIndex i = m.index(r);
+			if (i.data(messenger_cards::day_role).toBool() || i.data(messenger_cards::outgoing_role).toBool())
+				continue;
+			named |= i.data(messenger_cards::name_shown_role).toBool();
+			same &= i.data(messenger_cards::sender_role).toString() == "Ana Lind";
+		}
+		check(!named && same, "a one-to-one conversation shows one name, over no bubble");
+		check(!m.index(2).data(messenger_cards::run_start_role).toBool(),
+		      "and the first name no longer breaks the run");
+		QList<site_line> two = span(0, 6);
+		two[1].sender = "Ben Ek";
+		m.set_lines(two, {}, "Ana Lind, Ben Ek");
+		check(m.index(1).data(messenger_cards::name_shown_role).toBool(), "a group names its people");
+		QList<site_line> rang = span(0, 3);
+		rang[1].text = "Missed video call9:57 PM";
+		m.set_lines(rang, {}, "Ana Lind");
+		check(m.index(2).data(messenger_cards::call_role).toBool() &&
+		          m.index(2).data(messenger_cards::run_start_role).toBool() &&
+		          m.index(2).data(messenger_cards::run_end_role).toBool(),
+		      "a call stands on its own, out of the run around it");
+	}
+
+	section("a sticker is drawn, not said (holder: \"the squirrel and stickers\")");
+	{
+		messenger_lines m;
+		int asked = 0;
+		m.set_art([&](const QUrl &) { ++asked; return QImage(); });
+		QList<site_line> ls = span(0, 2);
+		QJsonArray art;
+		art.append(QJsonObject{ { "src", "https://scontent.xx.fbcdn.net/s.png" }, { "w", 240 }, { "h", 240 },
+		                        { "alt", "Squirrel waving" } });
+		ls[0].text = "Squirrel waving";
+		ls[0].extra.insert("art", art);
+		ls[1].text = "look Squirrel waving";
+		ls[1].extra.insert("art", art);
+		m.set_lines(ls);
+		const QModelIndex sticker = m.index(1), said = m.index(2);
+		check(sticker.data(messenger_cards::bare_role).toBool() &&
+		          sticker.data(messenger_cards::text_role).toString().isEmpty() &&
+		          sticker.data(Qt::DisplayRole).toString().contains("Squirrel waving"),
+		      "a sticker alone has no words in its bubble, and its name for a reader");
+		const QVariantList sizes = sticker.data(messenger_cards::art_sizes_role).toList();
+		check(sizes.size() == 1 && sizes[0].toSize() == QSize(160, 160),
+		      QString("drawn no taller than %1 (%2)").arg(messenger_lines::k_art_h)
+		          .arg(sizes.isEmpty() ? QString() : QString("%1x%2").arg(sizes[0].toSize().width()).arg(sizes[0].toSize().height())));
+		check(!said.data(messenger_cards::bare_role).toBool() &&
+		          said.data(messenger_cards::text_role).toString() == "look Squirrel waving",
+		      "with words of its own, they stay");
+		sticker.data(messenger_cards::art_role);
+		check(asked == 1, "its picture is asked for when drawn");
+	}
+
+	section("a long conversation is measured once per width");
+	{
+		QListView view;
+		messenger_lines m;
+		view.setModel(&m);
+		view.setUniformItemSizes(false);
+		view.setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+		view.setResizeMode(QListView::Adjust);
+		view.setItemDelegate(new messenger_cards::line_delegate(&view));
+		view.resize(640, 480);
+		view.show();
+		QElapsedTimer t;
+		t.start();
+		m.set_lines(span(0, 5000));
+		view.doItemsLayout();
+		view.scrollToBottom();
+		QApplication::processEvents();
+		const qint64 first = t.elapsed();
+		const int measured = m.take_measured();
+		check(measured >= m.rowCount() && measured <= 2 * m.rowCount(),
+		      QString("5000 lines laid out, each row measured about once (%1 of %2 rows, %3 ms)")
+		          .arg(measured).arg(m.rowCount()).arg(first));
+		check(view.verticalScrollBar()->value() == view.verticalScrollBar()->maximum() &&
+		          view.verticalScrollBar()->maximum() > 100000,
+		      QString("and scrolled to the newest (%1)").arg(view.verticalScrollBar()->maximum()));
+		t.restart();
+		m.set_lines(span(0, 5001));
+		const qint64 rows_ms = t.elapsed();
+		view.doItemsLayout();
+		QApplication::processEvents();
+		const int again = m.take_measured();
+		check(again <= 4, QString("a new line measures only what is new (%1 rows; %2 ms making rows, %3 ms in all)")
+		                      .arg(again).arg(rows_ms).arg(t.elapsed()));
+		t.restart();
+		m.set_lines(span(0, 5001));
+		view.doItemsLayout();
+		check(m.take_measured() == 0, QString("a relayout at the same width measures nothing (%1 ms)")
+		                                  .arg(t.elapsed()));
+	}
+
+	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
+	return g_fail ? 1 : 0;
+}

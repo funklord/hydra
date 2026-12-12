@@ -106,6 +106,105 @@ static QString shape(QString s) {
 // page answers slowly; the first version waited 8 s, returned, and the late
 // answer then wrote into the finished frame -- the run aborted with "malloc():
 // unaligned tcache chunk" and the probes' outputs came out one place late.
+
+// **The art around the words** (holder, 2026-12-12: avatars, who is online,
+// stickers, the squirrel, a conversation's background). Shapes, kinds of
+// address, sizes and counts only: what the window would need to draw them.
+static const char *k_art_probe = R"JS(
+  (function () {
+    var shape = function (t) { return String(t || '').replace(/\p{L}+/gu, 'a').replace(/[0-9]+/g, '9')
+                                  .replace(/[^\x00-\x7f]+/g, '*').slice(0, 40); };
+    var kind = function (src) { src = String(src || ''); return src.split(':')[0] +
+      (src.indexOf('fbcdn') !== -1 ? ' fbcdn' : '') + (/\/t39\.1997|sticker/i.test(src) ? ' sticker-ish' : '') +
+      (/stp=|_s\d+x\d+|\/[ps]\d+x\d+\//.test(src) ? ' sized' : ''); };
+    var count = function (o, k) { o[k] = (o[k] || 0) + 1; };
+    var size = function (e) { var r = e.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); };
+    var green = function (e) { var c = getComputedStyle(e).backgroundColor; var m = /rgba?\((\d+), (\d+), (\d+)/.exec(c);
+      return m && +m[2] > 150 && +m[1] < 120 && +m[3] < 120; };
+    var out = {};
+    // The conversation list's rows.
+    var rows = document.querySelectorAll('a[href*="/t/"]');
+    var row_pics = {}, row_dots = 0, row_labels = {}, row_svgimg = 0, row_imgs = 0;
+    for (var i = 0; i < rows.length; ++i) {
+      var r = rows[i];
+      var imgs = r.querySelectorAll('img');
+      var svgi = r.querySelectorAll('image');
+      row_imgs += imgs.length; row_svgimg += svgi.length;
+      for (var j = 0; j < imgs.length; ++j) count(row_pics, 'img ' + kind(imgs[j].currentSrc || imgs[j].src) + ' ' + size(imgs[j]));
+      for (var j = 0; j < svgi.length; ++j) count(row_pics, 'svg-image ' + kind(svgi[j].getAttribute('xlink:href') || svgi[j].getAttribute('href')) + ' ' + size(svgi[j]));
+      var all = r.querySelectorAll('*');
+      for (var j = 0; j < all.length; ++j) {
+        if (green(all[j])) { ++row_dots; count(row_labels, 'green ' + size(all[j]) + ' label:' + shape(all[j].getAttribute('aria-label'))); }
+        var l = all[j].getAttribute('aria-label');
+        if (l && /active|online|now/i.test(l)) count(row_labels, 'label ' + shape(l));
+      }
+    }
+    out.list = { rows: rows.length, imgs: row_imgs, svg_images: row_svgimg, pictures: row_pics, dots: row_dots, marks: row_labels };
+    // The open conversation: its header, its background, its messages' art.
+    var m = document.querySelector('[role="main"]');
+    if (m) {
+      var bg = {};
+      var all = m.querySelectorAll('*');
+      for (var i = 0; i < all.length; ++i) {
+        var cs = getComputedStyle(all[i]);
+        if (cs.backgroundImage && cs.backgroundImage !== 'none')
+          count(bg, (cs.backgroundImage.indexOf('url(') === 0 ? 'url ' + kind(cs.backgroundImage.slice(5)) :
+                     cs.backgroundImage.split('(')[0]) + ' ' + size(all[i]));
+      }
+      out.backgrounds = bg;
+      var vars = {};
+      var st = getComputedStyle(m);
+      ['--messenger-card-background', '--chat-outgoing-message-bubble-background-color',
+       '--chat-incoming-message-bubble-background-color', '--chat-composer-button-color',
+       '--chat-outgoing-message-text-color', '--chat-theme-gradient', '--wash'].forEach(function (k) {
+        var v = st.getPropertyValue(k); if (v) vars[k] = v.trim().slice(0, 60); });
+      out.theme_vars = vars;
+      var head = {};
+      var hi = m.querySelectorAll('img, image');
+      for (var i = 0; i < hi.length; ++i) {
+        var rr = hi[i].getBoundingClientRect();
+        if (rr.top < m.getBoundingClientRect().top + 90)
+          count(head, hi[i].tagName + ' ' + kind(hi[i].currentSrc || hi[i].src || hi[i].getAttribute('xlink:href')) + ' ' + size(hi[i]));
+      }
+      out.header_pictures = head;
+      var hl = {};
+      var hls = m.querySelectorAll('[aria-label], span');
+      for (var i = 0; i < hls.length && i < 4000; ++i) {
+        var t = hls[i].getAttribute('aria-label') || (hls[i].children.length ? '' : hls[i].textContent);
+        if (t && /^(active|online)|active now|\bago$/i.test(t.trim())) count(hl, shape(t));
+      }
+      out.header_status = hl;
+      var art = {}, labels = {};
+      var mi = document.querySelectorAll('[data-message-id] img, [role="row"] img, [data-message-id] image, [role="row"] image');
+      for (var i = 0; i < mi.length; ++i) {
+        var e = mi[i];
+        var src = e.currentSrc || e.src || e.getAttribute('xlink:href') || '';
+        var rr = e.getBoundingClientRect();
+        if (rr.width < 40 && rr.height < 40) continue;   // emoji and small avatars
+        count(art, e.tagName + ' ' + kind(src) + ' ' + size(e) + ' alt:' + shape(e.getAttribute('alt')) +
+                   ' label:' + shape(e.getAttribute('aria-label') || (e.closest('[aria-label]') || {getAttribute: function(){return ''}}).getAttribute('aria-label')));
+      }
+      out.message_art = art;
+      var lb = m.querySelectorAll('[aria-label]');
+      for (var i = 0; i < lb.length; ++i) {
+        var l = lb[i].getAttribute('aria-label');
+        if (/sticker|gif|react|theme|avatar|profile|seen by|active/i.test(l.split(':')[0]))
+          count(labels, shape(l.split(':')[0]));
+      }
+      out.labels = labels;
+      // Small avatars beside the messages (the app draws one at a run's end).
+      var small = {};
+      var si = document.querySelectorAll('[role="row"] img, [role="row"] image, [data-message-id] img');
+      for (var i = 0; i < si.length; ++i) {
+        var rr = si[i].getBoundingClientRect();
+        if (rr.width >= 14 && rr.width <= 40) count(small, si[i].tagName + ' ' + kind(si[i].currentSrc || si[i].src || si[i].getAttribute('xlink:href')) + ' ' + size(si[i]) + ' alt:' + shape(si[i].getAttribute('alt')));
+      }
+      out.small_pictures = small;
+    }
+    return JSON.stringify(out, null, 1);
+  })()
+)JS";
+
 static QString probe(web_view_backend *v, const char *js) {
 	struct answer { QString text; bool done = false; };
 	auto a = std::make_shared<answer>();
@@ -406,6 +505,7 @@ int main(int argc, char **argv) {
 	           '\n  text weights per row: ' + JSON.stringify(weights);
 	  })()
 	)JS")));
+	std::printf("art in the list:\n%s\n", qPrintable(probe(v, k_art_probe)));
 	if (qgetenv("HYDRA_SITE_LIST_ONLY") == "1") {
 		host.stop();
 		return 0;
@@ -493,6 +593,7 @@ int main(int argc, char **argv) {
 				}
 				std::printf("photos copied out: %d, in %d messages, largest side %d px\n", count, with, largest);
 			}
+			std::printf("art in the conversation:\n%s\n", qPrintable(probe(v, k_art_probe)));
 			std::printf("pictures in messages:\n%s\n", qPrintable(probe(v, R"JS(
 			  (function () {
 			    var kinds = {}, loaded = 0, big = 0, n = 0, alts = {};
