@@ -1,3 +1,11 @@
+hydra-browser (0.72-004) unstable; urgency=medium
+
+  * A page whose tab is switched away from is told the pointer left, and
+    told where it is when the tab comes back: video previews no longer
+    keep playing after a tab switch.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sat, 12 Dec 2026 15:54:19 +0100
+
 hydra-browser (0.72-003) unstable; urgency=medium
 
   * The address bar goes where was typed: Return no longer takes a
