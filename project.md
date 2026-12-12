@@ -28411,7 +28411,7 @@ words and its reactions through a text layout whose emoji runs
 (`messenger_cards::emoji_spans`: a character followed by U+FE0F, or a
 supplementary-plane pictograph, with its joiners and skin tones) are set in
 the desktop's colour emoji font; a bare text heart stays text, as typed.
-The conversation list's one-line snippets are not drawn this way yet.
+The conversation list's one-line snippets are drawn the same way.
 
 ### Stickers and the art in messages (2026-12-12) {#messenger-art}
 

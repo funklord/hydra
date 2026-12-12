@@ -388,9 +388,18 @@ void thread_delegate::paint(QPainter *p, const QStyleOptionViewItem &option,
 	said.setBold(unread);
 	p->setFont(said);
 	p->setPen(unread ? ink : soft);
-	p->drawText(line, Qt::AlignLeft | Qt::AlignVCenter,
-	            QFontMetrics(said).elidedText(index.data(snippet_role).toString().simplified(),
-	                                          Qt::ElideRight, line.width()));
+	{
+		// Its emoji in colour too (#messenger-emoji): cut to the line by the
+		// text font, a little short, since a colour emoji is the wider.
+		const QString cut = QFontMetrics(said).elidedText(index.data(snippet_role).toString().simplified(),
+		                                                  Qt::ElideRight, line.width() * 9 / 10);
+		const int h = emoji_text(nullptr, {}, cut, said, 1 << 16);
+		p->save();
+		p->setClipRect(line);
+		emoji_text(p, QPoint(line.left(), line.center().y() - h / 2), cut, said, 1 << 16,
+		           unread ? ink : soft);
+		p->restore();
+	}
 	if (unread) {
 		p->setPen(Qt::NoPen);
 		p->setBrush(pal.color(QPalette::Highlight));
