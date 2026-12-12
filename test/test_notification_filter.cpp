@@ -509,6 +509,49 @@ int main(int argc, char **argv) {
 		      QString("the other is refused while it does (%1)").arg(why));
 	}
 
+	section("what a loud one does: torch, alarm, screen");
+	{
+		using a = notification_alert;
+		notification_filter f;
+		f.rules = notification_rules::parse(QStringLiteral(
+		  "loud from Mamma\n"
+		  "loud alarm torch app com.door   # the doorbell\n"
+		  "loud quiet app com.bank\n"
+		  "hide app com.shop\n"));
+		check(f.rules.problems.isEmpty(), QString("read without a problem (%1)").arg(f.rules.problems.join(" | ")));
+		check(f.rules.alert == k_notification_alert_default && f.rules.alert_line == 0,
+		      "no alert line: torch and screen");
+		check(f.judge(make("com.chat", "Mamma", "Ring mig", "msg")).alert == (a::notification_alert_torch | a::notification_alert_screen),
+		      "a loud one whose rule says nothing does the default");
+		const notification_verdict door = f.judge(make("com.door", "Ding", "Someone is at the door"));
+		check(door.act == act::loud && door.alert == (a::notification_alert_alarm | a::notification_alert_torch),
+		      "a rule's own words decide for it, the comment after the test dropped");
+		check(f.rules.rules.value(1).tests.size() == 1 && f.rules.rules.value(1).tests.at(0).field == "app",
+		      "and are not taken for a test");
+		check(f.judge(make("com.bank", "Code", "123456")).act == act::loud &&
+		          f.judge(make("com.bank", "Code", "123456")).alert == 0,
+		      "quiet: loud in the list, nothing on the phone");
+		check(f.judge(make("com.shop", "Deals", "x")).alert == 0, "what is not loud does nothing");
+
+		f.rules = notification_rules::parse("alert torch\nalert alarm screen # night\nloud from Mamma\n");
+		check(f.rules.alert == (a::notification_alert_alarm | a::notification_alert_screen) && f.rules.alert_line == 2,
+		      "the last alert line is the one, a comment after it dropped");
+		check(f.judge(make("com.chat", "Mamma", "x", "msg")).alert == (a::notification_alert_alarm | a::notification_alert_screen),
+		      "and decides for a rule that says nothing");
+		f.mark(make("com.mail", "Boss", "x"), notification_mark::highlight);
+		check(f.judge(make("com.mail", "Boss", "y")).alert == (a::notification_alert_alarm | a::notification_alert_screen),
+		      "and for a highlight");
+
+		const notification_rules bad = notification_rules::parse("alert siren\nalert\nloud siren app x\n");
+		check(bad.problems.size() == 3 && bad.problems.value(0).contains("siren") && bad.alert_line == 0 &&
+		          bad.alert == k_notification_alert_default,
+		      QString("an unknown word or none is said, and the default stands (%1)").arg(bad.problems.join(" | ")));
+		int flag = -1;
+		check(notification_alert_words(0) == "quiet" && notification_alert_words(7) == "torch alarm screen" &&
+		          notification_alert_word("Screen", &flag) && flag == a::notification_alert_screen,
+		      "the words and back");
+	}
+
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;
 }

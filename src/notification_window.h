@@ -3,6 +3,7 @@
 #include <QDialog>
 
 class empty_state;
+class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -21,7 +22,8 @@ class notification_store;
 //            it the four marks for the one selected -- highlight, strengthen,
 //            weaken, ban, and unmark -- with how far a mark reaches.
 //   Rules    the person's rules file, its problems said as it is typed, and
-//            the marks listed as the rules they are.
+//            the marks listed as the rules they are; and what a loud one
+//            does on the phone, ticked, which is the file's `alert` line.
 //
 // It works on a store it is given and saves through it; nothing here reads
 // or writes a file itself.
@@ -37,6 +39,8 @@ private:
 	void mark(const QString &what);
 	void check_rules();
 	void save_rules();
+	// The `alert` line of the rules being edited, from the three boxes.
+	void write_alert();
 	void show_error(const QString &text);
 
 	notification_store *m_store = nullptr;
@@ -52,5 +56,9 @@ private:
 	QListWidget    *m_rule_problems = nullptr;
 	QListWidget    *m_marks = nullptr;
 	QPushButton    *m_save = nullptr;
+	QCheckBox      *m_torch = nullptr;
+	QCheckBox      *m_alarm = nullptr;
+	QCheckBox      *m_screen = nullptr;
+	bool            m_showing_alert = false;   // the boxes set from the text, not by a click
 	QLabel         *m_error = nullptr;
 };

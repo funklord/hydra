@@ -4,6 +4,7 @@
 #include "flow_layout.h"
 #include "notification_filter.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
 #include <QDialogButtonBox>
@@ -16,7 +17,14 @@
 #include <QPushButton>
 #include <QTabWidget>
 #include <QTreeWidget>
+#include <QTimer>
 #include <QVBoxLayout>
+
+#ifdef Q_OS_ANDROID
+#include <QCoreApplication>
+#include <QJniEnvironment>
+#include <QJniObject>
+#endif
 
 namespace {
 
@@ -143,7 +151,8 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	auto *rules_help = new QLabel(
 	  QStringLiteral("One a line: loud, leave or hide, then fields and patterns -- app, channel, category, "
 	                 "from, text; a word, a \"phrase\" or a /pattern/. The stronger wins: loud over leave "
-	                 "over hide. And forget lines: forget 90d, forget 2GB, each with a search after it."),
+	                 "over hide. And forget lines: forget 90d, forget 2GB, each with a search after it. "
+	                 "A loud rule may say what it does on the phone first: loud alarm app com.door."),
 	  rules);
 	rules_help->setWordWrap(true);
 	rv->addWidget(rules_help);
@@ -156,6 +165,44 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	m_rule_problems->setObjectName(QStringLiteral("notification_rule_problems"));
 	m_rule_problems->setMaximumHeight(m_rule_problems->fontMetrics().height() * 6);
 	rv->addWidget(m_rule_problems);
+	// **What a loud one does, as boxes** rather than a line to remember
+	// the words of: a click writes the `alert` line into the text above,
+	// saved with the rest, and the text sets the boxes as it is typed.
+	auto *alert_row = new flow_layout;
+	alert_row->addWidget(new QLabel(QStringLiteral("A loud one, on the phone:"), rules));
+	m_torch = new QCheckBox(QStringLiteral("Flash the &torch"), rules);
+	m_torch->setObjectName(QStringLiteral("notification_alert_torch"));
+	m_alarm = new QCheckBox(QStringLiteral("Sound an &alarm"), rules);
+	m_alarm->setObjectName(QStringLiteral("notification_alert_alarm"));
+	m_alarm->setToolTip(QStringLiteral("On the alarm stream, which silent mode does not quiet"));
+	m_screen = new QCheckBox(QStringLiteral("Wake the scr&een"), rules);
+	m_screen->setObjectName(QStringLiteral("notification_alert_screen"));
+	for (QCheckBox *c : { m_torch, m_alarm, m_screen }) {
+		alert_row->addWidget(c);
+		connect(c, &QCheckBox::toggled, this, &notification_window::write_alert);
+	}
+#ifdef Q_OS_ANDROID
+	// Tried as ticked, for five seconds: the same code a loud one runs.
+	auto *try_alert = new QPushButton(QStringLiteral("Tr&y"), rules);
+	connect(try_alert, &QPushButton::clicked, this, [this] {
+		const int alert = (m_torch->isChecked() ? notification_alert_torch : 0)
+		                | (m_alarm->isChecked() ? notification_alert_alarm : 0)
+		                | (m_screen->isChecked() ? notification_alert_screen : 0);
+		const char *cls = "se/vibes/hydra/LoudAlert";
+		QJniObject::callStaticMethod<void>(cls, "start", "(Landroid/content/Context;Ljava/lang/String;I)V",
+		                                   QNativeInterface::QAndroidApplication::context().object(),
+		                                   QJniObject::fromString(QStringLiteral("try")).object<jstring>(),
+		                                   jint(alert));
+		QJniEnvironment().checkAndClearExceptions();
+		QTimer::singleShot(5000, qApp, [cls] {
+			QJniObject::callStaticMethod<void>(cls, "stop", "(Ljava/lang/String;)V",
+			                                   QJniObject::fromString(QStringLiteral("try")).object<jstring>());
+			QJniEnvironment().checkAndClearExceptions();
+		});
+	});
+	alert_row->addWidget(try_alert);
+#endif
+	rv->addLayout(alert_row);
 	m_save = new QPushButton(QStringLiteral("Sa&ve Rules"), rules);
 	m_save->setObjectName(QStringLiteral("notification_rules_save"));
 	m_save->setEnabled(false);
@@ -190,6 +237,7 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	connect(m_save, &QPushButton::clicked, this, &notification_window::save_rules);
 
 	m_rules->setPlainText(m_store->rules_text);
+	check_rules();               // an empty text sends no change, and the boxes want setting
 	m_save->setEnabled(false);   // setPlainText counted as an edit
 	refresh();
 	resize(900, 600);
@@ -240,20 +288,18 @@ void notification_window::refresh() {
 	// as a bare table, which said nothing to a new user about whose
 	// notifications these are (2026-12-11, the walk). A search that matched
 	// nothing is a different empty, and is said as one.
-	if (!all.isEmpty())
-		m_empty->set_text(QStringLiteral("Nothing matches the search."));
-	else
 #ifdef Q_OS_ANDROID
-		m_empty->set_text(QStringLiteral(
-		  "No notifications kept yet.\n\nOnce Hydra has notification access, "
-		  "what arrives is listed here, with what the rules did with it."));
+	const QString none = QStringLiteral(
+	  "No notifications kept yet.\n\nOnce Hydra has notification access, "
+	  "what arrives is listed here, with what the rules did with it.");
 #else
-		m_empty->set_text(QStringLiteral(
-		  "No notifications kept yet.\n\nThis lists a phone's notifications "
-		  "and what the rules did with them. Hydra keeps them on the phone "
-		  "itself; to read a phone's here, run\nadb shell dumpsys notification "
-		  "--noredact | hydra --sort-notifications --keep"));
+	const QString none = QStringLiteral(
+	  "No notifications kept yet.\n\nThis lists a phone's notifications "
+	  "and what the rules did with them. Hydra keeps them on the phone "
+	  "itself; to read a phone's here, run\nadb shell dumpsys notification "
+	  "--noredact | hydra --sort-notifications --keep");
 #endif
+	m_empty->set_text(all.isEmpty() ? none : QStringLiteral("Nothing matches the search."));
 	m_marks->clear();
 	m_marks->addItems(f.marks());
 }
@@ -296,6 +342,34 @@ void notification_window::check_rules() {
 	m_rule_problems->addItems(r.problems);
 	m_rule_problems->setVisible(!r.problems.isEmpty());
 	m_save->setEnabled(m_rules->toPlainText() != m_store->rules_text);
+	m_showing_alert = true;
+	m_torch->setChecked(r.alert & notification_alert_torch);
+	m_alarm->setChecked(r.alert & notification_alert_alarm);
+	m_screen->setChecked(r.alert & notification_alert_screen);
+	m_showing_alert = false;
+}
+
+// Replaces the `alert` line that counts, or adds one at the end: a file
+// with none follows the default, and only a click pins it.
+void notification_window::write_alert() {
+	if (m_showing_alert)
+		return;
+	const int alert = (m_torch->isChecked() ? notification_alert_torch : 0)
+	                | (m_alarm->isChecked() ? notification_alert_alarm : 0)
+	                | (m_screen->isChecked() ? notification_alert_screen : 0);
+	const QString line = QStringLiteral("alert ") + notification_alert_words(alert);
+	QString text = m_rules->toPlainText();
+	const int at = notification_rules::parse(text).alert_line;
+	if (at > 0) {
+		QStringList lines = text.split(QLatin1Char('\n'));
+		lines[at - 1] = line;
+		text = lines.join(QLatin1Char('\n'));
+	} else {
+		if (!text.isEmpty() && !text.endsWith(QLatin1Char('\n')))
+			text += QLatin1Char('\n');
+		text += line + QLatin1Char('\n');
+	}
+	m_rules->setPlainText(text);
 }
 
 void notification_window::save_rules() {

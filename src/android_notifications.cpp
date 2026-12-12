@@ -70,7 +70,7 @@ jstring answer(JNIEnv *env, const QJsonObject &o) {
 // `dir` is the app's files directory, from Java: `QStandardPaths` asks Qt's
 // Android context, which is not set until the activity starts Qt, and the
 // listener runs without it. Answers `{"act": "loud|leave|hide", "reason":
-// ..., "id": ...}`, or `{"error": ...}` when the store cannot be read or
+// ..., "id": ..., "alert": flags, "new": bool}`, or `{"error": ...}` when the store cannot be read or
 // written -- and then the listener leaves the notification alone.
 extern "C" JNIEXPORT jstring JNICALL
 Java_se_vibes_hydra_NotificationSorter_sortNative(JNIEnv *env, jclass, jstring dir, jstring record) {
@@ -90,9 +90,13 @@ Java_se_vibes_hydra_NotificationSorter_sortNative(JNIEnv *env, jclass, jstring d
 	// most often), so the state is as it was: not rewritten each time.
 	if (ok && how != notification_history::added::same)
 		ok = s->save_state(&why);
+	// `alert` is what a loud one does on the phone; `new` says it is not an
+	// update of one already posted with the same words, which alerts once.
 	QJsonObject out{ { "act", QString::fromLatin1(notification_action_word(v.act)) },
 		             { "reason", v.reason },
-		             { "id", notification_history::content_id(n) } };
+		             { "id", notification_history::content_id(n) },
+		             { "alert", v.alert },
+		             { "new", how != notification_history::added::same } };
 	if (!ok)
 		out.insert("error", why);
 	return answer(env, out);

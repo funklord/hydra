@@ -355,6 +355,32 @@ bool forget_of(const QString &line, notification_forget *out, QString *problem) 
 
 }  // namespace
 
+QString notification_alert_words(int alert) {
+	QStringList w;
+	if (alert & notification_alert_torch)
+		w << QStringLiteral("torch");
+	if (alert & notification_alert_alarm)
+		w << QStringLiteral("alarm");
+	if (alert & notification_alert_screen)
+		w << QStringLiteral("screen");
+	return w.isEmpty() ? QStringLiteral("quiet") : w.join(QLatin1Char(' '));
+}
+
+bool notification_alert_word(const QString &word, int *flag) {
+	const QString w = word.toLower();
+	if (w == QLatin1String("torch"))
+		*flag = notification_alert_torch;
+	else if (w == QLatin1String("alarm"))
+		*flag = notification_alert_alarm;
+	else if (w == QLatin1String("screen"))
+		*flag = notification_alert_screen;
+	else if (w == QLatin1String("quiet"))
+		*flag = 0;
+	else
+		return false;
+	return true;
+}
+
 notification_rules notification_rules::parse(const QString &text) {
 	notification_rules out;
 	const QStringList lines = text.split(QLatin1Char('\n'));
@@ -370,6 +396,43 @@ notification_rules notification_rules::parse(const QString &text) {
 			out.problems << QStringLiteral("line %1: %2").arg(i + 1).arg(problem);
 			continue;
 		}
+		const QString first = tokens.value(0).toLower();
+		if (first == QLatin1String("alert")) {
+			int alert = 0;
+			bool good = tokens.size() > 1;
+			for (int k = 1; k < tokens.size() && good; ++k) {
+				if (!regex.at(k) && tokens.at(k).startsWith(QLatin1Char('#')))
+					break;
+				int flag = 0;
+				if (regex.at(k) || !notification_alert_word(tokens.at(k), &flag)) {
+					out.problems << QStringLiteral("line %1: \"%2\" is not torch, alarm, screen or quiet")
+					                  .arg(i + 1).arg(tokens.at(k));
+					good = false;
+				}
+				alert |= flag;
+			}
+			if (tokens.size() == 1)
+				out.problems << QStringLiteral("line %1: wants torch, alarm, screen or quiet after \"alert\"")
+				                  .arg(i + 1);
+			if (good) {
+				out.alert = alert;
+				out.alert_line = i + 1;
+			}
+			continue;
+		}
+		// What a loud one does, right after the word: `loud alarm app ...`.
+		// No field is called torch, alarm, screen or quiet, so the words
+		// cannot be taken for one.
+		int alert = -1;
+		if (first == QLatin1String("loud"))
+			while (tokens.size() > 1 && !regex.at(1)) {
+				int flag = 0;
+				if (!notification_alert_word(tokens.at(1), &flag))
+					break;
+				alert = (alert < 0 ? 0 : alert) | flag;
+				tokens.removeAt(1);
+				regex.removeAt(1);
+			}
 		// A comment may follow a rule: a "#" where a field would be. In a
 		// pattern's place it is the pattern, so `text #1` keeps its "#".
 		for (int k = 1; k < tokens.size(); k += 2)
@@ -392,6 +455,7 @@ notification_rules notification_rules::parse(const QString &text) {
 		notification_rule r;
 		r.line = i + 1;
 		r.source = trimmed;
+		r.alert = alert;
 		const QString act = tokens.value(0).toLower();
 		if (act == QLatin1String("loud"))
 			r.act = notification_rule::action::loud;
@@ -400,7 +464,7 @@ notification_rules notification_rules::parse(const QString &text) {
 		else if (act == QLatin1String("hide"))
 			r.act = notification_rule::action::hide;
 		else {
-			out.problems << QStringLiteral("line %1: begins with \"%2\", not loud, leave or hide")
+			out.problems << QStringLiteral("line %1: begins with \"%2\", not loud, leave, hide, alert or forget")
 			                  .arg(i + 1).arg(tokens.value(0));
 			continue;
 		}
@@ -550,6 +614,8 @@ notification_verdict notification_filter::judge(const notification_record &n) co
 
 	if (decides) {
 		v.act = decides->act;
+		if (v.act == action::loud)
+			v.alert = decides->alert >= 0 ? decides->alert : rules.alert;
 		v.reason = by_mark ? QStringLiteral("%1: %2")
 		                       .arg(decides->act == action::loud ? QStringLiteral("highlighted")
 		                                                        : QStringLiteral("banned"),

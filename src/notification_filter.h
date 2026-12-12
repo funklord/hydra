@@ -89,6 +89,10 @@ public:
 struct notification_rule {
 	enum class action { hide, leave, loud };   // ordered: the greater wins
 	action act = action::leave;
+	// What a loud one does on the phone, written after `loud` --
+	// `loud alarm app com.chat` -- as `notification_alert` flags; -1 when
+	// the rule says nothing, and the file's `alert` line decides.
+	int alert = -1;
 	struct test {
 		QString field;
 		QString text;              // a word, phrase or glob
@@ -121,9 +125,33 @@ struct notification_forget {
 	QString source;
 };
 
+// **What a loud one does on the phone, beyond its own sound** (holder,
+// 2026-12-11: "loud should flash the torch and play an alarm as an option,
+// and screen"). Flags, written as words: `torch` blinks the camera's lamp,
+// `alarm` sounds the alarm tone on the alarm stream, which mute does not
+// silence, `screen` wakes the screen with the notification on it; `quiet`
+// is none of them. Each lasts until the notification is tapped, swiped or
+// taken back, or a minute has gone.
+enum notification_alert : int {
+	notification_alert_torch = 1,
+	notification_alert_alarm = 2,
+	notification_alert_screen = 4,
+};
+// Torch and screen unless the file says otherwise: the alarm is the option,
+// being the one that is heard by everybody in the room.
+constexpr int k_notification_alert_default = notification_alert_torch | notification_alert_screen;
+// "torch alarm screen", "quiet" for none; and back, false for a word that
+// is none of them.
+QString notification_alert_words(int alert);
+bool notification_alert_word(const QString &word, int *flag);
+
 struct notification_rules {
 	QList<notification_rule> rules;
 	QList<notification_forget> forgets;   // the `forget` lines
+	// The `alert` line -- `alert torch alarm` -- what a loud one does when
+	// its rule does not say; the last such line, or the default when none.
+	int alert = k_notification_alert_default;
+	int alert_line = 0;                   // where it was written; 0 for none
 	// One per line that could not be read: "line 4: ...". A line that is
 	// wrong is left out, and the others still apply.
 	QStringList problems;
@@ -161,6 +189,9 @@ struct notification_verdict {
 	// For ordering a list: the action first, then what was learned, from
 	// -1 (weakened, surely) to 1 (strengthened, surely).
 	double rank = 0;
+	// For a loud one, what it does on the phone (`notification_alert`); 0
+	// otherwise.
+	int alert = 0;
 };
 
 // **Rules and marks, then what was learned, then nothing.** The model the

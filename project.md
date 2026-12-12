@@ -43588,10 +43588,46 @@ test now posts one burst of 40, not two: left alone, the second round
 lost 36 to the system's limit of 50 per app, which copies had been
 working around by taking originals off the probe's count. Rejected with this:
 a setting to choose copying (the best guess before the holder's
-answer) -- two behaviours to test for a header nobody wanted. Loud
-does nothing beyond the original's own alert until the loud profile is
-settled. Everything below about copies records what was built and
-measured until then, and is history.
+answer) -- two behaviours to test for a header nobody wanted.
+Everything below about copies records what was built and measured until
+then, and is history.
+
+**What loud does: torch, alarm, screen** (holder, 2026-12-11: "loud
+should flash the torch and play an alarm as an option, and screem" --
+read as *screen*, the third of the plan's lamps, screen and noise). A
+loud one's original is left as its app posted it, and `LoudAlert` adds,
+as the rules say: `torch` blinks the camera's lamp (`setTorchMode`, no
+permission), `alarm` loops the alarm tone on the alarm stream, which the
+ringer switch does not silence, and `screen` turns the screen on with a
+wake lock, so what shows is the app's own notification -- woken, not
+drawn over, since a frame over everything or a full-screen alert would be
+Hydra's own window standing in for it. **It stops when the notification
+goes** -- tapped, swiped, or taken back by its app -- **or after a
+minute**, so nobody has to find a phone to make it quiet; a second loud
+one takes the first's place, and an update with the same words (an
+ongoing one's) does not start it again. Decisions:
+
+- **Where it is written: the rules file.** `alert torch alarm screen`
+  (or `quiet`) says what every loud one does; a loud rule may say its
+  own first, `loud alarm app com.door`, since no field is named torch,
+  alarm, screen or quiet. A highlight follows the `alert` line. The
+  plan asked for "a profile per rule or mark"; the colour of a frame
+  went with the frame.
+- **The default is torch and screen; the alarm is the option**, being
+  the one heard by everybody in the room -- read from "an alarm as an
+  option". With no `alert` line the file follows the default, and only
+  a choice writes one (the config rule: intent, not values).
+- **Tools > Notifications..., Rules, has the three as boxes**, which
+  write the `alert` line into the text, saved with it; typing the line
+  sets the boxes. On the phone **Try** runs the ticked ones for five
+  seconds, the same code a loud one runs.
+- **The screen's wake lock is the deprecated `ACQUIRE_CAUSES_WAKEUP`**:
+  its replacement is an activity's own `setTurnScreenOn`, and a listener
+  has no activity. `TURN_SCREEN_ON`, which PowerManager says later
+  releases will require for it, is declared; both it and `WAKE_LOCK` are
+  install-time.
+
+`test/android/notification_loud.sh` checks it on an emulator.
 
 **Acting on the verdict, built 2026-12-10** (the holder: "act on the
 verdict: hide, repost with buttons"). `hide` cancels the original, and
@@ -43753,8 +43789,8 @@ the listener's next notification. It did not fit at first: five mark
 buttons in one row are wider than a phone, so Unmark and Close were off
 the screen; the row is a `flow_layout` now, as the downloads dialog's.
 
-**Still not built**: what loud does (the profile), and the phone
-itself, where One UI's handling of a listener is unmeasured.
+**Still not measured**: the phone itself, where One UI's handling of a
+listener, its torch and its wake lock are unmeasured.
 
 What follows is what was known before the probe.
 

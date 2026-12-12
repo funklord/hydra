@@ -34,7 +34,8 @@ import org.json.JSONObject;
  * **What it does with the verdict.** `hide` cancels the notification; the
  * history keeps it. `leave` and `loud` leave it as the app posted it, under
  * the app's own name (holder, 2026-12-11: "leave the originals alone, don't
- * copy"). A copy with a Mark... button on it was built and worked, but read
+ * copy"); a loud one also blinks the torch, sounds the alarm or wakes the
+ * screen as the rules say (LoudAlert). A copy with a Mark... button on it was built and worked, but read
  * "Hydra" in its header whatever it stood for, since Android lets no
  * ordinary app post under another's name. A tap or a swipe on an original
  * still teaches the learner, and marking is done in the browser, Tools >
@@ -100,6 +101,8 @@ public class NotificationSorter extends NotificationListenerService {
 	public void onNotificationRemoved(StatusBarNotification sbn, RankingMap map, int reason) {
 		if (sbn.getPackageName().equals(getPackageName()))
 			return;
+		// Tapped, swiped or taken back by its app: its alert has been heard.
+		LoudAlert.stop(sbn.getKey());
 		final String id;
 		synchronized (m_ids) {
 			id = m_ids.remove(sbn.getKey());
@@ -184,6 +187,11 @@ public class NotificationSorter extends NotificationListenerService {
 			}
 			if (hidden)
 				cancelNotification(sbn.getKey());
+			// Once for what it says: an update with the same words, as an
+			// ongoing one posts, does not start it again.
+			final int alert = verdict.optInt("alert");
+			if (act.equals("loud") && alert != 0 && verdict.optBoolean("new"))
+				LoudAlert.start(this, sbn.getKey(), alert);
 			// A hidden one was just cancelled, and is not a child still posted.
 			drop_orphan_summary(sbn, hidden ? sbn.getKey() : null);
 		} catch (Throwable t) {

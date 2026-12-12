@@ -7,6 +7,7 @@
 
 #include <QApplication>
 #include <QPixmap>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
 #include <QFile>
@@ -163,6 +164,38 @@ int main(int argc, char **argv) {
 		       "saved, and the list judged by the new rules at once");
 		QFile f(store.rules_path);
 		check(f.open(QIODevice::ReadOnly) && f.readAll().contains("forget 90d"), "the rules file holds them");
+	}
+
+	section("what a loud one does, ticked, is the alert line");
+	{
+		auto *torch = w.findChild<QCheckBox *>("notification_alert_torch");
+		auto *alarm = w.findChild<QCheckBox *>("notification_alert_alarm");
+		auto *screen = w.findChild<QCheckBox *>("notification_alert_screen");
+		check(torch && alarm && screen, "three boxes");
+		if (!torch || !alarm || !screen)
+			return 1;
+		check(torch->isChecked() && !alarm->isChecked() && screen->isChecked() &&
+		          !rules->toPlainText().contains("alert"),
+		      "with no alert line, they show the default and write nothing");
+		alarm->click();
+		check(rules->toPlainText().endsWith("forget 90d\nalert torch alarm screen\n"),
+		      QString("a click adds the line (%1)").arg(rules->toPlainText()));
+		torch->click();
+		screen->click();
+		alarm->click();
+		check(rules->toPlainText().count("alert") == 1 && rules->toPlainText().contains("alert quiet\n"),
+		      "later clicks change that line rather than adding more");
+		rules->setPlainText("alert alarm # at night\nhide app com.shop\n");
+		check(!torch->isChecked() && alarm->isChecked() && !screen->isChecked(), "typed, the boxes follow");
+		screen->click();
+		check(rules->toPlainText() == "alert alarm screen\nhide app com.shop\n",
+		      QString("the line written where it was (%1)").arg(rules->toPlainText()));
+		check(save->isEnabled(), "and saved as any edit is");
+		save->click();
+		QString why;
+		notification_store again(dir.path());
+		check(again.load(&why) && again.filter.rules.alert == (notification_alert_alarm | notification_alert_screen),
+		      "a store loaded afresh reads it");
 	}
 
 	// A picture to look at, where the caller asked for one (HYDRA_SHOTS, as

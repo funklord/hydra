@@ -45,6 +45,11 @@
          TransferService, which runs only while a transfer is moving. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- A loud notification wakes the screen (LoudAlert): a wake lock that
+         turns it on. Both are granted at install; TURN_SCREEN_ON is what
+         PowerManager says later releases will want for it. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON"/>
     <!-- Camera and microphone, for a page that calls getUserMedia: a video
          call in the browser is the case, and Teams web is the one asked for.
 
