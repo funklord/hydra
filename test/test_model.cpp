@@ -247,6 +247,31 @@ int main(int argc, char **argv) {
 		holds(model, "sorting keeps the nesting and groups f");
 	}
 
+	section("in tree order a tab between two folders is shown between them");
+	{
+		// Grouping folders first is a sort's; in tree order it drew a tab
+		// dropped between two folders after all of them, so the drop seemed
+		// to go elsewhere (`tree_sort_proxy::lessThan`).
+		tab_tree_model tm;
+		tm.add_folder(nullptr, "A");
+		tm.add_tab(nullptr, "loose", "https://loose.test/");
+		tm.add_folder(nullptr, "B");
+		tree_sort_proxy proxy;
+		proxy.setSourceModel(&tm);
+		proxy.set_sort_mode(tree_sort_proxy::sort_mode::tree_order);
+		QStringList seen;
+		for (int r = 0; r < proxy.rowCount(); ++r)
+			seen << proxy.index(r, 0).data(Qt::DisplayRole).toString();
+		check(seen == QStringList({ "A", "loose", "B" }),
+		      QString("A, loose, B (%1)").arg(seen.join(", ")));
+		proxy.set_sort_mode(tree_sort_proxy::sort_mode::title_asc);
+		seen.clear();
+		for (int r = 0; r < proxy.rowCount(); ++r)
+			seen << proxy.index(r, 0).data(Qt::DisplayRole).toString();
+		check(seen == QStringList({ "A", "B", "loose" }),
+		      QString("and sorted by title, folders first (%1)").arg(seen.join(", ")));
+	}
+
 	section("every tab as one list, the one seen last first (sec 5.2 flat sort)");
 	{
 		QtMessageHandler prev = qInstallMessageHandler(counting_handler);

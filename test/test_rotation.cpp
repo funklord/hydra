@@ -87,6 +87,9 @@
 #include <QApplication>
 #include <QSettings>
 #include <QMouseEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QMimeData>
 #include <QImage>
 #include <cmath>
 #include <QScrollBar>
@@ -7092,6 +7095,105 @@ int main(int argc, char **argv) {
 		}
 		settings_store::set_push_messages(was);
 		factory.push = false;
+	}
+
+	// **The end of a nested folder is the folder's** when the pointer says so
+	// (`tab_tree_view::drop_gap`). Reported: a tab moved to the end of a
+	// deeper level went to the top level. Under the last row of Inner the
+	// gap is Inner's, Outer's and the top's at once, and Qt answered from a
+	// few pixels of height. Here the distance from the left picks.
+	section("a drop under a nested folder's last row goes where the pointer says");
+	{
+		tab_tree_model tm;
+		node *outer = tm.add_folder(nullptr, "Outer");
+		node *inner = tm.add_folder(outer, "Inner");
+		tm.add_tab(inner, "b", "https://b.test/");
+		node *c = tm.add_tab(inner, "c", "https://c.test/");
+		node *d = tm.add_tab(nullptr, "d", "https://d.test/");
+		node *e = tm.add_tab(nullptr, "e", "https://e.test/");
+		tree_sort_proxy proxy;
+		proxy.setSourceModel(&tm);
+		tab_tree_view tv;
+		tv.setModel(&proxy);
+		// As the window has it (main_window's constructor): the title
+		// stretches, the history count takes what it needs at the right.
+		tv.setHeaderHidden(true);
+		tv.header()->setStretchLastSection(false);
+		tv.header()->setSectionResizeMode(tab_tree_model::title_column, QHeaderView::Stretch);
+		tv.header()->setSectionResizeMode(tab_tree_model::history_column,
+		                                  QHeaderView::ResizeToContents);
+		tv.resize(300, 400);
+		tv.expandAll();
+		tv.show();
+		spin(60);
+		auto at = [&](node *n) { return proxy.mapFromSource(tm.index_for_node(n)); };
+		const QRect rc = tv.visualRect(at(c)), rd = tv.visualRect(at(d));
+		const int step = tv.indentation();
+		// The bottom edge of c, then the top edge of d: the same gap.
+		const int ys[2] = { rc.bottom() - 1, rd.top() + 1 };
+		struct want { int x; node *parent; const char *says; };
+		const want wants[3] = {
+			{ rc.left() + 4,            inner,     "Inner" },
+			{ rc.left() - step + 4,     outer,     "Outer" },
+			{ rc.left() - 2 * step + 4, nullptr,   "the top" },
+		};
+		for (int y : ys) {
+			for (const want &w : wants) {
+				QModelIndex parent;
+				int row = -1;
+				QRect line;
+				const bool gap = tv.drop_gap(QPoint(w.x, y), &parent, &row, &line);
+				node *got = parent.isValid()
+				              ? tm.node_for_index(proxy.mapToSource(parent)) : tm.root();
+				node *expect = w.parent ? w.parent : tm.root();
+				check(gap && got == expect,
+				      QString("at x %1, y %2 the gap is %3's (%4)").arg(w.x).arg(y)
+				        .arg(w.says, got ? got->title : QStringLiteral("none")));
+			}
+		}
+		// **Left of every row**, in the indent, and over the history column
+		// at the right, which has rows of its own.
+		{
+			QModelIndex parent;
+			int row = -1;
+			check(tv.drop_gap(QPoint(2, rc.bottom() - 1), &parent, &row, nullptr) &&
+			        !parent.isValid() && row == 1,
+			      QString("at the far left of the gap it is the top's, before d (row %1)")
+			        .arg(row));
+			check(tv.drop_gap(QPoint(tv.viewport()->width() - 2, rc.bottom() - 1),
+			                  &parent, &row, nullptr) &&
+			        tm.node_for_index(proxy.mapToSource(parent)) == inner,
+			      "and at the far right, over the history column, Inner's");
+		}
+		// Unambiguous gaps are left to Qt: between b and c, one level only.
+		check(!tv.drop_gap(QPoint(rc.left() - 2 * step + 4, rc.top() + 1),
+		                   nullptr, nullptr, nullptr),
+		      "a gap at one level only is Qt's to answer");
+		// **And the drop itself goes there**, through the events a drag sends.
+		auto drop_at = [&](node *moving, const QPoint &p) {
+			QMimeData *md = tm.mimeData({ tm.index_for_node(moving) });
+			QDragEnterEvent enter(p, Qt::MoveAction, md, Qt::LeftButton, Qt::NoModifier);
+			QApplication::sendEvent(tv.viewport(), &enter);
+			QDragMoveEvent move(p, Qt::MoveAction, md, Qt::LeftButton, Qt::NoModifier);
+			QApplication::sendEvent(tv.viewport(), &move);
+			QDropEvent drop(QPointF(p), Qt::MoveAction, md, Qt::LeftButton, Qt::NoModifier);
+			drop.setDropAction(Qt::MoveAction);   // a drag of a row is a move
+			QApplication::sendEvent(tv.viewport(), &drop);
+			delete md;
+			spin(20);
+		};
+		drop_at(e, QPoint(rc.left() + 4, rd.top() + 1));
+		check(e->parent == inner && inner->children.last() == e,
+		      QString("e dropped indented at the top of d ends Inner (under %1)")
+		        .arg(e->parent ? e->parent->title : QStringLiteral("none")));
+		tv.expandAll();
+		spin(20);
+		const QRect rd2 = tv.visualRect(at(d));
+		const QRect re2 = tv.visualRect(at(e));
+		drop_at(e, QPoint(re2.left() - 2 * step + 4, rd2.top() + 1));
+		check(e->parent == tm.root() && tm.root()->children.indexOf(e) == 1,
+		      QString("and at the far left goes to the top, before d (row %1)")
+		        .arg(tm.root()->children.indexOf(e)));
 	}
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

@@ -9752,6 +9752,28 @@ reports the original gone and `a1 vs a1` for the ids. Two failures, and nothing
 else in the suite noticed, which is the argument for testing the branch rather
 than the function under it.
 
+**Where it lands was not right at a change of level** (the holder,
+2026-12-12: "moving a tab to the end of a deeper tree level goes to the top
+level instead"). Two faults, both measured on Xvfb with xdotool drags:
+
+- *The gap under a nested folder's last row belongs to every level above it*,
+  and Qt decides by a few pixels of height and draws one full-width line for
+  all of them: the bottom of the last row is the folder, the top of the next
+  row is that row's level. `tab_tree_view::drop_gap` lets the pointer's
+  distance from the left choose, one indent step per level, and draws the line
+  from that level's indent -- what outliners and tree-style tab bars do.
+  Gaps with one possible level, and drops onto a row, stay Qt's.
+- *In tree order the proxy still put folders before tabs*, a rule from the
+  first shell meant for the sorted views. A tab dropped between two folders was
+  stored there and drawn after all of them, so the drop seemed to go to the end
+  of the level. Tree order is the person's order now; the sorts still group.
+
+Considered and not done: indenting by the drag's own horizontal travel instead
+of the pointer's position (the pointer is what the line follows, and what a
+person watches), and refusing drops in the ambiguous band (it is where the end
+of a folder is). `test_rotation` and `test_model` check both, and fail without
+them.
+
 **The guard is on the properties, not the behaviour, and that is deliberate.**
 What a drag *feels* like is Qt's, and driving a synthetic `QDrag` would prove
 little about it. What goes wrong in practice is somebody adjusting the view and

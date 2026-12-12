@@ -117,8 +117,12 @@ void tree_sort_proxy::set_search_text(const QString &text) {
 bool tree_sort_proxy::lessThan(const QModelIndex &left, const QModelIndex &right) const {
 	node *l = static_cast<node *>(left.internalPointer());
 	node *r = static_cast<node *>(right.internalPointer());
-	if (l && r && l->is_folder() != r->is_folder())
-		return l->is_folder();  // folders grouped first
+	// Folders grouped first in a sorted view, **and not in tree order**,
+	// where the order is the person's own: a tab dragged in between two
+	// folders was put there by the model and drawn after every folder
+	// instead, so the drop seemed to go somewhere else (Xvfb, 2026-12-12).
+	if (l && r && l->is_folder() != r->is_folder() && !in_tree_order())
+		return l->is_folder();
 
 	const QVariant lv = sourceModel()->data(left, sortRole());
 	const QVariant rv = sourceModel()->data(right, sortRole());

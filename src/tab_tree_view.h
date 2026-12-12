@@ -130,7 +130,27 @@ public:
 	// person presses.
 	QRect delete_button_rect(const QModelIndex &index) const;
 
+	// **Where a drop between rows goes, when the rows are at two depths.**
+	// Under the last row of a folder the gap belongs to the folder and to
+	// every level above it at once, and Qt answers from a few pixels of
+	// height: the bottom of the last row is the folder, the top of the row
+	// after it is that row's level, and the space under the whole tree is the
+	// top level -- one line across the full width for all of them. So a tab
+	// dragged to the end of a nested folder went to the top level (the
+	// holder, 2026-12-12). Here the pointer's distance from the left picks
+	// the level, as an outliner does, and the line is drawn from that indent.
+	//
+	// True, with the parent and row to drop at (the view's model) and the line
+	// to draw, only for a gap of that kind at `pos` (viewport coordinates);
+	// false where Qt's own answer is the only one there is. Public so a test
+	// asks what a drag asks.
+	bool drop_gap(const QPoint &pos, QModelIndex *parent, int *row,
+	              QRect *line) const;
+
 protected:
+	void dragLeaveEvent(QDragLeaveEvent *event) override;
+	void dropEvent(QDropEvent *event) override;
+	void paintEvent(QPaintEvent *event) override;
 	bool eventFilter(QObject *o, QEvent *e) override;
 	void drawRow(QPainter *painter, const QStyleOptionViewItem &option,
 	             const QModelIndex &index) const override;
@@ -160,6 +180,11 @@ protected:
 	QPoint  m_hold_at;
 #endif
 	bool m_ask_before_delete = false;
+	// The gap the drag in progress is over, set by `dragMoveEvent` from
+	// `drop_gap` and spent by the drop; an empty line means Qt's own.
+	QPersistentModelIndex m_gap_parent;
+	int                   m_gap_row = -1;
+	QRect                 m_gap_line;
 	// The row under the pointer, whose delete button is drawn.
 	QPersistentModelIndex m_hover;
 	QElapsedTimer         m_since_x;   // Android: since the X last deleted a row

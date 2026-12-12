@@ -1177,8 +1177,140 @@ bool tab_tree_view::reordering_is_meaningful() const {
 	return true;
 }
 
+namespace {
+
+int depth_of(QModelIndex i) {
+	int d = 0;
+	while ((i = i.parent()).isValid())
+		++d;
+	return d;
+}
+
+}  // namespace
+
+bool tab_tree_view::drop_gap(const QPoint &pos, QModelIndex *parent, int *row,
+                             QRect *line) const {
+	QAbstractItemModel *m = model();
+	if (!m || !reordering_is_meaningful())
+		return false;
+	// The rows either side of the gap: `above` is the row the gap is under,
+	// `below` the one it is over (none at the end of the tree).
+	QModelIndex above, below;
+	// **The row at this height, in the title column.** The history count
+	// has a column of its own at the right, and a row taken from there has
+	// its left edge there too, which would make every level the deepest.
+	const QModelIndex at_y = indexAt(QPoint(columnViewportPosition(0) + 1, pos.y()));
+	const QModelIndex hit = at_y.isValid() ? at_y.siblingAtColumn(0) : at_y;
+	if (hit.isValid()) {
+		const QRect r = visualRect(hit);
+		// Qt's own margin (`QAbstractItemViewPrivate::position`), so the gap
+		// is where Qt's line would have been drawn.
+		const int margin = qBound(2, qRound(qreal(r.height()) / 5.5), 12);
+		if (pos.y() - r.top() < margin) {
+			below = hit;
+			above = indexAbove(hit);
+		} else if (r.bottom() - pos.y() < margin) {
+			above = hit;
+			below = indexBelow(hit);
+		} else {
+			return false;   // on a row: into it, Qt's answer
+		}
+	} else {
+		// Under the last row, or nowhere a row is.
+		const int n = m->rowCount(rootIndex());
+		if (n == 0)
+			return false;
+		QModelIndex last = m->index(n - 1, 0, rootIndex());
+		while (isExpanded(last) && m->rowCount(last) > 0)
+			last = m->index(m->rowCount(last) - 1, 0, last);
+		if (pos.y() <= visualRect(last).bottom())
+			return false;
+		above = last;
+	}
+	if (!above.isValid())
+		return false;
+	// The levels the gap belongs to run from the row below's (or the top) to
+	// the row above's. One level is no choice: Qt's answer is that one.
+	const int deepest = depth_of(above);
+	const int shallowest = below.isValid() ? depth_of(below) : 0;
+	if (shallowest >= deepest)
+		return false;
+	// The pointer's distance from the left picks the level: each indent step
+	// is one level, measured from where the row above starts.
+	const int step = qMax(1, indentation());
+	const int origin = visualRect(above).left() - deepest * step;
+	const int wanted = qBound(shallowest, (pos.x() - origin) / step, deepest);
+	// After the row above's ancestor at that level, as its next sibling.
+	QModelIndex after = above;
+	for (int d = deepest; d > wanted; --d)
+		after = after.parent();
+	if (parent)
+		*parent = after.parent();
+	if (row)
+		*row = after.row() + 1;
+	if (line) {
+		const int y = visualRect(above).bottom();
+		const int x = visualRect(after).left();
+		*line = QRect(QPoint(x, y), QPoint(viewport()->width() - 1, y));
+	}
+	return true;
+}
+
+void tab_tree_view::dragLeaveEvent(QDragLeaveEvent *event) {
+	m_gap_line = QRect();
+	QTreeView::dragLeaveEvent(event);
+	viewport()->update();
+}
+
+void tab_tree_view::dropEvent(QDropEvent *event) {
+	const QRect line = m_gap_line;
+	m_gap_line = QRect();
+	QModelIndex parent = m_gap_parent;
+	int row = m_gap_row;
+	// Asked again at the drop rather than trusted from the last move: a
+	// drop can arrive with no move after the last change under it.
+	if (line.isNull() || !drop_gap(event->position().toPoint(), &parent, &row, nullptr)) {
+		QTreeView::dropEvent(event);
+		return;
+	}
+	// What `QAbstractItemView::dropEvent` does, at this parent and row.
+	if (model()->dropMimeData(event->mimeData(), event->dropAction(), row, 0, parent))
+		event->acceptProposedAction();
+	stopAutoScroll();
+	setState(NoState);
+	viewport()->update();
+}
+
+void tab_tree_view::paintEvent(QPaintEvent *event) {
+	if (m_gap_line.isNull()) {
+		QTreeView::paintEvent(event);
+		return;
+	}
+	// Qt's full-width line says nothing about the level, so it is left out
+	// and this one, drawn from the level's indent, is drawn instead.
+	setDropIndicatorShown(false);
+	QTreeView::paintEvent(event);
+	setDropIndicatorShown(true);
+	QPainter p(viewport());
+	p.setPen(QPen(palette().color(QPalette::Highlight), 2));
+	p.drawLine(m_gap_line.topLeft(), m_gap_line.topRight());
+}
+
 void tab_tree_view::dragMoveEvent(QDragMoveEvent *event) {
 	QTreeView::dragMoveEvent(event);
+	const QRect was = m_gap_line;
+	QModelIndex parent;
+	m_gap_line = QRect();
+	if (drop_gap(event->position().toPoint(), &parent, &m_gap_row, &m_gap_line) &&
+	    model()->canDropMimeData(event->mimeData(), event->dropAction(),
+	                             m_gap_row, 0, parent)) {
+		m_gap_parent = parent;
+		event->accept();
+	} else {
+		m_gap_line = QRect();
+	}
+	if (m_gap_line != was)
+		viewport()->update();
 	if (reordering_is_meaningful())
 		return;
 	// Sorted by something other than the tree's own order: a drop *onto* a
