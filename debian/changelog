@@ -1,3 +1,14 @@
+hydra-browser (0.72-003) unstable; urgency=medium
+
+  * The address bar goes where was typed: Return no longer takes a
+    suggestion nobody chose, and the first Escape closes the suggestions
+    without throwing the typing away.
+  * A tab dropped under the last row of a nested folder goes to the level
+    the pointer is at, and in tree order a tab between folders is shown
+    where it was put.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sat, 12 Dec 2026 15:13:12 +0100
+
 hydra-browser (0.72-002) unstable; urgency=medium
 
   * Kiosk mode, and on Android a page's fullscreen, no longer put another
