@@ -455,6 +455,62 @@ int main(int argc, char *argv[]) {
 		}
 	}
 
+	// **What was typed is where Return goes**, though a page in the tree starts
+	// with it: the completer made that page current and Return took it
+	// (main_window::refresh_suggestions). **And Escape closes the list
+	// first** and keeps the typing; the second Escape puts the address back.
+	// Keys go to the popup, which holds the keyboard while it shows.
+	section("Return goes where was typed, and Escape closes the list first");
+	{
+		auto *completer = address->completer();
+		const QString full = QUrl::fromLocalFile(two).toString();
+		const QString typed = full.left(full.size() - 4);   // ".../two."
+		auto type_in = [&](const QString &text) {
+			address->setFocus();
+			address->selectAll();
+			for (const QChar c : text) {
+				QKeyEvent press(QEvent::KeyPress, 0, Qt::NoModifier, QString(c));
+				QApplication::sendEvent(address, &press);
+			}
+			spin(300);
+		};
+		auto key = [&](Qt::Key k) {
+			QWidget *to = completer && completer->popup()->isVisible()
+			                ? static_cast<QWidget *>(completer->popup()) : address;
+			QKeyEvent press(QEvent::KeyPress, k, Qt::NoModifier);
+			QApplication::sendEvent(to, &press);
+			spin(100);
+		};
+		if (completer) {
+			type_in(typed);
+			check(completer->popup()->isVisible() &&
+			        !completer->popup()->currentIndex().isValid(),
+			      "the page that starts with it is offered, and not chosen");
+			key(Qt::Key_Escape);
+			check(!completer->popup()->isVisible() && address->text() == typed,
+			      QString("the first Escape closes the list and keeps the typing (%1)")
+			          .arg(address->text()));
+			key(Qt::Key_Escape);
+			check(address->text() != typed, "the second puts the address back");
+
+			type_in(typed);
+			key(Qt::Key_Return);
+			spin(1500);
+			check(address->text() == typed,
+			      QString("Return goes to what was typed (%1)").arg(address->text()));
+
+			type_in(typed);
+			key(Qt::Key_Down);
+			const QModelIndex chosen = completer->popup()->currentIndex();
+			const QString row = chosen.data(Qt::EditRole).toString();
+			check(chosen.isValid() && address->text() == row && address->isModified(),
+			      QString("Down chooses a row, and the bar holds it as typed (%1; %2 %3 %4)")
+			          .arg(row, address->text()).arg(chosen.isValid()).arg(address->isModified()));
+			key(Qt::Key_Escape);
+			key(Qt::Key_Escape);
+		}
+	}
+
 	// **`nas/share` or `AC/DC` is the network's to decide** (`host_to_ask`).
 	// This machine's own name, which the resolver knows, with a path, goes to
 	// that machine; a made-up word with a path is searched. The search engine

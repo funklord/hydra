@@ -1278,6 +1278,14 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 #else
 	connect(m_address, &QLineEdit::textEdited, this, &main_window::refresh_suggestions);
 #endif
+	// A row reached with the arrow keys is written into the bar by `setText`,
+	// which clears the flag `update_address` reads -- so the next address the
+	// page reported put its own back over the choice. It is the person's.
+	// Queued: `QLineEdit` connects its own `setText` to this signal each time
+	// it takes focus, so it runs after anything connected here.
+	connect(m_completer, qOverload<const QString &>(&QCompleter::highlighted), this,
+	         [this](const QString &) { m_address->setModified(true); },
+	         Qt::QueuedConnection);
 	connect(m_completer, qOverload<const QModelIndex &>(&QCompleter::activated), this,
 	         [this](const QModelIndex &at) {
 		const QString url = at.data(Qt::EditRole).toString();
@@ -8921,6 +8929,20 @@ void main_window::refresh_suggestions(const QString &typed) {
 	}
 	m_completer->setCompletionPrefix(typed);
 	m_completer->complete();
+	// **Nothing is chosen until somebody chooses it.** In this mode
+	// `complete()` makes current the first row that starts with what was
+	// typed, and Return takes the current row: `http://host/link` typed in
+	// full, with `http://host/linkst.html` in the tree, went to the second
+	// (measured on Xvfb, 2026-12-12; reported from use as the bar
+	// "autocompleting to history"). Down or a click still picks a row.
+	//
+	// **Queued, because `QLineEdit` completes again after this.** Its own
+	// handler for an edit runs `complete()` once more after emitting
+	// `textEdited`, so clearing the row here was undone straight away and the
+	// first fix measured as no fix at all.
+	QMetaObject::invokeMethod(m_completer->popup(), [view = m_completer->popup()] {
+		view->setCurrentIndex(QModelIndex());
+	}, Qt::QueuedConnection);
 }
 
 // Under the toolbar, the window's width, as tall as its rows. The page is

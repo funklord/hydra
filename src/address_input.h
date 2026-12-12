@@ -3,6 +3,8 @@
 #include <QInputMethodEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QAbstractItemView>
+#include <QCompleter>
 #include <QLineEdit>
 #include <QMimeData>
 #include <QPlainTextEdit>
@@ -77,8 +79,17 @@ protected:
 	// key whenever the bar happens to hold focus would take one of them away.
 	// `isModified()` is the same question `update_address` asks, so the key is
 	// captured in exactly the state the guard creates and passed on otherwise.
+	//
+	// **Not while suggestions are open**: the first Escape closes the list
+	// and keeps the typing, the second puts the address back, as every
+	// browser does. Taking both at once threw away what somebody had typed
+	// when all they meant was to get the list out of the way -- reported as
+	// the bar "reverting to what was there before". `QLineEdit` passes the
+	// key on while the popup shows, and the completer closes it.
 	void keyPressEvent(QKeyEvent *event) override {
-		if (event->key() == Qt::Key_Escape && isModified()) {
+		const bool offering = completer() && completer()->popup() &&
+		                      completer()->popup()->isVisible();
+		if (event->key() == Qt::Key_Escape && isModified() && !offering) {
 			emit abandoned();
 			event->accept();
 			return;
