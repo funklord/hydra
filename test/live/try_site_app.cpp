@@ -642,6 +642,33 @@ int main(int argc, char **argv) {
 			      QString("fetched by the page's own fetch, never loaded as an image (%1 / %2)")
 			          .arg(site.page_fetched.count("/sticker/squirrel.png")).arg(count_asked(site, "/sticker/")));
 		}
+		// **Older lines by scrolling, not a button** (#messenger-history): the
+		// view scrolled to its top asks the page for older lines, which
+		// scrolls the page's log to its top; scrolled back down, the page is
+		// sent to its newest again, where it draws what arrives.
+		{
+			const auto page_top = [&] {
+				QString at;
+				host.view()->run_page_probe(
+				  "(function(){var s=document.getElementById('scroll');"
+				  "return s ? (s.scrollTop === 0 ? 'top' : (s.scrollTop >= s.scrollHeight - s.clientHeight - 2 ? 'bottom' : 'middle')) : 'none';})()",
+				  [&at](const QString &r) { at = r; });
+				wait_for([&] { return !at.isEmpty(); }, 3000);
+				return at;
+			};
+			const QString was = page_top();
+			bool no_button = true;
+			for (QPushButton *b : w.findChildren<QPushButton *>())
+				no_button &= !b->text().contains("Older");
+			msgs->scrollToTop();
+			const bool up = wait_for([&] { return page_top() == "top"; }, 8000);
+			check(no_button && was == "bottom" && up,
+			      QString("scrolled to the top, the page is asked for older lines, with no button (%1 then %2)")
+			          .arg(was, page_top()));
+			msgs->scrollToBottom();
+			const bool down = wait_for([&] { return page_top() == "bottom"; }, 10000);
+			check(down, QString("scrolled back down, the page goes to its newest (%1)").arg(page_top()));
+		}
 		// **A reaction and a sender's face are not words** (2026-12-12): the
 		// page draws both inside the message element.
 		{
