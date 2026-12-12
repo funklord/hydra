@@ -44,14 +44,11 @@ whatever you are touching.
   holder's. The feed's Like went live on a Page's video and on a Page's
   post, and its comment on the account's own post (2026-12-05,
   #site-app-feed-act).
-- **Three faults the holder reported on 2026-12-12, not yet reproduced
-  here.** (1) On a site whose items preview a video on mouseover,
-  several previews started and kept playing, "because the mouse never
-  stops being over the item". On the desktop, on a page made for it
-  (`mouseenter` plays, `mouseleave` pauses), every leave arrived: item
-  to item, item to the tree, item straight off the window, the page
-  scrolled by the wheel under a still pointer, and a tab switch (which
-  also hides the page). (2) A tab opened on the Fold3's cover screen
+- **Two faults the holder reported on 2026-12-12, not yet reproduced
+  here** (a third, video previews that kept playing on the desktop, was
+  Hydra's and is fixed: a page hidden by a keyboard tab switch was never
+  told the pointer left, nor where it was when shown again --
+  `qtwebengine_view::eventFilter`, `try_navigate`). (2) A tab opened on the Fold3's cover screen
   sometimes cannot be shown on the inner one, and the other way round.
   The emulator's fold is a `wm size` change of one display, which hull's
   `(fold ...)` is too, and there a tab opened folded showed unfolded;
@@ -62,8 +59,7 @@ whatever you are touching.
   stage reloads nothing; and **the emulator itself died, with no crash
   report, each time a video played or went fullscreen** (three AVDs;
   H.264, VP9 and AV1), so nothing about video could be measured on it.
-  What would settle them: the site of (1) and whether it was the
-  desktop or the phone; (2) and (3) are traced on the phone now
+  What would settle them: (2) and (3) are traced on the phone now
   (`adb logcat -s hydra.view`: each view's loads, "same address" for a
   reload, fullscreen, place, size and visibility, and the screen at each
   configuration), so the next time either happens the log says which.

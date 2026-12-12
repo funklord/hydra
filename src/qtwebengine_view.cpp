@@ -36,6 +36,10 @@
 #include <QWebEngineUrlRequestInterceptor>
 #include <atomic>
 #include <QTimer>
+#include <QApplication>
+#include <QCursor>
+#include <QEnterEvent>
+#include <QMouseEvent>
 #include <QWebEngineFrame>
 #include <QWebEngineScriptCollection>
 #include <QWebChannel>
@@ -256,6 +260,7 @@ qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
 	// The backend is owned by the widget, not the other way round: the shell
 	// removes the widget from its stack and deletes it, and this goes with it.
 	setParent(m_view);
+	m_view->installEventFilter(this);
 
 	connect(m_view, &QWebEngineView::urlChanged, this, &qtwebengine_view::url_changed);
 	// Qt WebEngine has no history-changed signal of its own -- QWebEngineHistory
@@ -1050,6 +1055,42 @@ void qtwebengine_view::drop_webauth_dialog() {
 
 QWidget *qtwebengine_view::widget() {
 	return m_view;
+}
+
+// **Where the page thinks the pointer is, across a hide and a show.**
+// Chromium learns the pointer from the events its widget is given, and a
+// widget that is hidden is given none: switch tabs from the keyboard with the
+// pointer on a video thumbnail, and the page went on believing the pointer was
+// there -- the thumbnail's preview kept playing, came back playing when the tab
+// came back with the pointer somewhere else entirely, and no `mouseleave` ever
+// arrived to stop it (the holder, 2026-12-12; reproduced on Xvfb). Chrome
+// tells the page on both edges, and so does this: hidden, the pointer has
+// left; shown under the pointer, here is where it is.
+bool qtwebengine_view::eventFilter(QObject *watched, QEvent *event) {
+	if (watched == m_view && m_view &&
+	    (event->type() == QEvent::Hide || event->type() == QEvent::Show)) {
+		QWidget *input = m_view->focusProxy();
+		if (input) {
+			if (event->type() == QEvent::Hide) {
+				QEvent leave(QEvent::Leave);
+				QCoreApplication::sendEvent(input, &leave);
+			} else {
+				const QPoint at = input->mapFromGlobal(QCursor::pos());
+				if (input->rect().contains(at) && input->isVisible() &&
+				    QApplication::widgetAt(QCursor::pos()) == input) {
+					QEnterEvent enter(at, input->mapTo(input->window(), at),
+					                  QCursor::pos());
+					QCoreApplication::sendEvent(input, &enter);
+					QMouseEvent move(QEvent::MouseMove, at, input->mapTo(input->window(), at),
+					                 QCursor::pos(), Qt::NoButton,
+					                 QGuiApplication::mouseButtons(),
+					                 QGuiApplication::keyboardModifiers());
+					QCoreApplication::sendEvent(input, &move);
+				}
+			}
+		}
+	}
+	return web_view_backend::eventFilter(watched, event);
 }
 
 QUrl qtwebengine_view::url() const {

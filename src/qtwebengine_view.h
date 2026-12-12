@@ -62,6 +62,11 @@ public:
 	void set_permission_decider(permission_decider fn) override;
 	void set_capture_chooser(capture_chooser fn) override;
 
+protected:
+	// The view being hidden or shown, for where the page thinks the pointer
+	// is; see the definition.
+	bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
 	// Drop any script already inserted under `name`; see the definition.
 	void forget_script(const QString &name);

@@ -31,6 +31,9 @@
 #include <QKeyEvent>
 #include <QSortFilterProxyModel>
 #include <QApplication>
+#include <QMouseEvent>
+#include <QEnterEvent>
+#include <QCursor>
 #include <QStatusBar>
 
 #ifndef HYDRA_SRC_DIR
@@ -508,6 +511,73 @@ int main(int argc, char *argv[]) {
 			          .arg(row, address->text()).arg(chosen.isValid()).arg(address->isModified()));
 			key(Qt::Key_Escape);
 			key(Qt::Key_Escape);
+		}
+	}
+
+	// **A page hidden under the pointer is told the pointer left**, and shown
+	// under it again is told where it is (`qtwebengine_view::eventFilter`).
+	// Switching tabs from the keyboard left a video preview's page believing
+	// the pointer was still on it, so the preview played on and came back
+	// playing (the holder, 2026-12-12). The page writes what it was last told
+	// into the DOM, which the isolated world reads.
+	section("a page hidden under the pointer hears it leave, and shown hears it back");
+	{
+		const QString page = out + "/hover.html";
+		{
+			QFile f(page);
+			f.open(QIODevice::WriteOnly);
+			f.write("<!doctype html><html><body style='margin:0'>"
+			        "<div id=box style='position:fixed;inset:0;background:#335'></div>"
+			        "<script>var b=document.getElementById('box');"
+			        "b.addEventListener('mouseenter',function(){document.body.dataset.h='in'});"
+			        "b.addEventListener('mouseleave',function(){document.body.dataset.h='out'});"
+			        "</script></body></html>");
+		}
+		address->setText(QUrl::fromLocalFile(page).toString());
+		emit address->returnPressed();
+		wait_for(address, "hover.html");
+		spin(800);
+		web_view_backend *v = nullptr;
+		for (web_view_backend *x : w.findChildren<web_view_backend *>())
+			if (x->widget() && x->widget()->isVisible())
+				v = x;
+		QWidget *input = v && v->widget() ? v->widget()->focusProxy() : nullptr;
+		auto said = [&]() {
+			QString got = QStringLiteral("(no answer)");
+			bool back = false;
+			v->run_probe("document.body.dataset.h || 'none'",
+			             [&](const QString &a) { got = a; back = true; });
+			for (int i = 0; i < 40 && !back; ++i)
+				spin(50);
+			return got;
+		};
+		check(input != nullptr, "the page has a widget taking its input");
+		if (input) {
+			const QPoint mid = input->rect().center();
+			QEnterEvent enter(mid, input->mapTo(input->window(), mid), input->mapToGlobal(mid));
+			QApplication::sendEvent(input, &enter);
+			QMouseEvent move(QEvent::MouseMove, mid, input->mapTo(input->window(), mid),
+			                 input->mapToGlobal(mid), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+			QApplication::sendEvent(input, &move);
+			spin(400);
+			check(said() == "in", QString("the pointer is on the page (%1)").arg(said()));
+			v->widget()->hide();
+			spin(400);
+			check(said() == "out",
+			      QString("hidden, the page is told the pointer left (%1)").arg(said()));
+			// Shown again under the pointer: only where the pointer can be
+			// put somewhere, which offscreen it cannot.
+			if (QGuiApplication::platformName() != QLatin1String("offscreen")) {
+				QCursor::setPos(input->mapToGlobal(mid));
+				spin(200);
+				v->widget()->show();
+				spin(600);
+				check(said() == "in",
+				      QString("and shown under the pointer, that it is back (%1)").arg(said()));
+			} else {
+				v->widget()->show();
+				std::printf("  --    the show half needs a display: the pointer cannot be placed offscreen\n");
+			}
 		}
 	}
 
