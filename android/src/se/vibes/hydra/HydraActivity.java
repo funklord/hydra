@@ -87,6 +87,21 @@ public class HydraActivity extends QtActivity {
                        + windows + " window(s)");
     }
 
+    /**
+     * The screen as the app is given it, said in HydraWebView's trace: a
+     * fold or an unfold is a new configuration, and the order of this
+     * against the views' places is what a tab not shown after one would be
+     * read from (2026-12-12).
+     */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        Log.i(HydraWebView.TRACE, "screen " + c.screenWidthDp + "x" + c.screenHeightDp
+              + " dp, density " + c.densityDpi + ", display "
+              + (android.os.Build.VERSION.SDK_INT >= 30 && getDisplay() != null
+                 ? getDisplay().getDisplayId() : -1));
+    }
+
     @Override
     protected void onStart() {
         stopped = null;

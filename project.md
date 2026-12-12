@@ -44,6 +44,41 @@ whatever you are touching.
   holder's. The feed's Like went live on a Page's video and on a Page's
   post, and its comment on the account's own post (2026-12-05,
   #site-app-feed-act).
+- **Three faults the holder reported on 2026-12-12, not yet reproduced
+  here.** (1) On a site whose items preview a video on mouseover,
+  several previews started and kept playing, "because the mouse never
+  stops being over the item". On the desktop, on a page made for it
+  (`mouseenter` plays, `mouseleave` pauses), every leave arrived: item
+  to item, item to the tree, item straight off the window, the page
+  scrolled by the wheel under a still pointer, and a tab switch (which
+  also hides the page). (2) A tab opened on the Fold3's cover screen
+  sometimes cannot be shown on the inner one, and the other way round.
+  The emulator's fold is a `wm size` change of one display, which hull's
+  `(fold ...)` is too, and there a tab opened folded showed unfolded;
+  the Fold3 changes display, which no emulator here does. (3) A video
+  made fullscreen often starts again from its beginning. On Android the
+  page's view goes through the kiosk stage, but measured on the emulator
+  it stays visible there and the page is told of no hiding, and the
+  stage reloads nothing; and **the emulator itself died, with no crash
+  report, each time a video played or went fullscreen** (three AVDs;
+  H.264, VP9 and AV1), so nothing about video could be measured on it.
+  What would settle them: the site of (1) and whether it was the
+  desktop or the phone; (2) and (3) are traced on the phone now
+  (`adb logcat -s hydra.view`: each view's loads, "same address" for a
+  reload, fullscreen, place, size and visibility, and the screen at each
+  configuration), so the next time either happens the log says which.
+- **A crash on the Fold3, 2026-12-12 09:41, 0.71**: SIGSEGV in
+  `QSortFilterProxyModel::parent`, from `QTreeView::isIndexHidden`
+  under `QAbstractItemView::currentChanged`, on a tap in the tab tree
+  (a `QScroller` press replayed). The view updated the *previous*
+  current index, whose proxy mapping was gone: a persistent index the
+  proxy did not keep up. No Hydra frame above the fault, the one such
+  crash in the phone's crash log. Ruled out: the tree and flat views
+  each keep one model; every index given to them is mapped through
+  their own proxy; the model's removals and moves are announced around
+  the change, its `row()` is computed live, and `about_to_remove` comes
+  before the removal; `beginFilterChange` after the filter changed is
+  harmless, Qt's begin only building the root's mapping.
 - **Whether Hydra keeps running after its last window closes, to keep
   watching Messenger** (#site-app-background, 2026-12-08). Built: Messenger's
   list is read and new messages told while Hydra runs, with the Messenger

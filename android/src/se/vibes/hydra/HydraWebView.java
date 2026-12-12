@@ -780,6 +780,7 @@ public class HydraWebView {
                     ViewGroup.LayoutParams.MATCH_PARENT));
                 v.bringToFront();
                 v.setZ(200f);   // above the page, which is already above Qt
+                Log.i(TRACE, "view " + id + ": fullscreen on");
                 setImmersive(true);
                 onFullscreen(id, true);
             }
@@ -833,6 +834,7 @@ public class HydraWebView {
                     p.removeView(v);
                 FULLSCREEN_VIEW = null;
                 FULLSCREEN_ID = 0;
+                Log.i(TRACE, "view " + id + ": fullscreen off");
                 setImmersive(false);
                 // **The page is told last.** Its callback is what lets it put
                 // the player back the way it was, and calling it before the
@@ -860,6 +862,28 @@ public class HydraWebView {
 
     private static final Map<Long, String> PAGE_URLS =
         new java.util.concurrent.ConcurrentHashMap<Long, String>();
+
+    /**
+     * **What happened to each page's view, for reading back from a phone.**
+     * Faults reported from the holder's Fold3 -- a video starting again when
+     * made fullscreen, a tab opened on one screen not shown on the other
+     * (2026-12-12) -- did not show on the emulator, and the phone's log held
+     * nothing of this app's but a crash. So each view's loads, fullscreen,
+     * place, size and visibility are said here as they change, by the view's
+     * number alone: no address, no title, nothing of what is browsed.
+     * `adb logcat -s hydra.view` reads it.
+     */
+    static final String TRACE = "hydra.view";
+    private static final Map<String, String> TRACED =
+        new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+    /** Says `what` of view `id`, unless it is what was said of it last. */
+    static void trace(long id, String kind, String what) {
+        final String key = id + " " + kind;
+        if (what.equals(TRACED.put(key, what)))
+            return;
+        Log.i(TRACE, "view " + id + ": " + what);
+    }
 
     /** An empty 200, which is how a WebView says "blocked". */
     /**
@@ -1650,7 +1674,12 @@ public class HydraWebView {
 
                     @Override
                     public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) {
-                        PAGE_URLS.put(Long.valueOf(id), url);
+                        final String before = PAGE_URLS.put(Long.valueOf(id), url);
+                        // A load of the address already shown is the page
+                        // loading itself again -- what a video starting over
+                        // would be, if it was not the player's own doing.
+                        Log.i(TRACE, "view " + id + ": load started, "
+                              + (url != null && url.equals(before) ? "same address" : "new address"));
                         // A new navigation has not failed and has not
                         // ended.
                         FAILED.remove(Long.valueOf(id));
@@ -2137,6 +2166,7 @@ public class HydraWebView {
                     new FrameLayout.LayoutParams(Math.max(0, width), Math.max(0, height));
                 lp.leftMargin = x;
                 lp.topMargin = y;
+                trace(id, "at", "at " + x + "," + y + " " + width + "x" + height);
                 w.setLayoutParams(lp);
                 w.requestLayout();
             }
@@ -2161,6 +2191,7 @@ public class HydraWebView {
                 final WebView w = VIEWS.get(id);
                 if (w == null)
                     return;
+                trace(id, "shown", on ? "shown" : "hidden");
                 if (on || w.getVisibility() != android.view.View.VISIBLE
                     || w.getWidth() <= 0 || w.getHeight() <= 0) {
                     w.setVisibility(on ? android.view.View.VISIBLE
@@ -2178,6 +2209,7 @@ public class HydraWebView {
                     @Override public void run() {
                         if (!Boolean.FALSE.equals(WANT_VISIBLE.get(id)))
                             return;   // shown again while the picture was taken
+                        trace(id, "shown", "gone");
                         w.setVisibility(android.view.View.GONE);
                     }
                 });

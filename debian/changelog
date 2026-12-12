@@ -1,3 +1,12 @@
+hydra-browser (0.72-001) unstable; urgency=medium
+
+  * Android: each page's view says in the phone's log (hydra.view) when
+    it loads, goes fullscreen, moves, is shown or hidden, and the screen
+    each time it changes -- no addresses -- to find why a fullscreen video
+    restarts and why a tab may not show after folding.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sat, 12 Dec 2026 11:58:48 +0100
+
 hydra-browser (0.72) unstable; urgency=medium
 
   * Android: a loud notification flashes the torch and wakes the screen,
