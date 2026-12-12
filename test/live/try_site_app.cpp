@@ -92,7 +92,8 @@ protected:
 			(!head.contains("Chrome/")                 ? hydra_asked
 			 : head.contains("Sec-Fetch-Dest: empty") ? page_fetched
 			                                           : asked) << QString::fromUtf8(path);
-			if ((path == "/avatar/ana.png" || path == "/sticker/squirrel.png") && !picture.isEmpty())
+			if ((path == "/avatar/ana.png" || path == "/sticker/squirrel.png" || path == "/theme/leaves.png") &&
+			    !picture.isEmpty())
 				s->write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
 				         "Content-Length: " + QByteArray::number(picture.size()) +
 				         "\r\nConnection: close\r\n\r\n" + picture);
@@ -664,6 +665,19 @@ int main(int argc, char **argv) {
 					presence = l->text();
 			check(presence == "Active 9m ago",
 			      QString("the header says what the conversation's own header says (%1)").arg(presence));
+			// The theme's background, fetched by the page, behind the lines.
+			const bool behind = wait_for([&] {
+				return msgs && msgs->palette().brush(QPalette::Window).style() == Qt::TexturePattern &&
+				       msgs->viewport()->backgroundRole() == QPalette::Window;
+			}, 10000);
+			check(behind && site.page_fetched.contains("/theme/leaves.png") && count_asked(site, "/theme/") == 0,
+			      "the theme's background picture is drawn behind the lines, fetched by the page");
+			// And the bubbles keep their colours: they are mixed from Base,
+			// which a picture there had turned black.
+			check(msgs && msgs->palette().brush(QPalette::Base).style() == Qt::SolidPattern &&
+			          msgs->palette().color(QPalette::Base).lightness() > 128,
+			      QString("the bubbles' base stays a colour (%1)")
+			          .arg(msgs ? msgs->palette().color(QPalette::Base).name() : QString()));
 			check(msgs && msgs->palette().color(QPalette::Highlight) == QColor("#ff7a00"),
 			      QString("one's own bubbles take the conversation's theme colour (%1)")
 			          .arg(msgs ? msgs->palette().color(QPalette::Highlight).name() : QString()));

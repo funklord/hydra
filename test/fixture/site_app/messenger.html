@@ -56,6 +56,8 @@ var load = function () {
   document.getElementById('presence').textContent = thread === '100' ? 'Active 9m ago' : '';
   document.querySelector('main').style.setProperty('--chat-outgoing-message-bubble-background-color',
                                                    thread === '100' ? '#ff7a00' : '#0866FF');
+  // And conversation 100's theme draws a picture behind its messages.
+  document.getElementById('scroll').style.backgroundImage = thread === '100' ? 'url(/theme/leaves.png)' : '';
   // Conversation 400 takes no reply here, as the real account's conversation
   // with itself did (2026-12-04): its lines, a notice, a Continue button, and
   // no message box.

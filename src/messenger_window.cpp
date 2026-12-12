@@ -646,10 +646,13 @@ void messenger_window::show_background() {
 	// washed toward the window's own base so the bubbles stay readable.
 	const QUrl at = m_app->looks_of(m_thread).background;
 	const QImage pic = at.isEmpty() ? QImage() : m_pictures->get(at);
+	// Drawn through the view's Window role, so Base stays the colour every
+	// bubble is mixed from: a picture in Base turned them black (2026-12-12).
 	QPalette pal = m_lines->palette();
 	const QColor base = palette().color(QPalette::Base);
+	pal.setBrush(QPalette::Base, base);
 	if (pic.isNull() || m_lines->viewport()->size().isEmpty()) {
-		pal.setBrush(QPalette::Base, base);
+		m_lines->viewport()->setBackgroundRole(QPalette::Base);
 	} else {
 		const QSize size = m_lines->viewport()->size();
 		QImage fill = pic.scaled(size, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation)
@@ -659,7 +662,8 @@ void messenger_window::show_background() {
 		veil.setAlphaF(0.55f);
 		wash.fillRect(fill.rect(), veil);
 		wash.end();
-		pal.setBrush(QPalette::Base, QBrush(QPixmap::fromImage(fill)));
+		pal.setBrush(QPalette::Window, QBrush(QPixmap::fromImage(fill)));
+		m_lines->viewport()->setBackgroundRole(QPalette::Window);
 	}
 	m_lines->setPalette(pal);
 }
