@@ -673,15 +673,20 @@ test-sanitize:
 # **KeePassXC, end to end, in a machine hull runs** (test/hull/keepass). The
 # bridge pairs with a throwaway vault inside the machine -- never the user's,
 # whose KeePassXC answers on this account's runtime directory, which the
-# machine does not share. `hull` is a sibling checkout rather than vendored,
-# so HULL is a variable, as netcfgd's is. Building the image needs the network
-# when its step changed; the run needs none.
-HULL ?= $(HOME)/src/hull/build/hull
+# machine does not share. It is the installed `hull`, from its package; HULL
+# names a source build instead. Both targets need it, so without it they fail
+# and say to install the package. Building the image needs the network when
+# its step changed; the run needs none.
+HULL ?= hull
+hull_check = @command -v $(HULL) >/dev/null 2>&1 || \
+	{ echo "$(HULL) not found: install the hull package (or set HULL=)" >&2; exit 1; }
 
 hull-keepass-image:
+	$(hull_check)
 	$(HULL) build -f test/hull/keepass/hull.conf hydra/keepass
 
 hull-keepass:
+	$(hull_check)
 	@$(MAKE) --no-print-directory -C test build-make/try_keepass build-make/try_autofill
 	@# Every time, not only when absent: hull caches a step until it changes,
 	@# so this is free when nothing did, and an image kept because it existed
