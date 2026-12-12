@@ -148,7 +148,11 @@ def main():
 	try:
 		v = subprocess.run([fmake, "--version"], capture_output=True, text=True,
 		                    timeout=30)
-		m = re.search(r"\(([0-9a-f]{6,})\)", v.stdout)
+		# Printed in brackets after the version until fmake 1.01-002, on a
+		# line of its own as "content hash <hex>" since (2026-12-12): a
+		# hash of the program's content, which is what this compares.
+		m = (re.search(r"^content hash ([0-9a-f]{6,})$", v.stdout, re.M) or
+		     re.search(r"\(([0-9a-f]{6,})\)", v.stdout))
 		if m:
 			ident = m.group(1)
 	except (OSError, subprocess.SubprocessError):
