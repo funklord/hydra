@@ -21,6 +21,7 @@
 
 site_pictures::site_pictures(const QString &cache_dir, QObject *parent)
   : QObject(parent), m_net(new QNetworkAccessManager(this)), m_images(k_memory_max) {
+	m_net->setTransferTimeout(30000);   // a bound on silence; Qt sets none
 	if (!cache_dir.isEmpty()) {
 		// The pictures got another way, kept as files with an index of
 		// their addresses (put): the network's own cache keeps only what it

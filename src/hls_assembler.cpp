@@ -14,6 +14,7 @@
 
 hls_assembler::hls_assembler(QObject *parent) : QObject(parent) {
 	m_net = new QNetworkAccessManager(this);
+	m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
 }
 
 hls_assembler::~hls_assembler() {

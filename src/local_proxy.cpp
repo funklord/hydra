@@ -58,6 +58,10 @@ QByteArray header_of(const QByteArray &head, const char *name) {
 
 local_proxy::local_proxy(QObject *parent) : QObject(parent) {
 	m_net = new QNetworkAccessManager(this);
+	// A bound on silence, set on the manager so no request is without one.
+	// Long: a paused player stops reading, its buffer fills, and the
+	// upstream is silent for as long as the pause lasts.
+	m_net->setTransferTimeout(300000);
 }
 
 local_proxy::~local_proxy() {

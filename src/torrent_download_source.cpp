@@ -93,6 +93,7 @@ torrent_download_source::torrent_download_source(QObject *parent)
 	                   .filePath("torrents");
 
 	m_net = new QNetworkAccessManager(this);
+	m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
 
 	// libtorrent works on its own threads and reports through alerts. Draining
 	// them here keeps every signal on the GUI thread, where the manager lives.

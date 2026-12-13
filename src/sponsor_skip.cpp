@@ -110,8 +110,10 @@ void sponsor_skip::ask(const QString &token, const QString &url) {
 		return;
 	}
 
-	if (!m_net)
+	if (!m_net) {
 		m_net = new QNetworkAccessManager(this);
+		m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
+	}
 	QNetworkRequest req(query_url(prefix));
 	req.setTransferTimeout(15000);
 	req.setMaximumRedirectsAllowed(2);

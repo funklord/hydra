@@ -28,7 +28,9 @@ QByteArray trim_front(const QByteArray &b) {
 }  // namespace
 
 stream_probe::stream_probe(QObject *parent)
-  : QObject(parent), m_net(new QNetworkAccessManager(this)) {}
+  : QObject(parent), m_net(new QNetworkAccessManager(this)) {
+	m_net->setTransferTimeout(30000);   // a bound on silence; Qt sets none
+}
 
 probe_result stream_probe::classify(const QString &content_type,
                                      const QByteArray &head) {

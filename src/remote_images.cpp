@@ -37,8 +37,10 @@ QPixmap remote_images::get(const QUrl &url) {
 void remote_images::pump() {
 	while (m_running < k_parallel && !m_queue.isEmpty()) {
 		const QUrl url = m_queue.takeFirst();
-		if (!m_net)
+		if (!m_net) {
 			m_net = new QNetworkAccessManager(this);
+			m_net->setTransferTimeout(30000);   // a bound on silence; Qt sets none
+		}
 		QNetworkRequest req(url);
 		req.setTransferTimeout(20000);
 		req.setMaximumRedirectsAllowed(2);

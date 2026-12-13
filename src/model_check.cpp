@@ -44,7 +44,9 @@ QList<model_choice> model_choice::catalog() {
 
 // --- pulling ----------------------------------------------------------------
 
-model_pull::model_pull(QObject *parent) : QObject(parent), m_net(new QNetworkAccessManager(this)) {}
+model_pull::model_pull(QObject *parent) : QObject(parent), m_net(new QNetworkAccessManager(this)) {
+	m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
+}
 
 void model_pull::start(const QUrl &endpoint, const QString &tag) {
 	cancel();

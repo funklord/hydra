@@ -14,6 +14,7 @@
 
 ollama_provider::ollama_provider(QObject *parent) : ai_provider(parent) {
 	m_net = new QNetworkAccessManager(this);
+	m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
 	// Longer than an external service's: a local model loads from disk on
 	// the first request and runs on whatever share of the CPU it was given,
 	// and a 14B proposal here took a minute or two at full load.

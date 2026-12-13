@@ -586,8 +586,10 @@ void feed_ties_fetch::send(const QString &query, std::function<void(const QByteA
 
 void feed_ties_fetch::ask(const QString &query,
                           std::function<void(const QByteArray &, const QString &, int)> answer) {
-	if (!d->net)
+	if (!d->net) {
 		d->net = new QNetworkAccessManager(this);
+		d->net->setTransferTimeout(120000);   // a bound on silence; Qt sets none
+	}
 	QNetworkRequest req{ QUrl(endpoint) };
 	req.setTransferTimeout(120000);
 	req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));

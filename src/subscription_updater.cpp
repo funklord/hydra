@@ -161,8 +161,10 @@ void subscription_updater::start_next() {
 	}
 	const int which = m_queue.takeFirst();
 	m_at = which;
-	if (!m_net)
+	if (!m_net) {
 		m_net = new QNetworkAccessManager(this);
+		m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
+	}
 
 	const subscription &s = m_subs.at(which);
 	emit note(QString("Fetching %1...").arg(s.name.isEmpty() ? s.url.host()

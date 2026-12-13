@@ -34,7 +34,9 @@ QSettings state() {
 }  // namespace
 
 ytdlp_updater::ytdlp_updater(QObject *parent)
-  : QObject(parent), m_net(new QNetworkAccessManager(this)) {}
+  : QObject(parent), m_net(new QNetworkAccessManager(this)) {
+	m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
+}
 
 QString ytdlp_updater::directory() {
 	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))

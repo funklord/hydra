@@ -16,6 +16,7 @@ const int k_stall_ms = 60000;
 http_download_source::http_download_source(QObject *parent)
   : download_source(parent) {
 	m_net = new QNetworkAccessManager(this);
+	m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
 }
 
 http_download_source::~http_download_source() {

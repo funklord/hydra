@@ -211,6 +211,7 @@ void agent_fetcher::fetch_all(
 	if (m_net)
 		m_net->deleteLater();
 	m_net = new QNetworkAccessManager(this);
+	m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
 	m_net->setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
 
 	struct state {

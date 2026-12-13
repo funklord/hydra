@@ -17,8 +17,10 @@ public:
 
 public slots:
 	fetch_result run(const QUrl &url, qint64 max_bytes, int timeout_ms) {
-		if (!m_net)
+		if (!m_net) {
 			m_net = new QNetworkAccessManager(this);
+			m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
+		}
 
 		fetch_result out;
 		QNetworkRequest req(url);

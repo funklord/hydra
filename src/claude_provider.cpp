@@ -18,6 +18,7 @@ const char *k_endpoint    = "https://api.anthropic.com/v1/messages";
 
 claude_provider::claude_provider(QObject *parent) : ai_provider(parent) {
 	m_net = new QNetworkAccessManager(this);
+	m_net->setTransferTimeout(60000);   // a bound on silence; Qt sets none
 	m_api_key = QProcessEnvironment::systemEnvironment().value("ANTHROPIC_API_KEY");
 }
 
