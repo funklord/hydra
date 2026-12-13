@@ -1,5 +1,7 @@
 #include "messenger_app.h"
 
+#include "messenger_cards.h"
+
 #include "message_store.h"
 #include "site_typing.h"
 #include "web_view_backend.h"
@@ -198,6 +200,7 @@ const char k_capture[] = R"JS(
     pic_pump();
   };
 
+  var presence_line = /^active (now|\d+\s*\w+ ago)$/i;
   var threads = function () {
     var seen = {}, items = [];
     var links = document.querySelectorAll('a[href*="/t/"]');
@@ -230,6 +233,17 @@ const char k_capture[] = R"JS(
       var parts = (a.innerText || a.textContent || '').split('\n')
                     .map(function (s) { return s.trim(); })
                     .filter(function (s) { return s && s !== '·'; });
+      // **The row's presence is not its name** (holder, 2026-12-13: "the
+      // names are weird"). A row may print "Active now" or "Active 9m ago"
+      // before the name, and the first line was taken as the title: two of
+      // six conversations were called "Active now". Such a line says the
+      // person is active, and is left out of the title and the snippet.
+      var said_active = false;
+      parts = parts.filter(function (s) {
+        if (!presence_line.test(s)) return true;
+        if (/now$/i.test(s)) said_active = true;
+        return false;
+      });
       var title = parts.shift() || '';
       var time = '', snippet = '';
       var rest = parts.join(' · ').split('·')
@@ -243,7 +257,7 @@ const char k_capture[] = R"JS(
       var unread = unread_of(a);
       items.push({ id: id, title: title.slice(0, 300), snippet: snippet.slice(0, 300),
                    time: time.slice(0, 60), unread: unread, e2ee: e2ee,
-                   picture: picture_of(a), active: active_of(a) });
+                   picture: picture_of(a), active: said_active || active_of(a) });
       want_picture(items[items.length - 1].picture);
     }
     if (items.length) send({ kind: 'threads', items: items });
@@ -531,6 +545,17 @@ const char k_capture[] = R"JS(
         case 'older': {
           var s = scroller();
           if (!s) return 'no scroller';
+          // **Away from the top first, then back** (holder, 2026-12-13: "the
+          // messenger window cannot scroll back all the way"). Measured on
+          // the real page: once its log sat at the top, setting the top again
+          // moved nothing, so the page heard no scroll and loaded nothing
+          // older -- forty asks, no line. Down a screen, then up a moment
+          // later, is the top reached again.
+          if (s.scrollTop < 2) {
+            s.scrollTop = Math.min(s.clientHeight, Math.max(0, s.scrollHeight - s.clientHeight));
+            setTimeout(function () { s.scrollTop = 0; }, 250);
+            return 'scrolled again';
+          }
           s.scrollTop = 0;
           return 'scrolled';
         }
@@ -573,6 +598,14 @@ const char k_capture[] = R"JS(
   start();
 })();
 )JS";
+
+// "Active now", "Active 9m ago": what Messenger prints of a person's
+// presence, in the list and over a conversation.
+bool is_presence(const QString &text) {
+	static const QRegularExpression presence(QStringLiteral("^active (now|\\d+\\s*\\w+ ago)$"),
+	                                         QRegularExpression::CaseInsensitiveOption);
+	return presence.match(text.trimmed()).hasMatch();
+}
 
 QString field(const QJsonObject &o, const char *key, int max = 300) {
 	return o.value(QLatin1String(key)).toString().left(max);
@@ -637,13 +670,20 @@ messenger_app::label_reading messenger_app::read_label(const QString &label) {
 		if (c == QChar(0x202F) || c == QChar(0x00A0))
 			c = QLatin1Char(' ');
 	static const QRegularExpression re(
-	  QStringLiteral("(?:^|[,.]\\s*)Message sent (?:at |on )?(.+?) by (.+?):"),
+	  QStringLiteral("(?:^|[,.]\\s*)Message sent (?:at |on )?(.+?) by (.+?):\\s?"),
 	  QRegularExpression::CaseInsensitiveOption);
-	const auto m = re.match(s);
+	// The other form the page writes (measured 2026-12-12): "At 9:41 PM,
+	// Anna: hello".
+	static const QRegularExpression at(QStringLiteral("^(?:[^,]*,\\s*)?At (.+?), ([^:,]+?):\\s?"),
+	                                   QRegularExpression::CaseInsensitiveOption);
+	auto m = re.match(s);
+	if (!m.hasMatch())
+		m = at.match(s);
 	if (!m.hasMatch())
 		return out;
 	out.when   = m.captured(1).trimmed();
 	out.sender = m.captured(2).trimmed();
+	out.said   = s.mid(m.capturedEnd(0)).trimmed();
 	return out;
 }
 
@@ -669,6 +709,10 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			site_thread t;
 			t.id      = field(o, "id");
 			t.title   = field(o, "title");
+			// A presence line is never a name, whatever a page sends; an
+			// empty title keeps the one already known (message_store).
+			if (is_presence(t.title))
+				t.title.clear();
 			t.snippet = field(o, "snippet");
 			t.last    = site_time::resolve(field(o, "time", 60), read_at);
 			t.unread  = o.value(QLatin1String("unread")).toBool();
@@ -704,6 +748,30 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			l.text = field(o, "text", message_store::k_text_max);
 			const label_reading r = read_label(field(o, "label", 600));
 			l.sender   = r.sender;
+			// **What the label quotes is the message; what comes before it in
+			// the element is heading** (holder, 2026-12-13): the sender's name
+			// over a group's run, or "Anna replied to you" and the message it
+			// quotes. A name alone goes; a reply's heading is kept apart, to
+			// be drawn over the message as the app draws it.
+			const QString said = r.said.trimmed();
+			if (!said.isEmpty() && l.text.size() > said.size() && l.text.endsWith(said)) {
+				const QString head = l.text.left(l.text.size() - said.size()).trimmed();
+				const QString first = r.sender.section(QLatin1Char(' '), 0, 0);
+				if (!r.sender.isEmpty() &&
+				    (head.startsWith(r.sender) || (!first.isEmpty() && head.startsWith(first)) ||
+				     head.startsWith(QLatin1String("You "), Qt::CaseInsensitive))) {
+					if (head != r.sender && head != first) {
+						// The page's parts run together: "replied to youline 31".
+						static const QRegularExpression to_you(QStringLiteral("(replied to (?:you|yourself))(?=\\S)"),
+						                                       QRegularExpression::CaseInsensitiveOption);
+						QString context = head;
+						context.replace(to_you, QStringLiteral("\\1: "));
+						l.extra.insert(QStringLiteral("context"), context.left(message_store::k_field_max));
+					}
+					l.text = said;
+				}
+			}
+			l.text     = messenger_cards::without_name(l.text, r.sender, r.said);
 			l.outgoing = field(o, "side") == QLatin1String("right") ||
 			             r.sender.compare(QLatin1String("You"), Qt::CaseInsensitive) == 0;
 			// **The line's own clock on the day break's date.** The label

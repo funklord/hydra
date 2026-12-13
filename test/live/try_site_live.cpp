@@ -646,8 +646,11 @@ int main(int argc, char **argv) {
 		return 0;
 	}
 	if (open.isEmpty()) {
+		// HYDRA_SITE_PICK=n: the n-th conversation with nothing unread
+		// (from 0), for one long enough to read back (2026-12-13).
+		int skip = qEnvironmentVariableIntValue("HYDRA_SITE_PICK");
 		for (const site_thread &t : threads)
-			if (!t.unread) {
+			if (!t.unread && skip-- <= 0) {
 				open = t.id;
 				break;
 			}
@@ -767,6 +770,72 @@ int main(int argc, char **argv) {
 			spin(6000);
 		}
 		summarise("after three scrolls back");
+		// **How far back the page goes** (holder, 2026-12-13: "cannot scroll
+		// back all the way"): asked for older lines forty times, each ask
+		// given 3 or 8 seconds, the count and the page's scroll after each.
+		std::printf("the log's tall elements:\n%s\n", qPrintable(probe(v, R"JS(
+		  (function () {
+		    var log = document.querySelector('[role="log"]');
+		    if (!log) return 'no log';
+		    var all = [log].concat(Array.prototype.slice.call(log.querySelectorAll('*'))), out = [];
+		    for (var i = 0; i < all.length && out.length < 12; ++i) {
+		      var e = all[i];
+		      if (e.scrollHeight > e.clientHeight + 20)
+		        out.push('  depth ' + (function(){var d=0;for(var u=e;u&&u!==log;u=u.parentElement)++d;return d;})() + ' ' + e.tagName +
+		                 ' overflow-y ' + getComputedStyle(e).overflowY + ' top ' + Math.round(e.scrollTop) +
+		                 ' height ' + e.scrollHeight + '/' + e.clientHeight);
+		    }
+		    // Upward too: the log itself may sit inside the scroller.
+		    for (var u = log.parentElement, d = 1; u && d < 8; u = u.parentElement, ++d)
+		      if (u.scrollHeight > u.clientHeight + 20)
+		        out.push('  above ' + d + ' ' + u.tagName + ' overflow-y ' + getComputedStyle(u).overflowY +
+		                 ' top ' + Math.round(u.scrollTop) + ' height ' + u.scrollHeight + '/' + u.clientHeight);
+		    return out.join('\n');
+		  })()
+		)JS")));
+		if (qgetenv("HYDRA_SITE_DEEP") == "1") {
+			for (int i = 0; i < 8; ++i) {
+				const int before = int(store.lines("messenger", open).size());
+				host.command("older");
+				spin(i % 2 ? 8000 : 3000);
+				const QString where = probe(v, R"JS(
+				  (function () {
+				    var log = document.querySelector('[role="log"]');
+				    var best = null;
+				    if (log) { var all = log.querySelectorAll('*');
+				      for (var i = 0; i < all.length; ++i) if (all[i].scrollHeight > all[i].clientHeight + 20) { best = all[i]; break; } }
+				    return best ? 'top ' + Math.round(best.scrollTop) + ' of ' + best.scrollHeight + ', ' +
+				      document.querySelectorAll('[data-message-id]').length + ' in the DOM, visible ' + document.visibilityState : 'no scroller';
+				  })()
+				)JS");
+				if (i == 7)
+					std::printf("  at the top:\n%s\n", qPrintable(probe(v, R"JS(
+					  (function () {
+					    var log = document.querySelector('[role="log"]'), s = null;
+					    var all = log ? log.querySelectorAll('*') : [];
+					    for (var i = 0; i < all.length; ++i) if (all[i].scrollHeight > all[i].clientHeight + 20) { s = all[i]; break; }
+					    if (!s) return 'no scroller';
+					    var top = s.getBoundingClientRect().top, out = [];
+					    var shape = function (t) { return String(t).replace(/\p{L}+/gu, 'a').replace(/[0-9]+/g, '9').slice(0, 50); };
+					    out.push('    busy marks: ' + log.querySelectorAll('[role="progressbar"], [aria-busy="true"]').length);
+					    var pics = s.querySelectorAll('img, svg');
+					    for (var i = 0; i < pics.length; ++i) {
+					      var r = pics[i].getBoundingClientRect();
+					      if (r.top - top < 500 && r.width >= 60) out.push('    big ' + pics[i].tagName + ' ' + Math.round(r.width) + ' at ' + Math.round(r.top - top));
+					    }
+					    var leaves = s.querySelectorAll('span, div, h1, h2, h3, h4');
+					    for (var i = 0, n = 0; i < leaves.length && n < 8; ++i) {
+					      if (leaves[i].children.length) continue;
+					      var r = leaves[i].getBoundingClientRect(), t = (leaves[i].textContent || '').trim();
+					      if (t && r.top - top < 500 && !leaves[i].closest('[data-message-id]')) { out.push('    text at ' + Math.round(r.top - top) + ': ' + shape(t)); ++n; }
+					    }
+					    return out.join('\n');
+					  })()
+					)JS")));
+				std::printf("  ask %2d (%ds): %d -> %d lines; %s\n", i + 1, i % 2 ? 8 : 3, before,
+				            int(store.lines("messenger", open).size()), qPrintable(where));
+			}
+		}
 		{
 			int reacted = 0, faced = 0, art = 0;
 			for (const site_line &l : store.lines("messenger", open)) {

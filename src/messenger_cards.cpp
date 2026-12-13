@@ -236,6 +236,35 @@ call_reading call_of(const QString &text) {
 	return c;
 }
 
+QString without_name(const QString &text, const QString &sender, const QString &said) {
+	if (sender.isEmpty() || sender.compare(QLatin1String("You"), Qt::CaseInsensitive) == 0)
+		return text;
+	QStringList names{ sender };
+	const QString first = sender.section(QLatin1Char(' '), 0, 0);
+	if (first != sender && !first.isEmpty())
+		names << first;
+	for (const QString &name : names) {
+		if (!text.startsWith(name) || text.size() == name.size())
+			continue;
+		const QString rest = text.mid(name.size()).trimmed();
+		if (!said.isEmpty()) {
+			// The label quotes the message: the name in front of it is the
+			// page's heading over the run, unless the message itself begins
+			// with it. A label may be cut short, so its start is compared.
+			const int n = int(qMin<qsizetype>(40, qMin(rest.size(), said.size())));
+			if (n > 0 && !said.startsWith(name) && rest.left(n) == said.left(n))
+				return rest;
+			continue;
+		}
+		// No label to go by: only a name run straight into a capital, a
+		// digit or a symbol, which no sentence starts with.
+		const QChar next = text.at(name.size());
+		if (next.isUpper() || next.isDigit() || (!next.isLetterOrNumber() && !next.isSpace() && !next.isPunct()))
+			return rest;
+	}
+	return text;
+}
+
 QString full_name(const QString &sender, const QStringList &others, const QString &title) {
 	if (sender.isEmpty())
 		return sender;
@@ -460,6 +489,19 @@ line_delegate::layout line_delegate::lay_out(const QRect &rect, const QFont &fon
 			inner_h += art_size.height();
 		}
 	}
+	// A reply's heading and what it quotes, small and set off, over the
+	// message (#messenger-calls).
+	const QString context = index.data(context_role).toString();
+	QRect context_r;
+	if (!context.isEmpty()) {
+		context_r = sm.boundingRect(QRect(0, 0, inner_max - 6, 1 << 20), Qt::TextWordWrap, context);
+		context_r.setWidth(context_r.width() + 6);
+		inner_w = qMax(inner_w, context_r.width());
+		if (inner_h)
+			inner_h += k_gap;
+		context_r.moveTop(inner_h);
+		inner_h += context_r.height() + k_gap;
+	}
 	const bool is_call = index.data(call_role).toBool();
 	const QString text = index.data(text_role).toString();
 	QRect text_r;
@@ -513,6 +555,8 @@ line_delegate::layout line_delegate::lay_out(const QRect &rect, const QFont &fon
 		l.photos = QRect(in, photo_size);
 	if (art_size.isValid())
 		l.art = QRect(QPoint(in.x(), in.y() + (photos.isNull() ? 0 : photo_size.height() + k_gap)), art_size);
+	if (!context_r.isNull())
+		l.context = QRect(in.x(), in.y() + context_r.top(), inner_w, context_r.height());
 	if (!text_r.isNull())
 		l.text = QRect(in.x(), in.y() + text_r.top(), inner_w, text_r.height());
 	if (!earlier_r.isNull())
@@ -654,6 +698,18 @@ void line_delegate::paint(QPainter *p, const QStyleOptionViewItem &option,
 	const QColor ink = pal.color(QPalette::Text);
 	p->setPen(ink);
 	p->setFont(option.font);
+	if (!l.context.isEmpty()) {
+		p->setPen(QPen(soft, 2));
+		p->drawLine(l.context.topLeft() + QPoint(0, 1), l.context.bottomLeft() - QPoint(0, 1));
+		QFont quoted = small;
+		quoted.setItalic(true);
+		p->setFont(quoted);
+		p->setPen(soft);
+		p->drawText(l.context.adjusted(6, 0, 0, 0), Qt::TextWordWrap | Qt::AlignLeft,
+		            index.data(context_role).toString());
+		p->setFont(option.font);
+		p->setPen(ink);
+	}
 	if (!l.text.isEmpty() && index.data(call_role).toBool()) {
 		const call_reading c = call_of(index.data(text_role).toString());
 		const QRect icon(l.text.left(), l.text.center().y() - k_call_icon / 2, k_call_icon, k_call_icon);

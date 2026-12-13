@@ -28365,8 +28365,16 @@ loading through a button". Two changes.
 - **Older lines come by scrolling up.** "Load Older" is gone. Within half a
   screen of the top the page is asked for more (`older`, which scrolls its
   log to the top), again each time they arrive while the person is still
-  there, and no more after three asks in a row bring nothing -- the start,
-  or as far back as Messenger goes. The view is held on the line that was at
+  there. **An ask that brings nothing only waits longer before the next**
+  -- 4, 8, 16 seconds -- and never ends the history (holder, 2026-12-13:
+  "the messenger window cannot scroll back all the way"). It used to stop
+  for good after three asks of 2.5 seconds brought nothing, and a slow page
+  answers later than that: `try_site_app`'s conversation of 200 lines that
+  answers in nine seconds stopped at 27, and reads all 200 now. Measured on
+  the real page the same day, asked for older lines every 3 or 8 seconds, two
+  conversations read back to Messenger's own header card -- 105 to 175
+  lines, about 15 an ask -- and a log already at its top is moved down a
+  screen and back, so the page hears the top reached again. The view is held on the line that was at
   its top while they arrive above it. A conversation shorter than the window
   asks at once. Scrolled back down, the page is sent to its newest
   (`newest`), since a page scrolled back does not draw what arrives.
@@ -28412,6 +28420,29 @@ words and its reactions through a text layout whose emoji runs
 supplementary-plane pictograph, with its joiners and skin tones) are set in
 the desktop's colour emoji font; a bare text heart stays text, as typed.
 The conversation list's one-line snippets are drawn the same way.
+
+**Names in the words, and "Active now" as a name** (holder, 2026-12-13:
+"there is a name in the text, where there shouldn't be"). Read from the
+holder's store: in a group the page prints the sender's name inside the
+message element, over their run, and it was read as the message's first
+words -- "AnnaHello", 67 lines; a reply's heading and the message it quotes
+("Anna replied to you", the quote) ran into the reply the same way; and two
+of six conversations were titled "Active now", the list row printing the
+person's presence before the name. Now:
+
+- **The label decides.** Messenger's own label for a line quotes the message
+  after the sender's name, in two forms: "Message sent 9:41 PM by Anna: …"
+  and "At 9:41 PM, Anna: …" (`read_label`'s `said`). Where the words read
+  end with what the label quotes, what comes before is heading: a name alone
+  is dropped, a reply's heading is kept as the line's `context` and drawn
+  small, set off by a bar, over the message.
+- **Lines already stored** carry no label: a name run straight into a
+  capital, a digit or a symbol is left out when drawn
+  (`messenger_cards::without_name`); "Anna sent a photo." and "Last night"
+  under a sender "La" keep their words. 29 stored lines begin with the name
+  and a space; they are left as they are until read again.
+- **A presence line is never a title**, in the capture and again when taken;
+  "Active now" there means active.
 
 ### Stickers and the art in messages (2026-12-12) {#messenger-art}
 

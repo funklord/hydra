@@ -186,6 +186,28 @@ int main(int argc, char **argv) {
 		      "reactions are drawn with their counts, and said to a reader");
 	}
 
+	section("the name over a group's message is not its words (holder: \"a name in the text\")");
+	{
+		using messenger_cards::without_name;
+		check(without_name("AnnaHello there", "Anna", "Hello there") == "Hello there" &&
+		          without_name("Laura-SophiaJa!", "Laura-Sophia", "Ja!") == "Ja!" &&
+		          without_name("Anna LindHej", "Anna Lind", "Hej") == "Hej",
+		      "the page's heading run into the words is taken off, as the label quotes them");
+		check(without_name("Anna is here", "Anna", "Anna is here") == "Anna is here" &&
+		          without_name("Anna sent a photo.", "Anna", "") == "Anna sent a photo." &&
+		          without_name("Last night", "La", "") == "Last night" &&
+		          without_name("hello", "You", "x") == "hello",
+		      "a message that begins with the name, or a word that begins like it, keeps it");
+		check(without_name("AnnaHello", "Anna") == "Hello" && without_name("Anna\U0001F43F", "Anna") == QString::fromUtf8("\U0001F43F"),
+		      "with no label, a name run into a capital or a symbol is the heading");
+		messenger_lines m;
+		QList<site_line> ls = span(0, 1);
+		ls[0].text = "Ana LindHej";
+		m.set_lines(ls);
+		check(m.index(1).data(messenger_cards::text_role).toString() == "Hej",
+		      QString("a line stored before is drawn without it (%1)").arg(m.index(1).data(messenger_cards::text_role).toString()));
+	}
+
 	section("emoji are found, to be drawn in colour");
 	{
 		using messenger_cards::emoji_spans;

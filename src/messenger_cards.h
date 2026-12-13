@@ -40,6 +40,7 @@ enum role {
 	art_sizes_role,             // QVariantList of QSize: stickers and pictures, as drawn
 	art_role,                   // QVariantList of QImage, null where not come yet
 	bare_role,                  // art and nothing else: drawn with no bubble behind it
+	context_role,               // a reply's heading and the message it quotes
 	reactions_role,             // "<emoji> 2 <emoji>": the reactions, drawn on the bubble's edge
 };
 
@@ -68,6 +69,14 @@ call_reading call_of(const QString &text);
 // the selectors, joiners and skin tones that join it. Drawn in the
 // desktop's colour emoji font (#messenger-emoji).
 QList<QPair<int, int>> emoji_spans(const QString &text);
+
+// **A message's words without the name over them** (holder, 2026-12-13:
+// "there is a name in the text, where there shouldn't be"). In a group the
+// page prints the sender's name inside the message element, and it was read
+// as the first words: "AnnaHello". Taken off where `said` -- the message as
+// the page's own label quotes it -- does not begin with it; with no label,
+// only where it runs straight into a capital, a digit or a symbol.
+QString without_name(const QString &text, const QString &sender, const QString &said = {});
 
 // **One name per person in a conversation** (holder, 2026-12-12: "the
 // names are weird"). The page labels one person's lines with the first name
@@ -103,7 +112,7 @@ public:
 
 	// Where a message's parts land, for drawing and for its height.
 	struct layout {
-		QRect name, bubble, photos, art, text, earlier, foot, reactions;
+		QRect name, bubble, photos, art, context, text, earlier, foot, reactions;
 		int height = 0;
 	};
 	static layout lay_out(const QRect &rect, const QFont &font, const QModelIndex &index);

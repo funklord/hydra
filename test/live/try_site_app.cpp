@@ -137,6 +137,9 @@ int main(int argc, char **argv) {
 		const auto in = messenger_app::read_label("Message sent Mon 2:01 PM by Ana Lind: hi: you");
 		check(in.when == "Mon 2:01 PM" && in.sender == "Ana Lind",
 		      QString("an incoming one, with a colon in the text (%1 / %2)").arg(in.when, in.sender));
+		const auto at = messenger_app::read_label("At 9:41 PM, Anna: hello: there");
+		check(at.when == "9:41 PM" && at.sender == "Anna" && at.said == "hello: there" && in.said == "hi: you",
+		      QString("the other form, and what both quote of the message (%1 / %2 / %3)").arg(at.when, at.sender, at.said));
 		check(messenger_app::read_label("Like, 3 reactions").when.isEmpty(),
 		      "a label that is not a line's says nothing");
 		check(messenger_app::thread_of(QUrl("https://www.facebook.com/messages/t/123456/")) == "123456" &&
@@ -679,6 +682,19 @@ int main(int argc, char **argv) {
 				if (l.id == "mid.100.36")
 					faced = l;
 			}
+			site_line headed, replied;
+			for (const site_line &l : store.lines("messenger", "100")) {
+				if (l.id == "mid.100.30")
+					headed = l;
+				if (l.id == "mid.100.32")
+					replied = l;
+			}
+			check(headed.text == "line 30" && !headed.extra.contains("context"),
+			      QString("a group's name over the message is not its words (%1)").arg(headed.text));
+			check(replied.text == "line 32" &&
+			          replied.extra.value("context").toString() == "Ana Lind replied to you: line 31",
+			      QString("a reply's heading and quote are kept apart from its words (%1 | %2)")
+			          .arg(replied.text, replied.extra.value("context").toString()));
 			const QJsonArray rx = reacted.extra.value("reactions").toArray();
 			check(reacted.text == "line 34" && rx.size() == 1 &&
 			          rx.first().toObject().value("e").toString() == QString::fromUtf8("\u2764\uFE0F"),
@@ -863,6 +879,26 @@ int main(int argc, char **argv) {
 		w.activateWindow();
 		const bool reopened = wait_for([&] { return host.page_url().path() == "/messages/t/100/"; }, 15000);
 		check(reopened, "looked at again, the conversation is opened again");
+		// **Read back all the way** (holder, 2026-12-13: "the messenger
+		// window cannot scroll back all the way"). A conversation of 200
+		// lines, 15 on the page at a time, that answers each ask for older
+		// lines in nine seconds, as a slow page can: kept at the top of the
+		// view, as a person reading back does, every line comes, the first
+		// included. Three asks unanswered in 2.5 s each had ended it for good.
+		{
+			w.show_thread("300");
+			wait_for([&] { return !store.lines("messenger", "300").isEmpty(); }, 15000);
+			spin(1500);
+			for (int i = 0; i < 480 && store.lines("messenger", "300").size() < 200; ++i) {
+				msgs->scrollToTop();
+				spin(500);
+			}
+			const QList<site_line> all = store.lines("messenger", "300");
+			check(all.size() == 200 && !all.isEmpty() && all.first().id == "mid.300.0",
+			      QString("scrolled up, a long conversation reads back to its first line (%1 of 200, first %2)")
+			          .arg(all.size()).arg(all.isEmpty() ? QString() : all.first().id));
+		}
+
 	}
 
 	section("the diet: nothing nobody sees is fetched");

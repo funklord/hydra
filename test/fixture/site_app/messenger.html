@@ -26,7 +26,7 @@ main { flex: 1; }
 </style></head>
 <body>
 <nav role="navigation">
-  <a href="/messages/t/100/"><img src="/avatar/ana.png" alt="" width="40" height="40"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgb(49,162,76)"></span><span>Ana Lind</span><span>You: see you then &#xB7; 3h</span></a>
+  <a href="/messages/t/100/"><img src="/avatar/ana.png" alt="" width="40" height="40"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgb(49,162,76)"></span><span>Active now</span><span>Ana Lind</span><span>You: see you then &#xB7; 3h</span></a>
   <a href="/messages/e2ee/t/200/"><img src="/avatar/ben.png" alt="" width="40" height="40"><span style="font-weight:600">Ben Ek</span><span style="font-weight:600">Did you get it? &#xB7; Mon</span></a>
 </nav>
 <main role="main">
@@ -86,7 +86,8 @@ var load = function () {
   var groups = [['Sep 1, 2025', '9:15 AM'], ['Mon 2:01 PM', '2:01 PM'],
                 ['Yesterday', '11:30 PM'], ['7:02 AM', '7:02 AM']];
   var n = 0;
-  var count = thread === '100' ? 10 : 2;
+  // Conversation 300 is a long one, 200 lines, to be read back to its start.
+  var count = thread === '100' ? 10 : thread === '300' ? 50 : 2;
   groups.forEach(function (g) {
     items.push({ brk: g[0] });
     for (var i = 0; i < count; ++i, ++n) {
@@ -95,6 +96,12 @@ var load = function () {
       if (n === 33 && thread === '100') text = 'hello <img src="/emoji/1f600.png" alt="&#x1F600;"> again';
       // A sticker, as the site sends one: a picture from its own servers,
       // drawn large, its name as alt text (#messenger-art).
+      // A group's heading over a run, and a reply's heading with the message
+      // it quotes, both inside the message element as the real page has
+      // them; the label quotes the message alone (2026-12-13).
+      var said = '';
+      if (n === 30 && thread === '100') { text = '<span>Ana Lind</span>line 30'; said = 'line 30'; }
+      if (n === 32 && thread === '100') { text = '<span>Ana Lind replied to you</span><div>line 31</div>line 32'; said = 'line 32'; }
       // A reaction, drawn inside the message as the real page draws it, and
       // the sender's small picture with their name as its alt (2026-12-12).
       if (n === 34 && thread === '100')
@@ -105,7 +112,7 @@ var load = function () {
       // A photo, as an encrypted chat shows one: decrypted by the page into
       // a blob: address of its own.
       if (n === 37 && thread === '100') text = '<img src="' + photo() + '" width="200" height="150" alt="">';
-      items.push({ id: 'mid.' + thread + '.' + n, out: out, text: text, time: g[1] });
+      items.push({ id: 'mid.' + thread + '.' + n, out: out, text: text, time: g[1], said: said });
     }
   });
   var box = document.getElementById('scroll');
@@ -117,7 +124,7 @@ var load = function () {
     items.slice(start, start + shown).forEach(function (it) {
       if (it.brk) { html += '<div role="row"><h4>' + it.brk + '</h4></div>'; return; }
       var label = 'Enter, Message sent ' + it.time + ' by ' + (it.out ? 'You' : who) +
-                  ': ' + plain(it.text);
+                  ': ' + (it.said || plain(it.text));
       html += '<div role="row"><div aria-label="' + label.replace(/"/g, '&quot;') + '">' +
               '<div class="bubble ' + (it.out ? 'right' : 'left') + '" data-message-id="' + it.id + '">' +
               '<span>' + it.text + '</span></div></div></div>';
@@ -198,7 +205,9 @@ var load = function () {
       render();
       box.scrollTop = 40;
       busy = false;
-    }, 300);
+    // The long conversation answers slowly, as the real page can on a busy
+    // connection: older than the window used to wait.
+    }, thread === '300' ? 9000 : 300);
   });
 };
 load();

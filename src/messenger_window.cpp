@@ -205,20 +205,27 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	});
 	// **Older lines come by scrolling up, not by a button** (holder,
 	// 2026-12-12; #messenger-history): near the top, the page is asked for
-	// more, again each time they arrive while the person is still there, and
-	// no more once three asks in a row brought nothing -- the start of the
-	// conversation, or as far as Messenger goes back.
+	// more, again each time they arrive while the person is still there,
+	// waiting longer after each ask that brought nothing (below). Back at the
+	// bottom, the page is sent to its newest.
 	m_older_wait = new QTimer(this);
 	m_older_wait->setSingleShot(true);
 	m_older_wait->setInterval(k_older_wait_ms);
 	connect(m_older_wait, &QTimer::timeout, this, [this] {
+		// **Nothing yet is not the start** (holder, 2026-12-13: "cannot
+		// scroll back all the way"). Three asks unanswered in 2.5 s each used
+		// to end a conversation's history for good, and a slow page answers
+		// later than that. Now an ask that brought nothing only waits longer
+		// before the next -- 4, 8, 16 seconds -- while the person stays at
+		// the top, and anything arriving starts the waits over.
 		if (m_model->rowCount() == m_older_rows)
-			++m_older_misses;
+			m_older_misses = qMin(m_older_misses + 1, k_older_misses);
 		else
 			m_older_misses = 0;
+		m_older_wait->setInterval(k_older_wait_ms << m_older_misses);
 		if (near_top())
 			want_older();
-		else
+		else if (m_lines->verticalScrollBar()->value() == m_lines->verticalScrollBar()->maximum())
 			back_to_newest();
 	});
 	connect(m_lines->verticalScrollBar(), &QScrollBar::valueChanged, this, [this] {
@@ -525,6 +532,7 @@ void messenger_window::choose(const QString &thread) {
 	m_older_misses = 0;
 	m_older_asked = false;
 	m_older_wait->stop();
+	m_older_wait->setInterval(k_older_wait_ms);
 	m_model->clear();
 	refresh_lines();
 	// Chosen while the window is not the active one (a suite, a
@@ -583,7 +591,7 @@ bool messenger_window::near_top() const {
 }
 
 void messenger_window::want_older() {
-	if (m_older_wait->isActive() || m_older_misses >= k_older_misses || m_thread.isEmpty())
+	if (m_older_wait->isActive() || m_thread.isEmpty())
 		return;
 	m_older_rows = m_model->rowCount();
 	m_older_asked = true;

@@ -53,8 +53,11 @@ public:
 	struct label_reading {
 		QString when;
 		QString sender;
+		QString said;   // the message as the label quotes it, maybe cut short
 	};
 	static label_reading read_label(const QString &label);
+
+
 
 	// The conversation id in a Messenger address, or empty.
 	static QString thread_of(const QUrl &url);

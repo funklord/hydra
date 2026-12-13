@@ -62,10 +62,10 @@ public:
 	// before it has gone (2026-12-04).
 	static constexpr int k_settle_ms = 6000;
 	static constexpr int k_send_max = 5000;
-	// How long an ask for older lines is given to bring them, and how many
-	// asks in a row that bring none mean the start has been reached.
-	static constexpr int k_older_wait_ms = 2500;
-	static constexpr int k_older_misses = 3;
+	// How long an ask for older lines is given to bring them, doubled after
+	// each that brought none, up to this many times (#messenger-history).
+	static constexpr int k_older_wait_ms = 4000;
+	static constexpr int k_older_misses = 2;
 	static constexpr int k_face_h = 36;   // the header's picture
 
 signals:

@@ -17,7 +17,7 @@ bool messenger_lines::row::same(const row &o) const {
 	       outgoing == o.outgoing && failed == o.failed && run_start == o.run_start &&
 	       run_end == o.run_end && name_shown == o.name_shown && call.is == o.call.is &&
 	       photo_keys == o.photo_keys && art == o.art && art_sizes == o.art_sizes &&
-	       reactions == o.reactions && face == o.face;
+	       reactions == o.reactions && face == o.face && context == o.context;
 }
 
 QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lines,
@@ -144,7 +144,10 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 		static const QStringMatcher call_word(QStringLiteral("call"), Qt::CaseInsensitive);
 		if (call_word.indexIn(l.text) >= 0)
 			r.call = messenger_cards::call_of(l.text);
-		r.text = l.text;
+		// Lines read before the name over a group's messages was left out
+		// still carry it run into their first word (#messenger-calls).
+		r.text = l.outgoing ? l.text : messenger_cards::without_name(l.text, l.sender);
+		r.context = l.extra.value(QLatin1String("context")).toString();
 		r.outgoing = l.outgoing;
 		// A call stands on its own, as the app draws it.
 		const bool starts = last < 0 || last_own != l.outgoing || last_who != r.sender ||
@@ -160,9 +163,9 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 				}
 		// The whole line as text, for a screen reader and the drivers.
 		const QString said = r.photos.isEmpty() || !l.text.trimmed().isEmpty()
-		                         ? l.text
+		                         ? r.text
 		                         : QStringLiteral("[photo]");
-		r.display = who + said + (r.failed ? QStringLiteral("\n(Messenger couldn't send this)") : QString()) +
+		r.display = who + (r.context.isEmpty() ? QString() : r.context + QLatin1Char('\n')) + said + (r.failed ? QStringLiteral("\n(Messenger couldn't send this)") : QString()) +
 		            (r.reactions.isEmpty() ? QString() : QStringLiteral("\nReactions: ") + r.reactions) +
 		            earlier + (r.time.isEmpty() ? QString() : QStringLiteral("\n") + r.time);
 		if (l.when.valid())
@@ -342,6 +345,8 @@ QVariant messenger_lines::data(const QModelIndex &index, int role) const {
 		return r.bare;
 	case reactions_role:
 		return r.reactions;
+	case context_role:
+		return r.context;
 	case avatar_role: {
 		if (r.outgoing || r.day || !r.run_end)
 			return {};

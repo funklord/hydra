@@ -86,6 +86,7 @@ private:
 		QList<QSize> art_sizes;
 		bool bare = false;          // art only: no words of its own
 		QString reactions;          // "<emoji> 2 <emoji>"
+		QString context;            // "Anna replied to you", and what it quotes
 		QUrl face;                  // the sender's own picture, from their lines
 		mutable QPixmap strip;
 		mutable int measured_w = -1, measured_h = 0;
