@@ -39,7 +39,14 @@ public:
 	// Rebuild the list from the store: after a keep, a mark, a save.
 	void refresh();
 
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
+	// The reason's column: as wide as 22 characters where there is room,
+	// never more than a quarter of the list, so on a phone the notification
+	// itself keeps the width.
+	void fit_why();
 	void mark(const QString &what);
 	void check_rules();
 	void save_rules();

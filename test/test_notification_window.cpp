@@ -205,6 +205,30 @@ int main(int argc, char **argv) {
 		QApplication::processEvents();
 		check(list->wordWrap() && list->horizontalScrollBarPolicy() == Qt::ScrollBarAlwaysOff,
 		      "the notification wraps in the width it has rather than scrolling sideways");
+		store.history.add(make("com.news", "Morning briefing",
+		                       "The council met late into the evening and agreed the new bridge will open in "
+		                       "spring, after a winter of works on both banks and a vote that went to midnight",
+		                       "briefing", 1), 0);
+		w.refresh();
+		w.resize(400, 760);
+		QTest::qWait(100);
+		// Every row as tall as its notification and its reason need, wrapped
+		// in the width their columns have.
+		int short_rows = 0, wrapped = 0;
+		for (int i = 0; i < list->topLevelItemCount(); ++i) {
+			QTreeWidgetItem *it = list->topLevelItem(i);
+			for (const int c : { 4, 5 }) {
+				const QRect need = list->fontMetrics().boundingRect(
+				  QRect(0, 0, list->header()->sectionSize(c) - 8, 1 << 20), Qt::TextWordWrap, it->text(c));
+				wrapped += need.height() > list->fontMetrics().lineSpacing() * 2;
+				short_rows += list->visualItemRect(it).height() < need.height();
+			}
+		}
+		check(wrapped > 0 && short_rows == 0,
+		      QString("as wide as a phone, rows are as tall as their wrapped text (%1 wrap past two lines, %2 cut)")
+		        .arg(wrapped).arg(short_rows));
+		check(list->header()->sectionSize(4) > list->header()->sectionSize(5),
+		      "and the notification keeps more of the width than the reason");
 		QTreeWidget wide;
 		wide.setColumnCount(3);
 		for (int i = 0; i < 200; ++i)
@@ -283,6 +307,10 @@ int main(int argc, char **argv) {
 		w.resize(1000, 560);
 		w.show();
 		w.grab().save(shots + QStringLiteral("/notification_window.png"));
+		// And as wide as a phone held upright, where the long lines were.
+		w.resize(400, 760);
+		QTest::qWait(100);
+		w.grab().save(shots + QStringLiteral("/notification_window_phone.png"));
 	}
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

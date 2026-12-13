@@ -6,11 +6,13 @@
 
 #include <cmath>
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
+#include <QEvent>
 #include <QHash>
 #include <QHeaderView>
 #include <QLabel>
@@ -20,6 +22,7 @@
 #include <QPainterPath>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QStyledItemDelegate>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTreeWidget>
@@ -114,6 +117,33 @@ QString state_kind(const notification_verdict &v, bool noise) {
 	return noise ? QStringLiteral("noise") : QString();
 }
 
+// **A wrapped cell's height, measured at its column's width.** A tree
+// view asks its delegate for a size with no width to wrap in, so a row was
+// as tall as its two-line time and a longer notification or reason lost
+// its last lines; this measures the text in the column's width.
+class wrapping_delegate : public QStyledItemDelegate {
+public:
+	wrapping_delegate(QHeaderView *head, QObject *parent) : QStyledItemDelegate(parent), m_head(head) {}
+
+	QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+		QSize size = QStyledItemDelegate::sizeHint(option, index);
+		if (index.column() != column::what && index.column() != column::why)
+			return size;
+		const int margin = 2 * (option.widget ? option.widget->style() : QApplication::style())
+		                         ->pixelMetric(QStyle::PM_FocusFrameHMargin, nullptr, option.widget) + 2;
+		const int width = m_head->sectionSize(index.column()) - margin;
+		if (width <= 0)
+			return size;
+		const QRect text = option.fontMetrics.boundingRect(QRect(0, 0, width, 1 << 20), Qt::TextWordWrap,
+		                                                   index.data(Qt::DisplayRole).toString());
+		size.setHeight(qMax(size.height(), text.height() + margin));
+		return size;
+	}
+
+private:
+	QHeaderView *m_head;
+};
+
 // The app as a row has room for: the last part of its package, the rest
 // in the tooltip -- com.samsung.android.app.smartcapture is a column alone.
 QString app_short(const QString &package) {
@@ -180,9 +210,10 @@ notification_window::notification_window(notification_store *store, QWidget *par
 
 	m_list = new QTreeWidget(history);
 	m_list->setObjectName(QStringLiteral("notification_list"));
-	m_list->setHeaderLabels({ QString(), QStringLiteral("When"), QStringLiteral("Times"), QStringLiteral("App"),
+	m_list->setHeaderLabels({ QString(), QStringLiteral("When"), QStringLiteral("\u00d7"), QStringLiteral("App"),
 	                          QStringLiteral("Notification"), QStringLiteral("Why") });
 	m_list->headerItem()->setToolTip(column::state, QStringLiteral("What decided it"));
+	m_list->headerItem()->setToolTip(column::times, QStringLiteral("How many times it was posted"));
 	m_list->setRootIsDecorated(false);
 	m_empty = new empty_state(m_list, this);
 	m_list->setAlternatingRowColors(true);
@@ -202,7 +233,12 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		head->setSectionResizeMode(c, QHeaderView::ResizeToContents);
 	head->setSectionResizeMode(column::what, QHeaderView::Stretch);
 	head->setSectionResizeMode(column::why, QHeaderView::Interactive);
-	head->resizeSection(column::why, fontMetrics().averageCharWidth() * 22);
+	m_list->setItemDelegate(new wrapping_delegate(head, m_list));
+	connect(head, &QHeaderView::sectionResized, m_list, [list = m_list](int c) {
+		if (c == column::what || c == column::why)
+			QTimer::singleShot(0, list, [list] { list->doItemsLayout(); });
+	});
+	m_list->viewport()->installEventFilter(this);
 	hv->addWidget(m_list, 1);
 	m_count = new QLabel(history);
 	m_count->setObjectName(QStringLiteral("notification_count"));
@@ -369,6 +405,21 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	m_save->setEnabled(false);   // setPlainText counted as an edit
 	refresh();
 	resize(900, 600);
+}
+
+bool notification_window::eventFilter(QObject *watched, QEvent *event) {
+	if (watched == m_list->viewport() && event->type() == QEvent::Resize)
+		fit_why();
+	return QDialog::eventFilter(watched, event);
+}
+
+void notification_window::fit_why() {
+	const int room = m_list->viewport()->width();
+	const int wanted = fontMetrics().averageCharWidth() * 22;
+	const int width = qBound(fontMetrics().averageCharWidth() * 8, qMin(wanted, room / 4), wanted);
+	if (m_list->header()->sectionSize(column::why) == width)
+		return;
+	m_list->header()->resizeSection(column::why, width);
 }
 
 void notification_window::show_error(const QString &text) {
