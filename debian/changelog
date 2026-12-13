@@ -1,3 +1,11 @@
+hydra-browser (0.72-013) unstable; urgency=medium
+
+  * hydra --messages --read THREAD [--older N] --force has the running
+    Hydra read a Messenger conversation now; refused without --force,
+    since Facebook then marks it seen.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 13 Dec 2026 20:56:59 +0100
+
 hydra-browser (0.72-012) unstable; urgency=medium
 
   * hydra --messages prints what Messenger and the feed have read, as JSON
