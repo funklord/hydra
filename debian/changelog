@@ -1,3 +1,11 @@
+hydra-browser (0.72-006) unstable; urgency=medium
+
+  * Messenger: older lines keep coming when the page is slow, back to the
+    start; a group's names and a reply's heading are no longer read into
+    the message; "Active now" is no longer taken as a conversation's name.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 13 Dec 2026 01:38:16 +0100
+
 hydra-browser (0.72-005) unstable; urgency=medium
 
   * Messenger: thousands of lines drawn fast, older ones loaded by scrolling
