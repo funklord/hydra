@@ -55,6 +55,7 @@
 #include "android_intents.h"
 #include "android_tls.h"
 #include "store_view.h"
+#include "still_lists.h"
 #include <QJniObject>
 #endif
 #include "policy_engine.h"
@@ -283,6 +284,8 @@ int main(int argc, char *argv[]) {
 		beat->start(1000);
 	}
 #endif
+	// A tap on a row leaves every list where it was scrolled (still_lists.h).
+	still_lists::install();
 #ifdef Q_OS_ANDROID
 	// Dialogs here were laid out for a desktop and come up wider than a phone
 	// screen, which puts their buttons off the edge with no way to reach them.

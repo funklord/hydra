@@ -4,6 +4,7 @@
 // reach, and the rules edited, checked as typed, and saved.
 #include "notification_filter.h"
 #include "notification_window.h"
+#include "still_lists.h"
 
 #include <QApplication>
 #include <QPixmap>
@@ -18,6 +19,10 @@
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTreeWidget>
+#include <QHeaderView>
+#include <QScrollBar>
+#include <QTabBar>
+#include <QTest>
 #include <cstdio>
 
 static int g_pass = 0, g_fail = 0;
@@ -39,11 +44,12 @@ static notification_record make(const QString &pkg, const QString &title, const 
 	return n;
 }
 
-// The verdict column of the row whose notification text contains `what`.
+// The verdict of the row whose notification text contains `what`, as the
+// state column keeps it beside its icon.
 static QString verdict_of(QTreeWidget *list, const QString &what) {
 	for (int i = 0; i < list->topLevelItemCount(); ++i)
 		if (list->topLevelItem(i)->text(4).contains(what))
-			return list->topLevelItem(i)->text(2);
+			return list->topLevelItem(i)->data(0, Qt::UserRole + 1).toString();
 	return QStringLiteral("(no row)");
 }
 
@@ -56,6 +62,7 @@ static void select(QTreeWidget *list, const QString &what) {
 int main(int argc, char **argv) {
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	QApplication app(argc, argv);
+	still_lists::install();
 	QTemporaryDir dir;
 	notification_store store(dir.path());
 	QString why;
@@ -151,6 +158,76 @@ int main(int argc, char **argv) {
 		unmark->click();
 		check(marks->count() == 0 && verdict_of(list, "Shoes") == "left",
 		       "Unmark takes back every mark that reaches it, the app's ban included");
+	}
+
+	section("what decided it is an icon, first; noise is a list of its own");
+	{
+		auto *which = w.findChild<QTabBar *>("notification_which");
+		auto *noise = w.findChild<QPushButton *>("mark_noise");
+		check(which && noise, "a switch between the lists, and a Noise button");
+		if (!which || !noise)
+			return 1;
+		auto icon_of = [list](const QString &what) {
+			for (int i = 0; i < list->topLevelItemCount(); ++i)
+				if (list->topLevelItem(i)->text(4).contains(what))
+					return !list->topLevelItem(i)->icon(0).isNull();
+			return false;
+		};
+		check(!icon_of("Shoes") && !icon_of("Ring mig"), "nothing decided, no icon");
+		select(list, "Shoes");
+		reach->setCurrentIndex(reach->findData(QString()));
+		ban->click();
+		check(icon_of("Shoes") && !icon_of("Ring mig"), "a ban is an icon in the first column");
+		check(which->tabText(0) == "To sort (4)" && which->tabText(1) == "Noise (0)",
+		      QString("the lists say how many (%1, %2)").arg(which->tabText(0), which->tabText(1)));
+		select(list, "Spring");
+		reach->setCurrentIndex(reach->findData("channel"));
+		noise->click();
+		check(list->topLevelItemCount() == 3 && verdict_of(list, "Spring") == "(no row)" &&
+		          which->tabText(1) == "Noise (1)",
+		      "marked noise, it leaves the list to sort");
+		which->setCurrentIndex(1);
+		check(list->topLevelItemCount() == 1 && verdict_of(list, "Spring") == "left" && noise->text().contains("Not"),
+		      "and is on the noise list, judged as before, the button now taking it back");
+		select(list, "Spring");
+		noise->click();
+		check(list->topLevelItemCount() == 0 && which->tabText(0) == "To sort (4)",
+		      "Not Noise puts it back");
+		which->setCurrentIndex(0);
+		select(list, "Shoes");
+		unmark->click();
+	}
+
+	section("long lines wrap, and a click does not move the list");
+	{
+		w.resize(560, 600);
+		w.show();
+		QApplication::processEvents();
+		check(list->wordWrap() && list->horizontalScrollBarPolicy() == Qt::ScrollBarAlwaysOff,
+		      "the notification wraps in the width it has rather than scrolling sideways");
+		QTreeWidget wide;
+		wide.setColumnCount(3);
+		for (int i = 0; i < 200; ++i)
+			wide.addTopLevelItem(new QTreeWidgetItem({ QString("row %1").arg(i), QString(400, 'x'), "end" }));
+		wide.header()->setStretchLastSection(false);
+		wide.resizeColumnToContents(1);
+		wide.resize(300, 300);
+		wide.show();
+		QApplication::processEvents();
+		wide.horizontalScrollBar()->setValue(wide.horizontalScrollBar()->maximum());
+		wide.verticalScrollBar()->setValue(50);
+		const int h = wide.horizontalScrollBar()->value(), v = wide.verticalScrollBar()->value();
+		const QModelIndex row = wide.indexAt(QPoint(150, wide.viewport()->height() - 3));
+		QTest::mouseClick(wide.viewport(), Qt::LeftButton, {}, QPoint(150, wide.viewport()->height() - 3));
+		QTest::qWait(QApplication::doubleClickInterval() + 300);
+		check(row.isValid() && wide.currentIndex().row() == row.row(), "the click chose the row");
+		check(wide.horizontalScrollBar()->value() == h && wide.verticalScrollBar()->value() == v,
+		      QString("and the list stayed where it was (%1,%2 now %3,%4)")
+		        .arg(h).arg(v).arg(wide.horizontalScrollBar()->value()).arg(wide.verticalScrollBar()->value()));
+		QTest::keyClick(&wide, Qt::Key_Down);
+		QTest::keyClick(&wide, Qt::Key_Down);
+		check(wide.verticalScrollBar()->value() > v, "the keyboard still brings the current row into view");
+		w.hide();
 	}
 
 	section("the rules, edited, checked as typed, saved");
