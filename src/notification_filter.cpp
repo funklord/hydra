@@ -686,6 +686,16 @@ void notification_filter::unmark(const notification_record &n) {
 			kept << l;
 	}
 	set_marks(kept);
+	unmark_noise(n);
+	const QStringList f = features(n);
+	for (feed_learner *l : { &m_up, &m_down }) {
+		// Bounded by the examples it holds: each pass takes one away.
+		for (int left = l->examples(true); left > 0; --left) {
+			if (l->belief(f, m_background, m_background_total) < k_sure)
+				break;
+			l->untrain(f, true);
+		}
+	}
 }
 
 void notification_filter::set_noise(const QStringList &lines) {

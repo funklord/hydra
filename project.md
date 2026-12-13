@@ -43646,7 +43646,13 @@ The pieces:
   (`loud app "com.shop" text "has shipped"`). The default is the
   narrowest: the sender, else the channel. Marking the same reach again
   replaces the mark there, leaving wider and narrower ones standing.
-  Unmarking takes back every mark that reaches the notification.
+  Unmarking takes back every mark that reaches the notification: its
+  highlights and bans, its noise mark, and what the learners are sure of
+  about it (holder, 2026-12-13: "unmark doesn't seem to work" -- it took
+  back only highlights and bans, so a weakened one stayed weakened). The
+  examples that taught a strengthen or weaken are not kept, so its
+  features are taken out of the sure side, one example at a time, until
+  it is no longer sure; another kind from the same app keeps its lean.
 - **The whole history, searched** (holder, 2026-12-10: "search a complete
   history, based on app, properties, keywords"). **No limit of its own**
   ("no arbitrary limits, we have a handle on huge files and we create

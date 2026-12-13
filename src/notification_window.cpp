@@ -277,7 +277,8 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		QStringLiteral("More like this; once sure, never hidden."),
 		QStringLiteral("Less like this; once sure, hidden."),
 		QStringLiteral("Always hidden, as far as the reach goes, unless something highlights or keeps it."),
-		QStringLiteral("Take back every highlight and ban that reaches this one."),
+		QStringLiteral("Take back every mark that reaches this one: highlight, ban, noise, and what was "
+		               "learned from Strengthen and Weaken."),
 		QStringLiteral("Move it, as far as the reach goes, to the noise list. It is still loud, left or "
 		               "hidden as before: noise only keeps it out of the way of sorting."),
 	};

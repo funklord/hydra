@@ -260,6 +260,21 @@ int main(int argc, char **argv) {
 		again.from_json(f.to_json());
 		check(again.judge(promo).act == act::hide, "what was learned survives a save");
 
+		// The holder, 2026-12-13: "unmark doesn't seem to work". It took
+		// back highlights and bans only, so a weakened one stayed hidden.
+		notification_filter undone = f;
+		undone.mark_noise(promo);
+		undone.unmark(promo);
+		const notification_verdict back = undone.judge(promo);
+		check(back.act == act::leave && !back.reason.startsWith("weakened"),
+		       QString("Unmark takes back a weakening (%1)").arg(back.reason));
+		check(!undone.is_noise(promo), "and a noise mark");
+		const notification_record build9 = make("com.game", "Your build", "Building finished in 9 min", "status");
+		check(undone.judge(build9).reason.startsWith("strengthened"),
+		       "but not the strengthening of another kind from the same app");
+		undone.unmark(build9);
+		check(!undone.judge(build9).reason.startsWith("strengthened"), "which its own Unmark takes back");
+
 		const QStringList feats = notification_filter::features(make("com.bank", "Code", "Your code is 482913"));
 		check(feats.contains("w:#6") && feats.contains("p:com.bank") && !feats.contains("w:is"),
 		       "a code is learned by its length, and two-letter words are not features");

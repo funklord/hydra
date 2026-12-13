@@ -178,6 +178,21 @@ void feed_learner::teach(const QStringList &features, bool less) {
 	++(less ? m_docs_less : m_docs_more);
 }
 
+void feed_learner::untrain(const QStringList &features, bool less) {
+	QHash<QString, int> &counts = less ? m_less : m_more;
+	int &total = less ? m_total_less : m_total_more;
+	for (const QString &f : features) {
+		auto it = counts.find(f);
+		if (it == counts.end())
+			continue;
+		--total;
+		if (--it.value() <= 0)
+			counts.erase(it);
+	}
+	int &docs = less ? m_docs_less : m_docs_more;
+	docs = qMax(0, docs - 1);
+}
+
 void feed_learner::forget() { *this = feed_learner(); }
 
 double feed_learner::belief(const feed_item &item, const QHash<QString, int> &background,

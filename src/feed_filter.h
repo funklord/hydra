@@ -118,6 +118,10 @@ public:
 	// feature is a one-letter kind, a colon and its value, as
 	// `feed_filter::features` makes them.
 	void teach(const QStringList &features, bool less);
+	// Takes one example of `features` back out of a class: each feature's
+	// count one lower, none below nothing. What Unmark uses on a learned
+	// verdict, since the examples that taught it were not kept.
+	void untrain(const QStringList &features, bool less);
 	double belief(const QStringList &features, const QHash<QString, int> &background,
 	              int background_total, QStringList *why = nullptr) const;
 	void forget();

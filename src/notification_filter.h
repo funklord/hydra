@@ -215,7 +215,11 @@ public:
 	void seen(const notification_record &n, notification_seen what);
 
 	// The highlights and bans, as rule lines; and taking one back -- every
-	// mark whose reach includes `n`.
+	// mark whose reach includes `n`, its noise mark, and what the learner
+	// is sure of about it: its features are taken out of the side that is
+	// sure until it no longer is. The examples that taught a strengthen or
+	// weaken were not kept, so this is as near to taking them back as the
+	// counts allow; before it, Unmark left a weakened one weakened.
 	QStringList marks() const { return m_marks; }
 	void unmark(const notification_record &n);
 
