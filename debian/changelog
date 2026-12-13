@@ -1,3 +1,10 @@
+hydra-browser (0.72-009) unstable; urgency=medium
+
+  * Notifications: the list fits a phone; every wrapped line shown.
+  * Network: no request waits for ever on a server that never answers.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 13 Dec 2026 13:34:17 +0100
+
 hydra-browser (0.72-008) unstable; urgency=medium
 
   * Notifications: what decided each is an icon, first; noise listed
