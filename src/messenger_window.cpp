@@ -62,6 +62,20 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 		return host == QLatin1String("fbcdn.net") || host.endsWith(QLatin1String(".fbcdn.net"));
 	});
 	connect(m_app, &messenger_app::picture, m_pictures, &site_pictures::put);
+	// **What is kept is not fetched again** (holder, 2026-12-13): told to the
+	// page each time it starts reading, and a message's photos kept the same
+	// way, by a name of their own, so they show before the page is back.
+	const auto tell_kept = [this] {
+		QJsonArray urls;
+		for (const QString &u : m_pictures->kept_fresh(4000))
+			if (!u.startsWith(QLatin1String("hydra-photo:")))
+				urls.append(u);
+		m_host->command(QStringLiteral("have"), QJsonObject{ { QStringLiteral("urls"), urls } });
+	};
+	connect(m_app, &messenger_app::page_started, this, tell_kept);
+	// A page already running when the window opens has said hello before.
+	if (m_host->current() == site_app_host::state::reading)
+		QTimer::singleShot(0, this, tell_kept);
 	connect(m_app, &messenger_app::looks_changed, this, [this](const QString &thread) {
 		if (thread == m_thread)
 			show_head();
@@ -163,7 +177,10 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 		if (thread == m_thread)
 			set_sending(m_sending);
 	});
-	connect(m_app, &messenger_app::photo, this, [this](const QString &thread, const QString &) {
+	connect(m_app, &messenger_app::photo, this, [this](const QString &thread, const QString &line) {
+		const QList<QImage> pics = m_app->photos(thread, line);
+		for (int i = 0; i < pics.size(); ++i)
+			m_pictures->put(photo_key(thread, line, i), pics.at(i));
 		if (thread == m_thread)
 			refresh_lines();
 	});
@@ -564,7 +581,17 @@ void messenger_window::refresh_lines() {
 	const QString thread = m_thread;
 	const int changed = m_model->set_lines(
 	  m_store->lines(m_app->id(), thread),
-	  [this, thread](const QString &line) { return m_app->photos(thread, line); },
+	  [this, thread](const QString &line) {
+		  QList<QImage> pics = m_app->photos(thread, line);
+		  // Kept from an earlier run, until the page sends them again.
+		  for (int i = 0; pics.isEmpty() && i < 4; ++i) {
+			  const QImage kept = m_pictures->get(photo_key(thread, line, i));
+			  if (kept.isNull())
+				  break;
+			  pics << kept;
+		  }
+		  return pics;
+	  },
 	  m_store->thread(m_app->id(), thread).title);
 	if (!changed)
 		return;
@@ -674,4 +701,12 @@ void messenger_window::show_background() {
 		m_lines->viewport()->setBackgroundRole(QPalette::Window);
 	}
 	m_lines->setPalette(pal);
+}
+
+QUrl messenger_window::photo_key(const QString &thread, const QString &line, int n) {
+	// Never fetched: site_pictures asks only the image servers.
+	QUrl u;
+	u.setScheme(QStringLiteral("hydra-photo"));
+	u.setPath(thread + QLatin1Char('/') + line + QLatin1Char('/') + QString::number(n));
+	return u;
 }

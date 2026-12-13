@@ -93,6 +93,7 @@ private:
 	void choose(const QString &thread);
 	bool near_top() const;
 	void show_head();
+	static QUrl photo_key(const QString &thread, const QString &line, int n);
 	void show_theme();
 	void show_background();
 	void want_older();

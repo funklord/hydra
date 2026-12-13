@@ -162,9 +162,13 @@ const char k_capture[] = R"JS(
   // to the site, as the image would have, and the bytes come back as a record. A
   // picture elsewhere -- the site's image servers -- Hydra fetches itself.
   // Once each, two at a time, 400 at most, 300 kB at most.
-  var pic_sent = {}, pic_queue = [], pic_busy = 0, pic_count = 0;
+  var pic_sent = {}, pic_kept = {}, pic_queue = [], pic_busy = 0, pic_count = 0;
+  // Nothing fetched until the window has said what it keeps ('have'): with
+  // no window open nobody would draw them, and what it keeps it does not
+  // need again. The page says it has started ('hello') so the window can.
+  var pic_ready = false;
   var pic_pump = function () {
-    while (pic_busy < 2 && pic_queue.length) {
+    while (pic_ready && pic_busy < 2 && pic_queue.length) {
       var url = pic_queue.shift();
       ++pic_busy;
       // same-origin, not include (measured 2026-12-12): the site's address
@@ -190,7 +194,7 @@ const char k_capture[] = R"JS(
     }
   };
   var want_picture = function (url) {
-    if (!url || pic_sent[url] || pic_count >= 400) return;
+    if (!url || pic_sent[url] || pic_kept[url] || pic_count >= 400) return;
     var u;
     try { u = new URL(url); } catch (e) { return; }
     if (u.origin !== location.origin) return;
@@ -481,6 +485,7 @@ const char k_capture[] = R"JS(
   };
   var soon = function () { if (!timer) timer = setTimeout(scan, 400); };
 
+  var stepping = false;   // an ask for older lines under way
   var scroller = function () {
     var log = document.querySelector('[role="log"]');
     if (!log) return null;
@@ -545,19 +550,47 @@ const char k_capture[] = R"JS(
         case 'older': {
           var s = scroller();
           if (!s) return 'no scroller';
-          // **Away from the top first, then back** (holder, 2026-12-13: "the
-          // messenger window cannot scroll back all the way"). Measured on
-          // the real page: once its log sat at the top, setting the top again
-          // moved nothing, so the page heard no scroll and loaded nothing
-          // older -- forty asks, no line. Down a screen, then up a moment
-          // later, is the top reached again.
-          if (s.scrollTop < 2) {
-            s.scrollTop = Math.min(s.clientHeight, Math.max(0, s.scrollHeight - s.clientHeight));
-            setTimeout(function () { s.scrollTop = 0; }, 250);
-            return 'scrolled again';
-          }
-          s.scrollTop = 0;
-          return 'scrolled';
+          // **A screen at a time, read as it goes** (holder, 2026-12-13: "the
+          // chat log is very short and cannot scroll back to the beginning").
+          // The page draws only the lines near its viewport, and a jump to
+          // the top passed over every line between: read in a minute, one
+          // conversation went from 2011 to 2026 in 14 lines. So the log is
+          // moved up most of a screen, read, and moved again, up to six
+          // screens an ask; only at the top is the page made to load more --
+          // moved down a little and back, so it hears the top reached even
+          // when already there.
+          if (stepping) return 'stepping';
+          stepping = true;
+          var steps = 0;
+          var step = function () {
+            var at = s.scrollTop;
+            if (at < 2) {
+              s.scrollTop = Math.min(Math.round(s.clientHeight / 2), Math.max(0, s.scrollHeight - s.clientHeight));
+              setTimeout(function () {
+                s.scrollTop = 0;
+                setTimeout(function () { try { scan(); } catch (e) {} stepping = false; }, 300);
+              }, 250);
+              return;
+            }
+            s.scrollTop = Math.max(0, at - Math.round(s.clientHeight * 0.7));
+            setTimeout(function () {
+              try { scan(); } catch (e) {}
+              if (++steps < 6) step();
+              else stepping = false;
+            }, 300);
+          };
+          step();
+          return 'stepping';
+        }
+        // The pictures Hydra already keeps (#messenger-pictures): not
+        // fetched again by this page.
+        case 'have': {
+          var urls = a.urls || [];
+          for (var i = 0; i < urls.length && i < 4000; ++i) pic_kept[String(urls[i])] = 1;
+          pic_queue = pic_queue.filter(function (u) { return !pic_kept[u]; });
+          pic_ready = true;
+          pic_pump();
+          return 'kept ' + Math.min(urls.length, 4000);
         }
         case 'newest': {
           var s2 = scroller();
@@ -591,6 +624,7 @@ const char k_capture[] = R"JS(
     if (!window.hydraChannel) return setTimeout(start, 50);
     window.hydraChannel(function (objs) {
       bridge = objs.hydraSiteApp;
+      send({ kind: 'hello' });
       flush();
       soon();
     });
@@ -730,6 +764,26 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 				m_encrypted.remove(t.id);
 			threads << t;
 		}
+		// **Unread is what the list shows now** (holder, 2026-12-13: "the
+		// unread messages don't seem to be correctly handled"). A
+		// conversation kept its unread mark from the last reading it was
+		// listed in, and one further down, which the page no longer draws,
+		// never lost it: seven were marked where the page's list showed none,
+		// five of them last active weeks or months before. A reading of a
+		// drawn list -- five rows or more, so a page half drawn clears
+		// nothing -- takes the mark off every conversation it does not show.
+		if (threads.size() >= 5) {
+			QSet<QString> listed;
+			for (const site_thread &t : threads)
+				listed.insert(t.id);
+			for (const site_thread &known : store()->threads(id()))
+				if (known.unread && !listed.contains(known.id)) {
+					site_thread cleared;
+					cleared.id = known.id;
+					cleared.unread = false;
+					threads << cleared;
+				}
+		}
 		store()->take_threads(id(), threads);
 	} else if (kind == QLatin1String("lines")) {
 		// Copies misfiled by builds before the capture knew better are
@@ -844,6 +898,8 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 				lines << l;
 		}
 		store()->take_lines(id(), thread, lines);
+	} else if (kind == QLatin1String("hello")) {
+		emit page_started();
 	} else if (kind == QLatin1String("picture")) {
 		// A picture the page fetched with its own session: one on the
 		// site's own host, which answers no ask without it.

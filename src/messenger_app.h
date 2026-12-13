@@ -87,6 +87,9 @@ signals:
 	// A picture the page fetched itself, with its own session: one on the
 	// site's own host (#messenger-pictures).
 	void picture(const QUrl &url, const QImage &image);
+	// The page's capture has started, on every load: what it should know
+	// from the window (the pictures kept) is told again.
+	void page_started();
 	// How a conversation looks changed: looks(thread).
 	void looks_changed(const QString &thread);
 	// Whether the open conversation has a message box on the page: the

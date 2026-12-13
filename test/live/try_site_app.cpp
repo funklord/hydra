@@ -12,6 +12,7 @@
 // That needs a logged-in page (project.md, *Site apps*).
 #include "message_store.h"
 #include "messenger_window.h"
+#include "site_pictures.h"
 #include "messenger_watch.h"
 #include "messenger_app.h"
 #include "messenger_cards.h"
@@ -137,6 +138,26 @@ int main(int argc, char **argv) {
 		const auto in = messenger_app::read_label("Message sent Mon 2:01 PM by Ana Lind: hi: you");
 		check(in.when == "Mon 2:01 PM" && in.sender == "Ana Lind",
 		      QString("an incoming one, with a colon in the text (%1 / %2)").arg(in.when, in.sender));
+		{
+			// **Unread is what the list shows now** (holder, 2026-12-13): a
+			// conversation a drawn list no longer shows loses its mark, and a
+			// list of fewer than five rows -- a page half drawn -- clears none.
+			message_store us;
+			messenger_app ua(&us);
+			const auto reading = [&](const QStringList &ids, const QString &bold) {
+				QJsonArray items;
+				for (const QString &id : ids)
+					items.append(QJsonObject{ { "id", id }, { "title", "T" + id }, { "unread", id == bold } });
+				ua.take(QJsonObject{ { "kind", "threads" }, { "items", items } }, QDateTime::currentDateTime());
+			};
+			const auto unread = [&](const QString &id) { return us.thread("messenger", id).unread; };
+			reading({ "1", "2", "3", "4", "5", "6" }, "6");
+			reading({ "1", "2" }, "");
+			const bool kept = unread("6");
+			reading({ "1", "2", "3", "4", "5" }, "");
+			check(kept && !unread("6") && us.thread("messenger", "6").title == "T6",
+			      "an unread mark the list no longer shows goes; a half-drawn list takes none");
+		}
 		const auto at = messenger_app::read_label("At 9:41 PM, Anna: hello: there");
 		check(at.when == "9:41 PM" && at.sender == "Anna" && at.said == "hello: there" && in.said == "hi: you",
 		      QString("the other form, and what both quote of the message (%1 / %2 / %3)").arg(at.when, at.sender, at.said));
@@ -420,9 +441,10 @@ int main(int argc, char **argv) {
 	// loading was.
 	// Opened in place, as the real page does (#messenger-misfiled), it fell
 	// asleep five seconds in and the last screenful never came.
-	int before = -1;
-	for (int round = 0; round < 10 && before != int(store.lines("messenger", "100").size()); ++round) {
-		before = int(store.lines("messenger", "100").size());
+	// Until all forty are in, twenty rounds at most: the capture steps up a
+	// screen at a time (#messenger-history), so a round may pass over lines
+	// already read and bring nothing new.
+	for (int round = 0; round < 20 && store.lines("messenger", "100").size() < 40; ++round) {
 		host.stay_awake(2500);   // a round at a time, so it can sleep after
 		// Asked directly, so a refusal is printed rather than read as "nothing
 		// older": a scroller the script could not find looks exactly like a
@@ -434,7 +456,7 @@ int main(int argc, char **argv) {
 		wait_for([&] { return !said.isEmpty(); }, 3000);
 		if (round == 0)
 			std::printf("  --    older: %s\n", qPrintable(said));
-		spin(1200);
+		spin(2000);
 	}
 	const QList<site_line> lines = store.lines("messenger", "100");
 	check(first_screen < 40 && lines.size() == 40,
@@ -565,9 +587,9 @@ int main(int argc, char **argv) {
 			      "and the one with the green dot is active, the other not");
 			// Once each time the page is loaded: the stand-in loads again on
 			// every move between list and conversation, as the real one does not.
-			check(site.page_fetched.count("/avatar/ana.png") >= 1 && count_asked(site, "/avatar/") == 0 &&
+			check(site.page_fetched.count("/avatar/ana.png") == 1 && count_asked(site, "/avatar/") == 0 &&
 			          site.hydra_asked.isEmpty(),
-			      QString("fetched by the page itself, not as an image, not by Hydra (%1 / %2 / %3)")
+			      QString("fetched once by the page itself, not as an image, not by Hydra (%1 / %2 / %3)")
 			          .arg(site.page_fetched.count("/avatar/ana.png")).arg(count_asked(site, "/avatar/"))
 			          .arg(site.hydra_asked.size()));
 		}
@@ -897,8 +919,41 @@ int main(int argc, char **argv) {
 			check(all.size() == 200 && !all.isEmpty() && all.first().id == "mid.300.0",
 			      QString("scrolled up, a long conversation reads back to its first line (%1 of 200, first %2)")
 			          .arg(all.size()).arg(all.isEmpty() ? QString() : all.first().id));
+			// Every line, in order: the page draws only what is near its
+			// viewport, and jumping to its top passed over the lines between.
+			int in_place = 0;
+			for (int i = 0; i < all.size(); ++i)
+				in_place += all.at(i).id == QString("mid.300.%1").arg(i);
+			check(in_place == 200, QString("every line between, in order (%1 of 200 in place)").arg(in_place));
 		}
 
+	}
+
+	section("what was fetched is kept, not fetched again (holder, 2026-12-13)");
+	{
+		// The window's pictures are kept on disk: across the whole run, with
+		// the page loaded again many times and the window made again, the
+		// person's picture was fetched once.
+		check(site.page_fetched.count("/avatar/ana.png") == 1,
+		      QString("the person's picture fetched once in the whole run (%1)")
+		          .arg(site.page_fetched.count("/avatar/ana.png")));
+		const QString dir = QDir::tempPath() + "/site-pictures-kept-test";
+		QDir(dir).removeRecursively();
+		QImage pic(10, 10, QImage::Format_RGB32);
+		pic.fill(Qt::red);
+		const QUrl at("https://www.facebook.com/kept/1");
+		{
+			site_pictures a(dir);
+			a.set_fetchable([](const QUrl &) { return false; });
+			a.put(at, pic);
+		}
+		site_pictures b(dir);
+		b.set_fetchable([](const QUrl &) { return false; });
+		const QImage back = b.get(at);
+		check(!back.isNull() && QColor(back.pixel(5, 5)) == QColor(Qt::red) && b.kept_fresh(10).contains(at.toString()) &&
+		          b.fetched() == 0,
+		      "a picture kept by one window is there for the next, without asking anyone");
+		QDir(dir).removeRecursively();
 	}
 
 	section("the diet: nothing nobody sees is fetched");

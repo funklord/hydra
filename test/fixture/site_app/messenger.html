@@ -131,8 +131,52 @@ var load = function () {
     });
     box.innerHTML = html;
   };
-  render();
-  box.scrollTop = box.scrollHeight;
+  // **Conversation 300 is drawn as the real page draws a long one**
+  // (measured 2026-12-13): only the lines near the viewport are in the DOM,
+  // forty older ones load at once when the top is reached, and the view is
+  // kept where it was. A capture that jumps to the top reads the top screen
+  // of each load and never the lines between.
+  var row_h = 24, loaded = Math.max(0, items.length - 40);
+  var row_html = function (it) {
+    if (it.brk) return '<div role="row"><h4>' + it.brk + '</h4></div>';
+    var label = 'Enter, Message sent ' + it.time + ' by ' + (it.out ? 'You' : who) +
+                ': ' + (it.said || plain(it.text));
+    return '<div role="row"><div aria-label="' + label.replace(/"/g, '&quot;') + '">' +
+           '<div class="bubble ' + (it.out ? 'right' : 'left') + '" data-message-id="' + it.id + '">' +
+           '<span>' + it.text + '</span></div></div></div>';
+  };
+  var vrender = function () {
+    var first = loaded + Math.floor(box.scrollTop / row_h);
+    var n = Math.ceil(box.clientHeight / row_h) + 1;
+    var html = '<div style="position:relative;height:' + ((items.length - loaded) * row_h) + 'px">';
+    items.slice(first, first + n).forEach(function (it, k) {
+      html += '<div style="position:absolute;left:0;right:0;height:' + row_h + 'px;top:' +
+              ((first + k - loaded) * row_h) + 'px;overflow:hidden">' + row_html(it) + '</div>';
+    });
+    box.innerHTML = html + '</div>';
+  };
+  if (thread === '300') {
+    vrender();
+    box.scrollTop = box.scrollHeight;
+    vrender();
+    box.addEventListener('scroll', function () {
+      if (mine !== generation) return;
+      if (box.scrollTop > 0 || busy || loaded === 0) { vrender(); return; }
+      busy = true;
+      setTimeout(function () {
+        var add = Math.min(40, loaded);
+        loaded -= add;
+        vrender();
+        box.scrollTop = add * row_h;
+        vrender();
+        busy = false;
+      // and slowly, as a busy page can: longer than the window once waited.
+      }, 5000);
+    });
+  } else {
+    render();
+    box.scrollTop = box.scrollHeight;
+  }
   // The composer, as the real one behaves: the send button shows once there
   // is text, and sending puts an outgoing line at the bottom and empties it.
   // It takes beforeinput only, as an editor keeping its own state does, so
@@ -197,7 +241,7 @@ var load = function () {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fire(); }
   });
   box.addEventListener('scroll', function () {
-    if (mine !== generation) return;
+    if (mine !== generation || thread === '300') return;
     if (box.scrollTop > 0 || busy || start === 0) return;
     busy = true;
     setTimeout(function () {
@@ -207,7 +251,7 @@ var load = function () {
       busy = false;
     // The long conversation answers slowly, as the real page can on a busy
     // connection: older than the window used to wait.
-    }, thread === '300' ? 9000 : 300);
+    }, 300);
   });
 };
 load();

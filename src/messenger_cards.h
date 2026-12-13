@@ -5,6 +5,7 @@
 #include <QPair>
 #include <QPalette>
 #include <QString>
+#include <QStringList>
 #include <QStyledItemDelegate>
 
 // The Messenger window drawn as a chat is (project.md, #messenger-design):
@@ -76,7 +77,37 @@ QList<QPair<int, int>> emoji_spans(const QString &text);
 // as the first words: "AnnaHello". Taken off where `said` -- the message as
 // the page's own label quotes it -- does not begin with it; with no label,
 // only where it runs straight into a capital, a digit or a symbol.
-QString without_name(const QString &text, const QString &sender, const QString &said = {});
+// Inline: the capture (messenger_app) and the drawing (messenger_lines) both
+// call it, and neither links the other.
+inline QString without_name(const QString &text, const QString &sender, const QString &said = {}) {
+	if (sender.isEmpty() || sender.compare(QLatin1String("You"), Qt::CaseInsensitive) == 0)
+		return text;
+	QStringList names{ sender };
+	const QString first = sender.section(QLatin1Char(' '), 0, 0);
+	if (first != sender && !first.isEmpty())
+		names << first;
+	for (const QString &name : names) {
+		if (!text.startsWith(name) || text.size() == name.size())
+			continue;
+		const QString rest = text.mid(name.size()).trimmed();
+		if (!said.isEmpty()) {
+			// The label quotes the message: the name in front of it is the
+			// page's heading over the run, unless the message itself begins
+			// with it. A label may be cut short, so its start is compared.
+			const int n = int(qMin<qsizetype>(40, qMin(rest.size(), said.size())));
+			if (n > 0 && !said.startsWith(name) && rest.left(n) == said.left(n))
+				return rest;
+			continue;
+		}
+		// No label to go by: only a name run straight into a capital, a
+		// digit or a symbol, which no sentence starts with.
+		const QChar next = text.at(name.size());
+		if (next.isUpper() || next.isDigit() || (!next.isLetterOrNumber() && !next.isSpace() && !next.isPunct()))
+			return rest;
+	}
+	return text;
+}
+
 
 // **One name per person in a conversation** (holder, 2026-12-12: "the
 // names are weird"). The page labels one person's lines with the first name

@@ -28374,13 +28374,48 @@ loading through a button". Two changes.
   the real page the same day, asked for older lines every 3 or 8 seconds, two
   conversations read back to Messenger's own header card -- 105 to 175
   lines, about 15 an ask -- and a log already at its top is moved down a
-  screen and back, so the page hears the top reached again. The view is held on the line that was at
+  screen and back, so the page hears the top reached again.
+- **A screen at a time, read as it goes** (holder, 2026-12-13: "the chat log
+  is very short and cannot scroll back to the beginning still"). The page
+  draws only the lines near its viewport, and the ask jumped its log to the
+  top: what Messenger loaded between was never drawn, so never read. The
+  holder's store showed it -- one conversation went from 2011 to 2026 in 14
+  lines read within a minute, others 12 to 59 lines with gaps of months. An
+  ask now moves the log up 70% of a screen, reads, and moves again, six
+  screens at most; only at the top is the page made to load more. The
+  stand-in's long conversation now draws as the real page does -- only what
+  is near its viewport, forty older lines a load, the view kept in place,
+  five seconds an answer -- and was read 61 of 200, out of order, before;
+  200 of 200 in order after. Not yet measured on the real page: no
+  conversation read as unread that night, and the live driver opens none
+  then, since it could not tell one with something unread from one without. The view is held on the line that was at
   its top while they arrive above it. A conversation shorter than the window
   asks at once. Scrolled back down, the page is sent to its newest
   (`newest`), since a page scrolled back does not draw what arrives.
 
 The store already kept up to 100 000 lines a conversation, so what was read
 once stays readable without the page.
+
+**Unread is what the list shows now** (holder, 2026-12-13: "the unread
+messages don't seem to be correctly handled"). A conversation kept its unread
+mark from the last reading that listed it, and one further down, which the
+page no longer draws, never lost it: the store had seven marked where the
+page's list showed none, five last active weeks or months before. A reading
+of a drawn list -- five rows or more, so a page half drawn clears nothing --
+takes the mark off every conversation it does not show.
+
+**What was fetched is kept** (holder, 2026-12-13: "cache most facebook things
+too so you don't need to re-fetch, or use them until they are invalidated").
+The lines were kept already. Pictures the page fetched with its session and
+the photos it decrypted were in memory only, so each start fetched them again:
+they are files now, under `site-pictures/kept` with an index of their
+addresses, used at once and fetched again only once a week old (where Hydra
+may ask), 4000 at most, the oldest let go; Clear browsing data empties them
+with the rest. The page fetches no picture until the window has told it what
+is kept (`have`, answered to the page's `hello` on every load), so with no
+window open nothing is fetched at all; across a `try_site_app` run that loads
+the page a dozen times and makes the window twice, the person's picture was
+fetched once, where it had been four times.
 
 ### Names and calls as the app shows them (2026-12-12) {#messenger-calls}
 
