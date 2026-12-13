@@ -16,6 +16,8 @@
 #include <QDBusPendingReply>
 #include <QStringList>
 #include <QVariantMap>
+
+#include <utility>
 #endif
 
 namespace {
@@ -122,6 +124,37 @@ void qtwebengine_notifications::present(
 	// survive until the service reports a click or a close, which arrives on a
 	// signal much later.
 	std::shared_ptr<QWebEngineNotification> held(std::move(n));
+	if (m_capabilities_known) {
+		send(held);
+		return;
+	}
+	m_waiting.append(held);
+	if (m_capabilities_asked)
+		return;
+	m_capabilities_asked = true;
+	auto *asking = new QDBusPendingCallWatcher(
+	  QDBusConnection::sessionBus().asyncCall(QDBusMessage::createMethodCall(
+	    k_service, k_path, k_iface, QStringLiteral("GetCapabilities")), 5000), this);
+	connect(asking, &QDBusPendingCallWatcher::finished, this,
+	         [this](QDBusPendingCallWatcher *w) {
+		w->deleteLater();
+		const QDBusPendingReply<QStringList> reply = *w;
+		// No answer counts as no markup: plain text is what every server
+		// reads correctly.
+		m_markup = !reply.isError() &&
+		           reply.value().contains(QStringLiteral("body-markup"));
+		m_capabilities_known = true;
+		const auto waiting = std::exchange(m_waiting, {});
+		for (const auto &one : waiting)
+			send(one);
+	});
+#endif
+}
+
+void qtwebengine_notifications::send(const std::shared_ptr<QWebEngineNotification> &held) {
+#ifndef HYDRA_HAVE_DBUS
+	held->close();
+#else
 
 	// Named so the notification is attributed to this application by servers
 	// that group or theme by desktop entry.
@@ -143,7 +176,7 @@ void qtwebengine_notifications::present(
 	     << uint(0)                     // replaces_id: each is its own
 	     << QStringLiteral("se.vibes.hydra")  // app_icon, by name
 	     << held->title()
-	     << held->message()
+	     << (m_markup ? held->message().toHtmlEscaped() : held->message())
 	     // "default" is the freedesktop convention for "the body was clicked",
 	     // which is what a web notification means by activation. The visible
 	     // label beside it is only shown by servers that draw buttons.

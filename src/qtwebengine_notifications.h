@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QUrl>
@@ -66,6 +67,20 @@ private slots:
 private:
 	explicit qtwebengine_notifications(QObject *parent);
 	void present(std::unique_ptr<QWebEngineNotification> n);
+	// The Notify call itself, once the server's capabilities are known.
+	void send(const std::shared_ptr<QWebEngineNotification> &held);
+
+	// **Whether the server reads the body as markup, asked once before the
+	// first notification.** The body is the page's own text: sent raw to a
+	// server with "body-markup", a site's "<" and "&" were read as markup --
+	// a line cut short or dropped, and a site's own <a> or <img> drawn by a
+	// system service; escaped for one without it, "&lt;" is what shows. Asked
+	// at the first notification rather than at install, so a daemon started
+	// on demand is not started by the browser's launch.
+	bool m_capabilities_known = false;
+	bool m_capabilities_asked = false;
+	bool m_markup = false;
+	QList<std::shared_ptr<QWebEngineNotification>> m_waiting;
 
 	// Takes a notification off the screen because the *page* withdrew it.
 	//

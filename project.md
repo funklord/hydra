@@ -14190,6 +14190,16 @@ for the colour scheme. The name puts it in the `qtwebengine_*` family that
 `hydra.pro` drops from the Android build, which is correct rather than
 convenient: there is no such service on a phone.
 
+**The page's body is escaped only for a server that reads markup**
+(2026-12-13). It went raw until then, so to a server with `body-markup` a
+site's `<` and `&` were markup: a line cut short or dropped, and a site's
+own link or image drawn by a system service. The server's capabilities
+are asked once, at the first notification rather than at install, so a
+daemon started on demand is not started by the browser's launch; what
+arrives before the answer waits for it. `try_notify` checks the escaping
+against its stub; the same fault the other way round -- always escaped --
+was in hydra's own notifier and went with it (#site-app-notify).
+
 ### The default is raised by whoever can deliver, not by the policy engine
 
 `policy_engine` cannot see whether a notification will arrive, and must not

@@ -57,7 +57,7 @@ function say(what, result) {
 Notification.requestPermission().then(function (p) {
   say('permission', p);
   if (p !== 'granted') return;
-  var n = new Notification('Hydra test', { body: 'the body' });
+  var n = new Notification('Hydra test', { body: 'the body & more' });
   n.onshow  = function () { say('onshow',  'yes'); };
   n.onclick = function () { say('onclick', 'yes'); };
   n.onclose = function () { say('onclose', 'yes'); };
@@ -133,8 +133,10 @@ public:
 	QStringList actions;
 	QVariantMap hints;
 	int         timeout = 0;
-	// What GetCapabilities answers: no "body-markup", so a body goes as it is.
-	QStringList capabilities{ QStringLiteral("actions"), QStringLiteral("body") };
+	// What GetCapabilities answers: "body-markup" for the page's notification,
+	// taken away before hydra's own so its body goes as it is.
+	QStringList capabilities{ QStringLiteral("actions"), QStringLiteral("body"),
+	                          QStringLiteral("body-markup") };
 	// Calls answered only after this many milliseconds, for the stacking check.
 	int delay_ms = 0;
 	// The newest call's, for hydra's own notifications (qtkit_desktop_notifier).
@@ -313,8 +315,9 @@ int main(int argc, char **argv) {
 	        .arg(fake.notify_count));
 	check(fake.summary == "Hydra test",
 	      QString("with the page's title as the summary (%1)").arg(fake.summary));
-	check(fake.body == "the body",
-	      QString("and the page's body as the body (%1)").arg(fake.body));
+	check(fake.body == "the body &amp; more",
+	      QString("and the page's body as the body, escaped for a server that reads markup (%1)")
+	        .arg(fake.body));
 	check(fake.app_name == "Hydra",
 	      QString("attributed to this application (%1)").arg(fake.app_name));
 	check(fake.hints.value("desktop-entry").toString() == "se.vibes.hydra",
@@ -384,6 +387,7 @@ int main(int argc, char **argv) {
 	// when the window is looked at.
 	std::printf("\n== hydra's own: one per conversation, replaced, clicked, withdrawn ==\n");
 	{
+		fake.capabilities.removeAll(QStringLiteral("body-markup"));
 		qtkit_desktop_notifier own(QStringLiteral("Hydra"), QStringLiteral("se.vibes.hydra"));
 		QString clicked;
 		QObject::connect(&own, &qtkit_desktop_notifier::acted,
