@@ -43798,6 +43798,20 @@ themselves.
   Everything ongoing is noise without a mark, and cannot be taken out --
   it can be neither hidden nor marked, so sorting it is wasted attention.
   `is:noise` finds it; the commands take `noise` and `not-noise`.
+- **In the window**: a switch over the list, *To sort (N)* and *Noise
+  (M)*, and a Noise button beside the marks, Not Noise on the noise tab,
+  with the same reach. **What decided a notification is an icon in its
+  first column** (holder: "represented by an icon and come first"): a star
+  for a highlight, a barred circle for a ban, an arrow up or down for what
+  was learned from strengthen or weaken, a red mark or a grey bar for a
+  rule's loud or hide, none when nothing decided -- so the marked stand
+  out. The verdict and its reason are the icon's tooltip.
+- **Some fields wrap, the rest do not** (holder: "allow certain (not all)
+  multiline fields"): the notification and why it went where it did wrap
+  in the width they have, the time is the hour over the day, the app is
+  the last part of its package with the whole in its tooltip, and the
+  list never scrolls sideways. A summary past 280 characters is cut, the
+  whole being the tooltip, with a variable's numbers, newest first.
 
 ### On the phone: buttons on other apps' notifications, and loud alerts {#notification-android}
 

@@ -10,6 +10,7 @@ class QLineEdit;
 class QListWidget;
 class QPlainTextEdit;
 class QPushButton;
+class QTabBar;
 class QTreeWidget;
 class notification_store;
 
@@ -20,7 +21,10 @@ class notification_store;
 //   History  the whole history searched as a mail search is, newest first,
 //            each with what the filter does with it now and why; and under
 //            it the four marks for the one selected -- highlight, strengthen,
-//            weaken, ban, and unmark -- with how far a mark reaches.
+//            weaken, ban, and unmark -- with how far a mark reaches. What
+//            decided each is an icon in its first column; noise -- marked
+//            so, or ongoing -- is listed apart, under its own tab, so what
+//            is left is what is worth sorting (#notification-noise).
 //   Rules    the person's rules file, its problems said as it is typed, and
 //            the marks listed as the rules they are; and what a loud one
 //            does on the phone, ticked, which is the file's `alert` line.
@@ -46,12 +50,14 @@ private:
 	notification_store *m_store = nullptr;
 	QLineEdit      *m_search = nullptr;
 	QLabel         *m_search_problems = nullptr;
+	QTabBar        *m_which = nullptr;     // to sort, or noise
 	QTreeWidget    *m_list = nullptr;
 	empty_state    *m_empty = nullptr;
 	QLabel         *m_count = nullptr;
 	QComboBox      *m_reach = nullptr;
 	QLineEdit      *m_words = nullptr;
 	QList<QPushButton *> m_mark_buttons;
+	QPushButton    *m_noise = nullptr;     // Noise, or Not Noise on the noise tab
 	QPlainTextEdit *m_rules = nullptr;
 	QListWidget    *m_rule_problems = nullptr;
 	QListWidget    *m_marks = nullptr;

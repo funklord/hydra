@@ -4,17 +4,23 @@
 #include "flow_layout.h"
 #include "notification_filter.h"
 
+#include <cmath>
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTreeWidget>
 #include <QTimer>
@@ -28,7 +34,92 @@
 
 namespace {
 
-enum column { when, times, verdict, app, what, why };
+enum column { state, when, times, app, what, why };
+
+// The verdict's word, kept on the state column for tests and accessibility.
+constexpr int k_verdict_role = Qt::UserRole + 1;
+constexpr int k_summary_most = 280;   // characters; the whole text is the tooltip
+
+// **What decided a notification, as an icon** (holder, 2026-12-13: "the
+// filter state we set on a notification should be represented by an icon
+// and come first"). The marks the person set, and what was learned from
+// them, have shapes of their own; a rule's verdict shows the verdict; a
+// notification nothing decided has none, so the marked stand out. Drawn
+// rather than taken from an icon theme, which a phone does not have.
+QIcon state_icon(const QString &kind) {
+	static QHash<QString, QIcon> made;
+	const auto at = made.constFind(kind);
+	if (at != made.cend())
+		return *at;
+	QPixmap pm(32, 32);
+	pm.fill(Qt::transparent);
+	QPainter p(&pm);
+	p.setRenderHint(QPainter::Antialiasing);
+	const QRectF box(4, 4, 24, 24);
+	if (kind == QLatin1String("highlighted")) {
+		QPainterPath star;
+		for (int i = 0; i < 10; ++i) {
+			const double pi = 3.14159265358979, r = i % 2 ? 5.5 : 13.0, a = pi / 2 + i * pi / 5;
+			const QPointF pt(16 - r * std::cos(a), 17 - r * std::sin(a));
+			i ? star.lineTo(pt) : star.moveTo(pt);
+		}
+		star.closeSubpath();
+		p.fillPath(star, QColor(0xf5, 0xb3, 0x01));
+	} else if (kind == QLatin1String("banned")) {
+		p.setPen(QPen(QColor(0xd3, 0x2f, 0x2f), 3.5));
+		p.drawEllipse(box.adjusted(1, 1, -1, -1));
+		p.drawLine(QPointF(8.5, 23.5), QPointF(23.5, 8.5));
+	} else if (kind == QLatin1String("strengthened") || kind == QLatin1String("weakened")) {
+		const bool up = kind == QLatin1String("strengthened");
+		QPainterPath arrow;
+		arrow.moveTo(16, up ? 5 : 27);
+		arrow.lineTo(27, up ? 20 : 12);
+		arrow.lineTo(5, up ? 20 : 12);
+		arrow.closeSubpath();
+		p.fillPath(arrow, up ? QColor(0x2e, 0x9d, 0x48) : QColor(0xe0, 0x7b, 0x00));
+	} else if (kind == QLatin1String("loud")) {
+		p.setPen(Qt::NoPen);
+		p.setBrush(QColor(0xd3, 0x2f, 0x2f));
+		p.drawEllipse(box);
+		p.setBrush(Qt::white);
+		p.drawRoundedRect(QRectF(14.2, 8, 3.6, 11), 1.5, 1.5);
+		p.drawEllipse(QRectF(14, 20.5, 4, 4));
+	} else if (kind == QLatin1String("hidden")) {
+		p.setPen(QPen(QColor(0x80, 0x80, 0x80), 3));
+		p.drawEllipse(box.adjusted(2, 2, -2, -2));
+		p.drawLine(QPointF(10, 16), QPointF(22, 16));
+	} else if (kind == QLatin1String("noise")) {
+		p.setPen(QPen(QColor(0x80, 0x80, 0x80), 2.5));
+		for (const double y : { 11.0, 18.0, 25.0 }) {
+			QPainterPath wave(QPointF(5, y));
+			wave.cubicTo(QPointF(10, y - 5), QPointF(13, y + 5), QPointF(16, y));
+			wave.cubicTo(QPointF(19, y - 5), QPointF(22, y + 5), QPointF(27, y));
+			p.drawPath(wave);
+		}
+	}
+	p.end();
+	return *made.insert(kind, QIcon(pm));
+}
+
+// Which icon: a mark or what was learned from marks, else a rule's verdict
+// when it is not "left", else noise on the noise list, else none.
+QString state_kind(const notification_verdict &v, bool noise) {
+	for (const char *k : { "highlighted", "banned", "strengthened", "weakened" })
+		if (v.reason.startsWith(QLatin1String(k)))
+			return QLatin1String(k);
+	if (v.act == notification_rule::action::loud)
+		return QStringLiteral("loud");
+	if (v.act == notification_rule::action::hide)
+		return QStringLiteral("hidden");
+	return noise ? QStringLiteral("noise") : QString();
+}
+
+// The app as a row has room for: the last part of its package, the rest
+// in the tooltip -- com.samsung.android.app.smartcapture is a column alone.
+QString app_short(const QString &package) {
+	const QString last = package.section(QLatin1Char('.'), -1);
+	return last.size() >= 3 || !package.contains(QLatin1Char('.')) ? last : package.section(QLatin1Char('.'), -2);
+}
 
 QString verdict_word(notification_rule::action a) {
 	return a == notification_rule::action::loud ? QStringLiteral("loud")
@@ -78,21 +169,40 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	m_search_problems->hide();
 	hv->addWidget(m_search_problems);
 
+	// **Two lists, one switch**: what is worth sorting, and the noise.
+	m_which = new QTabBar(history);
+	m_which->setObjectName(QStringLiteral("notification_which"));
+	m_which->addTab(QStringLiteral("To sort"));
+	m_which->addTab(state_icon(QStringLiteral("noise")), QStringLiteral("Noise"));
+	m_which->setExpanding(false);
+	m_which->setDrawBase(false);
+	hv->addWidget(m_which);
+
 	m_list = new QTreeWidget(history);
 	m_list->setObjectName(QStringLiteral("notification_list"));
-	m_list->setHeaderLabels({ QStringLiteral("When"), QStringLiteral("Times"), QStringLiteral("Now"),
-	                          QStringLiteral("App"), QStringLiteral("Notification"), QStringLiteral("Why") });
+	m_list->setHeaderLabels({ QString(), QStringLiteral("When"), QStringLiteral("Times"), QStringLiteral("App"),
+	                          QStringLiteral("Notification"), QStringLiteral("Why") });
+	m_list->headerItem()->setToolTip(column::state, QStringLiteral("What decided it"));
 	m_list->setRootIsDecorated(false);
 	m_empty = new empty_state(m_list, this);
-	m_list->setUniformRowHeights(true);
 	m_list->setAlternatingRowColors(true);
-	// The short columns as wide as what they hold; the notification itself
-	// takes what is left, since it is what is read.
-	m_list->header()->setStretchLastSection(false);
-	for (const int c : { int(column::when), int(column::times), int(column::verdict), int(column::app),
-	                     int(column::why) })
-		m_list->header()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
-	m_list->header()->setSectionResizeMode(column::what, QHeaderView::Stretch);
+	// **Lines that wrap, not a row a screen and a half wide** (holder,
+	// 2026-12-13: "allow certain (not all) multiline fields"). The
+	// notification and why it went where it did wrap in the width they are
+	// given; the time is two lines, the hour over the day; the app is the
+	// last part of its package. The rest keep to one line.
+	m_list->setWordWrap(true);
+	m_list->setUniformRowHeights(false);
+	m_list->setTextElideMode(Qt::ElideNone);
+	m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	QHeaderView *head = m_list->header();
+	head->setStretchLastSection(false);
+	head->setMinimumSectionSize(24);
+	for (const int c : { int(column::state), int(column::when), int(column::times), int(column::app) })
+		head->setSectionResizeMode(c, QHeaderView::ResizeToContents);
+	head->setSectionResizeMode(column::what, QHeaderView::Stretch);
+	head->setSectionResizeMode(column::why, QHeaderView::Interactive);
+	head->resizeSection(column::why, fontMetrics().averageCharWidth() * 22);
 	hv->addWidget(m_list, 1);
 	m_count = new QLabel(history);
 	m_count->setObjectName(QStringLiteral("notification_count"));
@@ -124,6 +234,7 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		{ QStringLiteral("&Weaken"), QStringLiteral("weaken") },
 		{ QStringLiteral("&Ban"), QStringLiteral("ban") },
 		{ QStringLiteral("&Unmark"), QStringLiteral("unmark") },
+		{ QStringLiteral("&Noise"), QStringLiteral("noise") },
 	};
 	const QStringList tips{
 		QStringLiteral("Always loud, as far as the reach goes. A highlight wins over a ban."),
@@ -131,6 +242,8 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		QStringLiteral("Less like this; once sure, hidden."),
 		QStringLiteral("Always hidden, as far as the reach goes, unless something highlights or keeps it."),
 		QStringLiteral("Take back every highlight and ban that reaches this one."),
+		QStringLiteral("Move it, as far as the reach goes, to the noise list. It is still loud, left or "
+		               "hidden as before: noise only keeps it out of the way of sorting."),
 	};
 	for (int i = 0; i < actions.size(); ++i) {
 		auto *b = new QPushButton(actions.at(i).first, history);
@@ -138,9 +251,16 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		b->setToolTip(tips.at(i));
 		b->setEnabled(false);
 		const QString word = actions.at(i).second;
-		connect(b, &QPushButton::clicked, this, [this, word] { mark(word); });
 		buttons->addWidget(b);
 		m_mark_buttons << b;
+		if (word == QLatin1String("noise")) {
+			m_noise = b;
+			// On the noise tab the same button takes it back.
+			connect(b, &QPushButton::clicked, this,
+			        [this] { mark(m_which->currentIndex() == 1 ? QStringLiteral("not-noise") : QStringLiteral("noise")); });
+		} else {
+			connect(b, &QPushButton::clicked, this, [this, word] { mark(word); });
+		}
 	}
 	hv->addLayout(buttons);
 	tabs->addTab(history, QStringLiteral("&History"));
@@ -226,6 +346,11 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	box->addWidget(bb);
 
 	connect(m_search, &QLineEdit::textChanged, this, &notification_window::refresh);
+	connect(m_which, &QTabBar::currentChanged, this, [this](int i) {
+		m_noise->setText(i == 1 ? QStringLiteral("Not &Noise") : QStringLiteral("&Noise"));
+		m_list->setCurrentItem(nullptr);
+		refresh();
+	});
 	connect(m_list, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *now) {
 		for (QPushButton *b : std::as_const(m_mark_buttons))
 			b->setEnabled(now != nullptr);
@@ -249,8 +374,9 @@ void notification_window::show_error(const QString &text) {
 }
 
 void notification_window::refresh() {
-	const QString keep_id = m_list->currentItem() ? m_list->currentItem()->data(column::when, Qt::UserRole).toString()
+	const QString keep_id = m_list->currentItem() ? m_list->currentItem()->data(column::state, Qt::UserRole).toString()
 	                                              : QString();
+	const bool noise_list = m_which->currentIndex() == 1;
 	const notification_query q = notification_query::parse(m_search->text());
 	m_search_problems->setText(q.problems.join(QLatin1Char('\n')));
 	m_search_problems->setVisible(!q.problems.isEmpty());
@@ -258,24 +384,49 @@ void notification_window::refresh() {
 	const notification_filter &f = m_store->filter;
 	const QList<notification_entry> &all = m_store->history.entries();
 	QList<const notification_entry *> rows;
+	int other = 0;   // matching, on the other list
 	for (const notification_entry &e : all)
-		if (q.problems.isEmpty() && q.matches(e, f))
-			rows << &e;
+		if (q.problems.isEmpty() && q.matches(e, f)) {
+			if (f.is_noise(e.record) == noise_list)
+				rows << &e;
+			else
+				++other;
+		}
 	std::sort(rows.begin(), rows.end(),
 	          [](const notification_entry *a, const notification_entry *b) { return a->last() > b->last(); });
 	QList<QTreeWidgetItem *> items;
 	QTreeWidgetItem *current = nullptr;
 	for (const notification_entry *e : std::as_const(rows)) {
 		const notification_verdict v = f.judge(e->record);
+		const notification_record latest = e->latest();
 		auto *item = new QTreeWidgetItem;
-		item->setText(column::when, QDateTime::fromMSecsSinceEpoch(e->last()).toString(QStringLiteral("yyyy-MM-dd HH:mm")));
-		item->setData(column::when, Qt::UserRole, e->id);
+		const QString kind = state_kind(v, noise_list);
+		if (!kind.isEmpty())
+			item->setIcon(column::state, state_icon(kind));
+		item->setData(column::state, Qt::UserRole, e->id);
+		item->setData(column::state, k_verdict_role, verdict_word(v.act));
+		item->setToolTip(column::state, verdict_word(v.act) + QStringLiteral(": ") + v.reason);
+		const QDateTime at = QDateTime::fromMSecsSinceEpoch(e->last());
+		item->setText(column::when, at.toString(QStringLiteral("HH:mm\nyyyy-MM-dd")));
+		item->setToolTip(column::when, at.toString(QStringLiteral("yyyy-MM-dd HH:mm")));
 		item->setText(column::times, e->times.size() > 1 ? QString::number(e->times.size()) : QString());
-		item->setText(column::verdict, verdict_word(v.act));
-		item->setText(column::app, e->record.package);
-		item->setText(column::what, summary_of(e->record));
-		item->setToolTip(column::what, e->record.all_text());
+		item->setText(column::app, app_short(e->record.package));
+		item->setToolTip(column::app, e->record.package);
+		QString what = summary_of(latest);
+		if (what.size() > k_summary_most)
+			what = what.left(k_summary_most - 1) + QChar(0x2026);
+		item->setText(column::what, what);
+		// A variable's values, newest first, under its whole text.
+		QString tip = latest.all_text();
+		if (e->varies()) {
+			QStringList seen;
+			for (int i = int(e->values.size()) - 1; i >= 0 && seen.size() < 12; --i)
+				seen << e->values.at(i).join(QLatin1Char('/'));
+			tip += QStringLiteral("\n\nIts numbers, newest first: ") + seen.join(QStringLiteral(", "));
+		}
+		item->setToolTip(column::what, tip);
 		item->setText(column::why, v.reason);
+		item->setToolTip(column::why, v.reason);
 		items << item;
 		if (e->id == keep_id)
 			current = item;
@@ -284,6 +435,11 @@ void notification_window::refresh() {
 	if (current)
 		m_list->setCurrentItem(current);
 	m_count->setText(QStringLiteral("%1 of %2").arg(rows.size()).arg(all.size()));
+	const int sorting = noise_list ? other : int(rows.size()), noisy = noise_list ? int(rows.size()) : other;
+	m_which->setTabText(0, QStringLiteral("To sort (%1)").arg(sorting));
+	m_which->setTabText(1, QStringLiteral("Noise (%1)").arg(noisy));
+	if (m_noise && m_list->currentItem() == nullptr)
+		m_noise->setEnabled(false);
 	// **What an empty list means, and where the rows come from.** It opened
 	// as a bare table, which said nothing to a new user about whose
 	// notifications these are (2026-12-11, the walk). A search that matched
@@ -299,7 +455,10 @@ void notification_window::refresh() {
 	  "itself; to read a phone's here, run\nadb shell dumpsys notification "
 	  "--noredact | hydra --sort-notifications --keep");
 #endif
-	m_empty->set_text(all.isEmpty() ? none : QStringLiteral("Nothing matches the search."));
+	m_empty->set_text(all.isEmpty() ? none
+	                  : other > 0 && q.problems.isEmpty()
+	                      ? (noise_list ? QStringLiteral("Nothing here is noise.") : QStringLiteral("Everything here is noise."))
+	                      : QStringLiteral("Nothing matches the search."));
 	m_marks->clear();
 	m_marks->addItems(f.marks());
 }
@@ -308,7 +467,7 @@ void notification_window::mark(const QString &what) {
 	QTreeWidgetItem *item = m_list->currentItem();
 	if (!item)
 		return;
-	const QString id = item->data(column::when, Qt::UserRole).toString();
+	const QString id = item->data(column::state, Qt::UserRole).toString();
 	QString reach = m_reach->currentData().toString();
 	if (reach == QLatin1String("words")) {
 		reach = m_words->text().trimmed();
@@ -329,6 +488,11 @@ void notification_window::mark(const QString &what) {
 	if (!e) {
 		show_error(QStringLiteral("Not marked: it has been forgotten since."));
 		refresh();
+		return;
+	}
+	if (what == QLatin1String("not-noise") && e->record.ongoing) {
+		show_error(QStringLiteral("It is ongoing, and what is ongoing is always noise: it can be neither hidden "
+		                          "nor marked."));
 		return;
 	}
 	notification_apply_mark(m_store->filter, e->record, what, reach);
