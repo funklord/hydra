@@ -82,6 +82,15 @@ keeps what was first read at or after
 holds first, unless
 .BR \-\-no\-save .
 .TP
+.B \-\-messages \-\-read \fITHREAD\fR [\fB\&\-\-older \fIN\fR] \fB\-\-force\fR
+Have the running hydra open a Messenger conversation now, and
+.I N
+pages of older lines before it, then print it as above.
+Facebook then marks the conversation seen for whoever wrote, so this is
+refused without
+.BR \-\-force ,
+and while the Messenger window is open.
+.TP
 .BR \-\-help ", " \-h
 Print a summary of these options.
 .PP

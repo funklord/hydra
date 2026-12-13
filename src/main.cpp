@@ -190,6 +190,11 @@ int main(int argc, char *argv[]) {
 		  "                 what was first read at or after WHEN (an ISO time,\n"
 		  "                 or 30m, 6h, 2d). A running Hydra is asked to save\n"
 		  "                 first, unless --no-save\n"
+		  "  --messages --read THREAD [--older N] --force\n"
+		  "                 have the running Hydra open a Messenger\n"
+		  "                 conversation now, and N pages before it, then\n"
+		  "                 print it. Facebook then marks it seen for whoever\n"
+		  "                 wrote, so it is refused without --force\n"
 		  "  --forget-notifications [--dry-run]\n"
 		  "                 apply the rules file's forget lines (90d, 2GB,\n"
 		  "                 each with a search) to the history now\n"
@@ -761,6 +766,13 @@ int main(int argc, char *argv[]) {
 			return w.save_site_store(&why) ? QStringLiteral("saved")
 			                                : QStringLiteral("not saved: ") + why;
 		}
+		// Asked only by `--read ... --force`: the command refuses without it,
+		// since opening a conversation marks it seen on Facebook.
+		const QStringList part = request.split(QLatin1Char('\t'));
+		if (part.value(0) == QLatin1String("read-thread") && part.size() == 3)
+			return w.read_conversation(part.at(1), part.at(2).toInt());
+		if (part.value(0) == QLatin1String("read-status") && part.size() == 2)
+			return w.read_status(part.at(1));
 		return QStringLiteral("unknown request");
 	});
 	guard.on_message([&w](const QString &message) {

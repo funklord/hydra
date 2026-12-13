@@ -29941,10 +29941,26 @@ the store.
 **Rejected:** a server of its own (HTTP or D-Bus) for other programs -- the
 socket already exists, is the user's alone (`$XDG_RUNTIME_DIR`, 0700), and a
 command is what any language can run; and printing the store file as it is
--- its shape is this program's to change. **Not built, and the holder's
-call**: a remote command that makes Hydra *read* a conversation now
-(fetching lines the window has not shown). Opening a conversation on
-Facebook marks it seen there, which reading the list does not.
+-- its shape is this program's to change.
+
+**Reading a conversation on request, only with `--force`** (holder,
+2026-12-13: "block that without an --override or -force"). `hydra
+--messages --read THREAD [--older N] --force` has the running Hydra open
+the conversation on Messenger's hidden page, keep what it draws, ask for
+`N` pages of older lines, go back to the list and save; the command then
+prints that conversation. Opening it marks it seen on Facebook for
+whoever wrote -- reading the list does not -- so without `--force` the
+command refuses and says why, before asking anything. THREAD is the
+conversation's number, or an address ending `/t/<number>/`.
+`messenger_fetch` does the reading: a step is finished when the page has
+drawn nothing new for four seconds (no signal says a conversation is
+drawn), the first lines may take thirty, the whole three minutes. Refused
+while the Messenger window is open, which has the page and would see its
+conversation switched under it; a page sent to a sign-in fails at once,
+saying so. Afterwards the page is left as the settings leave it: on the
+list and away when read in the background, stopped otherwise. The command
+polls `read-status` once a second over the same socket. Needs a running
+Hydra, signed in: the page and the sign-in are its.
 
 Tested: `test_site_app` (*the export*) checks one object a line, a text
 with quotes and a newline intact, the order, each filter and the

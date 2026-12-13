@@ -212,6 +212,13 @@ public:
 	// another program reads is current. True when the file is current --
 	// written, or nothing read this session; `why` says what went wrong.
 	bool save_site_store(QString *why);
+	// `hydra --messages --read THREAD --force` (#site-app-export): read a
+	// conversation on Messenger's hidden page now, `older` pages back. The
+	// answer is "reading" or why not; read_status then says "reading",
+	// "done N" or "failed: ...". Refused while the Messenger window is open,
+	// which has the page and would see its conversation switched.
+	QString read_conversation(const QString &thread, int older);
+	QString read_status(const QString &thread) const;
 
 	// Bring a node that is already in the tree to the front. `open_node` does
 	// this and several other things and is private for that reason; this is
@@ -924,6 +931,7 @@ public:
 	// Whether a site app has loaded the store this session: until then the
 	// one in memory is empty, and saving it would write over the file.
 	bool                m_messages_loaded = false;
+	class messenger_fetch *m_messenger_fetch = nullptr;
 	messenger_app      *m_messenger      = nullptr;
 	site_app_host      *m_messenger_host = nullptr;
 	QPointer<messenger_window> m_messenger_window;

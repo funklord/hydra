@@ -15,6 +15,7 @@
 #include "site_pictures.h"
 #include "messenger_watch.h"
 #include "messenger_app.h"
+#include "messenger_fetch.h"
 #include "messenger_cards.h"
 #include "policy_engine.h"
 #include "qtwebengine_factory.h"
@@ -979,6 +980,28 @@ int main(int argc, char **argv) {
 	              "%3 media)")
 	          .arg(count_asked(site, "/avatar/") + count_asked(site, "/emoji/"))
 	          .arg(count_asked(site, "/font/")).arg(count_asked(site, "/media/")));
+
+	// **Read on another program's request** (`hydra --messages --read THREAD
+	// --force`, #site-app-export): the conversation opened, older pages
+	// asked for, done when the page has drawn nothing new for a while.
+	section("a conversation read on request, older pages included");
+	{
+		// 500 is a long conversation, 200 lines, that nothing else reads.
+		const int before = int(store.lines("messenger", "500").size());
+		messenger_fetch fetch(&host, &messenger, &store);
+		QString why;
+		check(fetch.start("500", 6, &why) && fetch.status() == "reading", "a reading starts");
+		const bool second = fetch.start("100", 0, &why);
+		check(!second && why.contains("already reading"),
+		      QString("a second waits for the first (%1)").arg(why));
+		const bool ended = wait_for([&] { return fetch.status() != "reading"; },
+		                            messenger_fetch::k_ceiling_ms);
+		const int after = int(store.lines("messenger", "500").size());
+		check(ended && fetch.status() == QString("done %1").arg(after),
+		      QString("it ends, saying how many lines are kept (%1)").arg(fetch.status()));
+		check(after > 15 && after > before,
+		      QString("with older lines than the first screen (%1, %2 before)").arg(after).arg(before));
+	}
 
 	section("a page that leaves the site wants the person");
 	host.command("scan");

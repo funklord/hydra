@@ -54,6 +54,7 @@
 #include "player_launcher.h"
 #include "remote_images.h"
 #include "qtkit/qtkit_desktop_notifier.h"
+#include "messenger_fetch.h"
 #include "download_manager.h"
 #include "download_route.h"
 #include "engine_download_source.h"
@@ -10863,6 +10864,34 @@ bool main_window::save_site_store(QString *why) {
 	if (!m_messages || !m_messages_loaded)
 		return true;
 	return m_messages->save_to_disk(why);
+}
+
+QString main_window::read_conversation(const QString &thread, int older) {
+	if (m_messenger_window)
+		return QStringLiteral("refused: the Messenger window is open; read the conversation there");
+	make_messenger();
+	if (!m_messenger_fetch) {
+		m_messenger_fetch = new messenger_fetch(m_messenger_host, m_messenger, m_messages, this);
+		connect(m_messenger_fetch, &messenger_fetch::finished, this, [this] {
+			QString why;
+			m_messages->save_to_disk(&why);
+			// The page as the settings leave it: on the list and away when
+			// read in the background, stopped otherwise.
+			apply_messenger_background();
+		});
+	}
+	// Not away while reading: a look's plan would throw the page away.
+	m_messenger_host->set_away({});
+	QString why;
+	if (!m_messenger_fetch->start(thread, older, &why))
+		return QStringLiteral("refused: ") + why;
+	return QStringLiteral("reading");
+}
+
+QString main_window::read_status(const QString &thread) const {
+	if (!m_messenger_fetch || m_messenger_fetch->thread() != thread)
+		return QStringLiteral("failed: not being read");
+	return m_messenger_fetch->status();
 }
 
 void main_window::keep_site_store(const QString &what) {

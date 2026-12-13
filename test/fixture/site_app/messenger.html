@@ -86,8 +86,9 @@ var load = function () {
   var groups = [['Sep 1, 2025', '9:15 AM'], ['Mon 2:01 PM', '2:01 PM'],
                 ['Yesterday', '11:30 PM'], ['7:02 AM', '7:02 AM']];
   var n = 0;
-  // Conversation 300 is a long one, 200 lines, to be read back to its start.
-  var count = thread === '100' ? 10 : thread === '300' ? 50 : 2;
+  // Conversation 300 is a long one, 200 lines, to be read back to its start;
+  // 500 is as long, read only by a request from another program.
+  var count = thread === '100' ? 10 : (thread === '300' || thread === '500') ? 50 : 2;
   groups.forEach(function (g) {
     items.push({ brk: g[0] });
     for (var i = 0; i < count; ++i, ++n) {

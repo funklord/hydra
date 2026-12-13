@@ -95,6 +95,10 @@ signals:
 	// Whether the open conversation has a message box on the page: the
 	// account's conversation with itself has none (#site-app-send).
 	void writable_changed(const QString &thread, bool writable);
+	// A screenful of `thread` was read, new lines or not: what
+	// messenger_fetch waits on, since a conversation already kept whole
+	// draws nothing the store calls a change (#site-app-export).
+	void lines_read(const QString &thread);
 
 public:
 	// A message's photos as the page decrypted them, scaled: in memory only,

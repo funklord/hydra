@@ -898,6 +898,7 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 				lines << l;
 		}
 		store()->take_lines(id(), thread, lines);
+		emit lines_read(thread);
 	} else if (kind == QLatin1String("hello")) {
 		emit page_started();
 	} else if (kind == QLatin1String("picture")) {

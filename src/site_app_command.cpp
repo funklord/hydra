@@ -5,9 +5,11 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStringList>
+#include <QThread>
 
 #include <cstdio>
 
@@ -21,7 +23,8 @@ namespace {
 void usage() {
 	std::fprintf(stderr,
 	  "usage: hydra --messages [--site SITE] [--thread ID] [--since WHEN]\n"
-	  "                        [--threads] [--no-save]\n");
+	  "                        [--threads] [--no-save]\n"
+	  "       hydra --messages --read THREAD [--older N] --force\n");
 }
 
 // An ISO date or time, or a span back from now: 30m, 6h, 2d.
@@ -45,6 +48,56 @@ QDateTime since_of(const QString &text) {
 	return t;
 }
 
+// A conversation as the store names it -- its number -- from what a person
+// types: the number, or an address or path ending /t/<number>/.
+QString thread_of(const QString &text) {
+	static const QRegularExpression path(QStringLiteral("/t/(\\d+)/?$"));
+	const QRegularExpressionMatch m = path.match(text);
+	return m.hasMatch() ? m.captured(1) : text;
+}
+
+// **The running copy reads one conversation now** (#site-app-export). It
+// opens it on Facebook, which marks it seen for whoever wrote, so it is
+// refused unless the person said --force. Needs a running Hydra: the page
+// and the sign-in are its.
+int read_command(const QString &thread, int older, bool force) {
+	if (!force) {
+		std::fprintf(stderr,
+		  "hydra: --read opens the conversation on Facebook, which marks it seen\n"
+		  "       for whoever wrote. Add --force to do it anyway.\n");
+		return 2;
+	}
+	single_instance guard(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+	QString reply;
+	if (!guard.ask(QStringLiteral("read-thread\t%1\t%2").arg(thread).arg(older), &reply, 10000)) {
+		std::fprintf(stderr, "hydra: --read needs Hydra running, signed in to Facebook\n");
+		return 1;
+	}
+	if (reply != QLatin1String("reading")) {
+		std::fprintf(stderr, "hydra: %s\n", qPrintable(reply));
+		return 1;
+	}
+	QElapsedTimer clock;
+	clock.start();
+	// The running side has a ceiling of its own; this one only keeps a
+	// copy that stopped answering from holding the command for ever.
+	while (clock.elapsed() < 240000) {
+		QThread::msleep(1000);
+		if (!guard.ask(QStringLiteral("read-status\t%1").arg(thread), &reply, 5000)) {
+			std::fprintf(stderr, "hydra: the running copy stopped answering\n");
+			return 1;
+		}
+		if (reply.startsWith(QLatin1String("done")))
+			return 0;
+		if (reply != QLatin1String("reading")) {
+			std::fprintf(stderr, "hydra: %s\n", qPrintable(reply));
+			return 1;
+		}
+	}
+	std::fprintf(stderr, "hydra: no end to the reading\n");
+	return 1;
+}
+
 }  // namespace
 
 int site_app_command(int argc, char **argv) {
@@ -54,6 +107,9 @@ int site_app_command(int argc, char **argv) {
 
 	message_store::export_query query;
 	bool ask_running = true;
+	QString read_thread;
+	int older = 0;
+	bool force = false;
 	for (int i = 2; i < args.size(); ++i) {
 		const QString &a = args.at(i);
 		const bool has_value = i + 1 < args.size();
@@ -71,10 +127,25 @@ int site_app_command(int argc, char **argv) {
 			query.threads_only = true;
 		} else if (a == QLatin1String("--no-save")) {
 			ask_running = false;
+		} else if (a == QLatin1String("--read") && has_value) {
+			read_thread = thread_of(args.at(++i));
+		} else if (a == QLatin1String("--older") && has_value) {
+			older = args.at(++i).toInt();
+		} else if (a == QLatin1String("--force")) {
+			force = true;
 		} else {
 			usage();
 			return 2;
 		}
+	}
+
+	// Read now, then print that conversation as it was kept.
+	if (!read_thread.isEmpty()) {
+		const int read = read_command(read_thread, older, force);
+		if (read != 0)
+			return read;
+		query.site = QStringLiteral("messenger");
+		query.thread = read_thread;
 	}
 
 	// The running copy, if there is one, writes what it has read first.
