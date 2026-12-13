@@ -80,7 +80,7 @@ class feed_window;
 class messenger_app;
 class messenger_window;
 class messenger_watch;
-class desktop_notifier;
+class qtkit_desktop_notifier;
 class site_app_host;
 class stream_assembly;
 class capture_source;
@@ -918,7 +918,7 @@ public:
 	messenger_app      *m_messenger      = nullptr;
 	site_app_host      *m_messenger_host = nullptr;
 	QPointer<messenger_window> m_messenger_window;
-	desktop_notifier   *m_messenger_notifier = nullptr;
+	qtkit_desktop_notifier *m_messenger_notifier = nullptr;
 	messenger_watch    *m_messenger_watch    = nullptr;
 	feed_app           *m_feed           = nullptr;
 	site_app_host      *m_feed_host      = nullptr;

@@ -53,7 +53,7 @@
 #include "stream_assembly.h"
 #include "player_launcher.h"
 #include "remote_images.h"
-#include "desktop_notifier.h"
+#include "qtkit/qtkit_desktop_notifier.h"
 #include "download_manager.h"
 #include "download_route.h"
 #include "engine_download_source.h"
@@ -10679,9 +10679,12 @@ void main_window::make_messenger() {
 	});
 	// The notifier outlives the window, so a notification still up after
 	// the window closed opens it again when clicked.
-	m_messenger_notifier = new desktop_notifier(this);
-	connect(m_messenger_notifier, &desktop_notifier::clicked, this,
-	        [this](const QString &thread) {
+	m_messenger_notifier = new qtkit_desktop_notifier(QStringLiteral("Hydra"),
+	                                                  QStringLiteral("se.vibes.hydra"), this);
+	connect(m_messenger_notifier, &qtkit_desktop_notifier::acted, this,
+	        [this](const QString &thread, const QString &action) {
+		if (action != QLatin1String("default"))
+			return;
 		open_messenger();
 		if (m_messenger_window)
 			m_messenger_window->show_thread(thread);
@@ -10690,9 +10693,12 @@ void main_window::make_messenger() {
 	        [this](const QString &thread, const QString &name, const QString &line) {
 		// As Facebook's own notification does: who, and what they wrote, as
 		// the list shows it (#site-app-notify).
-		m_messenger_notifier->show(thread, name.left(100),
-		                           line.isEmpty() ? QStringLiteral("New message on Messenger")
-		                                          : line.left(300));
+		qtkit_notification n;
+		n.summary = name.left(100);
+		n.body = line.isEmpty() ? QStringLiteral("New message on Messenger") : line.left(300);
+		n.actions = QStringList{ QStringLiteral("default"), QStringLiteral("Open") };
+		n.category = QStringLiteral("im.received");
+		m_messenger_notifier->show(thread, n);
 	});
 	// Read with no window open, the list is kept as it is read, as the
 	// window's own autosave keeps its lines.
@@ -10788,7 +10794,7 @@ void main_window::open_messenger() {
 	        Qt::QueuedConnection);
 	w->set_let_wait(settings_store::messenger_let_wait());
 	w->set_sending(settings_store::messenger_sending());
-	connect(w, &messenger_window::seen, m_messenger_notifier, &desktop_notifier::withdraw_all);
+	connect(w, &messenger_window::seen, m_messenger_notifier, &qtkit_desktop_notifier::withdraw_all);
 	w->show();
 }
 

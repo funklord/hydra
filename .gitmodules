@@ -2,3 +2,6 @@
 	path = third_party/yt-dlp
 	url = https://github.com/yt-dlp/yt-dlp.git
 	shallow = true
+[submodule "qtkit"]
+	path = qtkit
+	url = https://github.com/funklord/qtkit.git

@@ -149,6 +149,15 @@ qtHaveModule(dbus) {
 	message("Qt6 DBus not found - the desktop colour-scheme portal will not be asked")
 }
 
+# qtkit, the Qt Widgets pieces the workspace's GUIs share, compiled in
+# (qtkit/project.md, *How it is consumed*). Below `QT += dbus`, which it
+# reads to decide whether its notifier may ask the bus, and below
+# `SOURCES = ...`, which would replace what it adds. hydra takes its desktop
+# notifier; the rest is dropped by --gc-sections until it is used.
+!exists($$PWD/qtkit/qtkit.pri): \
+	error("qtkit/ is empty: run git submodule update --init qtkit")
+include(qtkit/qtkit.pri)
+
 # The optional dependencies, each of which costs one feature and no more. A
 # cross build must not ask the host's pkg-config: it answers cheerfully about
 # the host, so a build for another architecture reports the feature enabled and

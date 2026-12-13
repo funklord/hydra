@@ -18,7 +18,7 @@
 # it is about to use. `FMAKE` names a different binary;
 # `OBJSETS_ACCEPT_FMAKE=1` takes it when fmake has moved on.
 #
-#     /usr/bin/fmake  (build 5ca99e3e, mtime 2026-12-12 19:41)
+#     /usr/bin/fmake  (build 5728d53b, mtime 2026-12-13 16:10)
 
 OBJSETS_SOURCES = \
 	test/test_address.cpp \
@@ -788,8 +788,6 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/moc/moc_stream_assembly.o \
 	$(BUILD_DIR)/app/stream_assembly.o \
 	$(BUILD_DIR)/app/tree_flat_proxy.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/moc/moc_messenger_window.o \
@@ -805,6 +803,8 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/ad_probe.o \
 	$(BUILD_DIR)/app/feed_app.o \
 	$(BUILD_DIR)/moc/moc_auth_dialog.o \
@@ -1207,8 +1207,6 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -1238,6 +1236,8 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -1443,8 +1443,6 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -1474,6 +1472,8 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -1686,8 +1686,6 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/app/tree_flat_proxy.o \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -1710,6 +1708,8 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -1875,8 +1875,6 @@ OBJS_try_back_forward = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -1906,6 +1904,8 @@ OBJS_try_back_forward = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -2112,8 +2112,6 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -2138,6 +2136,8 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -2309,8 +2309,6 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -2338,6 +2336,8 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -2524,8 +2524,6 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -2553,6 +2551,8 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -2753,8 +2753,6 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -2784,6 +2782,8 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -2994,8 +2994,6 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -3020,6 +3018,8 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -3186,8 +3186,6 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -3217,6 +3215,8 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -3403,8 +3403,6 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -3434,6 +3432,8 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -3613,8 +3613,6 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -3644,6 +3642,8 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -3853,8 +3853,6 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/app/tree_flat_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -3879,6 +3877,8 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -4049,8 +4049,6 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -4078,6 +4076,8 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -4258,8 +4258,6 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -4289,6 +4287,8 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -4474,8 +4474,6 @@ OBJS_try_evolve_confirm = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -4505,6 +4503,8 @@ OBJS_try_evolve_confirm = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -4700,8 +4700,6 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -4729,6 +4727,8 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/ad_probe.o \
 	$(BUILD_DIR)/app/feed_app.o \
 	$(BUILD_DIR)/app/find_bar.o \
@@ -5018,8 +5018,6 @@ OBJS_try_files = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -5049,6 +5047,8 @@ OBJS_try_files = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -5247,8 +5247,6 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -5278,6 +5276,8 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -5501,8 +5501,6 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -5527,6 +5525,8 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -5721,8 +5721,6 @@ OBJS_try_forget = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/moc/moc_messenger_window.o \
@@ -5744,6 +5742,8 @@ OBJS_try_forget = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -5912,8 +5912,6 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -5943,6 +5941,8 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -6127,8 +6127,6 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -6158,6 +6156,8 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -6367,8 +6367,6 @@ OBJS_try_import = \
 	$(BUILD_DIR)/app/tree_flat_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -6393,6 +6391,8 @@ OBJS_try_import = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -6558,8 +6558,6 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -6589,6 +6587,8 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -6817,8 +6817,6 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/app/tree_flat_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -6843,6 +6841,8 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -7040,8 +7040,6 @@ OBJS_try_look = \
 	$(BUILD_DIR)/app/tree_flat_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -7065,6 +7063,8 @@ OBJS_try_look = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -7224,8 +7224,6 @@ OBJS_try_media = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -7255,6 +7253,8 @@ OBJS_try_media = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -7437,8 +7437,6 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -7468,6 +7466,8 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -7665,8 +7665,6 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -7694,6 +7692,8 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -7882,8 +7882,6 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/app/tree_flat_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -7913,6 +7911,8 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -8124,8 +8124,6 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -8150,6 +8148,8 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -8213,9 +8213,9 @@ OBJS_try_notify = \
 	$(BUILD_DIR)/app/main_window.o \
 	$(BUILD_DIR)/app/policy_engine.o \
 	$(BUILD_DIR)/app/request_filter.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/qtwebengine_factory.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/qtwebengine_notifications.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
 	$(BUILD_DIR)/moc/moc_qtwebengine_notifications.o \
@@ -8556,8 +8556,6 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -8582,6 +8580,8 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -8767,8 +8767,6 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -8798,6 +8796,8 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -9026,8 +9026,6 @@ OBJS_try_phone = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
 	$(BUILD_DIR)/moc/moc_kiosk_controller.o \
@@ -9048,6 +9046,8 @@ OBJS_try_phone = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -9266,8 +9266,6 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -9297,6 +9295,8 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -9483,8 +9483,6 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/app/tree_flat_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -9514,6 +9512,8 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -9715,8 +9715,6 @@ OBJS_try_route = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -9741,6 +9739,8 @@ OBJS_try_route = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -9909,8 +9909,6 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -9940,6 +9938,8 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -10126,8 +10126,6 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -10157,6 +10155,8 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -10390,8 +10390,6 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -10421,6 +10419,8 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -10670,8 +10670,6 @@ OBJS_try_share = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -10696,6 +10694,8 @@ OBJS_try_share = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -10765,6 +10765,7 @@ OBJS_try_site_app = \
 	$(BUILD_DIR)/app/policy_engine.o \
 	$(BUILD_DIR)/app/site_app.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
+	$(BUILD_DIR)/app/site_pictures.o \
 	$(BUILD_DIR)/app/request_filter.o \
 	$(BUILD_DIR)/moc/moc_messenger_watch.o \
 	$(BUILD_DIR)/app/messenger_watch.o \
@@ -10789,7 +10790,6 @@ OBJS_try_site_app = \
 	$(BUILD_DIR)/app/fingerprint_noise.o \
 	$(BUILD_DIR)/app/policy.o \
 	$(BUILD_DIR)/moc/moc_site_pictures.o \
-	$(BUILD_DIR)/app/site_pictures.o \
 	$(BUILD_DIR)/app/messenger_cards.o \
 	$(BUILD_DIR)/app/messenger_lines.o \
 	$(BUILD_DIR)/moc/moc_messenger_cards.o \
@@ -10800,6 +10800,7 @@ OBJS_try_site_app = \
 OBJS_try_site_live = \
 	$(BUILD_DIR)/moc/moc_message_store.o \
 	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/app/messenger_app.o \
 	$(BUILD_DIR)/app/policy_engine.o \
 	$(BUILD_DIR)/app/site_app.o \
@@ -10808,7 +10809,6 @@ OBJS_try_site_live = \
 	$(BUILD_DIR)/app/messenger_watch.o \
 	$(BUILD_DIR)/moc/moc_web_view_backend.o \
 	$(BUILD_DIR)/app/qtwebengine_factory.o \
-	$(BUILD_DIR)/moc/moc_messenger_app.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
 	$(BUILD_DIR)/moc/moc_site_app.o \
 	$(BUILD_DIR)/app/qtwebengine_view.o \
@@ -10970,8 +10970,6 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -10999,6 +10997,8 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -11183,8 +11183,6 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -11214,6 +11212,8 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/ad_probe.o \
 	$(BUILD_DIR)/app/feed_app.o \
@@ -11420,8 +11420,6 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -11446,6 +11444,8 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/app/notification_window.o \
 	$(BUILD_DIR)/app/http_download_source.o \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -11615,8 +11615,6 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -11646,6 +11644,8 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/ad_probe.o \
 	$(BUILD_DIR)/app/feed_app.o \
 	$(BUILD_DIR)/app/find_bar.o \
@@ -11830,8 +11830,6 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -11861,6 +11859,8 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/ad_probe.o \
 	$(BUILD_DIR)/app/feed_app.o \
 	$(BUILD_DIR)/app/find_bar.o \
@@ -12041,8 +12041,6 @@ OBJS_try_video_grid_cost = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -12072,6 +12070,8 @@ OBJS_try_video_grid_cost = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -12262,8 +12262,6 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
 	$(BUILD_DIR)/app/extractor_dialog.o \
 	$(BUILD_DIR)/app/kiosk_controller.o \
@@ -12291,6 +12289,8 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \
@@ -12471,8 +12471,6 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -12502,6 +12500,8 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -12688,8 +12688,6 @@ OBJS_try_youtube_play = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -12719,6 +12717,8 @@ OBJS_try_youtube_play = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -12903,8 +12903,6 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -12934,6 +12932,8 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/torrent_download_source.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
@@ -13118,8 +13118,6 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/desktop_notifier.o \
-	$(BUILD_DIR)/moc/moc_desktop_notifier.o \
 	$(BUILD_DIR)/app/download_manager.o \
 	$(BUILD_DIR)/moc/moc_download_manager.o \
 	$(BUILD_DIR)/app/downloads_dialog.o \
@@ -13149,6 +13147,8 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/moc/moc_media_interpretation.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
 	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
 	$(BUILD_DIR)/app/mse_tap.o \
 	$(BUILD_DIR)/moc/moc_mse_tap.o \
 	$(BUILD_DIR)/app/ad_probe.o \

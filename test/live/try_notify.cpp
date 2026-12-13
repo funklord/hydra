@@ -16,7 +16,7 @@
 #include "main_window.h"
 #include "policy_engine.h"
 #include "qtwebengine_factory.h"
-#include "desktop_notifier.h"
+#include "qtkit/qtkit_desktop_notifier.h"
 #include "qtwebengine_notifications.h"
 #include "session_bus.h"
 #include "request_filter.h"
@@ -133,7 +133,11 @@ public:
 	QStringList actions;
 	QVariantMap hints;
 	int         timeout = 0;
-	// The newest call's, for hydra's own notifications (desktop_notifier).
+	// What GetCapabilities answers: no "body-markup", so a body goes as it is.
+	QStringList capabilities{ QStringLiteral("actions"), QStringLiteral("body") };
+	// Calls answered only after this many milliseconds, for the stacking check.
+	int delay_ms = 0;
+	// The newest call's, for hydra's own notifications (qtkit_desktop_notifier).
 	uint        last_replaces = 0;
 	QString     last_summary, last_body;
 	QVariantMap last_hints;
@@ -147,10 +151,14 @@ public slots:
 		spec_version = QStringLiteral("1.2");
 	}
 
+	QStringList GetCapabilities() { return capabilities; }
+
 	uint Notify(const QString &a_app_name, uint replaces_id,
 	             const QString &a_app_icon, const QString &a_summary,
 	             const QString &a_body, const QStringList &a_actions,
 	             const QVariantMap &a_hints, int a_timeout) {
+		if (delay_ms > 0)
+			spin(delay_ms);   // a slow server: the caller's reply is late
 		last_replaces = replaces_id;
 		last_summary  = a_summary;
 		last_body     = a_body;
@@ -370,33 +378,45 @@ int main(int argc, char **argv) {
 		Q_UNUSED(again)
 	}
 
-	// **Hydra's own notifications** (desktop_notifier, project.md
+	// **Hydra's own notifications** (qtkit_desktop_notifier, project.md
 	// #site-app-notify): a site app announcing what came in. One per key,
 	// replaced rather than stacked, its click told by key, and all taken down
 	// when the window is looked at.
 	std::printf("\n== hydra's own: one per conversation, replaced, clicked, withdrawn ==\n");
 	{
-		desktop_notifier own;
+		qtkit_desktop_notifier own(QStringLiteral("Hydra"), QStringLiteral("se.vibes.hydra"));
 		QString clicked;
-		QObject::connect(&own, &desktop_notifier::clicked, [&clicked](const QString &k) { clicked = k; });
+		QObject::connect(&own, &qtkit_desktop_notifier::acted,
+		                 [&clicked](const QString &k, const QString &a) {
+			if (a == QLatin1String("default"))
+				clicked = k;
+		});
+		auto message = [](const QString &summary, const QString &body) {
+			qtkit_notification n;
+			n.summary = summary;
+			n.body = body;
+			n.actions = QStringList{ QStringLiteral("default"), QStringLiteral("Open") };
+			n.category = QStringLiteral("im.received");
+			return n;
+		};
 		const int calls = fake.notify_count;
-		own.show("/t/1/", "Ana <Lind>", "New & unread");
+		own.show("/t/1/", message("Ana <Lind>", "New & unread"));
 		spin(800);
 		check(fake.notify_count == calls + 1 && own.live() == 1, "a first one reaches the service");
 		check(fake.last_summary == "Ana <Lind>" && fake.last_replaces == 0,
 		      QString("its summary plain, replacing nothing (%1)").arg(fake.last_summary));
-		check(fake.last_body == "New &amp; unread",
-		      QString("its body escaped, since a server may read markup (%1)").arg(fake.last_body));
+		check(fake.last_body == "New & unread",
+		      QString("its body as written, to a server without body-markup (%1)").arg(fake.last_body));
 		check(fake.last_hints.value("category").toString() == "im.received" &&
 		        fake.last_hints.value("desktop-entry").toString() == "se.vibes.hydra",
 		      "with the instant-message category and the desktop entry");
 		const uint first = fake.last_id;
-		own.show("/t/1/", "Ana <Lind>", "New & unread");
+		own.show("/t/1/", message("Ana <Lind>", "New & unread"));
 		spin(800);
 		check(fake.last_replaces == first && own.live() == 1,
 		      QString("a second for the same key replaces the first (replaces %1, first %2)")
 		        .arg(fake.last_replaces).arg(first));
-		own.show("/t/2/", "Ben Ek", "New");
+		own.show("/t/2/", message("Ben Ek", "New"));
 		spin(800);
 		check(fake.last_replaces == 0 && own.live() == 2, "another key is a notification of its own");
 		const uint second = fake.last_id;
@@ -415,6 +435,28 @@ int main(int argc, char **argv) {
 		check(fake.close_count == closes + 1 && fake.last_closed == second && own.live() == 0,
 		      QString("withdrawing takes down exactly what is still up (%1 closed)")
 		        .arg(fake.close_count - closes));
+	}
+
+	// **Two messages close together are still one notification.** hydra's
+	// own notifier sent the second before the first's id had come back, so
+	// it replaced nothing and the two stacked; qtkit's holds the second until
+	// the answer. A server that answers late is what makes the gap.
+	std::printf("\n== two quick messages from one conversation ==\n");
+	{
+		qtkit_desktop_notifier own(QStringLiteral("Hydra"), QStringLiteral("se.vibes.hydra"));
+		spin(400);   // its capabilities asked and answered
+		fake.delay_ms = 300;
+		const int calls = fake.notify_count;
+		own.show("/t/3/", "Cleo", "one");
+		own.show("/t/3/", "Cleo", "two");
+		spin(1500);
+		fake.delay_ms = 0;
+		check(fake.notify_count == calls + 2 && fake.last_replaces != 0 && fake.last_body == "two",
+		      QString("the second replaces the first (%1 calls, replaces %2, body %3)")
+		        .arg(fake.notify_count - calls).arg(fake.last_replaces).arg(fake.last_body));
+		check(own.live() == 1, "and one is up");
+		own.withdraw_all();
+		spin(600);
 	}
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

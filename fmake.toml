@@ -137,10 +137,17 @@
 # on it after building both programs. Reported from fmake 2026-10-14 through
 # this tree's inbox, with the line. No header in `test/` shares a name with one
 # in `src/`, checked before adding it, so no include resolves differently.
+#
+# **qtkit is compiled in, as `include(qtkit/qtkit.pri)` does for the app**:
+# `qtkit/include` for `"qtkit/qtkit_desktop_notifier.h"`, `QTKIT_HAVE_DBUS`
+# because the app links QtDBus and qtkit.pri defines it then, and qtkit's own
+# suite and tools kept out -- they are qtkit's to build, and its `test/`
+# holds a `main.cpp` that would be read as another program.
 
 [project]
-include-dirs = ['src', 'test']
+include-dirs = ['src', 'test', 'qtkit/include']
 test-env = ["QT_QPA_PLATFORM=offscreen", "QT_QPA_PLATFORMTHEME="]
-cflags  = ['-DHYDRA_VERSION="(link sets only; see fmake.toml)"']
+cflags  = ['-DHYDRA_VERSION="(link sets only; see fmake.toml)"', '-DQTKIT_HAVE_DBUS']
 exclude = ["build/**", "build-android-*/**", "build-qmake/**",
-            "test/build-make/**", "third_party/**", "attic/**"]
+            "test/build-make/**", "third_party/**", "attic/**",
+            "qtkit/test/**", "qtkit/tool/**", "qtkit/build*/**"]

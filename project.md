@@ -29858,18 +29858,27 @@ up to five minutes late. With the window closed, nothing is read -- unless
 the person chose that too (#site-app-background, 2026-12-08), and then what
 the five-minute looks find is announced the same way.
 
-**How.** `desktop_notifier`, over freedesktop's `org.freedesktop.Notifications`
+**How.** qtkit's `qtkit_desktop_notifier` (the `qtkit/` submodule, since
+2026-12-13; hydra's own `desktop_notifier` was one of the three copies it
+gathered), over freedesktop's `org.freedesktop.Notifications`
 as the web notifications use (`qtwebengine_notifications.h`), asynchronous
 and asking nothing without a session bus. One notification per conversation,
 replaced rather than stacked (`replaces_id`), with category `im.received`.
+Taking qtkit's fixed two faults hydra's copy had: the body was always
+escaped, so a server without `body-markup` showed `&amp;` for `&`; and a
+second message sent before the first call's id came back replaced nothing,
+so two messages close together stacked as two notifications. qtkit's asks
+the server's capabilities first and holds a key's next show until its last
+is answered.
 Clicking one opens the window at that conversation, reopening the window if
 it was closed; activating the window takes down every one still up, because
 the person is now looking. A desktop with no notification service shows
 nothing and says nothing.
 
-Tested: `try_notify` drives `desktop_notifier` against a stub service on a
-private bus (summary plain, body escaped, one replaced, a click on another
-application's id ignored, withdrawal closing exactly what is still up);
+Tested: `try_notify` drives the notifier against a stub service on a
+private bus (summary plain, body as written to a server without markup, one
+replaced, two shows to a slow server still one notification, a click on
+another application's id ignored, withdrawal closing exactly what is still up);
 `try_site_app`'s away child checks that a conversation found by a look is
 announced once, with its name and line, that one unread before the window opened is not,
 and that nothing is announced while the window is active.

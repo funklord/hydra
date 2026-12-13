@@ -87,6 +87,7 @@ CXXFLAGS ?= -Os -g
 # them, and a list would cover whatever its author wrote down. Absolute, from
 # `abspath`, so a suite run from anywhere finds it.
 CXXFLAGS += -std=gnu++17 -fPIC -Wall -Wextra -I$(SRC) -I. -I$(BUILD_DIR) \
+             -I../qtkit/include -DQTKIT_HAVE_DBUS \
              -DHYDRA_SRC_DIR=\"$(abspath $(SRC))\" \
              $(QT_CFLAGS) $(OPT_CFLAGS) $(OPT_DEFS)
 LDFLAGS  += -Wl,--as-needed
@@ -129,6 +130,16 @@ endif
 # way the app's own build excludes them. Nothing else in src/ names a platform.
 APP_SRCS  := $(filter-out $(SRC)/android_%,$(wildcard $(SRC)/*.cpp))
 APP_OBJS  := $(patsubst $(SRC)/%.cpp,$(BUILD_DIR)/app/%.o,$(APP_SRCS))
+
+# **qtkit, compiled in as the app's build does** (`include(qtkit/qtkit.pri)`):
+# its sources are another object namespace, `qtkit/`, and its Q_OBJECT
+# headers another moc one. `tool/objsets.py` maps fmake's names onto both.
+QTKIT     = ../qtkit
+QTKIT_SRCS := $(wildcard $(QTKIT)/src/*.cpp)
+QTKIT_OBJS := $(patsubst $(QTKIT)/src/%.cpp,$(BUILD_DIR)/qtkit/%.o,$(QTKIT_SRCS))
+QTKIT_MOC_HDRS := $(shell grep -l Q_OBJECT $(QTKIT)/include/qtkit/*.h $(QTKIT)/src/*.h 2>/dev/null)
+QTKIT_MOC_SRCS := $(patsubst %.h,$(BUILD_DIR)/qtkit/moc_%.cpp,$(notdir $(QTKIT_MOC_HDRS)))
+QTKIT_MOC_OBJS := $(patsubst %.cpp,%.o,$(QTKIT_MOC_SRCS))
 
 # **Every header carrying Q_OBJECT needs moc run on it**, and the list is
 # computed rather than written: a header that gains Q_OBJECT and is not moc'd
@@ -390,6 +401,20 @@ $(BUILD_DIR)/moc/%.o: $(BUILD_DIR)/moc/%.cpp
 $(BUILD_DIR)/app/%.o: $(SRC)/%.cpp $(MOC_CPP_SRCS) | $(BUILD_DIR)/app
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
+$(BUILD_DIR)/qtkit/%.o: $(QTKIT)/src/%.cpp | $(BUILD_DIR)/qtkit
+	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
+$(BUILD_DIR)/qtkit/moc_%.cpp: $(QTKIT)/include/qtkit/%.h | $(BUILD_DIR)/qtkit
+	@$(MOC_GUARD)
+	@$(MOC) $< -o $@
+
+$(BUILD_DIR)/qtkit/moc_%.cpp: $(QTKIT)/src/%.h | $(BUILD_DIR)/qtkit
+	@$(MOC_GUARD)
+	@$(MOC) $< -o $@
+
+$(BUILD_DIR)/qtkit/moc_%.o: $(BUILD_DIR)/qtkit/moc_%.cpp
+	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
 $(BUILD_DIR)/%.o: %.cpp $(TMOC_INC) | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
@@ -417,7 +442,7 @@ $(UBLOCK_QRC_OBJ): $(UBLOCK_QRC_SRC)
 $(BUILD_DIR)/%: $(BUILD_DIR)/%.o $$(OBJS_$$*) $(WATCHDOG_OBJ) $(UBLOCK_QRC_OBJ)
 	$(CXX) $(LDFLAGS) $< $(OBJS_$*) $(EXTRA_OBJS) $(WATCHDOG_OBJ) $(UBLOCK_QRC_OBJ) $(LDLIBS) -o $@
 
-$(BUILD_DIR) $(BUILD_DIR)/app $(BUILD_DIR)/moc $(BUILD_DIR)/tmoc:
+$(BUILD_DIR) $(BUILD_DIR)/app $(BUILD_DIR)/moc $(BUILD_DIR)/tmoc $(BUILD_DIR)/qtkit:
 	@mkdir -p $@
 
 # **Named, never bare.** A bare `.SECONDARY:` applies to every target matched by
@@ -425,6 +450,7 @@ $(BUILD_DIR) $(BUILD_DIR)/app $(BUILD_DIR)/moc $(BUILD_DIR)/tmoc:
 # the thing depending on it already exists -- which is how adding a source once
 # left an archive unchanged and every symbol in it undefined at link time.
 .SECONDARY: $(MOC_SRCS) $(MOC_CPP_SRCS) $(APP_OBJS) $(MOC_OBJS) \
+             $(QTKIT_OBJS) $(QTKIT_MOC_SRCS) $(QTKIT_MOC_OBJS) \
              $(LIVE_PATHS_OBJ) \
              $(TMOC_INC) $(TMOC_SRCS) $(TMOC_OBJS) \
              $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(OFFLINE_SRCS)) \
@@ -441,6 +467,7 @@ $(BUILD_DIR) $(BUILD_DIR)/app $(BUILD_DIR)/moc $(BUILD_DIR)/tmoc:
 clean:
 	@rm -f $(QRC_SRC) $(QRC_OBJ) $(UBLOCK_QRC_SRC) $(UBLOCK_QRC_OBJ) \
 	       $(APP_OBJS) $(MOC_OBJS) $(MOC_SRCS) $(MOC_CPP_SRCS) \
+	       $(QTKIT_OBJS) $(QTKIT_MOC_SRCS) $(QTKIT_MOC_OBJS) \
 	       $(TMOC_INC) $(TMOC_SRCS) $(TMOC_OBJS) \
 	       $(OFFLINE) $(LIVE) $(LIVE_PATHS_OBJ) \
 	       $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(OFFLINE_SRCS)) \

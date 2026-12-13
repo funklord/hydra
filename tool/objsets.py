@@ -41,6 +41,10 @@ RE_APP  = re.compile(r"^\$\(FM_BUILD_DIR\)/src/(.+)\.cpp\.o$")
 RE_MOC  = re.compile(r"^\$\(FM_BUILD_DIR\)/moc/src/moc_(.+)\.cpp\.o$")
 RE_TMOC = re.compile(r"^\$\(FM_BUILD_DIR\)/moc/test/moc_(.+)\.cpp\.o$")
 RE_SELF = re.compile(r"^\$\(FM_BUILD_DIR\)/test/(?:live/)?(.+)\.cpp\.o$")
+# qtkit, the submodule compiled in: its sources, and the moc of a Q_OBJECT
+# header in either of its two directories.
+RE_QTKIT = re.compile(r"^\$\(FM_BUILD_DIR\)/qtkit/src/(.+)\.cpp\.o$")
+RE_QTKIT_MOC = re.compile(r"^\$\(FM_BUILD_DIR\)/moc/qtkit/(?:include/qtkit|src)/moc_(.+)\.cpp\.o$")
 
 
 def translate(obj, program):
@@ -54,6 +58,12 @@ def translate(obj, program):
 	m = RE_TMOC.match(obj)
 	if m:
 		return "$(BUILD_DIR)/tmoc/moc_%s.o" % m.group(1)
+	m = RE_QTKIT.match(obj)
+	if m:
+		return "$(BUILD_DIR)/qtkit/%s.o" % m.group(1)
+	m = RE_QTKIT_MOC.match(obj)
+	if m:
+		return "$(BUILD_DIR)/qtkit/moc_%s.o" % m.group(1)
 	m = RE_SELF.match(obj)
 	if m:
 		# The program's own object is already the first prerequisite of the
