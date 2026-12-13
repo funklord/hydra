@@ -216,6 +216,16 @@ public class NotificationSorter extends NotificationListenerService {
 		}
 	}
 
+	// The template's short name, MediaStyle or MessagingStyle; a player
+	// that drew its own still has a media session. What tells a status --
+	// a song, a download -- from news (notification_record::is_status).
+	private static String style(Bundle x) {
+		final String t = x.getString(Notification.EXTRA_TEMPLATE);
+		if (t != null && !t.isEmpty())
+			return t.substring(Math.max(t.lastIndexOf('$'), t.lastIndexOf('.')) + 1);
+		return x.containsKey(Notification.EXTRA_MEDIA_SESSION) ? "MediaStyle" : "";
+	}
+
 	private static String text(Bundle b, String key) {
 		final CharSequence s = b.getCharSequence(key);
 		return s == null ? "" : s.toString();
@@ -233,6 +243,9 @@ public class NotificationSorter extends NotificationListenerService {
 			o.put("app", app);
 		o.put("channel", n.getChannelId() == null ? "" : n.getChannelId());
 		o.put("category", n.category == null ? "" : n.category);
+		final String style = style(x);
+		if (!style.isEmpty())
+			o.put("style", style);
 		o.put("title", text(x, Notification.EXTRA_TITLE));
 		o.put("text", text(x, Notification.EXTRA_TEXT));
 		o.put("big_text", text(x, Notification.EXTRA_BIG_TEXT));

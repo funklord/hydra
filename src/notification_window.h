@@ -3,6 +3,7 @@
 #include <QDialog>
 
 class empty_state;
+class QTreeWidgetItem;
 class QCheckBox;
 class QComboBox;
 class QLabel;
@@ -65,6 +66,8 @@ private:
 	QLineEdit      *m_words = nullptr;
 	QList<QPushButton *> m_mark_buttons;
 	QPushButton    *m_noise = nullptr;     // Noise, or Not Noise on the noise tab
+	QPushButton    *m_varies = nullptr;    // Varies, or Not Varies on one it reaches
+	void show_varies(QTreeWidgetItem *row);
 	QPlainTextEdit *m_rules = nullptr;
 	QListWidget    *m_rule_problems = nullptr;
 	QListWidget    *m_marks = nullptr;

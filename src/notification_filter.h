@@ -34,6 +34,8 @@ struct notification_record {
 	                        // not known (the desktop, history from before)
 	QString channel;        // its channel id
 	QString category;       // Notification.category: msg, call, email, promo ...
+	QString style;          // its template: MediaStyle, MessagingStyle, BigTextStyle
+	                        // ...; empty where not known
 	QString title, text, big_text, sub_text;
 	QString conversation;   // a conversation's title, MessagingStyle
 	struct message { QString from, text; };
@@ -46,6 +48,18 @@ struct notification_record {
 
 	// Everything readable in it, for words and patterns.
 	QString all_text() const;
+	// **What a person sent**: messages, a conversation, or a category of
+	// one (msg, email, call, social). Each is classified for itself.
+	bool from_person() const;
+	// **A status, not news**: what a player is playing, a download's
+	// progress, a route's next turn -- a media or progress style, or a
+	// category Android gives such (transport, progress, service, status,
+	// sys, navigation, stopwatch, workout, location_sharing) -- and never
+	// what a person sent. Its whole text is a variable (holder,
+	// 2026-12-13: "ones with music titles not being detected as such ...
+	// different from messages from a user ... where we absolutely do want
+	// to classify them separately").
+	bool is_status() const;
 	// Who it is from: the senders of its messages, else the title of one
 	// that is a message.
 	QStringList senders() const;
@@ -238,6 +252,15 @@ public:
 	void unmark_noise(const notification_record &n);
 	QStringList noise() const { return m_noise; }
 
+	// **Varies**: as far as the reach goes, one notification whose text is
+	// the variable -- a status the record does not say it is (holder,
+	// 2026-12-13: "several notifications with variables ... not being
+	// detected"). Kept as reaches, which the history reads
+	// (notification_history::set_varies); what a person sent stays its own.
+	void mark_varies(const notification_record &n, const QString &scope = QString());
+	void unmark_varies(const notification_record &n);
+	QStringList varies() const { return m_varies; }
+
 	// **How far a mark reaches** (holder, 2026-12-10: "a specific type of
 	// message only, from an app, with a loud signal, and most others
 	// hidden" -- a ban on the app and a highlight on the type, the highlight
@@ -271,6 +294,7 @@ private:
 	notification_rules m_mark_rules;
 	QStringList        m_noise;        // reaches, as `app "P" channel "P/C"`
 	notification_rules m_noise_rules;  // the same, each read as `leave REACH`
+	QStringList        m_varies;       // reaches, as the noise's
 	feed_learner m_down;    // marked: weakened, banned, dismissed
 	feed_learner m_up;      // marked: strengthened, highlighted
 	QHash<QString, int> m_background;
@@ -313,6 +337,9 @@ struct notification_entry {
 	qint64 first() const { return times.isEmpty() ? 0 : times.first(); }
 	qint64 last() const { return times.isEmpty() ? 0 : times.last(); }
 	qint64 bytes = 0;             // what it takes in the file, for the size rules
+	// A status (notification_history::is_status): its whole text is the
+	// variable, and `values` hold the five fields whole.
+	bool status = false;
 };
 
 class notification_history {
@@ -335,16 +362,31 @@ public:
 	                      qint64 now_ms) const;
 	void forget_ids(const QStringList &ids);
 
-	static QString content_id(const notification_record &n);
-	// The numbers in the fields a variable is read from, in order: title,
-	// text, big text, sub text, conversation.
-	static QStringList numbers_of(const notification_record &n);
+	// The id a record is kept under: a status's is its app and channel,
+	// any other's its text with the numbers masked. `id_of` counts the
+	// person's Varies marks; `content_id` only what the record says.
+	static QString content_id(const notification_record &n, bool status);
+	static QString content_id(const notification_record &n) { return content_id(n, n.is_status()); }
+	QString id_of(const notification_record &n) const { return content_id(n, is_status(n)); }
+	// The variables in the fields they are read from, in order: title,
+	// text, big text, sub text, conversation. The numbers in them; of a
+	// status, the five fields whole.
+	static QStringList variables_of(const notification_record &n, bool status);
+
+	// **What the person said varies** (the Varies mark, holder 2026-12-13):
+	// rule tests, as noise's are. A record they reach is a status, unless
+	// a person sent it. Set before `load`, which takes ids again by it.
+	void set_varies(const QStringList &scopes);
+	bool is_status(const notification_record &n) const;
 
 private:
 	QList<notification_entry> m_entries;   // in the order first kept
 	QHash<QString, int> m_index;           // id -> position
 	QStringList m_pending;                 // lines not yet in the file
+	notification_rules m_varies;
 	static void put_time(notification_entry &e, qint64 t, const QStringList &numbers);
+	// Into the entry its id names, made when there is none.
+	notification_entry &entry_for(const notification_record &r, const QString &id, bool status);
 	qint64 m_bytes = 0;
 };
 
@@ -388,6 +430,9 @@ public:
 	// Applies the forget rules; writes the history whole when anything
 	// went or `rewrite`, else appends what is new. How many went.
 	int settle(bool rewrite, QString *why, bool *ok);
+	// After the Varies marks changed: the history read again by them, its
+	// ids taken again, and written whole. Under the lock, as any write.
+	bool retake_ids(QString *why);
 
 	// **Two processes share these files**: on the phone the listener's and
 	// the window's, on a desktop the window and a command. Each holds the
@@ -412,7 +457,7 @@ private:
 };
 
 // A mark by its word -- highlight, strengthen, weaken, ban, unmark, noise,
-// not-noise -- with a reach by its word: empty for the narrowest, `app`,
+// not-noise, varies, not-varies -- with a reach by its word: empty for the narrowest, `app`,
 // `channel`, `from`, or anything else as the words that make it the type.
 // False for a word that is none of those. The one mapping the commands and
 // the window share.
@@ -434,7 +479,7 @@ const char *notification_action_word(notification_rule::action a);
 //
 //   hydra --sort-notifications [--rules FILE] [--keep]   < dump
 //   hydra --notifications [--rules FILE] [QUERY...]
-//   hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark|noise|not-noise [REACH]
+//   hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark|noise|not-noise|varies|not-varies [REACH]
 //   hydra --forget-notifications [--dry-run]
 //
 // The dump is `adb shell dumpsys notification --noredact`; `--keep` adds what

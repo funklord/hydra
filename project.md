@@ -1269,6 +1269,13 @@ make help                     # android, install, clean, DEBUG=1, SANITIZE=1
 ./build/hydra my-tree.txt     # or a custom outline file
 ```
 
+**Install the package and its debug symbols together**, in one
+`dpkg -i build/deb/hydra-browser_V_amd64.deb
+build/deb/hydra-browser-dbgsym_V_amd64.deb`. The dbgsym package depends on
+exactly its own version, so updating the program alone left 0.72-009's
+symbols holding 0.72-010 back and apt and emerge refused every install on
+the ml350 until it was fixed (hull's report, 2026-12-13).
+
 **The Makefile is the single entry point, and it wraps qmake.** It exists
 because this tree was the odd one out: beerssh and fuzzypickles' `gui/` subtree
 both present `make` / `make test` / `make android` with `DEBUG=1` and
@@ -43795,6 +43802,32 @@ themselves.
   "at 5" and "at 6" from a person are two things said. Rejected: masking
   only ongoing ones (a non-ongoing "3 new messages" floods the same way),
   and keeping only the newest numbers (loses what was said).
+- **A status's whole text is the variable** (holder, 2026-12-13: "ones
+  with music titles not being detected as such. This is different from
+  messages from a user for example where we absolutely do want to
+  classify them separately"). A status is a media or progress template
+  (the phone's listener records it as `style`, from `android.template`,
+  or `MediaStyle` where only a media session says so; the dumpsys reader
+  takes it too) or a category Android gives such -- transport, progress,
+  service, status, sys, navigation, stopwatch, workout,
+  location_sharing -- **and never what a person sent**: messages, a
+  conversation, a msg/email/call/social category or a messaging template
+  each stay their own, whatever else they claim. Its id is its app and
+  channel, and the five fields of each copy are kept whole beside its
+  time, as `"w"`: apart from `"v"`, since a history from before holds a
+  player's numbers under `"v"`, and read as fields they would put a
+  number where a title was. Rejected: folding every update of one
+  Android key (an app that posts each news story with one id would fold
+  its stories, which the holder wants classified).
+- **Varies is the person's word for the rest** (same day: "several
+  notifications with variables ... not being detected"): a mark with a
+  reach, as noise is, stored as `varies` in the state, which makes what it
+  reaches a status unless a person sent it. The history is read again
+  with it and written whole, so the ids follow; Unmark and Not Varies
+  part the copies again, each to the entry its own words name. The store
+  reads the state before the history for it. Button *Varies*, *Not
+  Varies* on a row a mark made one; the commands take `varies` and
+  `not-varies`.
 - **Old histories fold as they load**: ids are taken again on reading, and
   an entry whose new id is another's joins it, its times bringing its own
   numbers. The file keeps the old ids until it is next written whole.

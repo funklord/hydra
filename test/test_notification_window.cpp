@@ -203,6 +203,39 @@ int main(int argc, char **argv) {
 		unmark->click();
 	}
 
+	// The holder, 2026-12-13: "several notifications with variables ...
+	// not being detected as such".
+	section("Varies: one row for a notification whose words change");
+	{
+		auto *varies = w.findChild<QPushButton *>("mark_varies");
+		check(varies != nullptr, "a Varies button");
+		if (!varies)
+			return 1;
+		store.history.add(make("com.files", "film.mkv", "Copying to the card", "transfers", 4), 0);
+		store.history.add(make("com.files", "song.flac", "Copying to the card", "transfers", 3), 0);
+		w.refresh();
+		const int before = list->topLevelItemCount();
+		select(list, "song.flac");
+		check(varies->isEnabled() && varies->text() == "&Varies", "it offers Varies on a row");
+		reach->setCurrentIndex(reach->findData("channel"));
+		varies->click();
+		int rows = 0;
+		QString tip;
+		for (int i = 0; i < list->topLevelItemCount(); ++i)
+			if (list->topLevelItem(i)->text(3).contains("Copying")) {
+				++rows;
+				tip = list->topLevelItem(i)->toolTip(3);
+			}
+		check(rows == 1 && list->topLevelItemCount() == before - 1,
+		      QString("the channel's two copies are one row (%1 rows of it)").arg(rows));
+		check(tip.contains("film.mkv") && tip.contains("song.flac"), "its tooltip says what each copy said");
+		check(list->currentItem() && list->currentItem()->text(3).contains("Copying") &&
+		          varies->text().contains("Not"),
+		      "the row stays chosen, and the button takes it back");
+		varies->click();
+		check(list->topLevelItemCount() == before, "Not Varies parts them again, each with its own words");
+	}
+
 	section("long lines wrap, and a click does not move the list");
 	{
 		w.resize(560, 600);

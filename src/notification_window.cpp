@@ -335,6 +335,7 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		{ QStringLiteral("&Ban"), QStringLiteral("ban") },
 		{ QStringLiteral("&Unmark"), QStringLiteral("unmark") },
 		{ QStringLiteral("&Noise"), QStringLiteral("noise") },
+		{ QStringLiteral("&Varies"), QStringLiteral("varies") },
 	};
 	const QStringList tips{
 		QStringLiteral("Always loud, as far as the reach goes. A highlight wins over a ban."),
@@ -345,6 +346,8 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		               "learned from Strengthen and Weaken."),
 		QStringLiteral("Move it, as far as the reach goes, to the noise list. It is still loud, left or "
 		               "hidden as before: noise only keeps it out of the way of sorting."),
+		QStringLiteral("As far as the reach goes, one notification whose words change -- a song, a file, a "
+		               "count -- kept as one row with each copy's words. What a person sent stays its own."),
 	};
 	for (int i = 0; i < actions.size(); ++i) {
 		auto *b = new QPushButton(actions.at(i).first, history);
@@ -359,6 +362,12 @@ notification_window::notification_window(notification_store *store, QWidget *par
 			// On the noise tab the same button takes it back.
 			connect(b, &QPushButton::clicked, this,
 			        [this] { mark(m_which->currentIndex() == 1 ? QStringLiteral("not-noise") : QStringLiteral("noise")); });
+		} else if (word == QLatin1String("varies")) {
+			m_varies = b;
+			connect(b, &QPushButton::clicked, this, [this] {
+				mark(m_varies->property("taking_back").toBool() ? QStringLiteral("not-varies")
+				                                                : QStringLiteral("varies"));
+			});
 		} else {
 			connect(b, &QPushButton::clicked, this, [this, word] { mark(word); });
 		}
@@ -458,6 +467,7 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	connect(m_list, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *now) {
 		for (QPushButton *b : std::as_const(m_mark_buttons))
 			b->setEnabled(now != nullptr);
+		show_varies(now);
 	});
 	connect(m_reach, &QComboBox::currentIndexChanged, this, [this](int i) {
 		m_words->setEnabled(m_reach->itemData(i).toString() == QLatin1String("words"));
@@ -485,6 +495,17 @@ void notification_window::fit_why() {
 	if (m_list->header()->sectionSize(column::why) == width)
 		return;
 	m_list->header()->resizeSection(column::why, width);
+}
+
+// Varies, or Not Varies on a row a Varies mark made one; on what is a
+// status by its own kind, or what a person sent, there is nothing to say.
+void notification_window::show_varies(QTreeWidgetItem *row) {
+	const notification_entry *e =
+	  row ? m_store->history.find(row->data(column::state, Qt::UserRole).toString()) : nullptr;
+	const bool marked = e && e->status && !e->record.is_status();
+	m_varies->setProperty("taking_back", marked);
+	m_varies->setText(marked ? QStringLiteral("Not &Varies") : QStringLiteral("&Varies"));
+	m_varies->setEnabled(e && !e->record.is_status() && !e->record.from_person());
 }
 
 void notification_window::show_error(const QString &text) {
@@ -537,7 +558,16 @@ void notification_window::refresh() {
 		item->setText(column::what, what);
 		// A variable's values, newest first, under its whole text.
 		QString tip = e->record.package + QStringLiteral("\n\n") + latest.all_text();
-		if (e->varies()) {
+		if (e->varies() && e->record.is_status()) {
+			// A status's whole text varies: what it said, each once.
+			QStringList seen;
+			for (int i = int(e->values.size()) - 1; i >= 0 && seen.size() < 12; --i) {
+				const QString said = summary_of(e->record_at(i));
+				if (!seen.contains(said))
+					seen << said;
+			}
+			tip += QStringLiteral("\n\nWhat it said, newest first:\n") + seen.join(QLatin1Char('\n'));
+		} else if (e->varies()) {
 			QStringList seen;
 			for (int i = int(e->values.size()) - 1; i >= 0 && seen.size() < 12; --i)
 				seen << e->values.at(i).join(QLatin1Char('/'));
@@ -559,6 +589,8 @@ void notification_window::refresh() {
 	m_which->setTabText(1, QStringLiteral("Noise (%1)").arg(noisy));
 	if (m_noise && m_list->currentItem() == nullptr)
 		m_noise->setEnabled(false);
+	if (m_varies)
+		show_varies(m_list->currentItem());
 	// **What an empty list means, and where the rows come from.** It opened
 	// as a bare table, which said nothing to a new user about whose
 	// notifications these are (2026-12-11, the walk). A search that matched
@@ -614,8 +646,18 @@ void notification_window::mark(const QString &what) {
 		                          "nor marked."));
 		return;
 	}
-	notification_apply_mark(m_store->filter, e->record, what, reach);
-	show_error(m_store->save_state(&why) ? QString() : why);
+	const QStringList varied = m_store->filter.varies();
+	const notification_record record = e->record;
+	notification_apply_mark(m_store->filter, record, what, reach);
+	bool ok = m_store->save_state(&why);
+	// What varies decides the ids: the history is read again by them, and
+	// the row kept chosen under the id it has now.
+	if (ok && m_store->filter.varies() != varied) {
+		ok = m_store->retake_ids(&why);
+		if (ok && m_list->currentItem())
+			m_list->currentItem()->setData(column::state, Qt::UserRole, m_store->history.id_of(record));
+	}
+	show_error(ok ? QString() : why);
 	refresh();
 }
 

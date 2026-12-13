@@ -122,6 +122,11 @@ int main(int argc, char **argv) {
 		  "    NotificationRecord(0x01: pkg=com.music user=UserHandle{0} id=2 tag=null importance=2 "
 		  "key=0|com.music|2|null|10200: Notification(channel=playback flags=ONGOING_EVENT|ONLY_ALERT_ONCE vis=PUBLIC))\n"
 		  "      uid=10200 userId=0\n"
+		  "      notification=\n"
+		  "            extras={\n"
+		  "                android.title=String (A song)\n"
+		  "                android.template=String (android.app.Notification$MediaStyle)\n"
+		  "            }\n"
 		  "    NotificationRecord(0x02: pkg=com.mail user=UserHandle{0} id=3 tag=null importance=3 "
 		  "key=0|com.mail|3|null|10201: Notification(channel=inbox flags=GROUP_SUMMARY|AUTO_CANCEL vis=PRIVATE))\n"
 		  "      uid=10201 userId=0\n");
@@ -133,6 +138,8 @@ int main(int argc, char **argv) {
 		       "and its body after the broken key line");
 		check(f15.size() == 3 && f15.at(1).ongoing && !f15.at(1).summary,
 		       "ONGOING_EVENT by name marks it ongoing");
+		check(f15.size() == 3 && f15.at(1).style == "MediaStyle" && f15.at(1).is_status(),
+		       QString("its template is read: a player's is a status (%1)").arg(f15.size() == 3 ? f15.at(1).style : ""));
 		check(f15.size() == 3 && f15.at(2).summary && !f15.at(2).ongoing,
 		       "GROUP_SUMMARY by name marks it a summary");
 	}
@@ -635,6 +642,119 @@ int main(int argc, char **argv) {
 		check(one.times == QList<qint64>({ 20, 30, 40 }) && one.latest().text == "Charging (30 m until full)" &&
 		          one.record_at(0).text == "Charging (20 m until full)",
 		      "each time with the numbers its own entry had, the again line's too");
+	}
+
+	// The holder, 2026-12-13: "ones with music titles not being detected
+	// as such. This is different from messages from a user for example
+	// where we absolutely do want to classify them separately".
+	section("a status is one notification, its whole text the variable");
+	{
+		auto song = [](const QString &title, const QString &artist) {
+			notification_record n = make("com.music", title, artist, QString(), "playback");
+			n.style = "MediaStyle";
+			return n;
+		};
+		notification_history h;
+		h.add(song("Blue Monday", "New Order"), 1000);
+		h.add(song("Teardrop", "Massive Attack"), 2000);
+		h.add(song("Blue Monday", "New Order"), 3000);
+		check(h.entries().size() == 1, QString("three songs, one entry (%1)").arg(h.entries().size()));
+		const notification_entry e = h.entries().first();
+		check(e.times.size() == 3 && e.varies(), "each time kept, and it varies");
+		check(e.record_at(1).title == "Teardrop" && e.record_at(1).text == "Massive Attack" &&
+		          e.latest().title == "Blue Monday",
+		      "each copy says its own song");
+		const notification_filter f;
+		check(notification_query::parse("teardrop").matches(e, f), "and a search finds any of them");
+
+		notification_record ride = make("com.maps", "Turn left", "onto Storgatan", "navigation");
+		notification_record ride2 = make("com.maps", "Keep right", "towards E4", "navigation");
+		notification_record dl = make("com.files", "film.mkv", "Downloading", "progress");
+		notification_record dl2 = make("com.files", "song.flac", "Downloading", "progress");
+		h.add(ride, 4000);
+		h.add(ride2, 5000);
+		h.add(dl, 6000);
+		h.add(dl2, 7000);
+		check(h.entries().size() == 3, "a route's turns and a download's files are statuses too, by category");
+
+		notification_record a = make("com.chat", "Lisa", "are you coming", "msg");
+		notification_record b = make("com.chat", "Anna", "lunch?", "msg");
+		notification_record c = make("com.chat", "Lisa", "on my way");
+		c.messages << notification_record::message{ "Lisa", "on my way" };
+		c.category = "transport";   // even claiming to be one
+		h.add(a, 8000);
+		h.add(b, 9000);
+		h.add(c, 10000);
+		check(h.entries().size() == 6 && !c.is_status(), "what a person sent is each its own, never a status");
+		notification_record shop = make("com.shop", "Shoes 40% off", "today only");
+		check(!shop.is_status(), "and news with no status kind is not one either");
+
+		// Saved and read back, and a history from before folding as it loads.
+		const QString dir = QDir::tempPath() + QString("/hydra-status-%1").arg(QCoreApplication::applicationPid());
+		QDir().mkpath(dir);
+		const QString path = dir + "/history.jsonl";
+		QString why;
+		check(h.save(path, &why), "saved");
+		notification_history back;
+		check(back.load(path, &why) && back.entries().size() == 6 && back.find(e.id) &&
+		          back.find(e.id)->record_at(1).title == "Teardrop",
+		      "read back, each song where it was");
+		{
+			QFile old(path);
+			old.open(QIODevice::WriteOnly | QIODevice::Truncate);
+			int k = 0;
+			for (const auto &s : { song("One", "U2"), song("Two 2", "Band 4") }) {
+				QJsonObject o{ { "add", s.to_json() }, { "id", QString("old%1").arg(k) },
+					           { "t", QJsonArray{ double(1000 * (k + 1)) } } };
+				if (k == 1)
+					o.insert("v", QJsonArray{ QJsonArray{ "2", "4" } });   // numbers, as before
+				old.write(QJsonDocument(o).toJson(QJsonDocument::Compact) + "\n");
+				++k;
+			}
+			old.write(QJsonDocument(QJsonObject{ { "again", "old1" }, { "t", 5000.0 }, { "v", QJsonArray{ "2", "4" } } })
+			            .toJson(QJsonDocument::Compact) + "\n");
+		}
+		notification_history folded;
+		check(folded.load(path, &why) && folded.entries().size() == 1 && folded.entries().first().times.size() == 3,
+		      QString("an old history's songs fold into one as it loads (%1)").arg(folded.entries().size()));
+		check(folded.entries().size() == 1 && folded.entries().first().record_at(1).title == "Two 2" &&
+		          folded.entries().first().record_at(2).title == "Two 2" &&
+		          folded.entries().first().record_at(0).title == "One",
+		      "its old number lists not read as titles");
+		QFile::remove(path);
+		check(QDir().rmdir(dir), "and nothing is left behind");
+	}
+
+	section("Varies: the person says a kind is one notification");
+	{
+		QTemporaryDir dir;
+		notification_store store(dir.path());
+		QString why;
+		check(store.load(&why), "an empty store loads");
+		const notification_record a = make("com.weather", "Cloudy", "light winds", QString(), "now");
+		const notification_record b = make("com.weather", "Sunny", "clear skies", QString(), "now");
+		const notification_record m = make("com.weather", "Lisa", "rain later?", "msg", "now");
+		store.history.add(a, 1000);
+		store.history.add(b, 2000);
+		store.history.add(m, 3000);
+		check(store.history.entries().size() == 3 && !a.is_status(), "words alone: three, none a status");
+		notification_apply_mark(store.filter, a, "varies", "channel");
+		check(store.save_state(&why) && store.retake_ids(&why), "marked Varies, the ids taken again");
+		check(store.history.entries().size() == 2 && store.history.find(store.history.id_of(a)) &&
+		          store.history.find(store.history.id_of(a))->times.size() == 2 &&
+		          store.history.find(store.history.id_of(a))->record_at(1).title == "Sunny",
+		      QString("the weather is one notification, each copy its words (%1 entries)")
+		        .arg(store.history.entries().size()));
+		check(store.history.id_of(m) == notification_history::content_id(m), "what a person sent is still its own");
+		store.history.add(make("com.weather", "Fog", "low visibility", QString(), "now"), 4000);
+		check(store.history.entries().size() == 2, "and a new copy joins it");
+		bool ok = false;
+		store.settle(false, &why, &ok);
+		notification_store again(dir.path());
+		check(again.load(&why) && again.history.entries().size() == 2, "another store reads it so");
+		notification_apply_mark(again.filter, a, "unmark", QString());
+		check(again.save_state(&why) && again.retake_ids(&why) && again.history.entries().size() == 4,
+		      QString("Unmark parts it again, each copy its own (%1)").arg(again.history.entries().size()));
 	}
 
 	section("the app's name as the launcher shows it");

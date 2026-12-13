@@ -94,7 +94,7 @@ Java_se_vibes_hydra_NotificationSorter_sortNative(JNIEnv *env, jclass, jstring d
 	// update of one already posted with the same words, which alerts once.
 	QJsonObject out{ { "act", QString::fromLatin1(notification_action_word(v.act)) },
 		             { "reason", v.reason },
-		             { "id", notification_history::content_id(n) },
+		             { "id", s->history.id_of(n) },
 		             { "alert", v.alert },
 		             { "new", how != notification_history::added::same } };
 	if (!ok)

@@ -18,6 +18,25 @@
 
 // --- the record -------------------------------------------------------------
 
+bool notification_record::from_person() const {
+	static const QStringList kinds{ QStringLiteral("msg"), QStringLiteral("email"), QStringLiteral("call"),
+		                            QStringLiteral("social") };
+	return !messages.isEmpty() || !conversation.isEmpty() || kinds.contains(category) ||
+	       style == QLatin1String("MessagingStyle");
+}
+
+bool notification_record::is_status() const {
+	static const QStringList kinds{ QStringLiteral("transport"),  QStringLiteral("progress"),
+		                            QStringLiteral("service"),    QStringLiteral("status"),
+		                            QStringLiteral("sys"),        QStringLiteral("navigation"),
+		                            QStringLiteral("stopwatch"),  QStringLiteral("workout"),
+		                            QStringLiteral("location_sharing") };
+	if (from_person())
+		return false;
+	return style.contains(QLatin1String("Media")) || style == QLatin1String("ProgressStyle") ||
+	       kinds.contains(category);
+}
+
 QString notification_record::all_text() const {
 	QStringList parts{ title, text, big_text, sub_text, conversation };
 	for (const message &m : messages)
@@ -50,6 +69,8 @@ QJsonObject notification_record::to_json() const {
 		o.insert("redacted", true);
 	if (!app.isEmpty())
 		o.insert("app", app);
+	if (!style.isEmpty())
+		o.insert("style", style);
 	return o;
 }
 
@@ -62,6 +83,7 @@ notification_record notification_record::from_json(const QJsonObject &o) {
 	n.key          = str("key");
 	n.package      = str("package");
 	n.app          = str("app");
+	n.style        = str("style");
 	n.channel      = str("channel");
 	n.category     = str("category");
 	n.title        = str("title");
@@ -229,6 +251,11 @@ QList<notification_record> notification_dump::parse(const QString &dump) {
 					n.sub_text = v.value;
 				else if (key == QLatin1String("android.conversationTitle"))
 					n.conversation = v.value;
+				else if (key == QLatin1String("android.template"))
+					n.style = v.value.mid(qMax(v.value.lastIndexOf(QLatin1Char('$')),
+					                           v.value.lastIndexOf(QLatin1Char('.'))) + 1);
+				else if (key == QLatin1String("android.mediaSession") && n.style.isEmpty())
+					n.style = QStringLiteral("MediaStyle");
 				key.clear();
 				value.clear();
 			};
@@ -690,6 +717,7 @@ void notification_filter::unmark(const notification_record &n) {
 	}
 	set_marks(kept);
 	unmark_noise(n);
+	unmark_varies(n);
 	const QStringList f = features(n);
 	for (feed_learner *l : { &m_up, &m_down }) {
 		// Bounded by the examples it holds: each pass takes one away.
@@ -724,6 +752,22 @@ void notification_filter::mark_noise(const notification_record &n, const QString
 	lines.removeAll(reach_text);
 	lines << reach_text;
 	set_noise(lines);
+}
+
+void notification_filter::mark_varies(const notification_record &n, const QString &scope) {
+	const QString reach_text = scope.isEmpty() ? scope_of(n) : scope;
+	m_varies.removeAll(reach_text);
+	m_varies << reach_text;
+}
+
+void notification_filter::unmark_varies(const notification_record &n) {
+	QStringList kept;
+	for (const QString &l : std::as_const(m_varies)) {
+		const notification_rules one = notification_rules::parse(QStringLiteral("leave ") + l);
+		if (one.rules.isEmpty() || !one.rules.first().matches(n))
+			kept << l;
+	}
+	m_varies = kept;
 }
 
 void notification_filter::unmark_noise(const notification_record &n) {
@@ -792,6 +836,7 @@ QJsonObject notification_filter::to_json() const {
 		bg.insert(it.key(), it.value());
 	return QJsonObject{ { "marks", QJsonArray::fromStringList(m_marks) },
 		                { "noise", QJsonArray::fromStringList(m_noise) },
+		                { "varies", QJsonArray::fromStringList(m_varies) },
 		                { "down", m_down.to_json() }, { "up", m_up.to_json() }, { "seen", bg } };
 }
 
@@ -804,6 +849,9 @@ void notification_filter::from_json(const QJsonObject &o) {
 	for (const QJsonValue &v : o.value("noise").toArray())
 		noise << v.toString();
 	set_noise(noise);
+	m_varies.clear();
+	for (const QJsonValue &v : o.value("varies").toArray())
+		m_varies << v.toString();
 	m_down = feed_learner::from_json(o.value("down").toObject());
 	m_up = feed_learner::from_json(o.value("up").toObject());
 	m_background.clear();
@@ -872,6 +920,14 @@ QJsonArray values_of(const QList<QStringList> &v) {
 	return a;
 }
 
+// **Where a copy's variables are in the file**: "v" for numbers, "w" for
+// a status's whole fields. Kept apart, because a history written before
+// a player's notifications were statuses holds their numbers under "v",
+// and read as whole fields they would put a number where a title was.
+QLatin1String values_key(bool status) {
+	return status ? QLatin1String("w") : QLatin1String("v");
+}
+
 QStringList strings_of(const QJsonValue &v) {
 	QStringList out;
 	for (const QJsonValue &x : v.toArray())
@@ -881,8 +937,13 @@ QStringList strings_of(const QJsonValue &v) {
 
 }  // namespace
 
-QStringList notification_history::numbers_of(const notification_record &n) {
+QStringList notification_history::variables_of(const notification_record &n, bool status) {
 	QStringList out;
+	if (status) {
+		for (QString notification_record::*f : variable_fields())
+			out << n.*f;
+		return out;
+	}
 	for (QString notification_record::*f : variable_fields()) {
 		auto it = number_pattern().globalMatch(n.*f);
 		while (it.hasNext())
@@ -896,6 +957,12 @@ notification_record notification_entry::record_at(int i) const {
 		return record;
 	const QStringList &v = values.at(i);
 	notification_record r = record;
+	if (status) {
+		const QList<QString notification_record::*> fields = variable_fields();
+		for (int f = 0; f < fields.size() && f < v.size(); ++f)
+			r.*fields.at(f) = v.at(f);
+		return r;
+	}
 	int k = 0;
 	for (QString notification_record::*f : variable_fields()) {
 		QString out;
@@ -934,7 +1001,7 @@ void notification_history::put_time(notification_entry &e, qint64 t, const QStri
 	}
 	const qsizetype i = std::lower_bound(e.times.begin(), e.times.end(), t) - e.times.begin();
 	if (!e.values.isEmpty() || !numbers.isEmpty()) {
-		const QStringList own = numbers_of(e.record);
+		const QStringList own = variables_of(e.record, e.status);
 		while (e.values.size() < e.times.size())
 			e.values << own;
 		e.values.insert(i, numbers);
@@ -942,7 +1009,44 @@ void notification_history::put_time(notification_entry &e, qint64 t, const QStri
 	e.times.insert(i, t);
 }
 
-QString notification_history::content_id(const notification_record &n) {
+void notification_history::set_varies(const QStringList &scopes) {
+	QStringList as_rules;
+	for (const QString &l : scopes)
+		as_rules << QStringLiteral("leave ") + l;
+	m_varies = notification_rules::parse(as_rules.join(QLatin1Char('\n')));
+}
+
+bool notification_history::is_status(const notification_record &n) const {
+	if (n.is_status())
+		return true;
+	if (n.from_person())
+		return false;
+	for (const notification_rule &r : m_varies.rules)
+		if (r.matches(n))
+			return true;
+	return false;
+}
+
+notification_entry &notification_history::entry_for(const notification_record &r, const QString &id, bool status) {
+	auto at = m_index.constFind(id);
+	if (at == m_index.cend()) {
+		at = m_index.insert(id, int(m_entries.size()));
+		notification_entry e{ r, id, {}, {}, 0 };
+		e.status = status;
+		m_entries << e;
+	}
+	return m_entries[*at];
+}
+
+QString notification_history::content_id(const notification_record &n, bool status) {
+	if (status) {
+		const QByteArray h = QCryptographicHash::hash(
+		  QStringList{ n.package, n.channel, n.ongoing ? QStringLiteral("ongoing status") : QStringLiteral("status") }
+		    .join(QChar(0x1f))
+		    .toUtf8(),
+		  QCryptographicHash::Sha256);
+		return QString::fromLatin1(h.toHex().left(12));
+	}
 	QStringList parts{ n.package, n.channel, masked(n.title) };
 	if (n.ongoing)
 		parts << QStringLiteral("ongoing");
@@ -956,9 +1060,10 @@ QString notification_history::content_id(const notification_record &n) {
 }
 
 notification_history::added notification_history::add(const notification_record &n, qint64 now_ms) {
-	const QString id = content_id(n);
+	const bool status = is_status(n);
+	const QString id = content_id(n, status);
 	const qint64 t = posted(n, now_ms);
-	const QStringList numbers = n.ongoing ? QStringList() : numbers_of(n);
+	const QStringList numbers = n.ongoing ? QStringList() : variables_of(n, status);
 	const auto at = m_index.constFind(id);
 	if (at != m_index.cend()) {
 		notification_entry &e = m_entries[*at];
@@ -966,7 +1071,7 @@ notification_history::added notification_history::add(const notification_record 
 			return added::same;
 		QJsonObject line{ { "again", id }, { "t", double(t) } };
 		if (!numbers.isEmpty())
-			line.insert("v", QJsonArray::fromStringList(numbers));
+			line.insert(values_key(status), QJsonArray::fromStringList(numbers));
 		const qsizetype same_time = e.times.indexOf(t);
 		if (same_time >= 0) {
 			// The same post rewritten -- a charger's minutes, a count going
@@ -989,11 +1094,12 @@ notification_history::added notification_history::add(const notification_record 
 		return added::again;
 	}
 	notification_entry e{ n, id, { t }, {}, 0 };
+	e.status = status;
 	if (!numbers.isEmpty())
 		e.values << numbers;
 	QJsonObject add_line{ { "add", n.to_json() }, { "id", id }, { "t", times_of(e.times) } };
 	if (!e.values.isEmpty())
-		add_line.insert("v", values_of(e.values));
+		add_line.insert(values_key(status), values_of(e.values));
 	const QByteArray l = line_of(add_line);
 	e.bytes = l.size();
 	m_bytes += l.size();
@@ -1028,6 +1134,21 @@ bool notification_history::load(const QString &path, QString *why) {
 	// written whole; `alias` reads them meanwhile.
 	QHash<QString, QString> alias;              // the id in the file -> the id now
 	QHash<QString, QStringList> alias_numbers;  // the numbers its own text had
+	// **A status no longer one comes apart**: kept whole while it was
+	// one, its copies go each to the entry its own text names, once the
+	// Varies mark that made it one is taken back.
+	QHash<QString, notification_record> split;  // the id in the file -> its record
+	const auto apart = [this](const notification_record &r, const QJsonValue &fields, qint64 t) {
+		notification_record one = r;
+		const QStringList w = strings_of(fields);
+		const QList<QString notification_record::*> f = variable_fields();
+		for (int i = 0; i < f.size() && i < w.size(); ++i)
+			one.*f.at(i) = w.at(i);
+		const bool status = is_status(one);
+		notification_entry &e = entry_for(one, content_id(one, status), status);
+		put_time(e, t, one.ongoing ? QStringList() : variables_of(one, status));
+		return &e;
+	};
 	// A line at a time: the file is meant to grow without bound.
 	while (!in.atEnd()) {
 		const QByteArray raw = in.readLine();
@@ -1037,35 +1158,48 @@ bool notification_history::load(const QString &path, QString *why) {
 			if (file_id.isEmpty() || m_index.contains(file_id) || alias.contains(file_id))
 				continue;
 			const notification_record r = notification_record::from_json(o.value("add").toObject());
-			const QString id = content_id(r);
-			const QStringList own = r.ongoing ? QStringList() : numbers_of(r);
-			const QJsonArray v = o.value("v").toArray();
+			const bool status = is_status(r);
 			QList<qint64> ts;
 			for (const QJsonValue &x : o.value("t").toArray())
 				ts << qint64(x.toDouble());
+			if (!status && o.contains("w")) {
+				split.insert(file_id, r);
+				const QJsonArray w = o.value("w").toArray();
+				for (int i = 0; i < ts.size(); ++i) {
+					notification_entry *e = apart(r, i < w.size() ? w.at(i) : QJsonValue(), ts.at(i));
+					e->bytes += raw.size() / ts.size();
+					m_bytes += raw.size() / ts.size();
+				}
+				continue;
+			}
+			const QString id = content_id(r, status);
+			const QStringList own = r.ongoing ? QStringList() : variables_of(r, status);
+			const QJsonArray v = o.value(values_key(status)).toArray();
 			if (id != file_id) {
 				alias.insert(file_id, id);
 				alias_numbers.insert(file_id, own);
 			}
-			auto at = m_index.constFind(id);
-			if (at == m_index.cend()) {
-				at = m_index.insert(id, int(m_entries.size()));
-				m_entries << notification_entry{ r, id, {}, {}, 0 };
-			}
-			notification_entry &e = m_entries[*at];
+			notification_entry &e = entry_for(r, id, status);
 			for (int i = 0; i < ts.size(); ++i)
 				put_time(e, ts.at(i), i < v.size() ? strings_of(v.at(i)) : own);
 			e.bytes += raw.size();
 			m_bytes += raw.size();
 		} else if (o.contains("again")) {
 			const QString file_id = o.value("again").toString();
+			if (split.contains(file_id)) {
+				notification_entry *e = apart(split.value(file_id), o.value("w"), qint64(o.value("t").toDouble()));
+				e->bytes += raw.size();
+				m_bytes += raw.size();
+				continue;
+			}
 			const auto at = m_index.constFind(alias.value(file_id, file_id));
 			if (at == m_index.cend())
 				continue;   // an entry forgotten since; compaction drops the line
 			notification_entry &e = m_entries[*at];
-			const QStringList numbers = o.contains("v") ? strings_of(o.value("v"))
+			const QString key = values_key(e.status);
+			const QStringList numbers = o.contains(key) ? strings_of(o.value(key))
 			                          : alias.contains(file_id) ? alias_numbers.value(file_id)
-			                          : e.record.ongoing ? QStringList() : numbers_of(e.record);
+			                          : e.record.ongoing ? QStringList() : variables_of(e.record, e.status);
 			put_time(e, qint64(o.value("t").toDouble()), numbers);
 			e.bytes += raw.size();
 			m_bytes += raw.size();
@@ -1115,7 +1249,7 @@ bool notification_history::save(const QString &path, QString *why) {
 	for (notification_entry &e : m_entries) {
 		QJsonObject o{ { "add", e.record.to_json() }, { "id", e.id }, { "t", times_of(e.times) } };
 		if (!e.values.isEmpty())
-			o.insert("v", values_of(e.values));
+			o.insert(values_key(e.status), values_of(e.values));
 		const QByteArray l = line_of(o);
 		e.bytes = l.size();
 		m_bytes += l.size();
@@ -1315,22 +1449,23 @@ bool notification_store::load(QString *why, const QString &rules_file) {
 		return false;
 	}
 	filter.rules = notification_rules::parse(rules_text);
+	// The state first: its Varies marks say what the history's ids are.
+	QFile in(state_path);
+	QJsonObject o;
+	if (in.exists()) {
+		if (!in.open(QIODevice::ReadOnly)) {
+			*why = QStringLiteral("cannot read %1").arg(state_path);
+			return false;
+		}
+		o = QJsonDocument::fromJson(in.readAll()).object();
+		filter.from_json(o.value("filter").toObject());
+	}
+	history.set_varies(filter.varies());
 	QString w;
 	if (!history.load(history_path, &w)) {
 		*why = QStringLiteral("cannot read %1: %2").arg(history_path, w);
 		return false;
 	}
-	QFile in(state_path);
-	if (!in.exists()) {
-		note_files();
-		return true;
-	}
-	if (!in.open(QIODevice::ReadOnly)) {
-		*why = QStringLiteral("cannot read %1").arg(state_path);
-		return false;
-	}
-	const QJsonObject o = QJsonDocument::fromJson(in.readAll()).object();
-	filter.from_json(o.value("filter").toObject());
 	// A history kept inside this file by the first build of 2026-12-10 is
 	// moved into the history's own file, once.
 	bool moved = false;
@@ -1424,6 +1559,24 @@ std::unique_ptr<QLockFile> notification_store::lock(QString *why) const {
 	return held;
 }
 
+bool notification_store::retake_ids(QString *why) {
+	// What is not in the file yet goes there first, or reading it again
+	// would lose it.
+	QString w;
+	if (!history.append(history_path, &w)) {
+		*why = QStringLiteral("cannot write %1: %2").arg(history_path, w);
+		return false;
+	}
+	history.set_varies(filter.varies());
+	if (!history.load(history_path, &w)) {
+		*why = QStringLiteral("cannot read %1: %2").arg(history_path, w);
+		return false;
+	}
+	bool ok = false;
+	settle(true, why, &ok);
+	return ok;
+}
+
 bool notification_store::refresh(QString *why, bool *reloaded) {
 	if (reloaded)
 		*reloaded = false;
@@ -1455,6 +1608,10 @@ bool notification_apply_mark(notification_filter &f, const notification_record &
 	const QString w = what.toLower();
 	if (w == QLatin1String("unmark"))
 		f.unmark(n);
+	else if (w == QLatin1String("varies"))
+		f.mark_varies(n, scope);
+	else if (w == QLatin1String("not-varies"))
+		f.unmark_varies(n);
 	else if (w == QLatin1String("noise"))
 		f.mark_noise(n, scope);
 	else if (w == QLatin1String("not-noise"))
@@ -1593,15 +1750,25 @@ int notification_command(const QStringList &args) {
 	if (command == QLatin1String("--mark-notification")) {
 		const notification_entry *e = h.find(rest.value(0));
 		const QString what = rest.value(1).toLower();
-		static const QStringList words{ "highlight", "strengthen", "weaken", "ban", "unmark", "noise", "not-noise" };
+		static const QStringList words{ "highlight", "strengthen", "weaken", "ban", "unmark", "noise", "not-noise", "varies", "not-varies" };
 		if (!e || !words.contains(what)) {
-			std::fprintf(stderr, "usage: hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark|noise|not-noise "
+			std::fprintf(stderr, "usage: hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark|noise|not-noise|varies|not-varies "
 			                     "[app|channel|from|WORDS] (the ID from hydra --notifications)\n");
 			return 2;
 		}
-		notification_apply_mark(f, e->record, what, rest.mid(2).join(QLatin1Char(' ')));
-		if (!store.save_state(&why))
+		const QStringList varied = f.varies();
+		const QString id = e->id;
+		const notification_record record = e->record;
+		notification_apply_mark(f, record, what, rest.mid(2).join(QLatin1Char(' ')));
+		if (!store.save_state(&why) || (f.varies() != varied && !store.retake_ids(&why)))
 			return fail();
+		e = h.find(store.history.id_of(record));
+		if (!e)
+			e = h.find(id);
+		if (!e) {
+			std::printf("%s marked\n", qPrintable(id));
+			return 0;
+		}
 		const notification_verdict v = f.judge(e->record);
 		std::printf("%s now %s: %s\n", qPrintable(e->id), word_of(v.act), qPrintable(v.reason));
 		return 0;
