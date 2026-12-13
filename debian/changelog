@@ -1,3 +1,13 @@
+hydra-browser (0.72-012) unstable; urgency=medium
+
+  * hydra --messages prints what Messenger and the feed have read, as JSON
+    lines, for other programs; a running Hydra saves what it holds first.
+  * Desktop notifications: Messenger's from qtkit (no "&amp;" on plain
+    servers, two quick messages one notification); a page's text escaped
+    only for a server that reads markup.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 13 Dec 2026 19:18:54 +0100
+
 hydra-browser (0.72-011) unstable; urgency=medium
 
   * Notifications: a player's songs, a download's files and other statuses
