@@ -72,7 +72,7 @@ sleep 2
 awake && echo "     (the screen would not go off; the wake is not measured)"
 post --es tag ring --es text ring
 wait_said 'alerting:' 1
-[ "$(said 'alerting:.* alarm screen')" -ge 1 ] && pass "a loud one alerts as its rule says" \
+[ "$(said 'alerting:.* alarm.* screen')" -ge 1 ] && pass "a loud one alerts as its rule says" \
 	|| fail "a loud one alerts as its rule says ($(sh_ logcat -d -s hydra.notifications:I | grep 'alerting:' | head -1))"
 sleep 1
 awake && pass "the screen is woken" || fail "the screen is woken"

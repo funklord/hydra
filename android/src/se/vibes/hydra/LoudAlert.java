@@ -1,15 +1,26 @@
 package se.vibes.hydra;
 
+import android.app.KeyguardManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Color;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioAttributes;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.Settings;
 import android.util.Log;
 
 /**
@@ -18,10 +29,21 @@ import android.util.Log;
  * option, and screen"). The flags are notification_filter.h's
  * `notification_alert`, decided by the rules:
  *
- *   TORCH   the camera's lamp blinks. Needs no permission.
+ *   TORCH   the camera's lamp strobes: two flashes of 40 ms every second
+ *           and a half, 5% of the time lit where it was half (holder,
+ *           2026-12-13: "the blinking of camera flash uses a lot of energy,
+ *           can we minimize the on time to a strobe?"). At full strength
+ *           where the phone can set one, since a short flash is seen by
+ *           how bright it is. Needs no permission.
  *   ALARM   the alarm tone, looping, on the alarm stream, which the ringer
  *           switch does not silence; its volume is the alarm volume.
- *   SCREEN  the screen comes on, showing the notification where it is.
+ *   SCREEN  with the phone locked or its screen off, a black screen with a
+ *           coloured frame pulsing round its edge, the notification's own
+ *           colour (EdgeFrame; holder, 2026-12-13: "blink the oled display
+ *           too with a bright coloured frame like on note9"). Black is
+ *           off on an OLED, so it costs little; a tap on it goes to the
+ *           notification. Where Android will not let it be shown, the
+ *           screen is only woken, showing the notification where it is.
  *
  * **One at a time, until it is answered**: tapping, swiping or the app
  * taking back the notification that started it stops it (`stop(key)`), and
@@ -39,21 +61,38 @@ public final class LoudAlert {
 	static final String TAG = "hydra.notifications";
 	public static final int TORCH = 1, ALARM = 2, SCREEN = 4;
 	static final long MOST_MS = 60_000;
-	static final long BLINK_MS = 250;
+	// The strobe: lit, dark, lit, dark -- 80 ms of 1500.
+	static final long[] STROBE_MS = { 40, 90, 40, 1330 };
+	static final String FRAME_CHANNEL = "loud_frame";
+	static final int FRAME_NOTIFICATION = 0x4c4f5544;   // "LOUD"
+	// Sent to the frame when the alert ends, and by it when it is tapped.
+	static final String ACTION_END = "se.vibes.hydra.LOUD_END";
+	static final String ACTION_ANSWERED = "se.vibes.hydra.LOUD_ANSWERED";
 
 	private static final Handler s_main = new Handler(Looper.getMainLooper());
 	private static String s_key;          // the notification it is for
 	private static Ringtone s_tone;
 	private static String s_torch;        // the camera whose lamp it blinks
-	private static boolean s_lit;
+	private static int s_step;            // where in STROBE_MS
+	private static int s_strength;        // the torch's strongest level, 0 for plain on
 	private static PowerManager.WakeLock s_wake;
+	private static Context s_app;
+	private static boolean s_framed;      // a frame was asked for
+	private static BroadcastReceiver s_answered;
 
 	private LoudAlert() {}
 
 	// Starts the alert for the notification `key`, on the main thread.
 	public static void start(final Context context, final String key, final int alert) {
+		start(context, key, alert, 0, "");
+	}
+
+	// The same, with the colour and the name the frame shows: the
+	// notification's own colour, 0 for none, and the app's name.
+	public static void start(final Context context, final String key, final int alert, final int color,
+	                         final String label) {
 		final Context app = context.getApplicationContext();
-		s_main.post(() -> begin(app, key, alert));
+		s_main.post(() -> begin(app, key, alert, color, label));
 	}
 
 	// Stops it, if it is the one for `key`; null stops whatever runs.
@@ -71,10 +110,11 @@ public final class LoudAlert {
 		public void run() {
 			if (s_torch == null)
 				return;
-			s_lit = !s_lit;
-			if (!torch(s_lit))
+			final int step = s_step;
+			s_step = (s_step + 1) % STROBE_MS.length;
+			if (!torch(step % 2 == 0))
 				return;
-			s_main.postDelayed(this, BLINK_MS);
+			s_main.postDelayed(this, STROBE_MS[step]);
 		}
 	};
 
@@ -82,7 +122,10 @@ public final class LoudAlert {
 
 	private static boolean torch(boolean on) {
 		try {
-			s_cameras.setTorchMode(s_torch, on);
+			if (on && s_strength > 1 && Build.VERSION.SDK_INT >= 33)
+				s_cameras.turnOnTorchWithStrengthLevel(s_torch, s_strength);
+			else
+				s_cameras.setTorchMode(s_torch, on);
 			return true;
 		} catch (Exception e) {
 			// In use by the camera app, or gone: no lamp this time.
@@ -92,10 +135,11 @@ public final class LoudAlert {
 		}
 	}
 
-	private static void begin(Context app, String key, int alert) {
+	private static void begin(Context app, String key, int alert, int color, String label) {
 		if (s_key != null)
 			end("another took its place");
 		s_key = key;
+		s_app = app;
 		final StringBuilder did = new StringBuilder();
 		if ((alert & TORCH) != 0) {
 			s_cameras = app.getSystemService(CameraManager.class);
@@ -103,9 +147,10 @@ public final class LoudAlert {
 			if (s_torch == null) {
 				did.append(" torch(none)");
 			} else {
-				s_lit = false;
+				s_strength = strength(s_cameras, s_torch);
+				s_step = 0;
 				s_blink.run();
-				did.append(" torch");
+				did.append(" torch(strobe").append(s_strength > 1 ? ", level " + s_strength : "").append(")");
 			}
 		}
 		if ((alert & ALARM) != 0) {
@@ -123,7 +168,8 @@ public final class LoudAlert {
 				did.append(" alarm");
 			}
 		}
-		if ((alert & SCREEN) != 0) {
+		final boolean framed = (alert & SCREEN) != 0 && frame(app, key, color, label, did);
+		if ((alert & SCREEN) != 0 && !framed) {
 			final PowerManager pm = app.getSystemService(PowerManager.class);
 			// Deprecated for activities, which can ask for it themselves; a
 			// listener has no window to ask with. TURN_SCREEN_ON is declared
@@ -139,9 +185,138 @@ public final class LoudAlert {
 		Log.i(TAG, "alerting:" + (did.length() == 0 ? " nothing" : did.toString()));
 	}
 
+	// **The frame, where Android lets it be shown.** A listener running in
+	// the background may not start an activity, with two ways round that:
+	// "Display over other apps" granted (an exemption of its own), or a
+	// full-screen intent, which Android carries out itself when the phone
+	// is locked or its screen off, as an alarm clock's is -- allowed to an
+	// app installed outside Play unless the person took it away (Android
+	// 14 on asks NotificationManager). That one needs a notification: it
+	// is silent, on a channel of its own, and gone as soon as the frame is
+	// up. With the screen on and the phone unlocked, the person is looking
+	// at it already, and no frame is drawn -- except for Try.
+	private static boolean frame(Context app, String key, int color, String label, StringBuilder did) {
+		final PowerManager pm = app.getSystemService(PowerManager.class);
+		final KeyguardManager guard = app.getSystemService(KeyguardManager.class);
+		final boolean looking = pm.isInteractive() && (guard == null || !guard.isKeyguardLocked());
+		if (looking && !"try".equals(key)) {
+			did.append(" frame(not needed: in use)");
+			return false;
+		}
+		final Intent show = new Intent(app, EdgeFrame.class)
+		  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION
+		            | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+		  .putExtra(EdgeFrame.EXTRA_COLOR, bright(color))
+		  .putExtra(EdgeFrame.EXTRA_LABEL, label == null ? "" : label)
+		  .putExtra(EdgeFrame.EXTRA_KEY, key);
+		listen_for_answer(app);
+		if (looking || Settings.canDrawOverlays(app)) {
+			try {
+				app.startActivity(show);
+				s_framed = true;
+				did.append(" frame");
+				return true;
+			} catch (Exception e) {
+				Log.w(TAG, "loud: the frame would not start: " + e);
+			}
+		}
+		final NotificationManager nm = app.getSystemService(NotificationManager.class);
+		if (nm == null || (Build.VERSION.SDK_INT >= 34 && !nm.canUseFullScreenIntent())) {
+			did.append(" frame(not allowed)");
+			return false;
+		}
+		// With Hydra's own notifications refused, the one that carries the
+		// intent is dropped without a word, and nothing would wake the
+		// screen (emulator, API 36: POST_NOTIFICATIONS not granted).
+		if (!nm.areNotificationsEnabled()) {
+			did.append(" frame(Hydra's notifications are off)");
+			return false;
+		}
+		if (nm.getNotificationChannel(FRAME_CHANNEL) == null) {
+			final NotificationChannel ch = new NotificationChannel(FRAME_CHANNEL, "Loud: the screen's frame",
+			                                                       NotificationManager.IMPORTANCE_HIGH);
+			ch.setDescription("Shows a loud notification's frame on a locked phone; it goes as soon as the frame is up.");
+			ch.setSound(null, null);
+			ch.enableVibration(false);
+			ch.setShowBadge(false);
+			nm.createNotificationChannel(ch);
+		}
+		final NotificationChannel ch = nm.getNotificationChannel(FRAME_CHANNEL);
+		if (ch == null || ch.getImportance() < NotificationManager.IMPORTANCE_HIGH) {
+			did.append(" frame(its channel is turned down)");
+			return false;
+		}
+		final PendingIntent pi = PendingIntent.getActivity(app, 0, show,
+		  PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+		final Notification n = new Notification.Builder(app, FRAME_CHANNEL)
+		  .setSmallIcon(android.R.drawable.ic_dialog_info)
+		  .setContentTitle(label == null || label.isEmpty() ? "Loud" : label)
+		  .setCategory(Notification.CATEGORY_ALARM)
+		  .setFullScreenIntent(pi, true)
+		  .setAutoCancel(true)
+		  .setTimeoutAfter(MOST_MS)
+		  .build();
+		try {
+			nm.notify(FRAME_NOTIFICATION, n);
+			s_framed = true;
+			did.append(" frame(full-screen intent)");
+			return true;
+		} catch (Exception e) {
+			Log.w(TAG, "loud: no full-screen intent: " + e);
+			did.append(" frame(refused)");
+			return false;
+		}
+	}
+
+	// A tap on the frame ends the alert, in whichever process it runs.
+	private static void listen_for_answer(Context app) {
+		if (s_answered != null)
+			return;
+		s_answered = new BroadcastReceiver() {
+			@Override
+			public void onReceive(Context c, Intent i) {
+				stop(i.getStringExtra(EdgeFrame.EXTRA_KEY));
+			}
+		};
+		final IntentFilter f = new IntentFilter(ACTION_ANSWERED);
+		if (Build.VERSION.SDK_INT >= 33)
+			app.registerReceiver(s_answered, f, Context.RECEIVER_NOT_EXPORTED);
+		else
+			app.registerReceiver(s_answered, f);
+	}
+
+	// The notification's colour made bright enough to be the frame: full
+	// value, some saturation; cyan when it has none.
+	static int bright(int color) {
+		if (color == 0 || color == Notification.COLOR_DEFAULT)
+			return 0xff00e5ff;
+		final float[] hsv = new float[3];
+		Color.colorToHSV(color, hsv);
+		if (hsv[1] < 0.15f)
+			return 0xff00e5ff;   // grey or white: no colour of its own to show
+		hsv[1] = Math.max(hsv[1], 0.6f);
+		hsv[2] = 1f;
+		return Color.HSVToColor(hsv);
+	}
+
 	private static void end(String why) {
 		s_main.removeCallbacks(s_timeout);
 		s_main.removeCallbacks(s_blink);
+		if (s_framed && s_app != null) {
+			s_app.sendBroadcast(new Intent(ACTION_END).setPackage(s_app.getPackageName()));
+			final NotificationManager nm = s_app.getSystemService(NotificationManager.class);
+			if (nm != null)
+				nm.cancel(FRAME_NOTIFICATION);
+			s_framed = false;
+		}
+		if (s_answered != null && s_app != null) {
+			try {
+				s_app.unregisterReceiver(s_answered);
+			} catch (IllegalArgumentException e) {
+				// not registered after all
+			}
+			s_answered = null;
+		}
 		if (s_torch != null) {
 			torch(false);
 			s_torch = null;
@@ -177,6 +352,20 @@ public final class LoudAlert {
 			Log.w(TAG, "loud: no alarm tones listed: " + e);
 		}
 		return null;
+	}
+
+	// The torch's strongest level, where the phone lets it be set (Android
+	// 13 on); 0 where it does not, and the plain on is used.
+	private static int strength(CameraManager cameras, String id) {
+		if (Build.VERSION.SDK_INT < 33)
+			return 0;
+		try {
+			final Integer most = cameras.getCameraCharacteristics(id)
+			  .get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+			return most == null ? 0 : most;
+		} catch (Exception e) {
+			return 0;
+		}
 	}
 
 	// The first camera with a flash unit, the back one on every phone that

@@ -129,7 +129,9 @@ struct notification_forget {
 // 2026-12-11: "loud should flash the torch and play an alarm as an option,
 // and screen"). Flags, written as words: `torch` blinks the camera's lamp,
 // `alarm` sounds the alarm tone on the alarm stream, which mute does not
-// silence, `screen` wakes the screen with the notification on it; `quiet`
+// silence, `screen` frames a locked phone's black screen in a pulsing band
+// of the app's colour (where Android allows it; else it wakes the screen
+// with the notification on it); `quiet`
 // is none of them. Each lasts until the notification is tapped, swiped or
 // taken back, or a minute has gone.
 enum notification_alert : int {

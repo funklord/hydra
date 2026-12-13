@@ -50,6 +50,11 @@
          PowerManager says later releases will want for it. -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.TURN_SCREEN_ON"/>
+    <!-- A loud notification's frame on a locked phone (EdgeFrame): the
+         listener runs in the background, where it may not start an
+         activity, and a full-screen intent is Android's own way to show
+         one over the lock screen, as an alarm clock does. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <!-- Camera and microphone, for a page that calls getUserMedia: a video
          call in the browser is the case, and Teams web is the one asked for.
 
@@ -212,6 +217,21 @@
              startup, "GetMethodID received NULL jclass" under
              QtNative.startQtNativeApplication; with the listener off the
              window opened. Same app, same files directory. -->
+        <!-- A loud notification's frame round a black screen (LoudAlert,
+             EdgeFrame). In the listener's process, which has no Qt: the
+             frame needs nothing of the browser. A task of its own, kept
+             out of Recents, so it never surfaces the browser's task. -->
+        <activity android:name="se.vibes.hydra.EdgeFrame"
+            android:process=":sorter"
+            android:exported="false"
+            android:taskAffinity="se.vibes.hydra.frame"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density|touchscreen|colorMode|grammaticalGender|fontWeightAdjustment|assetsPaths|resourcesUnused"/>
         <service android:name="se.vibes.hydra.NotificationSorter"
             android:process=":sorter"
             android:exported="true"

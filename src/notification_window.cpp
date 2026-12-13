@@ -295,8 +295,11 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	m_alarm = new QCheckBox(QStringLiteral("Sound an &alarm"), rules);
 	m_alarm->setObjectName(QStringLiteral("notification_alert_alarm"));
 	m_alarm->setToolTip(QStringLiteral("On the alarm stream, which silent mode does not quiet"));
-	m_screen = new QCheckBox(QStringLiteral("Wake the scr&een"), rules);
+	m_screen = new QCheckBox(QStringLiteral("Frame the scr&een"), rules);
 	m_screen->setObjectName(QStringLiteral("notification_alert_screen"));
+	m_screen->setToolTip(QStringLiteral("On a locked phone, a black screen with a band of the app's colour "
+	                                    "pulsing round its edge; a tap on it shows the notification"));
+	m_torch->setToolTip(QStringLiteral("Two short flashes every second and a half"));
 	for (QCheckBox *c : { m_torch, m_alarm, m_screen }) {
 		alert_row->addWidget(c);
 		connect(c, &QCheckBox::toggled, this, &notification_window::write_alert);

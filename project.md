@@ -43945,7 +43945,37 @@ ongoing one's) does not start it again. Decisions:
   releases will require for it, is declared; both it and `WAKE_LOCK` are
   install-time.
 
-`test/android/notification_loud.sh` checks it on an emulator.
+- **The torch strobes, 2026-12-13** (holder: "the blinking of camera
+  flash uses a lot of energy, can we minimize the on time to a strobe?"):
+  two flashes of 40 ms every 1.5 s, lit 5% of the time where the old
+  250 ms blink was lit half of it. At the torch's strongest level where
+  the phone lets it be set (Android 13 on), since a short flash is seen by
+  how bright it is.
+- **The screen is a coloured frame, 2026-12-13** (holder: "blink the oled
+  display too with a bright coloured frame like on note9"). This
+  supersedes "woken, not drawn over" above: the holder asked for the
+  frame. With the phone locked or its screen off, `EdgeFrame` shows a
+  black screen, unlit on an OLED, with a band of the notification's own
+  colour (made bright; cyan when it has none) pulsing round its rounded
+  edge, the app's name faint in the middle. A tap on it ends the alert and
+  leaves the lock screen with the app's own notification; the alert's end
+  or a minute closes it. With the screen on and unlocked no frame is drawn
+  (the person is looking already), except for Try. **How it may be shown
+  from the background**, where Android refuses a listener an activity: by
+  "Display over other apps", if the person granted it, else by a
+  full-screen intent, Android's own way over the lock screen (an alarm
+  clock's). That needs a notification: silent, on its own channel
+  (*Loud: the screen's frame*), and cancelled as the frame comes up, so it
+  copies nothing. Android 14 on lets the person take full-screen intents
+  away (`canUseFullScreenIntent`), and with Hydra's own notifications
+  refused the intent's notification is dropped without a word (measured on
+  the emulator: the frame never came and the screen stayed off); in any
+  of these, `screen` falls back to the wake lock. In the listener's process, with no Qt. Not measured on
+  the Fold3: whether One UI shows a full-screen intent from an app outside
+  Play, and how the band sits on its cover screen.
+
+`test/android/notification_loud.sh` checks it on an emulator, and
+`test/android/notification_loud_frame.sh` the frame on a locked one.
 
 **Acting on the verdict, built 2026-12-10** (the holder: "act on the
 verdict: hide, repost with buttons"). `hide` cancels the original, and

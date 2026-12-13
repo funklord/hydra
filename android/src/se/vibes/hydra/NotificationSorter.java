@@ -191,11 +191,28 @@ public class NotificationSorter extends NotificationListenerService {
 			// ongoing one posts, does not start it again.
 			final int alert = verdict.optInt("alert");
 			if (act.equals("loud") && alert != 0 && verdict.optBoolean("new"))
-				LoudAlert.start(this, sbn.getKey(), alert);
+				LoudAlert.start(this, sbn.getKey(), alert, sbn.getNotification().color, label(sbn));
 			// A hidden one was just cancelled, and is not a child still posted.
 			drop_orphan_summary(sbn, hidden ? sbn.getKey() : null);
 		} catch (Throwable t) {
 			Log.e(TAG, "failed: " + t);
+		}
+	}
+
+	// The app's name as the launcher shows it, for the loud frame; the
+	// package when it has none. The ApplicationInfo the system puts in every
+	// notification's extras first, since asking for another package's needs
+	// it to be visible to this one (Android 11 on), which it may not be.
+	private String label(StatusBarNotification sbn) {
+		final String pkg = sbn.getPackageName();
+		try {
+			final android.content.pm.PackageManager pm = getPackageManager();
+			final Object ai = sbn.getNotification().extras.getParcelable("android.appInfo");
+			if (ai instanceof android.content.pm.ApplicationInfo)
+				return pm.getApplicationLabel((android.content.pm.ApplicationInfo) ai).toString();
+			return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+		} catch (Exception e) {
+			return pkg;
 		}
 	}
 
