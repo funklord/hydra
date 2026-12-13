@@ -1,3 +1,12 @@
+hydra-browser (0.72-014) unstable; urgency=medium
+
+  * hydra --messages says what it has not seen (gap_before, spans, start);
+    --read --older all reads a conversation back to its start; its photos
+    are written full size; --structure records the page's shape without
+    its words.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 13 Dec 2026 23:46:12 +0100
+
 hydra-browser (0.72-013) unstable; urgency=medium
 
   * hydra --messages --read THREAD [--older N] --force has the running
