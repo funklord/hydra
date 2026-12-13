@@ -48,14 +48,14 @@ static notification_record make(const QString &pkg, const QString &title, const 
 // state column keeps it beside its icon.
 static QString verdict_of(QTreeWidget *list, const QString &what) {
 	for (int i = 0; i < list->topLevelItemCount(); ++i)
-		if (list->topLevelItem(i)->text(4).contains(what))
+		if (list->topLevelItem(i)->text(3).contains(what))
 			return list->topLevelItem(i)->data(0, Qt::UserRole + 1).toString();
 	return QStringLiteral("(no row)");
 }
 
 static void select(QTreeWidget *list, const QString &what) {
 	for (int i = 0; i < list->topLevelItemCount(); ++i)
-		if (list->topLevelItem(i)->text(4).contains(what))
+		if (list->topLevelItem(i)->text(3).contains(what))
 			list->setCurrentItem(list->topLevelItem(i));
 }
 
@@ -93,7 +93,12 @@ int main(int argc, char **argv) {
 	section("the history, listed and searched");
 	{
 		check(list->topLevelItemCount() == 4, "every notification kept is a row");
-		check(list->topLevelItem(0)->text(4).startsWith("Mamma"), "newest first");
+		check(list->topLevelItem(0)->text(3).startsWith("Mamma"), "newest first");
+		check(list->columnCount() == 5 && list->headerItem()->text(3) == "Notification",
+		      "no column for the app (holder, 2026-12-13: a bold line over the text instead)");
+		check(list->topLevelItem(0)->data(3, Qt::UserRole + 2).toString() == "chat",
+		      QString("the app's bold line, from its package where no name came with it (%1)")
+		        .arg(list->topLevelItem(0)->data(3, Qt::UserRole + 2).toString()));
 		check(!ban->isEnabled(), "a mark needs a row chosen");
 		search->setText("app:shop");
 		check(list->topLevelItemCount() == 3, "a search narrows it as it is typed");
@@ -169,7 +174,7 @@ int main(int argc, char **argv) {
 			return 1;
 		auto icon_of = [list](const QString &what) {
 			for (int i = 0; i < list->topLevelItemCount(); ++i)
-				if (list->topLevelItem(i)->text(4).contains(what))
+				if (list->topLevelItem(i)->text(3).contains(what))
 					return !list->topLevelItem(i)->icon(0).isNull();
 			return false;
 		};
@@ -217,9 +222,11 @@ int main(int argc, char **argv) {
 		int short_rows = 0, wrapped = 0;
 		for (int i = 0; i < list->topLevelItemCount(); ++i) {
 			QTreeWidgetItem *it = list->topLevelItem(i);
-			for (const int c : { 4, 5 }) {
-				const QRect need = list->fontMetrics().boundingRect(
+			for (const int c : { 3, 4 }) {
+				QRect need = list->fontMetrics().boundingRect(
 				  QRect(0, 0, list->header()->sectionSize(c) - 8, 1 << 20), Qt::TextWordWrap, it->text(c));
+				if (c == 3)   // and the app's bold line over it
+					need.setHeight(need.height() + list->fontMetrics().lineSpacing());
 				wrapped += need.height() > list->fontMetrics().lineSpacing() * 2;
 				short_rows += list->visualItemRect(it).height() < need.height();
 			}
@@ -227,7 +234,7 @@ int main(int argc, char **argv) {
 		check(wrapped > 0 && short_rows == 0,
 		      QString("as wide as a phone, rows are as tall as their wrapped text (%1 wrap past two lines, %2 cut)")
 		        .arg(wrapped).arg(short_rows));
-		check(list->header()->sectionSize(4) > list->header()->sectionSize(5),
+		check(list->header()->sectionSize(3) > list->header()->sectionSize(4),
 		      "and the notification keeps more of the width than the reason");
 		QTreeWidget wide;
 		wide.setColumnCount(3);

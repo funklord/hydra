@@ -48,6 +48,8 @@ QJsonObject notification_record::to_json() const {
 		           { "ongoing", ongoing }, { "summary", summary } };
 	if (redacted)
 		o.insert("redacted", true);
+	if (!app.isEmpty())
+		o.insert("app", app);
 	return o;
 }
 
@@ -59,6 +61,7 @@ notification_record notification_record::from_json(const QJsonObject &o) {
 	notification_record n;
 	n.key          = str("key");
 	n.package      = str("package");
+	n.app          = str("app");
 	n.channel      = str("channel");
 	n.category     = str("category");
 	n.title        = str("title");
@@ -1244,13 +1247,13 @@ bool notification_query::matches(const notification_entry &e, const notification
 		bool ok = false;
 		const auto has = [&t](const QString &s) { return s.contains(t.value, Qt::CaseInsensitive); };
 		if (t.field.isEmpty()) {
-			ok = has(n.all_text()) || has(n.package);
+			ok = has(n.all_text()) || has(n.package) || has(n.app);
 			// What each copy said, its own numbers in it: "at 6" finds the
 			// copy that said 6.
 			for (int i = 0; !ok && e.varies() && i < e.values.size(); ++i)
 				ok = has(e.record_at(i).all_text());
 		} else if (t.field == QLatin1String("app")) {
-			ok = has(n.package);
+			ok = has(n.package) || has(n.app);
 		} else if (t.field == QLatin1String("channel")) {
 			ok = has(n.channel);
 		} else if (t.field == QLatin1String("category")) {

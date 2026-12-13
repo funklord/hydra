@@ -199,8 +199,8 @@ public class NotificationSorter extends NotificationListenerService {
 		}
 	}
 
-	// The app's name as the launcher shows it, for the loud frame; the
-	// package when it has none. The ApplicationInfo the system puts in every
+	// The app's name as the launcher shows it, for the loud frame and the
+	// list's bold line; the package when it has none. The ApplicationInfo the system puts in every
 	// notification's extras first, since asking for another package's needs
 	// it to be visible to this one (Android 11 on), which it may not be.
 	private String label(StatusBarNotification sbn) {
@@ -228,6 +228,9 @@ public class NotificationSorter extends NotificationListenerService {
 		final JSONObject o = new JSONObject();
 		o.put("key", sbn.getKey());
 		o.put("package", sbn.getPackageName());
+		final String app = label(sbn);
+		if (!app.equals(sbn.getPackageName()))
+			o.put("app", app);
 		o.put("channel", n.getChannelId() == null ? "" : n.getChannelId());
 		o.put("category", n.category == null ? "" : n.category);
 		o.put("title", text(x, Notification.EXTRA_TITLE));

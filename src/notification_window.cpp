@@ -37,10 +37,12 @@
 
 namespace {
 
-enum column { state, when, times, app, what, why };
+enum column { state, when, times, what, why };
 
 // The verdict's word, kept on the state column for tests and accessibility.
 constexpr int k_verdict_role = Qt::UserRole + 1;
+// The app's name, drawn as a bold line over the notification's text.
+constexpr int k_app_role = Qt::UserRole + 2;
 constexpr int k_summary_most = 280;   // characters; the whole text is the tooltip
 
 // **What decided a notification, as an icon** (holder, 2026-12-13: "the
@@ -121,6 +123,12 @@ QString state_kind(const notification_verdict &v, bool noise) {
 // view asks its delegate for a size with no width to wrap in, so a row was
 // as tall as its two-line time and a longer notification or reason lost
 // its last lines; this measures the text in the column's width.
+//
+// **The app is a bold line over the notification** (holder, 2026-12-13:
+// "If App, instead of being a separate column was a bold line on top of
+// the Notification lines I would have to scroll much less"). A column of
+// its own took a phone's width from the text beside it, which then wrapped
+// into more lines; a line over the text costs one line a row.
 class wrapping_delegate : public QStyledItemDelegate {
 public:
 	wrapping_delegate(QHeaderView *head, QObject *parent) : QStyledItemDelegate(parent), m_head(head) {}
@@ -129,18 +137,62 @@ public:
 		QSize size = QStyledItemDelegate::sizeHint(option, index);
 		if (index.column() != column::what && index.column() != column::why)
 			return size;
-		const int margin = 2 * (option.widget ? option.widget->style() : QApplication::style())
-		                         ->pixelMetric(QStyle::PM_FocusFrameHMargin, nullptr, option.widget) + 2;
+		const int margin = 2 * text_margin(option) + 2;
 		const int width = m_head->sectionSize(index.column()) - margin;
 		if (width <= 0)
 			return size;
 		const QRect text = option.fontMetrics.boundingRect(QRect(0, 0, width, 1 << 20), Qt::TextWordWrap,
 		                                                   index.data(Qt::DisplayRole).toString());
-		size.setHeight(qMax(size.height(), text.height() + margin));
+		const int app = index.data(k_app_role).toString().isEmpty() ? 0 : QFontMetrics(app_font(option)).lineSpacing();
+		size.setHeight(qMax(size.height(), app + text.height() + margin));
 		return size;
 	}
 
+	void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+		const QString app = index.data(k_app_role).toString();
+		if (app.isEmpty()) {
+			QStyledItemDelegate::paint(p, option, index);
+			return;
+		}
+		QStyleOptionViewItem opt = option;
+		initStyleOption(&opt, index);
+		const QString text = opt.text;
+		opt.text.clear();
+		const QWidget *w = opt.widget;
+		QStyle *style = w ? w->style() : QApplication::style();
+		// Background, selection and focus as any cell has them; the two
+		// lines drawn over it, in the colour the style would have used.
+		style->drawControl(QStyle::CE_ItemViewItem, &opt, p, w);
+		const int m = text_margin(opt);
+		const QRect r = style->subElementRect(QStyle::SE_ItemViewItemText, &opt, w).adjusted(m, m, -m, -m);
+		const QPalette::ColorGroup group = !(opt.state & QStyle::State_Enabled) ? QPalette::Disabled
+		                                 : (opt.state & QStyle::State_Active)    ? QPalette::Normal
+		                                                                         : QPalette::Inactive;
+		const QPalette::ColorRole role =
+		  (opt.state & QStyle::State_Selected) ? QPalette::HighlightedText : QPalette::Text;
+		p->save();
+		p->setPen(opt.palette.color(group, role));
+		const QFont bold = app_font(opt);
+		p->setFont(bold);
+		const QFontMetrics bm(bold);
+		p->drawText(QRect(r.left(), r.top(), r.width(), bm.lineSpacing()), Qt::AlignLeft | Qt::AlignVCenter,
+		            bm.elidedText(app, Qt::ElideRight, r.width()));
+		p->setFont(opt.font);
+		p->drawText(r.adjusted(0, bm.lineSpacing(), 0, 0), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, text);
+		p->restore();
+	}
+
 private:
+	static int text_margin(const QStyleOptionViewItem &option) {
+		return (option.widget ? option.widget->style() : QApplication::style())
+		         ->pixelMetric(QStyle::PM_FocusFrameHMargin, nullptr, option.widget) + 1;
+	}
+	static QFont app_font(const QStyleOptionViewItem &option) {
+		QFont f = option.font;
+		f.setBold(true);
+		return f;
+	}
+
 	QHeaderView *m_head;
 };
 
@@ -210,7 +262,7 @@ notification_window::notification_window(notification_store *store, QWidget *par
 
 	m_list = new QTreeWidget(history);
 	m_list->setObjectName(QStringLiteral("notification_list"));
-	m_list->setHeaderLabels({ QString(), QStringLiteral("When"), QStringLiteral("\u00d7"), QStringLiteral("App"),
+	m_list->setHeaderLabels({ QString(), QStringLiteral("When"), QStringLiteral("\u00d7"),
 	                          QStringLiteral("Notification"), QStringLiteral("Why") });
 	m_list->headerItem()->setToolTip(column::state, QStringLiteral("What decided it"));
 	m_list->headerItem()->setToolTip(column::times, QStringLiteral("How many times it was posted"));
@@ -220,8 +272,8 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	// **Lines that wrap, not a row a screen and a half wide** (holder,
 	// 2026-12-13: "allow certain (not all) multiline fields"). The
 	// notification and why it went where it did wrap in the width they are
-	// given; the time is two lines, the hour over the day; the app is the
-	// last part of its package. The rest keep to one line.
+	// given, the app a bold line over the notification; the time is two
+	// lines, the hour over the day. The rest keep to one line.
 	m_list->setWordWrap(true);
 	m_list->setUniformRowHeights(false);
 	m_list->setTextElideMode(Qt::ElideNone);
@@ -229,7 +281,7 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	QHeaderView *head = m_list->header();
 	head->setStretchLastSection(false);
 	head->setMinimumSectionSize(24);
-	for (const int c : { int(column::state), int(column::when), int(column::times), int(column::app) })
+	for (const int c : { int(column::state), int(column::when), int(column::times) })
 		head->setSectionResizeMode(c, QHeaderView::ResizeToContents);
 	head->setSectionResizeMode(column::what, QHeaderView::Stretch);
 	head->setSectionResizeMode(column::why, QHeaderView::Interactive);
@@ -465,14 +517,14 @@ void notification_window::refresh() {
 		item->setText(column::when, at.toString(QStringLiteral("HH:mm\nyyyy-MM-dd")));
 		item->setToolTip(column::when, at.toString(QStringLiteral("yyyy-MM-dd HH:mm")));
 		item->setText(column::times, e->times.size() > 1 ? QString::number(e->times.size()) : QString());
-		item->setText(column::app, app_short(e->record.package));
-		item->setToolTip(column::app, e->record.package);
+		item->setData(column::what, k_app_role,
+		              e->record.app.isEmpty() ? app_short(e->record.package) : e->record.app);
 		QString what = summary_of(latest);
 		if (what.size() > k_summary_most)
 			what = what.left(k_summary_most - 1) + QChar(0x2026);
 		item->setText(column::what, what);
 		// A variable's values, newest first, under its whole text.
-		QString tip = latest.all_text();
+		QString tip = e->record.package + QStringLiteral("\n\n") + latest.all_text();
 		if (e->varies()) {
 			QStringList seen;
 			for (int i = int(e->values.size()) - 1; i >= 0 && seen.size() < 12; --i)

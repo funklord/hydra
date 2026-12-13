@@ -637,6 +637,23 @@ int main(int argc, char **argv) {
 		      "each time with the numbers its own entry had, the again line's too");
 	}
 
+	section("the app's name as the launcher shows it");
+	{
+		notification_record n = make("com.google.android.gm", "Anna", "Lunch?", "email");
+		n.app = "Gmail";
+		const notification_record back = notification_record::from_json(n.to_json());
+		check(back.app == "Gmail", "kept with the record");
+		check(notification_record::from_json(make("com.x", "a", "b").to_json()).app.isEmpty() &&
+		          !make("com.x", "a", "b").to_json().contains("app"),
+		      "and not written where none came");
+		notification_history h;
+		h.add(n, 0);
+		const notification_filter f;
+		check(notification_query::parse("app:gmail").matches(h.entries().first(), f) &&
+		          notification_query::parse("gmail").matches(h.entries().first(), f),
+		      "app: and a bare word find it by its name as well as its package");
+	}
+
 	section("noise: moved away, judged as before");
 	{
 		notification_filter f;

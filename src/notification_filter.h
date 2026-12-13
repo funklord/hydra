@@ -30,6 +30,8 @@
 struct notification_record {
 	QString key;            // the system's own key, unique while posted
 	QString package;        // the app that posted it
+	QString app;            // its name as the launcher shows it; empty where
+	                        // not known (the desktop, history from before)
 	QString channel;        // its channel id
 	QString category;       // Notification.category: msg, call, email, promo ...
 	QString title, text, big_text, sub_text;

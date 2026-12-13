@@ -43814,9 +43814,14 @@ themselves.
   out. The verdict and its reason are the icon's tooltip.
 - **Some fields wrap, the rest do not** (holder: "allow certain (not all)
   multiline fields"): the notification and why it went where it did wrap
-  in the width they have, the time is the hour over the day, the app is
-  the last part of its package with the whole in its tooltip, and the
-  list never scrolls sideways. A summary past 280 characters is cut, the
+  in the width they have, the time is the hour over the day, and the
+  list never scrolls sideways. **The app is a bold line over the
+  notification, not a column** (holder, 2026-12-13: "I would have to
+  scroll much less"): a column took a phone's width from the text, which
+  then wrapped into more lines than the one the app line costs. It is the
+  name the launcher shows, which the phone's listener records as `app`,
+  else the last part of the package; the package heads the tooltip, and
+  `app:` searches both. A summary past 280 characters is cut, the
   whole being the tooltip, with a variable's numbers, newest first.
 
 ### On the phone: buttons on other apps' notifications, and loud alerts {#notification-android}
