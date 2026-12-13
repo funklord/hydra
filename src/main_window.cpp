@@ -10873,7 +10873,7 @@ bool main_window::save_site_store(QString *why) {
 	return m_messages->save_to_disk(why);
 }
 
-QString main_window::read_conversation(const QString &thread, int older) {
+QString main_window::read_conversation(const QString &thread, int older, bool structure) {
 	if (m_messenger_window)
 		return QStringLiteral("refused: the Messenger window is open; read the conversation there");
 	make_messenger();
@@ -10890,7 +10890,7 @@ QString main_window::read_conversation(const QString &thread, int older) {
 	// Not away while reading: a look's plan would throw the page away.
 	m_messenger_host->set_away({});
 	QString why;
-	if (!m_messenger_fetch->start(thread, older, &why))
+	if (!m_messenger_fetch->start(thread, older, &why, structure))
 		return QStringLiteral("refused: ") + why;
 	return QStringLiteral("reading");
 }

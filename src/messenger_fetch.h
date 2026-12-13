@@ -27,7 +27,9 @@ public:
 	// Begin reading `thread` and `older` pages before it, or with
 	// k_all, back to its start. False, with `why`, when one is already
 	// being read.
-	bool start(const QString &thread, int older, QString *why);
+	// With `structure`, each message's shape -- its words masked -- is also
+	// written beside the conversation's photos, as structure.jsonl.
+	bool start(const QString &thread, int older, QString *why, bool structure = false);
 	static constexpr int k_all = -1;
 	// "reading N" (N lines kept so far), "done N", "done N start" (read
 	// back to the conversation's start), or "failed: why"; empty before any.
@@ -56,6 +58,7 @@ signals:
 private:
 	void step();
 	void finish(const QString &status);
+	void say_modes();
 	int kept() const;
 	bool reading() const { return m_status.startsWith(QLatin1String("reading")); }
 
@@ -68,6 +71,7 @@ private:
 	QString m_status;
 	int m_older_left = 0;
 	bool m_all = false;
+	bool m_structure = false;
 	int m_dry = 0;          // asks in a row that showed no line not yet seen
 	QSet<QString> m_seen;   // the lines this reading has been shown
 	int m_seen_before = 0;  // how many before the last ask

@@ -36,8 +36,7 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 	// reloaded capture forgets that this one's photos go at full size.
 	connect(m_app, &messenger_app::page_started, this, [this] {
 		if (reading())
-			m_host->command(QStringLiteral("photos_full"),
-			                QJsonObject{ { QStringLiteral("thread"), m_thread } });
+			say_modes();
 	});
 	// A page sent to a sign-in or a check reads nothing; say so at once.
 	connect(m_host, &site_app_host::state_changed, this, [this](site_app_host::state s) {
@@ -50,13 +49,21 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 	});
 }
 
-bool messenger_fetch::start(const QString &thread, int older, QString *why) {
+void messenger_fetch::say_modes() {
+	const QString on = reading() ? m_thread : QString();
+	m_host->command(QStringLiteral("photos_full"), QJsonObject{ { QStringLiteral("thread"), on } });
+	m_host->command(QStringLiteral("structure"),
+	                QJsonObject{ { QStringLiteral("thread"), m_structure ? on : QString() } });
+}
+
+bool messenger_fetch::start(const QString &thread, int older, QString *why, bool structure) {
 	if (reading()) {
 		if (why)
 			*why = QStringLiteral("already reading %1").arg(m_thread);
 		return false;
 	}
 	m_thread = thread;
+	m_structure = structure;
 	m_all = older == k_all;
 	m_older_left = m_all ? 0 : qBound(0, older, 50);
 	m_dry = 0;
@@ -67,8 +74,9 @@ bool messenger_fetch::start(const QString &thread, int older, QString *why) {
 	m_ceiling->setInterval(m_all ? k_all_ceiling_ms : k_ceiling_ms);
 	m_host->start();
 	m_host->retry();
-	// Its photos at full size, to disk, while it is read (#site-app-export).
-	m_host->command(QStringLiteral("photos_full"), QJsonObject{ { QStringLiteral("thread"), thread } });
+	// Its photos at full size, to disk, while it is read, and its shape
+	// when asked (#site-app-export).
+	say_modes();
 	m_host->command(QStringLiteral("open"),
 	                QJsonObject{ { QStringLiteral("thread"), thread },
 	                             { QStringLiteral("e2ee"), m_app->encrypted(thread) } });
@@ -115,9 +123,9 @@ void messenger_fetch::finish(const QString &status) {
 	m_quiet->stop();
 	m_ceiling->stop();
 	m_status = status;
+	say_modes();   // both off: no longer reading
 	// Back to the list, as the background reading leaves it: a page left in
 	// a conversation goes on marking what arrives there seen.
-	m_host->command(QStringLiteral("photos_full"), QJsonObject{ { QStringLiteral("thread"), QString() } });
 	m_host->command(QStringLiteral("newest"));
 	m_host->command(QStringLiteral("list"));
 	emit finished(m_thread);

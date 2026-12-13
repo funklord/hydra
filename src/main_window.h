@@ -217,7 +217,7 @@ public:
 	// answer is "reading" or why not; read_status then says "reading",
 	// "done N" or "failed: ...". Refused while the Messenger window is open,
 	// which has the page and would see its conversation switched.
-	QString read_conversation(const QString &thread, int older);
+	QString read_conversation(const QString &thread, int older, bool structure = false);
 	QString read_status(const QString &thread) const;
 
 	// Bring a node that is already in the tree to the front. `open_node` does

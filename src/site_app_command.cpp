@@ -6,6 +6,7 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -25,7 +26,7 @@ void usage() {
 	std::fprintf(stderr,
 	  "usage: hydra --messages [--site SITE] [--thread ID] [--since WHEN]\n"
 	  "                        [--threads] [--no-save]\n"
-	  "       hydra --messages --read THREAD [--older N|all] --force\n");
+	  "       hydra --messages --read THREAD [--older N|all] [--structure] --force\n");
 }
 
 // An ISO date or time, or a span back from now: 30m, 6h, 2d.
@@ -61,7 +62,7 @@ QString thread_of(const QString &text) {
 // opens it on Facebook, which marks it seen for whoever wrote, so it is
 // refused unless the person said --force. Needs a running Hydra: the page
 // and the sign-in are its.
-int read_command(const QString &thread, int older, bool force) {
+int read_command(const QString &thread, int older, bool force, bool structure) {
 	if (!force) {
 		std::fprintf(stderr,
 		  "hydra: --read opens the conversation on Facebook, which marks it seen\n"
@@ -70,7 +71,10 @@ int read_command(const QString &thread, int older, bool force) {
 	}
 	single_instance guard(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
 	QString reply;
-	if (!guard.ask(QStringLiteral("read-thread\t%1\t%2").arg(thread).arg(older), &reply, 10000)) {
+	QString request = QStringLiteral("read-thread\t%1\t%2").arg(thread).arg(older);
+	if (structure)
+		request += QStringLiteral("\tstructure");
+	if (!guard.ask(request, &reply, 10000)) {
 		std::fprintf(stderr, "hydra: --read needs Hydra running, signed in to Facebook\n");
 		return 1;
 	}
@@ -94,6 +98,10 @@ int read_command(const QString &thread, int older, bool force) {
 		if (reply.startsWith(QLatin1String("done"))) {
 			std::fprintf(stderr, "hydra: %s lines%s\n", qPrintable(reply.section(' ', 1, 1)),
 			             reply.endsWith(QLatin1String(" start")) ? ", back to the start" : "");
+			if (structure)
+				std::fprintf(stderr, "hydra: the page's shape is in %s\n",
+				             qPrintable(QDir(messenger_app::photo_dir())
+				                            .filePath(thread + QStringLiteral("/structure.jsonl"))));
 			return 0;
 		}
 		if (!reply.startsWith(QLatin1String("reading"))) {
@@ -122,6 +130,7 @@ int site_app_command(int argc, char **argv) {
 	QString read_thread;
 	int older = 0;
 	bool force = false;
+	bool structure = false;
 	for (int i = 2; i < args.size(); ++i) {
 		const QString &a = args.at(i);
 		const bool has_value = i + 1 < args.size();
@@ -146,6 +155,8 @@ int site_app_command(int argc, char **argv) {
 			older = n == QLatin1String("all") ? -1 : n.toInt();
 		} else if (a == QLatin1String("--force")) {
 			force = true;
+		} else if (a == QLatin1String("--structure")) {
+			structure = true;
 		} else {
 			usage();
 			return 2;
@@ -154,7 +165,7 @@ int site_app_command(int argc, char **argv) {
 
 	// Read now, then print that conversation as it was kept.
 	if (!read_thread.isEmpty()) {
-		const int read = read_command(read_thread, older, force);
+		const int read = read_command(read_thread, older, force, structure);
 		if (read != 0)
 			return read;
 		query.site = QStringLiteral("messenger");

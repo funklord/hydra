@@ -30015,9 +30015,19 @@ DevTools scraper's capture. Its eight findings and where each stands:
 8. *A "?" line read as outgoing where the label names nobody* -- open:
    `out` is the bubble's side, or a label naming "You".
 
-4 to 8 wait on the real page's structure: a structure-only capture of
-the open conversation's message elements (tags, roles, labels' shapes,
-no words) from the holder's running Hydra would settle them.
+4 to 8 wait on the real page's structure, and **the tool for it is
+built**: `--structure` on a `--read` writes, beside the conversation's
+photos, `structure.jsonl` -- one line a message, the outline of the row
+it sits in: tags, roles, attribute names, computed display, images'
+schemes and drawn sizes, and labels, alt text and text with every word
+masked to its shape ("Xxx Xx") except Messenger's own vocabulary (sent,
+by, replied, edited, unsent, reacted, photo, call, days, months) and
+clock times; other digits become 9. try_site_app checks the stand-in's
+names and words are not in it. **What it waits for: the holder running
+`hydra --messages --read THREAD --older all --structure --force` once on
+a conversation with headings, reactions, edits, calls and photos** --
+which marks that conversation seen -- and handing `structure.jsonl` to a
+session; it holds no words, so it may be read.
 
 Tested: `test_site_app` (*the export*) checks one object a line, a text
 with quotes and a newline intact, the order, each filter and the

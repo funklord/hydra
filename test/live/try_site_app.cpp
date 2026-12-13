@@ -1009,7 +1009,7 @@ int main(int argc, char **argv) {
 
 		// **All of it, back to the start, ended by nothing new** (reported
 		// 2026-12-13): the stand-in's 500 has 200 lines.
-		check(fetch.start("500", messenger_fetch::k_all, &why), "a reading back to the start begins");
+		check(fetch.start("500", messenger_fetch::k_all, &why, true), "a reading back to the start begins");
 		const bool whole = wait_for([&] { return !fetch.status().startsWith("reading"); },
 		                            15 * 60 * 1000);
 		const int all = int(store.lines("messenger", "500").size());
@@ -1042,6 +1042,17 @@ int main(int argc, char **argv) {
 				exported = QJsonDocument::fromJson(row).object().value("photo_files").toArray()
 				             .at(0).toString() == file;
 		check(exported, "and the export gives its full path");
+
+		// **The page's shape, without its words** (#site-app-export): the
+		// stand-in's labels say "Message sent 7:02 AM by Ben Ek: line 37".
+		QFile shape(photo_dir.filePath("500/structure.jsonl"));
+		const QByteArray rows = shape.open(QIODevice::ReadOnly) ? shape.readAll() : QByteArray();
+		const int count = int(rows.count('\n'));
+		check(count >= 150, QString("a shape for each message read (%1)").arg(count));
+		check(rows.contains("Message sent") && rows.contains("7:02") && rows.contains("Xxx Xx"),
+		      "Messenger's own words and the clock kept, a name masked to its shape");
+		check(!rows.contains("Ben") && !rows.contains("line 3"),
+		      "and no name or message word left in it");
 	}
 
 	section("a page that leaves the site wants the person");

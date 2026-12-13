@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QImage>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -331,6 +332,7 @@ const char k_capture[] = R"JS(
       if (n.parentElement && n.parentElement.closest('[data-message-id]')) continue;
       var r = n.getBoundingClientRect();
       photos(thread, id.slice(0, 300), n);
+      structure(thread, id.slice(0, 300), n);
       items.push({ id: id.slice(0, 300), text: text_of(n), failed: failed_of(n), art: art_of(n),
                    reactions: reactions_of(n), face: face_of(n),
                    side: (r.left + r.width / 2) > middle ? 'right' : 'left',
@@ -394,6 +396,64 @@ const char k_capture[] = R"JS(
       sent_full[key] = 1;
       send({ kind: 'photo_full', thread: thread, id: id, n: n, data: data });
     } catch (e) {}
+  };
+  // **The page's shape, without its words** (#site-app-export): what a
+  // message element is made of -- tags, roles, attribute names, and its
+  // labels and text with every word masked but Messenger's own -- so how
+  // the real page builds a heading, a reaction or a time can be studied
+  // from the holder's running Hydra without anybody's message in it. Only
+  // while asked (`structure`), and each element once.
+  var structure_on = '', structure_sent = {}, structure_count = 0;
+  var ui_words = /^(sent|by|you|your|yourself|replied|reply|to|edited|edit|unsent|unsend|original|message|messages|reacted|reaction|reactions|react|see|who|open|photo|photos|video|videos|call|called|missed|again|with|enter|and|at|on|am|pm|today|yesterday|now|just|seen|delivered|forwarded|link|voice|audio|sticker|gif|attachment|more|less|mon|tue|wed|thu|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|the|a|of|in|this|is|was|has|ago|min|mins|hr|hrs|h|m|d|w|y)$/i;
+  var mask = function (text) {
+    return String(text || '').slice(0, 600).replace(/\d{1,2}:\d{2}|[\p{L}\p{N}]+/gu, function (w) {
+      if (/^\d{1,2}:\d{2}$/.test(w)) return w;
+      if (ui_words.test(w)) return w;
+      return w.replace(/\p{Lu}/gu, 'X').replace(/\p{Ll}|\p{Lo}|\p{Lt}|\p{Lm}/gu, 'x').replace(/\p{N}/gu, '9');
+    });
+  };
+  var outline = function (el, depth) {
+    if (!el || depth > 14) return null;
+    var o = { t: el.tagName ? el.tagName.toLowerCase() : '#' };
+    if (el.getAttribute) {
+      var role = el.getAttribute('role'); if (role) o.role = role;
+      var label = el.getAttribute('aria-label'); if (label) o.label = mask(label);
+      var names = [];
+      for (var a = 0; a < el.attributes.length && names.length < 12; ++a) {
+        var n = el.attributes[a].name;
+        if (n !== 'class' && n !== 'style' && n !== 'role' && n !== 'aria-label') names.push(n);
+      }
+      if (names.length) o.attrs = names;
+      if (o.t === 'img') {
+        var src = el.currentSrc || el.src || '';
+        o.src = src.split(':')[0];
+        o.w = Math.round(el.getBoundingClientRect().width);
+        o.h = Math.round(el.getBoundingClientRect().height);
+        if (el.getAttribute('alt')) o.alt = mask(el.getAttribute('alt'));
+      }
+      var cs = window.getComputedStyle ? getComputedStyle(el) : null;
+      if (cs && cs.display && cs.display !== 'inline') o.display = cs.display;
+    }
+    var kids = [];
+    for (var c = el.firstChild; c && kids.length < 40; c = c.nextSibling) {
+      if (c.nodeType === 3) {
+        var t = c.textContent;
+        if (t && t.trim()) kids.push(mask(t));
+      } else if (c.nodeType === 1) {
+        var k = outline(c, depth + 1);
+        if (k) kids.push(k);
+      }
+    }
+    if (kids.length) o.c = kids;
+    return o;
+  };
+  var structure = function (thread, id, node) {
+    if (!structure_on || structure_on !== thread || structure_sent[id] || structure_count >= 400) return;
+    structure_sent[id] = 1;
+    ++structure_count;
+    // The row the message sits in: its time and name live around it.
+    var row = node.closest('[role="row"]') || node.parentElement || node;
+    send({ kind: 'structure', thread: thread, id: id, row: outline(row, 0) });
   };
   var photos = function (thread, id, node) {
     var imgs = node.querySelectorAll('img');
@@ -627,6 +687,11 @@ const char k_capture[] = R"JS(
           pic_ready = true;
           pic_pump();
           return 'kept ' + Math.min(urls.length, 4000);
+        }
+        case 'structure': {
+          structure_on = String(a.thread || '');
+          if (structure_on) scan();
+          return structure_on ? 'structure ' + structure_on : 'off';
         }
         case 'photos_full': {
           full_photos = String(a.thread || '');
@@ -1052,6 +1117,23 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		                         { QStringLiteral("h"), image.height() } };
 		if (!list_photo(thread, line, entry) && m_waiting_photos.size() < 400)
 			m_waiting_photos[thread + QLatin1Char('|') + line].append(entry);
+	} else if (kind == QLatin1String("structure")) {
+		// The page's shape, its words masked by the capture: one line a
+		// message, beside the conversation's photos (#site-app-export).
+		static const QRegularExpression unsafe(QStringLiteral("[^A-Za-z0-9._-]"));
+		const QString thread_name = field(record, "thread").replace(unsafe, QStringLiteral("_"));
+		if (thread_name.isEmpty() || thread_name.startsWith(QLatin1Char('.')) || m_photo_dir.isEmpty())
+			return;
+		QDir dir(m_photo_dir);
+		if (!dir.mkpath(thread_name))
+			return;
+		QFile out(dir.filePath(thread_name + QStringLiteral("/structure.jsonl")));
+		if (out.size() > 20 * 1024 * 1024 || !out.open(QIODevice::Append))
+			return;
+		out.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+		QJsonObject line{ { QStringLiteral("id"), field(record, "id") },
+		                  { QStringLiteral("row"), record.value(QLatin1String("row")) } };
+		out.write(QJsonDocument(line).toJson(QJsonDocument::Compact) + '\n');
 	} else if (kind == QLatin1String("sent")) {
 		emit sent(field(record, "nonce", 64), record.value(QLatin1String("ok")).toBool(),
 		          field(record, "why", 100));
