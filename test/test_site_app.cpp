@@ -476,6 +476,61 @@ int main(int argc, char **argv) {
 		check(parse(s.export_lines(one)).size() == 1, "--thread narrows to one conversation");
 	}
 
+	// **What has not been seen** (reported 2026-12-13): each screenful is
+	// one stretch, so a gap is a line not shown beside the one kept before it.
+	section("continuity: which lines are known to follow each other");
+	{
+		message_store s;
+		s.take_lines("messenger", "t", { line("a", "1"), line("b", "2"), line("c", "3") });
+		s.take_lines("messenger", "t", { line("x", "8"), line("y", "9") });   // shares nothing
+		message_store::export_query q;
+		q.site = "messenger";
+		const auto gaps = [](const message_store &st, const message_store::export_query &qq) {
+			QStringList out;
+			for (const QByteArray &row : st.export_lines(qq).split('\n'))
+				if (!row.isEmpty()) {
+					const QJsonObject o = QJsonDocument::fromJson(row).object();
+					out << o.value("id").toString() + (o.value("gap_before").toBool() ? "|" : "");
+				}
+			return out.join(',');
+		};
+		const QString two_runs = gaps(s, q);
+		check(two_runs.count('|') == 2 && two_runs.contains("b,") && two_runs.contains("y"),
+		      QString("two screenfuls sharing nothing are two runs, each with a gap before it (%1)")
+		        .arg(two_runs));
+		message_store::export_query heads = q;
+		heads.threads_only = true;
+		QJsonObject head = QJsonDocument::fromJson(s.export_lines(heads).split('\n').value(0)).object();
+		check(head.value("spans").toInt() == 2 && !head.value("start").toBool(),
+		      QString("the conversation says how many runs, and no start (%1)").arg(head.value("spans").toInt()));
+
+		// Read back from the file: the kept order is not a screenful, and
+		// must not make the two runs one.
+		message_store back;
+		back.from_json(s.to_json());
+		check(gaps(back, q) == two_runs, QString("read back, the same gaps (%1)").arg(gaps(back, q)));
+
+		// A screenful bridging them joins the runs; the start, once reached, closes the first gap.
+		const QStringList order = [&] {
+			QStringList ids;
+			for (const site_line &l : s.lines("messenger", "t"))
+				ids << l.id;
+			return ids;
+		}();
+		const int at = int(order.indexOf("x"));
+		if (at > 0)
+			s.take_lines("messenger", "t", { line(qPrintable(order.at(at - 1)), ""), line("x", "8") });
+		s.mark_start("messenger", "t");
+		head = QJsonDocument::fromJson(s.export_lines(heads).split('\n').value(0)).object();
+		check(at > 0 && head.value("spans").toInt() == 1 && head.value("start").toBool() &&
+		          !gaps(s, q).contains('|'),
+		      QString("a screenful across the gap and the start reached: one run, no gaps (%1)")
+		        .arg(gaps(s, q)));
+		message_store again;
+		again.from_json(s.to_json());
+		check(!gaps(again, q).contains('|'), "and that, too, survives the file");
+	}
+
 	section("what a page sends is bounded");
 	{
 		message_store s;

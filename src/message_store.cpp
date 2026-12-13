@@ -88,7 +88,7 @@ void message_store::take_threads(const QString &site, const QList<site_thread> &
 }
 
 int message_store::take_lines(const QString &site, const QString &thread,
-                              const QList<site_line> &batch) {
+                              const QList<site_line> &batch, bool screenful) {
 	const QString sid = site.left(k_field_max), tid = thread.left(k_field_max);
 	if (sid.isEmpty() || tid.isEmpty())
 		return 0;
@@ -177,15 +177,27 @@ int message_store::take_lines(const QString &site, const QString &thread,
 				have.sender = l.sender;
 			if (have.link.isEmpty() && !l.link.isEmpty())
 				have.link = l.link;
+			if (have.after.isEmpty() && !l.after.isEmpty())
+				have.after = l.after;
 			// The newest reading: counts move, and a photo's address is
 			// signed for a while and then replaced. The kept earlier text
 			// (above) rides through a reading that carries its own extra.
 			if (!l.extra.isEmpty() && l.extra != have.extra) {
-				const QJsonValue keep = have.extra.value(QLatin1String("prior"));
-				have.extra = l.extra;
-				if (!keep.isUndefined())
-					have.extra.insert(QStringLiteral("prior"), keep);
-				edited = true;
+				// What this program added rides through: the earlier texts,
+				// and the photos written for another program (#site-app-export).
+				QJsonObject kept;
+				for (const char *own : { "prior", "photos" }) {
+					const QJsonValue v = have.extra.value(QLatin1String(own));
+					if (!v.isUndefined() && !l.extra.contains(QLatin1String(own)))
+						kept.insert(QLatin1String(own), v);
+				}
+				QJsonObject next = l.extra;
+				for (auto k = kept.begin(); k != kept.end(); ++k)
+					next.insert(k.key(), k.value());
+				if (next != have.extra) {
+					have.extra = next;
+					edited = true;
+				}
 			}
 			have.when = site_time::better(have.when, l.when);
 			for (const site_line &w : std::as_const(waiting))
@@ -226,9 +238,68 @@ int message_store::take_lines(const QString &site, const QString &thread,
 			if (insert_at(pos, w))
 				++pos;
 	}
+	// Each line of a screenful follows the one before it in that screenful.
+	if (screenful) {
+		QString before;
+		for (const site_line &in : batch) {
+			const QString id = capped(in.id, k_field_max);
+			const auto at = c.index.constFind(id);
+			if (!before.isEmpty() && at != c.index.cend()) {
+				site_line &l = c.lines[*at];
+				if (l.after != before) {
+					l.after = before;
+					edited = true;
+				}
+			}
+			before = at != c.index.cend() ? id : QString();
+		}
+	}
 	if (added || edited)
 		emit lines_changed(sid, tid);
 	return added;
+}
+
+QJsonValue message_store::line_extra(const QString &site, const QString &thread,
+                                     const QString &line, const QString &key) const {
+	const auto s = m_sites.constFind(site);
+	if (s == m_sites.cend())
+		return {};
+	const auto c = s->constFind(thread);
+	if (c == s->cend())
+		return {};
+	const auto at = c->index.constFind(line);
+	return at == c->index.cend() ? QJsonValue() : c->lines.at(*at).extra.value(key);
+}
+
+bool message_store::set_line_extra(const QString &site, const QString &thread,
+                                   const QString &line, const QString &key, const QJsonValue &value) {
+	auto s = m_sites.find(site);
+	if (s == m_sites.end())
+		return false;
+	auto c = s->find(thread);
+	if (c == s->end())
+		return false;
+	const auto at = c->index.constFind(line);
+	if (at == c->index.cend())
+		return false;
+	QJsonObject extra = c->lines.at(*at).extra;
+	extra.insert(key, value);
+	if (QJsonDocument(extra).toJson(QJsonDocument::Compact).size() > k_extra_max)
+		return false;
+	c->lines[*at].extra = extra;
+	emit lines_changed(site, thread);
+	return true;
+}
+
+void message_store::mark_start(const QString &site, const QString &thread) {
+	auto s = m_sites.find(site);
+	if (s == m_sites.end())
+		return;
+	auto c = s->find(thread);
+	if (c == s->end() || c->head.start)
+		return;
+	c->head.start = true;
+	emit lines_changed(site, thread);
 }
 
 void message_store::set_keep_replaced(const QString &site, bool on) {
@@ -441,16 +512,29 @@ QByteArray message_store::export_lines(const export_query &query) const {
 			return a->head.id < b->head.id;
 		});
 		for (const conversation *c : std::as_const(convs)) {
+			// **What has not been seen** (reported 2026-12-13): a line
+			// whose `after` is not the line kept before it has a gap above
+			// it, and the first has one unless the start was reached.
+			const auto gap_before = [c](int i) {
+				return i == 0 ? !c->head.start
+				              : c->lines.at(i).after != c->lines.at(i - 1).id;
+			};
 			if (query.threads_only) {
+				int spans = 0;
+				for (int i = 0; i < c->lines.size(); ++i)
+					if (i == 0 || gap_before(i))
+						++spans;
 				QJsonObject o{ { "site", site }, { "thread", c->head.id },
 				               { "title", c->head.title }, { "snippet", c->head.snippet },
 				               { "unread", c->head.unread },
-				               { "lines", int(c->lines.size()) } };
+				               { "lines", int(c->lines.size()) },
+				               { "spans", spans }, { "start", c->head.start } };
 				put_stamp(o, "last", c->head.last);
 				emit_line(o);
 				continue;
 			}
-			for (const site_line &l : c->lines) {
+			for (int i = 0; i < c->lines.size(); ++i) {
+				const site_line &l = c->lines.at(i);
 				if (query.seen_since.isValid() &&
 				    (!l.first_seen.isValid() || l.first_seen < query.seen_since))
 					continue;
@@ -462,6 +546,16 @@ QByteArray message_store::export_lines(const export_query &query) const {
 				               { "out", l.outgoing }, { "from", l.sender },
 				               { "text", l.text }, { "seen", seen } };
 				put_stamp(o, "when", l.when);
+				o.insert("gap_before", gap_before(i));
+				// The photos written for another program, by their full path.
+				QJsonArray files;
+				for (const QJsonValue &pv : l.extra.value(QLatin1String("photos")).toArray()) {
+					const QString f = pv.toObject().value(QLatin1String("file")).toString();
+					if (!f.isEmpty() && !query.photo_dir.isEmpty())
+						files.append(QDir(query.photo_dir).filePath(f));
+				}
+				if (!files.isEmpty())
+					o.insert("photo_files", files);
 				if (!l.link.isEmpty())
 					o.insert("link", l.link);
 				if (!l.extra.isEmpty())
@@ -501,15 +595,20 @@ QByteArray message_store::to_json() const {
 					o.insert("link", l.link);
 				if (!l.extra.isEmpty())
 					o.insert("extra", l.extra);
+				if (!l.after.isEmpty())
+					o.insert("after", l.after);
 				lines.append(o);
 			}
-			convs.append(QJsonObject{ { "id", c.head.id }, { "title", c.head.title },
-				                        { "snippet", c.head.snippet },
-				                        { "last", stamp_json(c.head.last) },
-				                        { "unread", c.head.unread },
-				                        { "read", c.head.read_up_to },
-				                        { "picture", c.head.picture },
-				                        { "lines", lines } });
+			QJsonObject head{ { "id", c.head.id }, { "title", c.head.title },
+			                  { "snippet", c.head.snippet },
+			                  { "last", stamp_json(c.head.last) },
+			                  { "unread", c.head.unread },
+			                  { "read", c.head.read_up_to },
+			                  { "picture", c.head.picture },
+			                  { "lines", lines } };
+			if (c.head.start)
+				head.insert("start", true);
+			convs.append(head);
 		}
 		sites.insert(site, convs);
 	}
@@ -557,12 +656,15 @@ bool message_store::from_json(const QByteArray &json) {
 				l.text       = o.value("text").toString();
 				l.link       = o.value("link").toString();
 				l.extra      = o.value("extra").toObject();
+				l.after      = o.value("after").toString();
 				l.when       = stamp_of(o.value("when").toObject());
 				l.first_seen = QDateTime::fromString(o.value("seen").toString(), Qt::ISODate)
 				                   .toLocalTime();
 				lines << l;
 			}
-			take_lines(s.key(), t.id, lines);
+			take_lines(s.key(), t.id, lines, false);
+			if (c.value("start").toBool())
+				mark_start(s.key(), t.id);
 			const QString read = c.value("read").toString();
 			if (!read.isEmpty())
 				mark_read(s.key(), t.id, read);

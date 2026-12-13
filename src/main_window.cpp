@@ -7773,6 +7773,13 @@ void main_window::forget_shell_caches() {
 	// And the pictures fetched for them: whose faces were in the list
 	// (#messenger-pictures). The directory is named, and only its files go.
 	site_pictures::forget_disk(site_pictures::disk_dir());
+	// And the photos written for another program (#site-app-export): the
+	// directory is named and constant, and is Hydra's own.
+	{
+		const QString photos = messenger_app::photo_dir();
+		if (!photos.isEmpty() && photos.endsWith(QLatin1String("/site-app-photos")))
+			QDir(photos).removeRecursively();
+	}
 
 	// **The allowance goes with the record of it, or the two disagree.**
 	// `m_antiadblock_fixed` is only the note that a host has been dealt with;

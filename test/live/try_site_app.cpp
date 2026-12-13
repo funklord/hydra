@@ -33,6 +33,7 @@
 #include <QFile>
 #include <QImage>
 #include <QJsonObject>
+#include <QTemporaryDir>
 #include <QLabel>
 #include <QListWidget>
 #include <QMouseEvent>
@@ -207,6 +208,10 @@ int main(int argc, char **argv) {
 	qtwebengine_factory factory(&filter);
 	message_store       store;
 	messenger_app       messenger(&store, base);
+	// Photos written for another program go here, never to the real data
+	// directory (#site-app-export).
+	QTemporaryDir photo_dir;
+	messenger.set_photo_dir(photo_dir.path());
 	site_app_host       host(&factory, &messenger);
 
 	if (away_only) {
@@ -990,17 +995,53 @@ int main(int argc, char **argv) {
 		const int before = int(store.lines("messenger", "500").size());
 		messenger_fetch fetch(&host, &messenger, &store);
 		QString why;
-		check(fetch.start("500", 6, &why) && fetch.status() == "reading", "a reading starts");
+		check(fetch.start("500", 6, &why) && fetch.status().startsWith("reading"), "a reading starts");
 		const bool second = fetch.start("100", 0, &why);
 		check(!second && why.contains("already reading"),
 		      QString("a second waits for the first (%1)").arg(why));
-		const bool ended = wait_for([&] { return fetch.status() != "reading"; },
+		const bool ended = wait_for([&] { return !fetch.status().startsWith("reading"); },
 		                            messenger_fetch::k_ceiling_ms);
 		const int after = int(store.lines("messenger", "500").size());
 		check(ended && fetch.status() == QString("done %1").arg(after),
 		      QString("it ends, saying how many lines are kept (%1)").arg(fetch.status()));
 		check(after > 15 && after > before,
 		      QString("with older lines than the first screen (%1, %2 before)").arg(after).arg(before));
+
+		// **All of it, back to the start, ended by nothing new** (reported
+		// 2026-12-13): the stand-in's 500 has 200 lines.
+		check(fetch.start("500", messenger_fetch::k_all, &why), "a reading back to the start begins");
+		const bool whole = wait_for([&] { return !fetch.status().startsWith("reading"); },
+		                            15 * 60 * 1000);
+		const int all = int(store.lines("messenger", "500").size());
+		check(whole && fetch.status() == QString("done %1 start").arg(all) && all == 200,
+		      QString("it reads to the start and says so (%1, %2 lines)").arg(fetch.status()).arg(all));
+		message_store::export_query q;
+		q.site = "messenger";
+		q.thread = "500";
+		q.threads_only = true;
+		const QJsonObject head = QJsonDocument::fromJson(store.export_lines(q).split('\n').value(0)).object();
+		check(head.value("start").toBool() && head.value("spans").toInt() == 1,
+		      QString("one run with no gap, from the start (%1 runs)").arg(head.value("spans").toInt()));
+
+		// **Its photo, full size, on disk** (reported 2026-12-13): the
+		// stand-in's line 37 holds one, 200 by 150, decrypted into a blob.
+		const QString file = photo_dir.filePath("500/mid.500.37-0.jpg");
+		const QImage written(file);
+		const QJsonArray listed = store.line_extra("messenger", "500", "mid.500.37", "photos").toArray();
+		check(written.width() == 200 && written.height() == 150,
+		      QString("the photo is written at its own size (%1x%2)").arg(written.width()).arg(written.height()));
+		check(listed.size() == 1 && listed.at(0).toObject().value("file").toString() == "500/mid.500.37-0.jpg",
+		      QString("and listed on its line (%1)").arg(listed.size()));
+		message_store::export_query lines_q;
+		lines_q.site = "messenger";
+		lines_q.thread = "500";
+		lines_q.photo_dir = photo_dir.path();
+		bool exported = false;
+		for (const QByteArray &row : store.export_lines(lines_q).split('\n'))
+			if (row.contains("mid.500.37"))
+				exported = QJsonDocument::fromJson(row).object().value("photo_files").toArray()
+				             .at(0).toString() == file;
+		check(exported, "and the export gives its full path");
 	}
 
 	section("a page that leaves the site wants the person");

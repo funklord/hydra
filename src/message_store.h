@@ -42,6 +42,12 @@ struct site_line {
 	// group it was posted in (feed_app::extra_of). Empty for a Messenger
 	// line; bounded by k_extra_max as compact JSON, dropped whole past it.
 	QJsonObject extra;
+	// **The line seen directly before this one**, in one screenful the page
+	// drew (reported 2026-12-13: nothing said whether what was kept is
+	// contiguous). Empty where no screenful showed the two together, so a
+	// line whose `after` is not the line kept before it has a gap before it
+	// that nobody has seen into.
+	QString after;
 };
 
 struct site_thread {
@@ -57,6 +63,9 @@ struct site_thread {
 	// reading; "active" is only as fresh as the last reading.
 	QString picture;
 	bool    active = false;
+	// Read back to the conversation's start: its first kept line is its
+	// first (messenger_fetch, `--older all`).
+	bool    start = false;
 };
 
 class message_store : public QObject {
@@ -73,8 +82,20 @@ public:
 	// by id into what is already known: a line seen before keeps its place and
 	// its best time, an edited text replaces the old one, and a new line goes
 	// where it sat between its neighbours. Returns how many lines were new.
+	// `screenful`: the lines are one stretch the page drew, in order, so each
+	// is recorded as following the one before it (site_line::after). False
+	// for lines from anywhere else -- the file, read back.
 	int take_lines(const QString &site, const QString &thread,
-	               const QList<site_line> &lines);
+	               const QList<site_line> &lines, bool screenful = true);
+	// The conversation was read back to its start.
+	void mark_start(const QString &site, const QString &thread);
+	// One field of a line's `extra`, read or set; set refuses past
+	// k_extra_max and for a line not kept. For what this program adds to a
+	// line itself: the photos written for another program.
+	QJsonValue line_extra(const QString &site, const QString &thread,
+	                      const QString &line, const QString &key) const;
+	bool set_line_extra(const QString &site, const QString &thread,
+	                    const QString &line, const QString &key, const QJsonValue &value);
 
 	void mark_read(const QString &site, const QString &thread, const QString &line_id);
 
@@ -149,6 +170,8 @@ public:
 		QString   thread;
 		QDateTime seen_since;
 		bool      threads_only = false;
+		// Where a line's photos were written, to give their full paths.
+		QString   photo_dir;
 	};
 	QByteArray export_lines(const export_query &query) const;
 

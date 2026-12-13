@@ -21,15 +21,27 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 	// Each piece the page draws for this conversation puts the end off --
 	// read, not only changed: a conversation already kept whole changes
 	// nothing in the store and is still a conversation read.
-	connect(m_app, &messenger_app::lines_read, this, [this](const QString &thread) {
-		if (m_status != QLatin1String("reading") || thread != m_thread)
+	connect(m_app, &messenger_app::lines_read, this,
+	        [this](const QString &thread, const QStringList &ids) {
+		if (!reading() || thread != m_thread)
 			return;
+		for (const QString &id : ids)
+			m_seen.insert(id);
 		m_seen_lines = true;
+		m_status = QStringLiteral("reading %1").arg(kept());
 		m_quiet->start(k_quiet_ms);
+	});
+	// **Said again on every page start while reading**: opening a
+	// conversation the list does not show loads its address, and the
+	// reloaded capture forgets that this one's photos go at full size.
+	connect(m_app, &messenger_app::page_started, this, [this] {
+		if (reading())
+			m_host->command(QStringLiteral("photos_full"),
+			                QJsonObject{ { QStringLiteral("thread"), m_thread } });
 	});
 	// A page sent to a sign-in or a check reads nothing; say so at once.
 	connect(m_host, &site_app_host::state_changed, this, [this](site_app_host::state s) {
-		if (m_status != QLatin1String("reading"))
+		if (!reading())
 			return;
 		if (s == site_app_host::state::needs_you)
 			finish(QStringLiteral("failed: Messenger wants a sign-in or a check; open it in Hydra"));
@@ -39,17 +51,24 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 }
 
 bool messenger_fetch::start(const QString &thread, int older, QString *why) {
-	if (m_status == QLatin1String("reading")) {
+	if (reading()) {
 		if (why)
 			*why = QStringLiteral("already reading %1").arg(m_thread);
 		return false;
 	}
 	m_thread = thread;
-	m_older_left = qBound(0, older, 50);
+	m_all = older == k_all;
+	m_older_left = m_all ? 0 : qBound(0, older, 50);
+	m_dry = 0;
+	m_seen.clear();
+	m_seen_before = 0;
 	m_seen_lines = false;
-	m_status = QStringLiteral("reading");
+	m_status = QStringLiteral("reading 0");
+	m_ceiling->setInterval(m_all ? k_all_ceiling_ms : k_ceiling_ms);
 	m_host->start();
 	m_host->retry();
+	// Its photos at full size, to disk, while it is read (#site-app-export).
+	m_host->command(QStringLiteral("photos_full"), QJsonObject{ { QStringLiteral("thread"), thread } });
 	m_host->command(QStringLiteral("open"),
 	                QJsonObject{ { QStringLiteral("thread"), thread },
 	                             { QStringLiteral("e2ee"), m_app->encrypted(thread) } });
@@ -58,11 +77,29 @@ bool messenger_fetch::start(const QString &thread, int older, QString *why) {
 	return true;
 }
 
+int messenger_fetch::kept() const {
+	return int(m_store->lines(m_app->id(), m_thread).size());
+}
+
 void messenger_fetch::step() {
-	if (m_status != QLatin1String("reading"))
+	if (!reading())
 		return;
 	if (!m_seen_lines) {
 		finish(QStringLiteral("failed: the conversation drew nothing in %1 s").arg(k_first_ms / 1000));
+		return;
+	}
+	if (m_all) {
+		// The ask before this one: did it show anything not yet seen?
+		const int seen = int(m_seen.size());
+		m_dry = seen > m_seen_before ? 0 : m_dry + 1;
+		m_seen_before = seen;
+		if (m_dry >= k_dry_steps) {
+			m_store->mark_start(m_app->id(), m_thread);
+			finish(QStringLiteral("done %1 start").arg(kept()));
+			return;
+		}
+		m_host->command(QStringLiteral("older"));
+		m_quiet->start(k_quiet_ms);
 		return;
 	}
 	if (m_older_left > 0) {
@@ -71,7 +108,7 @@ void messenger_fetch::step() {
 		m_quiet->start(k_quiet_ms);
 		return;
 	}
-	finish(QStringLiteral("done %1").arg(m_store->lines(m_app->id(), m_thread).size()));
+	finish(QStringLiteral("done %1").arg(kept()));
 }
 
 void messenger_fetch::finish(const QString &status) {
@@ -80,6 +117,7 @@ void messenger_fetch::finish(const QString &status) {
 	m_status = status;
 	// Back to the list, as the background reading leaves it: a page left in
 	// a conversation goes on marking what arrives there seen.
+	m_host->command(QStringLiteral("photos_full"), QJsonObject{ { QStringLiteral("thread"), QString() } });
 	m_host->command(QStringLiteral("newest"));
 	m_host->command(QStringLiteral("list"));
 	emit finished(m_thread);

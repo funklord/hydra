@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 class message_store;
@@ -23,11 +24,13 @@ public:
 	messenger_fetch(site_app_host *host, messenger_app *app, message_store *store,
 	                QObject *parent = nullptr);
 
-	// Begin reading `thread` and `older` pages before it. False, with `why`,
-	// when one is already being read.
+	// Begin reading `thread` and `older` pages before it, or with
+	// k_all, back to its start. False, with `why`, when one is already
+	// being read.
 	bool start(const QString &thread, int older, QString *why);
-	// "reading", "done N" (N lines kept for it), or "failed: why"; empty
-	// before any.
+	static constexpr int k_all = -1;
+	// "reading N" (N lines kept so far), "done N", "done N start" (read
+	// back to the conversation's start), or "failed: why"; empty before any.
 	QString status() const { return m_status; }
 	QString thread() const { return m_thread; }
 
@@ -35,7 +38,17 @@ public:
 	// the whole reading's ceiling. Public so a suite can name them.
 	static constexpr int k_quiet_ms = 4000;
 	static constexpr int k_first_ms = 30000;   // the first lines' wait
-	static constexpr int k_ceiling_ms = 180000;
+	static constexpr int k_ceiling_ms = 180000;   // a reading of N pages
+	// **Back to the start is bounded by nothing new, not by a clock**
+	// (reported 2026-12-13: a long conversation took fifteen minutes to read
+	// whole). This many asks in a row that show no line this reading has
+	// not already been shown, and the start is taken as reached. New to the
+	// reading, not to the store: a conversation read before is scrolled
+	// back through lines the store holds, and counting those as nothing new
+	// stopped one at 156 of 200 calling it the start. The clock is only a
+	// backstop against a page that keeps drawing for ever.
+	static constexpr int k_dry_steps = 6;
+	static constexpr int k_all_ceiling_ms = 4 * 3600 * 1000;
 
 signals:
 	void finished(const QString &thread);
@@ -43,6 +56,8 @@ signals:
 private:
 	void step();
 	void finish(const QString &status);
+	int kept() const;
+	bool reading() const { return m_status.startsWith(QLatin1String("reading")); }
 
 	site_app_host *m_host;
 	messenger_app *m_app;
@@ -52,5 +67,9 @@ private:
 	QString m_thread;
 	QString m_status;
 	int m_older_left = 0;
+	bool m_all = false;
+	int m_dry = 0;          // asks in a row that showed no line not yet seen
+	QSet<QString> m_seen;   // the lines this reading has been shown
+	int m_seen_before = 0;  // how many before the last ask
 	bool m_seen_lines = false;
 };

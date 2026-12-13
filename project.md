@@ -29925,7 +29925,9 @@ or "3h" counted back from the reading (`site_time::precision`).
 `when_precision` (`minute`, `day`, `rough`, or empty), `seen` (when Hydra
 first read it), and `link`/`extra` where a feed story has them.
 `--threads` prints one object per conversation instead, with how many lines
-are kept. `--site`, `--thread` narrow it; `--since` keeps what Hydra first
+are kept, how many runs they make (`spans`) and whether the conversation was
+read back to its start (`start`); each line says `gap_before` where what
+came right before it was never seen. `--site`, `--thread` narrow it; `--since` keeps what Hydra first
 read at or after a time (ISO, or `30m`, `6h`, `2d`) -- the question a
 program fetching what is new asks, since a line's own time can be a day
 and an old line read late is still new to it.
@@ -29945,7 +29947,7 @@ command is what any language can run; and printing the store file as it is
 
 **Reading a conversation on request, only with `--force`** (holder,
 2026-12-13: "block that without an --override or -force"). `hydra
---messages --read THREAD [--older N] --force` has the running Hydra open
+--messages --read THREAD [--older N|all] --force` has the running Hydra open
 the conversation on Messenger's hidden page, keep what it draws, ask for
 `N` pages of older lines, go back to the list and save; the command then
 prints that conversation. Opening it marks it seen on Facebook for
@@ -29961,6 +29963,61 @@ saying so. Afterwards the page is left as the settings leave it: on the
 list and away when read in the background, stopped otherwise. The command
 polls `read-status` once a second over the same socket. Needs a running
 Hydra, signed in: the page and the sign-in are its.
+
+**Gaps a consumer measured, 2026-12-13** (hydra's inbox, loud on the
+holder's word: "check the message fetcher in hydra, if it is missing
+anything ... signal it loudly"). Another program compared one long
+encrypted conversation's 49 kept lines, by message id, with its own
+DevTools scraper's capture. Its eight findings and where each stands:
+
+1. *No continuity record* -- **done**. Each screenful the page draws is
+   one stretch, so a line records the line shown directly before it
+   (`site_line::after`, saved as `after`); a line whose `after` is not the
+   line kept before it has a gap above it that nobody has seen into. The
+   export says `gap_before` per line, and per conversation `spans` (runs
+   known contiguous) and `start` (read back to its first line). The file's
+   own order is not a screenful: reading it back records nothing, which
+   the suite checks fails when it does.
+2. *The whole history cannot be read on request* -- **done**: `--older
+   all` reads back until six asks in a row show no line new *to this
+   reading*, then marks the start reached; the clock is only a four-hour
+   backstop, and the command prints progress and gives up only when the
+   count stops moving for ten minutes. New to the reading, not to the
+   store: counted against the store, a second reading scrolled back
+   through lines already kept, counted them as nothing new, and stopped
+   at 156 of 200 calling it the start. "Start" is a judgement -- nothing
+   new in six asks -- not a marker the page draws.
+3. *Photos not exported* (in memory only, scaled to 480 px, four a line
+   at most) -- **done, for `--read`**: while another program reads a
+   conversation, the capture sends each of its decrypted photos once more
+   at its own size (up to 4096 px, forty a line), Hydra writes them as
+   `site-app-photos/<thread>/<line id>-<n>.jpg` in its data directory
+   (0700, files 0600) and lists them in the line's `extra.photos`; the
+   export gives `photo_files`, full paths. Only during `--read`: every
+   photo of every conversation read would grow without bound. Gone with
+   Clear browsing data. Two things the stand-in found: a conversation the
+   list does not show is opened by loading its address, which reloads the
+   capture and forgot the setting (said again on every page start while
+   reading); and a photo still decrypting is sent when it loads, since
+   the line has scrolled out before the next scan. A photo's record comes
+   before its line's, so its entry waits for the line. Videos: not yet.
+4. *Text with its heading run together* ("AnnaAnna AnderssonHello", a link
+   card's title, a call's "Missed video call5:36 PMCall again"); line
+   breaks lost -- open: `text_of` takes `textContent`, which joins the
+   page's parts without a space, and which part is a heading is the real
+   page's structure, which only the stand-in here imitates.
+5. *Reactions mostly lost* (2 of 15) -- open, same reason.
+6. *A group's time claimed as the line's minute* (14:52 where the line's
+   tooltip says 14:54) -- open: whether the label's time is the line's or
+   its group's is the real page's to say.
+7. *Edited, unsent, replied-to only inside the glued heading* -- open,
+   with 4.
+8. *A "?" line read as outgoing where the label names nobody* -- open:
+   `out` is the bubble's side, or a label naming "You".
+
+4 to 8 wait on the real page's structure: a structure-only capture of
+the open conversation's message elements (tags, roles, labels' shapes,
+no words) from the holder's running Hydra would settle them.
 
 Tested: `test_site_app` (*the export*) checks one object a line, a text
 with quotes and a newline intact, the order, each filter and the

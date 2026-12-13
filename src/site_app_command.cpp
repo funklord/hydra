@@ -1,6 +1,7 @@
 #include "site_app_command.h"
 
 #include "message_store.h"
+#include "messenger_app.h"
 #include "single_instance.h"
 
 #include <QCoreApplication>
@@ -24,7 +25,7 @@ void usage() {
 	std::fprintf(stderr,
 	  "usage: hydra --messages [--site SITE] [--thread ID] [--since WHEN]\n"
 	  "                        [--threads] [--no-save]\n"
-	  "       hydra --messages --read THREAD [--older N] --force\n");
+	  "       hydra --messages --read THREAD [--older N|all] --force\n");
 }
 
 // An ISO date or time, or a span back from now: 30m, 6h, 2d.
@@ -77,24 +78,35 @@ int read_command(const QString &thread, int older, bool force) {
 		std::fprintf(stderr, "hydra: %s\n", qPrintable(reply));
 		return 1;
 	}
-	QElapsedTimer clock;
-	clock.start();
-	// The running side has a ceiling of its own; this one only keeps a
-	// copy that stopped answering from holding the command for ever.
-	while (clock.elapsed() < 240000) {
+	// Bounded by progress, not by the clock: reading a long conversation
+	// back to its start takes many minutes. The running side ends a
+	// reading that brings nothing; this only keeps a copy that stopped
+	// moving from holding the command for ever.
+	QElapsedTimer still;
+	still.start();
+	QString last;
+	while (still.elapsed() < 600000) {
 		QThread::msleep(1000);
 		if (!guard.ask(QStringLiteral("read-status\t%1").arg(thread), &reply, 5000)) {
 			std::fprintf(stderr, "hydra: the running copy stopped answering\n");
 			return 1;
 		}
-		if (reply.startsWith(QLatin1String("done")))
+		if (reply.startsWith(QLatin1String("done"))) {
+			std::fprintf(stderr, "hydra: %s lines%s\n", qPrintable(reply.section(' ', 1, 1)),
+			             reply.endsWith(QLatin1String(" start")) ? ", back to the start" : "");
 			return 0;
-		if (reply != QLatin1String("reading")) {
+		}
+		if (!reply.startsWith(QLatin1String("reading"))) {
 			std::fprintf(stderr, "hydra: %s\n", qPrintable(reply));
 			return 1;
 		}
+		if (reply != last) {
+			last = reply;
+			still.restart();
+			std::fprintf(stderr, "hydra: read %s lines\r", qPrintable(reply.section(' ', 1, 1)));
+		}
 	}
-	std::fprintf(stderr, "hydra: no end to the reading\n");
+	std::fprintf(stderr, "hydra: the reading stopped moving\n");
 	return 1;
 }
 
@@ -130,7 +142,8 @@ int site_app_command(int argc, char **argv) {
 		} else if (a == QLatin1String("--read") && has_value) {
 			read_thread = thread_of(args.at(++i));
 		} else if (a == QLatin1String("--older") && has_value) {
-			older = args.at(++i).toInt();
+			const QString n = args.at(++i);
+			older = n == QLatin1String("all") ? -1 : n.toInt();
 		} else if (a == QLatin1String("--force")) {
 			force = true;
 		} else {
@@ -166,6 +179,7 @@ int site_app_command(int argc, char **argv) {
 		std::fprintf(stderr, "hydra: %s\n", qPrintable(why));
 		return 1;
 	}
+	query.photo_dir = messenger_app::photo_dir();
 	const QByteArray out = store.export_lines(query);
 	std::fwrite(out.constData(), 1, size_t(out.size()), stdout);
 	return 0;

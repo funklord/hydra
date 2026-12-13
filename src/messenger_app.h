@@ -4,6 +4,7 @@
 
 #include <QColor>
 #include <QHash>
+#include <QJsonObject>
 #include <QUrl>
 #include <QImage>
 #include <QSet>
@@ -98,7 +99,7 @@ signals:
 	// A screenful of `thread` was read, new lines or not: what
 	// messenger_fetch waits on, since a conversation already kept whole
 	// draws nothing the store calls a change (#site-app-export).
-	void lines_read(const QString &thread);
+	void lines_read(const QString &thread, const QStringList &ids);
 
 public:
 	// A message's photos as the page decrypted them, scaled: in memory only,
@@ -107,6 +108,17 @@ public:
 		return m_photos.value(thread + QLatin1Char('|') + line);
 	}
 	static constexpr int k_photos_max = 300;
+
+	// **Photos at full size, on disk, for another program** (#site-app-export):
+	// while `hydra --messages --read` reads a conversation, each of its
+	// photos is written here as <thread>/<line id>-<n>.jpg and listed in the
+	// line's `extra` under `photos`. Only then: every photo of every
+	// conversation read would grow without bound. Gone with Clear browsing
+	// data, as the store is (message_store::forget_*).
+	static QString photo_dir();
+	void set_photo_dir(const QString &dir) { m_photo_dir = dir; }   // for a suite
+	// A full-size photo is several megabytes as JPEG text.
+	int record_max() const override { return 16 << 20; }
 
 	// **A conversation's own address**: the encrypted one where the list
 	// links there. The plain address of an encrypted chat shows an older
@@ -137,6 +149,10 @@ public:
 	static QColor default_colour() { return QColor(0x08, 0x66, 0xff); }
 
 private:
+	QString m_photo_dir = photo_dir();
+	// Full-size photos written before their line was kept, by thread|line.
+	QHash<QString, QList<QJsonObject>> m_waiting_photos;
+	bool list_photo(const QString &thread, const QString &line, const QJsonObject &entry);
 	QUrl m_base;
 	QHash<QString, QList<QImage>> m_photos;
 	QSet<QString> m_encrypted;

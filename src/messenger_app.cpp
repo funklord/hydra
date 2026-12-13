@@ -6,9 +6,13 @@
 #include "site_typing.h"
 #include "web_view_backend.h"
 
+#include <QDir>
+#include <QFile>
 #include <QImage>
 #include <QJsonArray>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QTimeZone>
 
 namespace {
@@ -371,19 +375,51 @@ const char k_capture[] = R"JS(
   // photo is sent once, scaled to 480 pixels at most, as a JPEG of its own
   // record, so a screenful's lines are never held up by its pictures.
   var sent_photos = {};
+  // **Full size, every one, while another program reads this conversation**
+  // (reported 2026-12-13: photos were not exported at all). Set by the
+  // `photos_full` command for one conversation; each photo then goes once
+  // more at its own size, up to 4096 pixels, as a record of its own.
+  var full_photos = '', sent_full = {};
+  var photo_full = function (thread, id, n, img) {
+    var key = id + '#' + n;
+    if (sent_full[key]) return;
+    try {
+      var scale = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      var data = c.toDataURL('image/jpeg', 0.92);
+      if (data.length > 15000000) return;
+      sent_full[key] = 1;
+      send({ kind: 'photo_full', thread: thread, id: id, n: n, data: data });
+    } catch (e) {}
+  };
   var photos = function (thread, id, node) {
     var imgs = node.querySelectorAll('img');
-    var n = 0;
-    for (var i = 0; i < imgs.length && n < 4; ++i) {
+    var n = 0, m = 0;
+    var full = full_photos && full_photos === thread;
+    for (var i = 0; i < imgs.length && n < 4 + (full ? 36 : 0); ++i) {
       var img = imgs[i];
       var src = img.currentSrc || img.src || '';
       // A blob: the page decrypted, or a data: picture it holds itself
       // (measured 2026-12-12: five in one conversation): neither is a fetch.
-      if ((src.indexOf('blob:') !== 0 && src.indexOf('data:image/') !== 0) ||
-          !img.complete || img.naturalWidth < 64) continue;
+      if (src.indexOf('blob:') !== 0 && src.indexOf('data:image/') !== 0) continue;
+      // Full size: every such picture, counted whether drawn yet or not,
+      // and one still decrypting sent when it has loaded -- read while the
+      // page steps back, a line is gone before it is scanned again.
+      if (full && m < 40) {
+        var at = m++;
+        if (img.complete && img.naturalWidth >= 64) photo_full(thread, id, at, img);
+        else if (!img.complete)
+          img.addEventListener('load', (function (el, k) {
+            return function () { if (el.naturalWidth >= 64) photo_full(thread, id, k, el); };
+          })(img, at), { once: true });
+      }
+      if (!img.complete || img.naturalWidth < 64) continue;
       var key = id + '#' + n;
       ++n;
-      if (sent_photos[key]) continue;
+      if (sent_photos[key] || n > 4) continue;
       try {
         var scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
         var c = document.createElement('canvas');
@@ -592,6 +628,11 @@ const char k_capture[] = R"JS(
           pic_pump();
           return 'kept ' + Math.min(urls.length, 4000);
         }
+        case 'photos_full': {
+          full_photos = String(a.thread || '');
+          if (full_photos) scan();
+          return full_photos ? 'full ' + full_photos : 'off';
+        }
         case 'newest': {
           var s2 = scroller();
           if (!s2) return 'no scroller';
@@ -683,6 +724,26 @@ bool messenger_app::owns(const QUrl &url) const {
 	const QString path = url.path();
 	return !path.startsWith(QLatin1String("/login")) &&
 	       !path.startsWith(QLatin1String("/checkpoint"));
+}
+
+bool messenger_app::list_photo(const QString &thread, const QString &line, const QJsonObject &entry) {
+	const QJsonValue have = store()->line_extra(id(), thread, line, QStringLiteral("photos"));
+	QJsonArray list = have.toArray();
+	const int n = entry.value(QLatin1String("n")).toInt();
+	bool had = false;
+	for (int i = 0; i < list.size(); ++i)
+		if (list.at(i).toObject().value(QLatin1String("n")).toInt() == n) {
+			list[i] = entry;
+			had = true;
+		}
+	if (!had)
+		list.append(entry);
+	return store()->set_line_extra(id(), thread, line, QStringLiteral("photos"), list);
+}
+
+QString messenger_app::photo_dir() {
+	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	    .filePath(QStringLiteral("site-app-photos"));
 }
 
 QString messenger_app::capture_source() const {
@@ -898,7 +959,14 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 				lines << l;
 		}
 		store()->take_lines(id(), thread, lines);
-		emit lines_read(thread);
+		QStringList ids;
+		for (const site_line &l : std::as_const(lines)) {
+			ids << l.id;
+			const QList<QJsonObject> waiting = m_waiting_photos.take(thread + QLatin1Char('|') + l.id);
+			for (const QJsonObject &entry : waiting)
+				list_photo(thread, l.id, entry);
+		}
+		emit lines_read(thread, ids);
 	} else if (kind == QLatin1String("hello")) {
 		emit page_started();
 	} else if (kind == QLatin1String("picture")) {
@@ -949,6 +1017,41 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			list << QImage();
 		list[n] = image;
 		emit photo(field(record, "thread"), line);
+	} else if (kind == QLatin1String("photo_full")) {
+		// Only as a name: the line's id and the conversation's become a
+		// file's name, so anything else in them goes.
+		static const QRegularExpression unsafe(QStringLiteral("[^A-Za-z0-9._-]"));
+		QString thread = field(record, "thread");
+		QString line = field(record, "id");
+		const int n = record.value(QLatin1String("n")).toInt();
+		const QString data = record.value(QLatin1String("data")).toString();
+		static const QString prefix = QStringLiteral("data:image/jpeg;base64,");
+		const QString thread_name = QString(thread).replace(unsafe, QStringLiteral("_"));
+		const QString line_name = QString(line).replace(unsafe, QStringLiteral("_"));
+		if (thread_name.isEmpty() || line_name.isEmpty() || thread_name.startsWith(QLatin1Char('.')) ||
+		    n < 0 || n >= 40 || !data.startsWith(prefix) || m_photo_dir.isEmpty())
+			return;
+		const QByteArray bytes = QByteArray::fromBase64(data.mid(prefix.size()).toLatin1());
+		QImage image;
+		if (!image.loadFromData(bytes, "JPEG") || image.width() > 4096 || image.height() > 4096)
+			return;
+		QDir dir(m_photo_dir);
+		if (!dir.mkpath(thread_name))
+			return;
+		QFile::setPermissions(m_photo_dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+		const QString name = thread_name + QLatin1Char('/') + line_name + QLatin1Char('-') +
+		                     QString::number(n) + QStringLiteral(".jpg");
+		QSaveFile out(dir.filePath(name));
+		if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit())
+			return;
+		QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner);
+		// The capture sends a line's photos before the line itself, so one
+		// whose line is not kept yet waits for it (the `lines` record).
+		const QJsonObject entry{ { QStringLiteral("n"), n }, { QStringLiteral("file"), name },
+		                         { QStringLiteral("w"), image.width() },
+		                         { QStringLiteral("h"), image.height() } };
+		if (!list_photo(thread, line, entry) && m_waiting_photos.size() < 400)
+			m_waiting_photos[thread + QLatin1Char('|') + line].append(entry);
 	} else if (kind == QLatin1String("sent")) {
 		emit sent(field(record, "nonce", 64), record.value(QLatin1String("ok")).toBool(),
 		          field(record, "why", 100));
