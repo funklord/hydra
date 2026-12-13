@@ -1,3 +1,11 @@
+hydra-browser (0.72-010) unstable; urgency=medium
+
+  * Notifications: Unmark takes back a learned lean and a noise mark too.
+  * Notifications: the app is a bold line over the text, not a column.
+  * Notifications: the loud frame at full brightness, wider and fuller.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 13 Dec 2026 15:20:15 +0100
+
 hydra-browser (0.72-009) unstable; urgency=medium
 
   * Notifications: the list fits a phone; every wrapped line shown.
