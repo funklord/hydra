@@ -49,13 +49,13 @@
 #include "notification_filter.h"
 #include "touch_scroll.h"
 #include "settings_dialog.h"   // settings_store
+#include "still_lists.h"
 #include "theme.h"
 #ifdef Q_OS_ANDROID
 #include "android_dialogs.h"
 #include "android_intents.h"
 #include "android_tls.h"
 #include "store_view.h"
-#include "still_lists.h"
 #include <QJniObject>
 #endif
 #include "policy_engine.h"
