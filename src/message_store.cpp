@@ -395,6 +395,84 @@ QString message_store::old_sealed_path() {
 
 const char *message_store::key_name() { return k_key_name; }
 
+namespace {
+
+QString precision_word(site_time::precision how) {
+	switch (how) {
+	case site_time::precision::minute: return QStringLiteral("minute");
+	case site_time::precision::day:    return QStringLiteral("day");
+	case site_time::precision::rough:  return QStringLiteral("rough");
+	case site_time::precision::none:   break;
+	}
+	return QString();
+}
+
+// A time and how exact it is, as two plain fields: an analysis wants a
+// string it can sort, not this file's {at, how}.
+void put_stamp(QJsonObject &o, const char *key, const site_time::stamp &s) {
+	const QString name = QString::fromLatin1(key);
+	o.insert(name, s.valid() ? s.when.toUTC().toString(Qt::ISODate) : QString());
+	o.insert(name + QStringLiteral("_precision"), s.valid() ? precision_word(s.how) : QString());
+}
+
+}  // namespace
+
+QByteArray message_store::export_lines(const export_query &query) const {
+	QByteArray out;
+	const auto emit_line = [&out](const QJsonObject &o) {
+		out += QJsonDocument(o).toJson(QJsonDocument::Compact);
+		out += '\n';
+	};
+	QStringList site_ids = m_sites.keys();
+	site_ids.sort();
+	for (const QString &site : std::as_const(site_ids)) {
+		if (!query.site.isEmpty() && site != query.site)
+			continue;
+		const site_map &convs_of = m_sites[site];
+		// The list's order, newest activity first, as the window shows it.
+		QList<const conversation *> convs;
+		for (const conversation &c : convs_of)
+			if (query.thread.isEmpty() || c.head.id == query.thread)
+				convs.append(&c);
+		std::stable_sort(convs.begin(), convs.end(),
+		                 [](const conversation *a, const conversation *b) {
+			if (a->head.last.when != b->head.last.when)
+				return a->head.last.when > b->head.last.when;
+			return a->head.id < b->head.id;
+		});
+		for (const conversation *c : std::as_const(convs)) {
+			if (query.threads_only) {
+				QJsonObject o{ { "site", site }, { "thread", c->head.id },
+				               { "title", c->head.title }, { "snippet", c->head.snippet },
+				               { "unread", c->head.unread },
+				               { "lines", int(c->lines.size()) } };
+				put_stamp(o, "last", c->head.last);
+				emit_line(o);
+				continue;
+			}
+			for (const site_line &l : c->lines) {
+				if (query.seen_since.isValid() &&
+				    (!l.first_seen.isValid() || l.first_seen < query.seen_since))
+					continue;
+				const QString seen = l.first_seen.isValid()
+				                         ? l.first_seen.toUTC().toString(Qt::ISODate)
+				                         : QString();
+				QJsonObject o{ { "site", site }, { "thread", c->head.id },
+				               { "title", c->head.title }, { "id", l.id },
+				               { "out", l.outgoing }, { "from", l.sender },
+				               { "text", l.text }, { "seen", seen } };
+				put_stamp(o, "when", l.when);
+				if (!l.link.isEmpty())
+					o.insert("link", l.link);
+				if (!l.extra.isEmpty())
+					o.insert("extra", l.extra);
+				emit_line(o);
+			}
+		}
+	}
+	return out;
+}
+
 QByteArray message_store::to_json() const {
 	// **Sorted, so equal stores write equal bytes.** QHash promises no order,
 	// and two hashes holding the same keys need not iterate alike; a file

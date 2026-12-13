@@ -15,6 +15,7 @@
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QTimeZone>
 #include <QJsonObject>
 #include <QFile>
 #include <QSignalSpy>
@@ -413,6 +414,66 @@ int main(int argc, char **argv) {
 		          !credential_store::load_named(message_store::key_name(), &left),
 		      "the old sealed file and its key are gone");
 		mig.forget_all();
+	}
+
+	// **What another program reads** (`hydra --messages`, #site-app-export):
+	// one JSON object a line, narrowed by site, conversation and when this
+	// browser first read a line.
+	section("the export: JSON lines another program can read");
+	{
+		message_store s;
+		site_thread a; a.id = "/t/1/"; a.title = "Ana"; a.last = site_time::resolve("9:00 AM", k_read);
+		site_thread b; b.id = "/t/2/"; b.title = "Ben"; b.last = site_time::resolve("Yesterday", k_read);
+		s.take_threads("messenger", { b, a });
+		site_line old_line = line("m1", "hello \"there\"\nsecond line", "Yesterday");
+		old_line.first_seen = QDateTime(QDate(2026, 12, 1), QTime(10, 0), QTimeZone::UTC);
+		site_line new_line = line("m2", "fresh", "9:00 AM");
+		new_line.outgoing = true;
+		new_line.first_seen = QDateTime(QDate(2026, 12, 2), QTime(14, 0), QTimeZone::UTC);
+		s.take_lines("messenger", "/t/1/", { old_line, new_line });
+		s.take_lines("messenger", "/t/2/", { line("m3", "from Ben", "Yesterday") });
+		s.take_lines("feed", "f", { line("s1", "a story") });
+
+		const auto parse = [](const QByteArray &out) {
+			QList<QJsonObject> objects;
+			for (const QByteArray &row : out.split('\n'))
+				if (!row.isEmpty())
+					objects << QJsonDocument::fromJson(row).object();
+			return objects;
+		};
+		message_store::export_query all;
+		const QList<QJsonObject> every = parse(s.export_lines(all));
+		check(every.size() == 4, QString("every line kept, one object a line (%1)").arg(every.size()));
+		message_store::export_query messenger;
+		messenger.site = "messenger";
+		const QList<QJsonObject> got = parse(s.export_lines(messenger));
+		check(got.size() == 3 && got.value(0).value("thread").toString() == "/t/1/" &&
+		          got.value(2).value("thread").toString() == "/t/2/",
+		      "one site's, conversations newest first");
+		const QJsonObject first = got.value(0);
+		check(first.value("text").toString() == "hello \"there\"\nsecond line" &&
+		          first.value("title").toString() == "Ana" && first.value("id").toString() == "m1",
+		      "a text with quotes and a newline survives, on one line, with its conversation's name");
+		check(first.value("when_precision").toString() == "day" &&
+		          got.value(1).value("when_precision").toString() == "minute" &&
+		          got.value(1).value("out").toBool(),
+		      "each time says how exact it is, and which lines were sent");
+		message_store::export_query fresh = messenger;
+		fresh.seen_since = QDateTime(QDate(2026, 12, 2), QTime(0, 0), QTimeZone::UTC);
+		const QList<QJsonObject> since = parse(s.export_lines(fresh));
+		// m1 was read before; m3 says no first-read time (the app always
+		// gives one), so it cannot be said to be new and is left out.
+		check(since.size() == 1 && since.value(0).value("id").toString() == "m2",
+		      QString("--since keeps what was first read at or after it (%1)").arg(since.size()));
+		message_store::export_query threads = messenger;
+		threads.threads_only = true;
+		const QList<QJsonObject> heads = parse(s.export_lines(threads));
+		check(heads.size() == 2 && heads.value(0).value("title").toString() == "Ana" &&
+		          heads.value(0).value("lines").toInt() == 2,
+		      "--threads gives one line per conversation, with how many lines are kept");
+		message_store::export_query one = messenger;
+		one.thread = "/t/2/";
+		check(parse(s.export_lines(one)).size() == 1, "--thread narrows to one conversation");
 	}
 
 	section("what a page sends is bounded");

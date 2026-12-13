@@ -10859,7 +10859,14 @@ void main_window::open_feed() {
 // What earlier sessions kept, before a page starts adding to it. The store is
 // plaintext now (#site-app-plaintext); only a one-time migration of a sealing
 // build's file needs the keyring, and if it cannot answer the status says so.
+bool main_window::save_site_store(QString *why) {
+	if (!m_messages || !m_messages_loaded)
+		return true;
+	return m_messages->save_to_disk(why);
+}
+
 void main_window::keep_site_store(const QString &what) {
+	m_messages_loaded = true;
 	QString why;
 	if (!m_messages->load_from_disk(&why))
 		m_status->showMessage(what + QStringLiteral(": what was read before is not loaded. ") + why,

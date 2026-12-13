@@ -37,6 +37,7 @@ constexpr int k_max_message = 8192;
 // Bounded on purpose: a queue that grows while nothing is draining it is a
 // leak with a plausible excuse.
 constexpr int k_max_pending = 16;
+constexpr char k_request_mark = '\x1b';   // a request, not a hand-over
 
 QString lock_path_for(const QString &dir) {
 	return QDir(dir).filePath(QStringLiteral("instance.lock"));
@@ -221,6 +222,41 @@ bool single_instance::hand_over(const QString &message) {
 	return true;
 }
 
+bool single_instance::ask(const QString &request, QString *reply, int reply_ms) {
+	if (m_socket_path.isEmpty())
+		return false;
+	QLocalSocket peer;
+	peer.connectToServer(m_socket_path);
+	if (!peer.waitForConnected(k_connect_ms))
+		return false;
+	const QByteArray payload = k_request_mark + request.toUtf8() + '\n';
+	if (payload.size() > k_max_message)
+		return false;
+	peer.write(payload);
+	if (!peer.waitForBytesWritten(k_write_ms))
+		return false;
+	QByteArray answer;
+	QElapsedTimer clock;
+	clock.start();
+	while (!answer.contains('\n') && answer.size() < k_max_message) {
+		const qint64 left = reply_ms - clock.elapsed();
+		if (left <= 0 || !peer.waitForReadyRead(int(left)))
+			break;
+		answer += peer.read(k_max_message - answer.size());
+	}
+	peer.abort();
+	const int end = answer.indexOf('\n');
+	if (end < 0)
+		return false;
+	if (reply)
+		*reply = QString::fromUtf8(answer.left(end));
+	return true;
+}
+
+void single_instance::on_request(std::function<QString(const QString &)> handler) {
+	m_request_handler = std::move(handler);
+}
+
 void single_instance::on_message(std::function<void(const QString &)> handler) {
 	m_handler = std::move(handler);
 	const QStringList waiting = m_pending;
@@ -245,11 +281,28 @@ void single_instance::accept_peer() {
 				break;
 			payload += peer->read(k_max_message - payload.size());
 		}
+		const int end = payload.indexOf('\n');
+		const QByteArray message = end < 0 ? payload : payload.left(end);
+		// A request is answered on the same connection before it closes;
+		// one cut off before its newline is not a request anybody finished.
+		if (message.startsWith(k_request_mark)) {
+			if (end >= 0) {
+				const QString request = QString::fromUtf8(message.mid(1));
+				const QString answer = m_request_handler ? m_request_handler(request)
+				                                         : QStringLiteral("starting");
+				QByteArray line = answer.toUtf8();
+				line.replace('\n', ' ');
+				peer->write(line.left(k_max_message - 1) + '\n');
+				peer->waitForBytesWritten(k_write_ms);
+			}
+			peer->disconnectFromServer();
+			delete peer;
+			continue;
+		}
 		peer->disconnectFromServer();
 		delete peer;
 
-		const int end = payload.indexOf('\n');
-		deliver(QString::fromUtf8(end < 0 ? payload : payload.left(end)));
+		deliver(QString::fromUtf8(message));
 	}
 }
 

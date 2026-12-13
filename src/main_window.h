@@ -207,6 +207,12 @@ public:
 	// `open_new_window`'s comment records for links with `target="_blank"`.
 	node *open_argument(const QUrl &url);
 
+	// What `hydra --messages` asks of a running copy (#site-app-export):
+	// write what the site apps have read to their store now, so the file
+	// another program reads is current. True when the file is current --
+	// written, or nothing read this session; `why` says what went wrong.
+	bool save_site_store(QString *why);
+
 	// Bring a node that is already in the tree to the front. `open_node` does
 	// this and several other things and is private for that reason; this is
 	// the narrow half a caller outside the window needs, and it exists because
@@ -915,6 +921,9 @@ public:
 	// Site apps (project.md, *Site apps*): what they read, and Messenger's
 	// hidden page, which exists only while its window is open.
 	message_store      *m_messages       = nullptr;
+	// Whether a site app has loaded the store this session: until then the
+	// one in memory is empty, and saving it would write over the file.
+	bool                m_messages_loaded = false;
 	messenger_app      *m_messenger      = nullptr;
 	site_app_host      *m_messenger_host = nullptr;
 	QPointer<messenger_window> m_messenger_window;

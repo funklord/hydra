@@ -65,6 +65,7 @@
 // application, so there is no second one to keep out.
 #ifndef Q_OS_ANDROID
 #include "single_instance.h"
+#include "site_app_command.h"
 #endif
 // The single place that names a concrete backend (architecture doc sec 19.2). The
 // whole point of the seam is that this is the only file that has to know, and
@@ -181,6 +182,14 @@ int main(int argc, char *argv[]) {
 		  "                 mark one from the history, and its kind with it;\n"
 		  "                 REACH is app, channel, from, or words that make\n"
 		  "                 it the type. A highlight wins over a ban\n"
+		  "  --messages [--site SITE] [--thread ID] [--since WHEN] [--threads]\n"
+		  "             [--no-save]\n"
+		  "                 print what Messenger and the feed have read, one\n"
+		  "                 JSON object a line: every line kept, or with\n"
+		  "                 --threads one per conversation. --since keeps\n"
+		  "                 what was first read at or after WHEN (an ISO time,\n"
+		  "                 or 30m, 6h, 2d). A running Hydra is asked to save\n"
+		  "                 first, unless --no-save\n"
 		  "  --forget-notifications [--dry-run]\n"
 		  "                 apply the rules file's forget lines (90d, 2GB,\n"
 		  "                 each with a search) to the history now\n"
@@ -195,6 +204,12 @@ int main(int argc, char *argv[]) {
 		  "                         setting.\n");
 		return 0;
 	}
+
+#ifndef Q_OS_ANDROID
+	// What the site apps have read, for another program (#site-app-export).
+	if (argc > 1 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--messages"))
+		return site_app_command(argc, argv);
+#endif
 
 	// **The notification filter, tried on a phone's real notifications**
 	// (project.md, #notification-filter), before any app runs on the phone:
@@ -739,6 +754,15 @@ int main(int argc, char *argv[]) {
 	// thing `show()` would add is the case that must not happen. The url still
 	// lands in the tree, because dropping it is what this whole hand-over
 	// exists to stop.
+	// What a command asks of this copy (#site-app-export).
+	guard.on_request([&w](const QString &request) {
+		if (request == QLatin1String("save-site-apps")) {
+			QString why;
+			return w.save_site_store(&why) ? QStringLiteral("saved")
+			                                : QStringLiteral("not saved: ") + why;
+		}
+		return QStringLiteral("unknown request");
+	});
 	guard.on_message([&w](const QString &message) {
 		if (w.isVisible()) {
 			w.setWindowState((w.windowState() & ~Qt::WindowMinimized) |

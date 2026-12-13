@@ -137,6 +137,21 @@ public:
 	bool       from_json(const QByteArray &json);
 	QByteArray sealed(const QByteArray &key) const;
 	bool       open_sealed(const QByteArray &blob, const QByteArray &key);
+	// **What another program reads** (`hydra --messages`, #site-app-export):
+	// one JSON object a line, so a reader needs nothing of this program's.
+	// `site` and `thread` narrow it when not empty; `seen_since`, when valid,
+	// keeps the lines this browser first read at or after it -- the question
+	// an analysis fetching what is new asks, since a line's own time can be
+	// a day or "3h" (site_time::precision) and an old line read late is new
+	// to the reader. With `threads_only`, one line per conversation instead.
+	struct export_query {
+		QString   site;
+		QString   thread;
+		QDateTime seen_since;
+		bool      threads_only = false;
+	};
+	QByteArray export_lines(const export_query &query) const;
+
 	static QString file_path();
 	static QString old_sealed_path();   // a sealing build's file, for migration
 	static const char *key_name();      // the migrated key's keyring item, for the suite

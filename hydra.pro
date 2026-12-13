@@ -118,8 +118,8 @@ android {
 	# resumes the task that exists, so there is no second process to keep out
 	# of the profile directory. `main.cpp` guards the call the same way, so
 	# this is what the build does about it and not the only thing saying so.
-	SOURCES -= src/single_instance.cpp
-	HEADERS -= src/single_instance.h
+	SOURCES -= src/single_instance.cpp src/site_app_command.cpp
+	HEADERS -= src/single_instance.h src/site_app_command.h
 } else {
 	# printsupport rides with webenginewidgets rather than sitting in the
 	# unconditional QT line: the only thing that includes it is

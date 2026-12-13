@@ -61,6 +61,18 @@ public:
 	// open", which is a request to come to the front.
 	void on_message(std::function<void(const QString &)> handler);
 
+	// **A question to the running instance, and its answer** (#site-app-export):
+	// how a command such as `hydra --messages` has the running copy save what
+	// it has read before reading the file. Framed apart from a hand-over, by
+	// a leading ESC no address or file name begins with, so a request is
+	// never opened as a page. One connection attempt, not hand_over's four:
+	// nothing listening means no Hydra is running, which is an answer too.
+	// True with `reply` set when one answered within `reply_ms`.
+	bool ask(const QString &request, QString *reply, int reply_ms);
+	// The holding side: the answer to give. Until one is set, a request is
+	// answered "starting".
+	void on_request(std::function<QString(const QString &)> handler);
+
 	// A description of the process holding the directory, for the message the
 	// refused instance prints. Empty until `acquire()` has failed.
 	QString owner() const { return m_owner; }
@@ -88,6 +100,7 @@ public:
 
 private:
 	void accept_peer();
+	std::function<QString(const QString &)> m_request_handler;
 	void deliver(const QString &message);
 
 	QString      m_lock_path;

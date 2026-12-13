@@ -70,6 +70,18 @@ A highlight wins over a ban.
 Apply the rules file's forget lines (an age, a size, each with a search)
 to the history now.
 .TP
+.B \-\-messages \fR[\fB\&\-\-site \fISITE\fR] [\fB\&\-\-thread \fIID\fR] [\fB\&\-\-since \fIWHEN\fR] [\fB\&\-\-threads\fR] [\fB\&\-\-no\-save\fR]
+Print what Messenger and the feed have read, one JSON object a line:
+every line kept, or with
+.B \-\-threads
+one per conversation.
+.B \-\-since
+keeps what was first read at or after
+.I WHEN
+(an ISO time, or 30m, 6h, 2d). A running hydra is asked to save what it
+holds first, unless
+.BR \-\-no\-save .
+.TP
 .BR \-\-help ", " \-h
 Print a summary of these options.
 .PP

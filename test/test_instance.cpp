@@ -26,9 +26,11 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QString>
+#include <atomic>
 
 #include <cstdio>
 #include <functional>
+#include <thread>
 #include <unistd.h>
 
 static int g_pass = 0, g_fail = 0;
@@ -190,6 +192,43 @@ int main(int argc, char **argv) {
 		check(arrived && got.isEmpty(),
 		      QString("and delivered as empty rather than dropped (%1)")
 		          .arg(arrived ? "arrived" : "never arrived"));
+	}
+
+	// **A command's question, and the holder's answer** (#site-app-export):
+	// `hydra --messages` asks the running copy to save. The question is not a
+	// hand-over -- it must never be opened as an address -- and the answer
+	// comes back on the same connection. Asked from another thread, since
+	// the asker waits and the holder answers from its event loop.
+	section("a request is answered, and is not handed over as an address");
+	{
+		single_instance holder(root + "/four");
+		check(holder.acquire(), "the holder has the directory");
+		QString handed = "none";
+		holder.on_message([&](const QString &m) { handed = m; });
+		holder.on_request([](const QString &r) {
+			return r == QLatin1String("save-site-apps") ? QStringLiteral("saved")
+			                                            : QStringLiteral("unknown request");
+		});
+		QString reply;
+		bool answered = false;
+		std::atomic<bool> finished{ false };
+		std::thread asker([&] {
+			single_instance late(root + "/four");
+			answered = late.ask(QStringLiteral("save-site-apps"), &reply, 3000);
+			finished = true;
+		});
+		spin_until([&] { return finished.load(); }, 5000);
+		asker.join();
+		check(answered && reply == "saved", QString("the answer comes back (%1)").arg(reply));
+		QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+		check(handed == "none", QString("and nothing was opened (%1)").arg(handed));
+
+		QDir().mkpath(root + "/five");
+		single_instance nobody(root + "/five");
+		QElapsedTimer clock;
+		clock.start();
+		check(!nobody.ask(QStringLiteral("save-site-apps"), &reply, 3000) && clock.elapsed() < 2000,
+		      QString("with nobody running, no answer, and no long wait (%1 ms)").arg(clock.elapsed()));
 	}
 
 	section("with nobody holding it there is nobody to hand to");

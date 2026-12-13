@@ -29893,6 +29893,64 @@ another application's id ignored, withdrawal closing exactly what is still up);
 announced once, with its name and line, that one unread before the window opened is not,
 and that nothing is announced while the window is active.
 
+### What the site apps read, for other programs: `hydra --messages` (2026-12-13) {#site-app-export}
+
+Status:  settled 2026-12-13
+Decides: site-app-export
+
+**Asked by the holder** (2026-12-13): "hydra is used by other apps, for
+example they need to fetch facebook messages for analysis, please make
+accessors for this for example via commandline or remote commands, maybe
+when hydra is already running too?"
+
+**Where they are.** `site-apps.json` in the application's data directory
+(`~/.local/share/Hydra/`), plaintext JSON, `0600` (#site-app-plaintext):
+`{"version":1,"sites":{"messenger":[conversation...],"feed":[...]}}`, each
+conversation with its `lines`. Easy to parse, but in this program's terms:
+a time is `{"at", "how"}` with `how` a number, and a conversation's lines
+nest inside it. It is written at most once a minute while a site app reads,
+and when its window closes -- so a reader of the file alone can be a minute
+behind a running Hydra.
+
+**What it holds is what Hydra has read, not Messenger's history.** The
+conversation list as Messenger shows it (title, last line, time, unread);
+and the lines of the conversations opened in the window, as far back as
+they were scrolled. Reading with the window closed (#site-app-background)
+reads only the list, by design: opening a conversation would mark it seen.
+A line's own time is as exact as Facebook printed it -- a minute, a day,
+or "3h" counted back from the reading (`site_time::precision`).
+
+**`hydra --messages`** prints it as JSON lines, one message an object:
+`site`, `thread`, `title`, `id`, `out`, `from`, `text`, `when` (UTC ISO) with
+`when_precision` (`minute`, `day`, `rough`, or empty), `seen` (when Hydra
+first read it), and `link`/`extra` where a feed story has them.
+`--threads` prints one object per conversation instead, with how many lines
+are kept. `--site`, `--thread` narrow it; `--since` keeps what Hydra first
+read at or after a time (ISO, or `30m`, `6h`, `2d`) -- the question a
+program fetching what is new asks, since a line's own time can be a day
+and an old line read late is still new to it.
+
+**With Hydra running**, the command first asks it, over the single-instance
+socket, to write what it holds, and reads the file after the answer; with
+none running it reads the file. The question is framed apart from a
+hand-over (a leading ESC), so it is never opened as a page, and answered on
+the same connection (`single_instance::ask` / `on_request`). One connection
+attempt, so with nothing running there is no wait. The command never writes
+the store.
+
+**Rejected:** a server of its own (HTTP or D-Bus) for other programs -- the
+socket already exists, is the user's alone (`$XDG_RUNTIME_DIR`, 0700), and a
+command is what any language can run; and printing the store file as it is
+-- its shape is this program's to change. **Not built, and the holder's
+call**: a remote command that makes Hydra *read* a conversation now
+(fetching lines the window has not shown). Opening a conversation on
+Facebook marks it seen there, which reading the list does not.
+
+Tested: `test_site_app` (*the export*) checks one object a line, a text
+with quotes and a newline intact, the order, each filter and the
+precision; `test_instance` checks that a request is answered and not
+opened, and that with nobody running there is no answer and no wait.
+
 ### Messenger read with its window closed, when chosen (2026-12-08) {#site-app-background}
 
 Status:  settled 2026-12-08
