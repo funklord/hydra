@@ -1,3 +1,14 @@
+hydra-browser (0.72-008) unstable; urgency=medium
+
+  * Notifications: what decided each is an icon, first; noise listed
+    apart, ongoing ones in it; numbers in a notification are a variable,
+    one entry with every value kept; the long fields wrap.
+  * Loud: the torch strobes instead of blinking; a locked phone shows a
+    black screen with a pulsing frame of the app's colour.
+  * Lists: a click on a row no longer scrolls the list.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 13 Dec 2026 12:58:53 +0100
+
 hydra-browser (0.72-007) unstable; urgency=medium
 
   * Messenger: older lines read a screen at a time, back to the start;
