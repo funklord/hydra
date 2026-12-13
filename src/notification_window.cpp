@@ -103,7 +103,19 @@ QIcon state_icon(const QString &kind) {
 		}
 	}
 	p.end();
-	return *made.insert(kind, QIcon(pm));
+	QIcon icon(pm);
+	// On a selected row Qt tints the pixmap with the highlight, and the
+	// grey marks all but vanished on it (the phone-width picture,
+	// 2026-12-13): selected, they are drawn white; the coloured ones keep
+	// their own colours, which a tint would only dull.
+	QPixmap chosen = pm;
+	if (kind == QLatin1String("hidden") || kind == QLatin1String("noise")) {
+		QPainter w(&chosen);
+		w.setCompositionMode(QPainter::CompositionMode_SourceIn);
+		w.fillRect(chosen.rect(), Qt::white);
+	}
+	icon.addPixmap(chosen, QIcon::Selected);
+	return *made.insert(kind, icon);
 }
 
 // Which icon: a mark or what was learned from marks, else a rule's verdict
