@@ -66,6 +66,12 @@ public final class EdgeFrame extends Activity {
 			w.getAttributes().layoutInDisplayCutoutMode =
 			  WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 		w.getDecorView().setBackgroundColor(Color.BLACK);
+		// **At the display's full brightness** (holder, 2026-12-13, on the
+		// Fold3: "make it brighter"). A locked phone's screen comes on at
+		// its lowest; an OLED lights only the band, so full costs little.
+		final WindowManager.LayoutParams lp = w.getAttributes();
+		lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL;
+		w.setAttributes(lp);
 
 		final Intent in = getIntent();
 		m_key = in.getStringExtra(EXTRA_KEY);
@@ -138,13 +144,13 @@ public final class EdgeFrame extends Activity {
 			m_label = label == null ? "" : label;
 			m_glow.setStyle(Paint.Style.STROKE);
 			m_glow.setColor(color);
-			m_glow.setStrokeWidth(18 * m_dp);
+			m_glow.setStrokeWidth(28 * m_dp);
 			m_line.setStyle(Paint.Style.STROKE);
 			m_line.setColor(color);
-			m_line.setStrokeWidth(5 * m_dp);
+			m_line.setStrokeWidth(9 * m_dp);
 			m_text.setColor(color);
 			m_text.setTextAlign(Paint.Align.CENTER);
-			m_text.setTextSize(18 * m_dp);
+			m_text.setTextSize(22 * m_dp);
 		}
 
 		void set_glow(float level) {
@@ -170,18 +176,20 @@ public final class EdgeFrame extends Activity {
 			if (m_level <= 0.01f)
 				return;
 			final float r = corner();
-			final int a = Math.round(255 * m_level);
-			// A wide, faint glow, and the bright line along the very edge.
+			// Full for most of each pulse, not only at its peak: the level
+			// rises to 1 at 0.6 of the way and holds there.
+			final int a = Math.round(255 * Math.min(1f, m_level / 0.6f));
+			// A wide glow, and the bright line along the very edge.
 			float half = m_glow.getStrokeWidth() / 2;
 			m_rect.set(half, half, getWidth() - half, getHeight() - half);
-			m_glow.setAlpha(a / 3);
+			m_glow.setAlpha(a * 3 / 5);
 			canvas.drawRoundRect(m_rect, Math.max(0, r - half), Math.max(0, r - half), m_glow);
 			half = m_line.getStrokeWidth() / 2;
 			m_rect.set(half, half, getWidth() - half, getHeight() - half);
 			m_line.setAlpha(a);
 			canvas.drawRoundRect(m_rect, Math.max(0, r - half), Math.max(0, r - half), m_line);
 			if (!m_label.isEmpty()) {
-				m_text.setAlpha(Math.round(a * 0.7f));
+				m_text.setAlpha(a);
 				canvas.drawText(m_label, getWidth() / 2f, getHeight() / 3f, m_text);
 			}
 		}

@@ -43981,9 +43981,13 @@ ongoing one's) does not start it again. Decisions:
   away (`canUseFullScreenIntent`), and with Hydra's own notifications
   refused the intent's notification is dropped without a word (measured on
   the emulator: the frame never came and the screen stayed off); in any
-  of these, `screen` falls back to the wake lock. In the listener's process, with no Qt. Not measured on
-  the Fold3: whether One UI shows a full-screen intent from an app outside
-  Play, and how the band sits on its cover screen.
+  of these, `screen` falls back to the wake lock. In the listener's process, with no Qt. On the Fold3
+  it shows (holder, 2026-12-13: "the frame works on the phone, but make
+  it brighter"), so it now asks for the display's full brightness -- a
+  locked screen comes on at its lowest, and an OLED lights only the band
+  -- with a line of 9 dp and a glow of 28 dp at three fifths, both full
+  for most of each pulse rather than only at its peak, and the name
+  unfaded.
 
 `test/android/notification_loud.sh` checks it on an emulator, and
 `test/android/notification_loud_frame.sh` the frame on a locked one.
