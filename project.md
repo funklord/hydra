@@ -43770,6 +43770,35 @@ it works. Whether a flood should count against itself is for the phone's
 real numbers to answer: `--sort-notifications` on the holder's dump is
 where to look first.
 
+### Numbers are variables, and noise is set apart (2026-12-13) {#notification-noise}
+
+The holder, 2026-12-13: detect "Charging (2 m until full)" as one
+notification with a variable; a separate list for pure noise, which
+"does not classify the notifications other than move them away from the
+ones that are interesting to classify"; and ongoing ones there by
+themselves.
+
+- **A run of digits is a variable** (`\d+` with `.` `,` `:` inside it). The
+  history's id is taken with each as `#`, in the title, text, big text, sub
+  text and conversation, so the copies of a charger's or a counter's
+  notification are one entry. **The numbers each copy had are kept beside
+  its time** (`"v"` on the history's lines), so nothing said is lost and a
+  search finds a value any copy had. The same post rewritten with new
+  numbers, which keeps its posting time, updates them rather than adding
+  a time, and alerts nothing. **A conversation's messages are not masked**:
+  "at 5" and "at 6" from a person are two things said. Rejected: masking
+  only ongoing ones (a non-ongoing "3 new messages" floods the same way),
+  and keeping only the newest numbers (loses what was said).
+- **Old histories fold as they load**: ids are taken again on reading, and
+  an entry whose new id is another's joins it, its times bringing its own
+  numbers. The file keeps the old ids until it is next written whole.
+- **Noise is a reach without an action**, stored as `noise` in the state
+  beside the marks. It changes no verdict and teaches the learners
+  nothing: it only decides which list a notification is shown in.
+  Everything ongoing is noise without a mark, and cannot be taken out --
+  it can be neither hidden nor marked, so sorting it is wasted attention.
+  `is:noise` finds it; the commands take `noise` and `not-noise`.
+
 ### On the phone: buttons on other apps' notifications, and loud alerts {#notification-android}
 
 Status:  settled 2026-12-10

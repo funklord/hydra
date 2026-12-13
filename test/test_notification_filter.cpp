@@ -8,6 +8,9 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QJsonObject>
+#include <QJsonDocument>
+#include <QJsonArray>
 #include <QDateTime>
 #include <QFileInfo>
 #include <QTemporaryDir>
@@ -19,6 +22,12 @@ static void check(bool ok, const QString &w) {
 	else    { ++g_fail; std::printf("  FAIL  %s\n", qPrintable(w)); }
 }
 static void section(const char *n) { std::printf("\n== %s ==\n", n); }
+
+// Titles that differ in words, not numbers: a number is a variable, and
+// "headline 1" and "headline 2" are one entry.
+static QString headline(int i) {
+	return QStringLiteral("headline ") + QChar(u'a' + i % 26) + QChar(u'a' + i / 26);
+}
 
 static QString fixture(const QString &name) {
 	for (const QString &d : { QStringLiteral("test/fixture/notification"),
@@ -393,7 +402,7 @@ int main(int argc, char **argv) {
 		at("com.shop", "old sale", 40);
 		at("com.shop", "new sale", 5);
 		for (int i = 0; i < 40; ++i)
-			at("com.news", QString("headline %1").arg(i), 40 - i);
+			at("com.news", headline(i), 40 - i);
 		const QStringList gone = h.to_forget(f.rules.forgets, f, now);
 		QStringList titles;
 		for (const QString &id : gone)
@@ -409,7 +418,7 @@ int main(int argc, char **argv) {
 				news_bytes += e.bytes;
 			}
 		check(news_bytes <= 3 * 1024 && news_kept > 0 && news_kept < 40 &&
-		          !titles.contains("headline 39") && titles.contains("headline 0"),
+		          !titles.contains(headline(39)) && titles.contains(headline(0)),
 		       QString("a size keeps the newest news that fits, the oldest going (%1 kept, %2 bytes)")
 		         .arg(news_kept).arg(news_bytes));
 		const int before = int(h.entries().size());
@@ -550,6 +559,92 @@ int main(int argc, char **argv) {
 		check(notification_alert_words(0) == "quiet" && notification_alert_words(7) == "torch alarm screen" &&
 		          notification_alert_word("Screen", &flag) && flag == a::notification_alert_screen,
 		      "the words and back");
+	}
+
+	section("a number is a variable: one entry, every value kept");
+	{
+		QTemporaryDir dir;
+		const QString path = dir.filePath("h.jsonl");
+		notification_history h;
+		auto charging = [](const QString &minutes, qint64 when) {
+			notification_record n = make("android", "Charging", "Charging (" + minutes + " m until full)");
+			n.when_ms = when;
+			return n;
+		};
+		check(h.add(charging("12", 1000), 0) == notification_history::added::added, "the first is an entry");
+		check(h.add(charging("5", 2000), 0) == notification_history::added::again &&
+		          h.entries().size() == 1,
+		      "another number is the same entry again, not a second one");
+		check(h.add(charging("2", 2000), 0) == notification_history::added::same,
+		      "the same post rewritten is no new notification");
+		const notification_entry e = h.entries().first();   // a copy: adding more moves the list
+		check(e.times.size() == 2 && e.values.size() == 2 && e.varies(),
+		      QString("two times, each with its numbers (%1 values)").arg(e.values.size()));
+		check(e.latest().text == "Charging (2 m until full)" && e.record_at(0).text == "Charging (12 m until full)",
+		      QString("the newest says the newest (%1), the first its own").arg(e.latest().text));
+		notification_filter f;
+		check(notification_query::parse("\"12 m\"").matches(e, f) &&
+		          !notification_query::parse("\"7 m\"").matches(e, f),
+		      "a search finds a value any copy had, and not one none had");
+		notification_record talk = make("com.chat", "Mamma", "");
+		talk.messages = { { "Mamma", "at 5" } };
+		h.add(talk, 0);
+		talk.messages = { { "Mamma", "at 6" } };
+		h.add(talk, 0);
+		check(h.entries().size() == 3, "what a person says is not a variable: two messages, two entries");
+		check(h.append(path), "appended");
+		notification_history back;
+		check(back.load(path) && back.entries().size() == 3 &&
+		          back.find(e.id) && back.find(e.id)->latest().text == "Charging (2 m until full)",
+		      "read back, the rewritten post's newest numbers with it");
+		check(back.save(path), "written whole");
+		notification_history again;
+		check(again.load(path) && again.find(e.id) && again.find(e.id)->values == e.values,
+		      "and read back from the compacted file the same");
+
+		// A history kept before numbers were variables: two entries, by the
+		// old ids, fold into one as it loads.
+		QFile old(dir.filePath("old.jsonl"));
+		old.open(QIODevice::WriteOnly);
+		for (const QString &m : { QString("30"), QString("20") }) {
+			notification_record r = charging(m, m.toInt());
+			old.write(QJsonDocument(QJsonObject{ { "add", r.to_json() }, { "id", "old" + m },
+				{ "t", QJsonArray{ double(m.toInt()) } } }).toJson(QJsonDocument::Compact) + '\n');
+		}
+		old.write(QJsonDocument(QJsonObject{ { "again", "old30" }, { "t", 40.0 } }).toJson(QJsonDocument::Compact) + '\n');
+		old.close();
+		notification_history folded;
+		check(folded.load(old.fileName()) && folded.entries().size() == 1,
+		      QString("an old history's near-copies fold into one (%1)").arg(folded.entries().size()));
+		const notification_entry &one = folded.entries().value(0);
+		check(one.times == QList<qint64>({ 20, 30, 40 }) && one.latest().text == "Charging (30 m until full)" &&
+		          one.record_at(0).text == "Charging (20 m until full)",
+		      "each time with the numbers its own entry had, the again line's too");
+	}
+
+	section("noise: moved away, judged as before");
+	{
+		notification_filter f;
+		const notification_record sale = make("com.shop", "Deals", "Shoes", "promo", "promotions");
+		const notification_record order = make("com.shop", "Order", "Shipped", "status", "orders");
+		notification_record player = make("com.music", "Now playing", "A song");
+		player.ongoing = true;
+		check(!f.is_noise(sale) && f.is_noise(player), "nothing is noise at first, but what is ongoing");
+		const notification_verdict before = f.judge(sale);
+		check(notification_apply_mark(f, sale, "noise", "channel"), "noise is a mark's word");
+		check(f.is_noise(sale) && !f.is_noise(order), "a channel marked noise is noise; another channel not");
+		check(f.judge(sale).act == before.act && f.judge(sale).reason == before.reason,
+		      "and its verdict is what it was: noise classifies nothing");
+		check(f.noise().size() == 1 && f.marks().isEmpty(), "it is no highlight or ban");
+		notification_filter g;
+		g.from_json(f.to_json());
+		check(g.is_noise(sale) && g.noise() == f.noise(), "saved and read back");
+		notification_entry e{ sale, "x", { 1 }, {}, 0 };
+		check(notification_query::parse("is:noise").matches(e, g), "is:noise finds it");
+		notification_apply_mark(g, sale, "not-noise", QString());
+		check(!g.is_noise(sale) && g.noise().isEmpty(), "Not noise takes back what reaches it");
+		notification_apply_mark(g, player, "not-noise", QString());
+		check(g.is_noise(player), "an ongoing one stays noise");
 	}
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

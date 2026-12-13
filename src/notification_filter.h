@@ -217,6 +217,19 @@ public:
 	QStringList marks() const { return m_marks; }
 	void unmark(const notification_record &n);
 
+	// **Noise** (holder, 2026-12-13: "a separate list for pure noise
+	// notifications ... noise does not classify the notifications other
+	// than move them away from the ones that are interesting to classify").
+	// A reach, as a mark's, written as a rule's tests without the action;
+	// it changes no verdict and teaches the learners nothing. Everything
+	// ongoing is noise without a mark: a download's progress, a charger, a
+	// player -- none can be hidden or wants sorting.
+	bool is_noise(const notification_record &n) const;
+	void mark_noise(const notification_record &n, const QString &scope = QString());
+	// Takes back every noise mark that reaches `n`; an ongoing one stays.
+	void unmark_noise(const notification_record &n);
+	QStringList noise() const { return m_noise; }
+
 	// **How far a mark reaches** (holder, 2026-12-10: "a specific type of
 	// message only, from an app, with a loud signal, and most others
 	// hidden" -- a ban on the app and a highlight on the type, the highlight
@@ -244,8 +257,12 @@ public:
 private:
 	void set_marks(const QStringList &lines);
 
+	void set_noise(const QStringList &lines);
+
 	QStringList        m_marks;
 	notification_rules m_mark_rules;
+	QStringList        m_noise;        // reaches, as `app "P" channel "P/C"`
+	notification_rules m_noise_rules;  // the same, each read as `leave REACH`
 	feed_learner m_down;    // marked: weakened, banned, dismissed
 	feed_learner m_up;      // marked: strengthened, highlighted
 	QHash<QString, int> m_background;
@@ -265,10 +282,26 @@ private:
 //     rewrites it once, compacted.
 //   - **In the clear at 0600**, as the site-app store is
 //     (#site-app-plaintext): the protection is the account and the disk.
+//   - **A number is a variable** (holder, 2026-12-13: "detect
+//     notifications like 'Charging (2 m until full)' as a notification with
+//     a variable"): the id is taken with every run of digits as `#`, so
+//     "2 m until full" and "5 m until full" are one entry, and the numbers
+//     each time had are kept beside its time -- nothing said is lost, the
+//     list is not a page of near-copies. A conversation's own messages are
+//     left as they are: "at 5" and "at 6" from a person are two things said.
 struct notification_entry {
 	notification_record record;   // as first kept
 	QString id;                   // the content's hash, short: for marking from a list
 	QList<qint64> times;          // when each copy was posted, oldest first
+	// The numbers each copy had, beside `times`; empty when the entry has
+	// none, as most do.
+	QList<QStringList> values;
+	// The record as copy `i` said it, its own numbers put back; `latest()`
+	// the newest.
+	notification_record record_at(int i) const;
+	notification_record latest() const { return record_at(int(times.size()) - 1); }
+	// Whether the numbers differ between copies: what makes it a variable.
+	bool varies() const;
 	qint64 first() const { return times.isEmpty() ? 0 : times.first(); }
 	qint64 last() const { return times.isEmpty() ? 0 : times.last(); }
 	qint64 bytes = 0;             // what it takes in the file, for the size rules
@@ -295,11 +328,15 @@ public:
 	void forget_ids(const QStringList &ids);
 
 	static QString content_id(const notification_record &n);
+	// The numbers in the fields a variable is read from, in order: title,
+	// text, big text, sub text, conversation.
+	static QStringList numbers_of(const notification_record &n);
 
 private:
 	QList<notification_entry> m_entries;   // in the order first kept
 	QHash<QString, int> m_index;           // id -> position
 	QStringList m_pending;                 // lines not yet in the file
+	static void put_time(notification_entry &e, qint64 t, const QStringList &numbers);
 	qint64 m_bytes = 0;
 };
 
@@ -313,7 +350,7 @@ private:
 // ignoring case; a bare word or a "phrase" is anywhere in its text; `-`
 // before a term negates it. `is:` asks the verdict now -- `loud`, `hidden`,
 // `left` -- or its state: `ongoing`, `marked` (a highlight or ban reaches
-// it). `after:` and `before:` take a date, when it was posted.
+// it), `noise`. `after:` and `before:` take a date, when it was posted.
 struct notification_query {
 	struct term { QString field, value; bool negate = false; QDate date; };
 	QList<term> terms;
@@ -366,10 +403,11 @@ private:
 	void note_files() const { m_stamps = stamps(); }
 };
 
-// A mark by its word -- highlight, strengthen, weaken, ban, unmark -- with a
-// reach by its word: empty for the narrowest, `app`, `channel`, `from`, or
-// anything else as the words that make it the type. False for a word that
-// is none of those. The one mapping the commands and the window share.
+// A mark by its word -- highlight, strengthen, weaken, ban, unmark, noise,
+// not-noise -- with a reach by its word: empty for the narrowest, `app`,
+// `channel`, `from`, or anything else as the words that make it the type.
+// False for a word that is none of those. The one mapping the commands and
+// the window share.
 bool notification_apply_mark(notification_filter &f, const notification_record &n, const QString &what,
                              const QString &reach);
 
@@ -388,7 +426,7 @@ const char *notification_action_word(notification_rule::action a);
 //
 //   hydra --sort-notifications [--rules FILE] [--keep]   < dump
 //   hydra --notifications [--rules FILE] [QUERY...]
-//   hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark [REACH]
+//   hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark|noise|not-noise [REACH]
 //   hydra --forget-notifications [--dry-run]
 //
 // The dump is `adb shell dumpsys notification --noredact`; `--keep` adds what
