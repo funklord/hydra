@@ -1,3 +1,11 @@
+hydra-browser (0.72-011) unstable; urgency=medium
+
+  * Notifications: a player's songs, a download's files and other statuses
+    are one notification, their words the variable; a Varies mark for the
+    rest. What a person sent stays its own.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 13 Dec 2026 16:26:15 +0100
+
 hydra-browser (0.72-010) unstable; urgency=medium
 
   * Notifications: Unmark takes back a learned lean and a noise mark too.
