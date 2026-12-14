@@ -509,7 +509,24 @@ const char k_capture[] = R"JS(
     var key = id + (what === 'video' ? '#v' : '#') + n;
     if (sent_full[key]) return;
     sent_full[key] = 1;
-    fetch(src).then(function (r) { return r.blob(); }).then(function (blob) {
+    // **A data: address is decoded here, not fetched** (the 0.72-022 trial:
+    // 155 of 376 photos written; the page's Content-Security-Policy refuses
+    // a fetch() of a data: URL, 3336 times in one reading). Its bytes are in
+    // the address itself.
+    var bytes_of = function (s) {
+      if (s.indexOf('data:') !== 0) return fetch(s).then(function (r) { return r.blob(); });
+      return new Promise(function (resolve, reject) {
+        var comma = s.indexOf(',');
+        if (comma < 0) return reject(new Error('no data'));
+        var head = s.slice(5, comma), body = s.slice(comma + 1);
+        var type = head.split(';')[0] || 'application/octet-stream';
+        var raw = /;base64$/i.test(head) ? atob(body) : decodeURIComponent(body);
+        var out = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i) & 255;
+        resolve(new Blob([out], { type: type }));
+      });
+    };
+    bytes_of(src).then(function (blob) {
       if (!blob.size) return;
       var chunk = 2 * 1024 * 1024;
       var part = function (at) {

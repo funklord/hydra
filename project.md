@@ -30348,6 +30348,15 @@ precision; `test_instance` checks that a request is answered and not
 opened, and that with nobody running there is no answer and no wait.
 
 
+**Photos the page holds as `data:` addresses** (the 0.72-022 trial): 155 of
+376 photos were written, and 3336 times in one reading the page's
+Content-Security-Policy refused the capture's `fetch()` of a `data:` URL --
+every message with `photo_count` had none. A `data:` address carries its
+bytes, so the capture now decodes it in the script and fetches only `blob:`
+and server addresses. The stand-in's page has the same policy now
+(`connect-src 'self' blob:`) and a `data:` photo; with the fetch back, the
+check fails with the same refusal in the log.
+
 **A page's console in the log** (the 0.72-022 trial, 2026-12-14): a long
 reading wrote 10 MB of log, two thirds of it the page refusing
 `data:image/jpeg;base64,...` -- the start of the holder's photos, in a log

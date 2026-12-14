@@ -1094,6 +1094,12 @@ int main(int argc, char **argv) {
 			int on_disk = 0;
 			for (int k = 0; k < 15; ++k)
 				on_disk += QImage(photo_dir.filePath(QString("500/mid.500.36-%1.png").arg(k))).width() == 200;
+			// **A data: photo, which the page's policy will not let a script
+			// fetch** (the 0.72-022 trial: 155 of 376 written).
+			const QImage from_data(photo_dir.filePath("500/mid.500.35-0.png"));
+			check(from_data.width() == 120 && from_data.pixelColor(5, 5) == QColor(0, 255, 0),
+			      QString("a photo held as a data: address is written too (%1x%2)")
+			          .arg(from_data.width()).arg(from_data.height()));
 			check(many.size() == 15 && on_disk == 15,
 			      QString("a message's fifteen photos all kept (%1 listed, %2 on disk)").arg(many.size()).arg(on_disk));
 		}
