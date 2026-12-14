@@ -95,30 +95,48 @@ const char k_capture[] = R"JS(
     }
     return null;
   };
+  // **Walked, not textContent** (2026-12-14): textContent runs the page's
+  // parts together and the old whitespace squeeze lost every line break --
+  // a long post read as one block, a heading run into the words. A <br> and
+  // the edge of a block element are a line break; what the copy used to
+  // drop is skipped on the way: reaction marks, status words, a sender's
+  // face. An image's alt is its text (emoji are images).
+  var block_display = /^(block|flex|grid|list-item|table|table-row|flow-root)$/;
   var text_of = function (el) {
-    var c = el.cloneNode(true);
-    var marks = c.querySelectorAll('[aria-label]');
-    for (var k = 0; k < marks.length; ++k)
-      if (reaction_label.test(marks[k].getAttribute('aria-label') || '')) marks[k].remove();
-    var leaves = c.querySelectorAll('div, span');
-    for (var j = 0; j < leaves.length; ++j)
-      if (!leaves[j].children.length && status_words.test((leaves[j].textContent || '').trim()))
-        leaves[j].remove();
-    // A sender's face, its alt their name, is not words of the message:
-    // found by its drawn size on the page, matched in the copy by address.
-    var face_srcs = {};
+    var faces = {};
     var originals = el.querySelectorAll('img[alt]');
     for (var f = 0; f < originals.length; ++f) {
       var fw = face_width(originals[f]);
       if (fw >= 20 && fw <= 40 && /\p{L}/u.test(originals[f].getAttribute('alt')))
-        face_srcs[originals[f].getAttribute('src')] = 1;
+        faces[originals[f].getAttribute('src')] = 1;
     }
-    var imgs = c.querySelectorAll('img[alt]');
-    for (var i = 0; i < imgs.length; ++i) {
-      if (face_srcs[imgs[i].getAttribute('src')]) { imgs[i].remove(); continue; }
-      imgs[i].replaceWith(document.createTextNode(imgs[i].getAttribute('alt')));
-    }
-    return (c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20000);
+    var out = [];
+    var brk = function () { if (out.length && out[out.length - 1] !== '\n') out.push('\n'); };
+    var walk = function (n, depth) {
+      if (depth > 60 || out.length > 40000) return;
+      if (n.nodeType === 3) { out.push(n.nodeValue); return; }
+      if (n.nodeType !== 1) return;
+      var tag = n.tagName;
+      if (tag === 'BR') { out.push('\n'); return; }
+      if (tag === 'IMG') {
+        var alt = n.getAttribute('alt');
+        if (alt && !faces[n.getAttribute('src')]) out.push(alt);
+        return;
+      }
+      if (tag === 'SCRIPT' || tag === 'STYLE') return;
+      if (reaction_label.test(n.getAttribute('aria-label') || '')) return;
+      if ((tag === 'DIV' || tag === 'SPAN') && !n.children.length &&
+          status_words.test((n.textContent || '').trim())) return;
+      var block = false;
+      try { block = block_display.test(getComputedStyle(n).display); } catch (e) {}
+      if (block) brk();
+      for (var c = n.firstChild; c; c = c.nextSibling) walk(c, depth + 1);
+      if (block) brk();
+    };
+    for (var c = el.firstChild; c; c = c.nextSibling) walk(c, 0);
+    return out.join('').replace(/[ \t\f\v\u00a0\u202f]+/g, ' ')
+                       .replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n')
+                       .trim().slice(0, 20000);
   };
   var clock = /^(\d{1,2}:\d{2}\s*([ap]m)?|\d+\s*[mhdwy]|(just )?now|yesterday.*|today.*|(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b.*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d.*)$/i;
 
@@ -936,21 +954,53 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			// quotes. A name alone goes; a reply's heading is kept apart, to
 			// be drawn over the message as the app draws it.
 			const QString said = r.said.trimmed();
-			if (!said.isEmpty() && l.text.size() > said.size() && l.text.endsWith(said)) {
-				const QString head = l.text.left(l.text.size() - said.size()).trimmed();
+			// **The words the label quotes, by line**: the capture keeps the
+			// page's line breaks now, and a label may flatten them, so the
+			// message is the last lines whose letters, whitespace aside,
+			// are the label's -- and what is above them the heading.
+			QString tail;
+			if (!said.isEmpty() && l.text.contains(QLatin1Char('\n'))) {
+				static const QRegularExpression space(QStringLiteral("\\s+"));
+				const QString want = QString(said).remove(space);
+				const QStringList rows = l.text.split(QLatin1Char('\n'));
+				for (int k = 1; k < rows.size(); ++k) {
+					const QString rest = rows.mid(k).join(QLatin1Char('\n'));
+					if (QString(rest).remove(space) == want) {
+						tail = rest;
+						break;
+					}
+				}
+			} else if (!said.isEmpty() && l.text.size() > said.size() && l.text.endsWith(said)) {
+				tail = said;
+			}
+			if (!tail.isEmpty()) {
+				const QString head = l.text.left(l.text.size() - tail.size()).simplified();
 				const QString first = r.sender.section(QLatin1Char(' '), 0, 0);
 				if (!r.sender.isEmpty() &&
 				    (head.startsWith(r.sender) || (!first.isEmpty() && head.startsWith(first)) ||
 				     head.startsWith(QLatin1String("You "), Qt::CaseInsensitive))) {
-					if (head != r.sender && head != first) {
+					// A heading of names alone goes -- the first name and the
+					// whole one, as the page prints both -- and only one that
+					// says what it is is kept: a reply's, a forward's.
+					static const QRegularExpression says(QStringLiteral("\\b(?:replied|forwarded)\\b"),
+					                                     QRegularExpression::CaseInsensitiveOption);
+					if (head != r.sender && head != first && says.match(head).hasMatch()) {
 						// The page's parts run together: "replied to youline 31".
-						static const QRegularExpression to_you(QStringLiteral("(replied to (?:you|yourself))(?=\\S)"),
+						static const QRegularExpression to_you(QStringLiteral("(replied to (?:you|yourself))(?=[^\\s:])"),
 						                                       QRegularExpression::CaseInsensitiveOption);
-						QString context = head;
+						static const QRegularExpression original(QStringLiteral("\\s*Original message:\\s*"));
+						// From the heading's own lines: "replied to you" and the
+						// quote under it are a heading and what it is about.
+						static const QRegularExpression replied_line(QStringLiteral("(replied to [^\\n]*)\\n+"),
+						                                             QRegularExpression::CaseInsensitiveOption);
+						QString context = l.text.left(l.text.size() - tail.size()).trimmed();
+						context.replace(replied_line, QStringLiteral("\\1: "));
+						context = context.simplified();
+						context.replace(original, QStringLiteral(": "));
 						context.replace(to_you, QStringLiteral("\\1: "));
 						l.extra.insert(QStringLiteral("context"), context.left(message_store::k_field_max));
 					}
-					l.text = said;
+					l.text = tail;
 				}
 			}
 			l.text     = messenger_cards::without_name(l.text, r.sender, r.said);

@@ -317,6 +317,33 @@ int main(int argc, char **argv) {
 		          .arg(found.join('|')));
 	}
 
+	section("a kept line break is drawn as one (2026-12-14)");
+	{
+		QListView view;
+		messenger_lines m;
+		view.setModel(&m);
+		messenger_cards::line_delegate delegate;
+		QList<site_line> ls = span(0, 2);
+		ls[0].text = "first line second";
+		ls[1].text = "first line\nsecond";
+		ls[1].outgoing = ls[0].outgoing;
+		ls[1].sender = ls[0].sender;
+		m.set_lines(ls);
+		QStyleOptionViewItem option;
+		option.initFrom(&view);
+		option.rect = QRect(0, 0, 600, 0);
+		int one = 0, two = 0;
+		for (int r = 0; r < m.rowCount(); ++r) {
+			const QModelIndex i = m.index(r, 0);
+			if (i.data(messenger_cards::text_role).toString() == "first line second")
+				one = delegate.sizeHint(option, i).height();
+			if (i.data(messenger_cards::text_role).toString() == "first line\nsecond")
+				two = delegate.sizeHint(option, i).height();
+		}
+		check(one > 0 && two > one,
+		      QString("two lines are taller than the same words on one (%1 against %2)").arg(two).arg(one));
+	}
+
 	section("a long conversation is measured once per width");
 	{
 		QListView view;

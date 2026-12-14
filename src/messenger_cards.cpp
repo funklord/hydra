@@ -96,7 +96,9 @@ QList<QTextLayout::FormatRange> emoji_runs(const QString &text, const QFont &fon
 // height said, and drawn at `at` when a painter is given.
 int emoji_text(QPainter *p, const QPoint &at, const QString &text, const QFont &font, int width,
                const QColor &ink = QColor()) {
-	QTextLayout layout(text, font);
+	// A kept line break is a line break: QTextLayout breaks at U+2028, and
+	// draws a '\n' as nothing. Same length, so the emoji spans still fit.
+	QTextLayout layout(QString(text).replace(QLatin1Char('\n'), QChar::LineSeparator), font);
 	QTextOption option;
 	option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
 	layout.setTextOption(option);
@@ -125,7 +127,9 @@ int emoji_text(QPainter *p, const QPoint &at, const QString &text, const QFont &
 
 // The width the widest line takes, for a bubble that fits its words.
 int emoji_text_width(const QString &text, const QFont &font, int width) {
-	QTextLayout layout(text, font);
+	// A kept line break is a line break: QTextLayout breaks at U+2028, and
+	// draws a '\n' as nothing. Same length, so the emoji spans still fit.
+	QTextLayout layout(QString(text).replace(QLatin1Char('\n'), QChar::LineSeparator), font);
 	QTextOption option;
 	option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
 	layout.setTextOption(option);

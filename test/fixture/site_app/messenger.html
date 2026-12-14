@@ -103,6 +103,12 @@ var load = function () {
       var said = '';
       if (n === 30 && thread === '100') { text = '<span>Ana Lind</span>line 30'; said = 'line 30'; }
       if (n === 32 && thread === '100') { text = '<span>Ana Lind replied to you</span><div>line 31</div>line 32'; said = 'line 32'; }
+      // The first name and the whole one over a message of two lines, and a
+      // label that runs its lines together (2026-12-14).
+      if (n === 38 && thread === '100') {
+        text = '<span>Ana</span><div>Ana Lind</div><div>line 38<br>and its second line</div>';
+        said = 'line 38 and its second line';
+      }
       // A reaction, drawn inside the message as the real page draws it, and
       // the sender's small picture with their name as its alt (2026-12-12).
       if (n === 34 && thread === '100')

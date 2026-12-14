@@ -30077,8 +30077,19 @@ DevTools scraper's capture. Its eight findings and where each stands:
    ("thanksSent"). **A kept line from "a participant" was dated 1 January
    1970** -- the epoch, a zero read as a time -- and drawn under that day;
    a stamp before 2004 is no time now (`site_time::stamp::valid`), for the
-   window, the export and what the store writes. Still open: link cards'
-   titles and lost line breaks -- the real page's structure.
+   window, the export and what the store writes. **Line breaks are kept
+   from now on**: the capture walks the message element instead of
+   taking `textContent`, with a break at a `<br>` and at a block element's
+   edges, and the heading is found by lines whose letters, whitespace
+   aside, are the label's -- so a label that runs the lines together
+   still matches. A heading of names alone (the first name and the whole
+   one) is dropped rather than kept as context, which only a reply's or a
+   forward's heading now is; the window draws a kept break as one
+   (QTextLayout breaks at U+2028, not at `\n`). Lines kept before this have
+   lost theirs for good. Checked on the stand-in, which now writes both
+   names over a two-line message with a flattened label; whether the real
+   page's message text is block elements or `<br>` is still the real
+   page's to show. Still open: link cards' titles run into their text.
 5. *Reactions mostly lost* (2 of 15) -- open, same reason.
 6. *A group's time claimed as the line's minute* (14:52 where the line's
    tooltip says 14:54) -- open: whether the label's time is the line's or

@@ -711,8 +711,10 @@ int main(int argc, char **argv) {
 				if (l.id == "mid.100.36")
 					faced = l;
 			}
-			site_line headed, replied;
+			site_line headed, replied, two;
 			for (const site_line &l : store.lines("messenger", "100")) {
+				if (l.id == "mid.100.38")
+					two = l;
 				if (l.id == "mid.100.30")
 					headed = l;
 				if (l.id == "mid.100.32")
@@ -720,6 +722,9 @@ int main(int argc, char **argv) {
 			}
 			check(headed.text == "line 30" && !headed.extra.contains("context"),
 			      QString("a group's name over the message is not its words (%1)").arg(headed.text));
+			check(two.text == "line 38\nand its second line" && !two.extra.contains("context"),
+			      QString("a message keeps its line break, and both names over it go (%1)")
+			          .arg(QString(two.text).replace('\n', " / ")));
 			check(replied.text == "line 32" &&
 			          replied.extra.value("context").toString() == "Ana Lind replied to you: line 31",
 			      QString("a reply's heading and quote are kept apart from its words (%1 | %2)")
