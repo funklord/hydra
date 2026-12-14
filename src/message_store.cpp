@@ -248,7 +248,7 @@ int message_store::take_lines(const QString &site, const QString &thread,
 				// What this program added rides through: the earlier texts,
 				// and the photos written for another program (#site-app-export).
 				QJsonObject kept;
-				for (const char *own : { "prior", "photos" }) {
+				for (const char *own : { "prior", "photos", "videos" }) {
 					const QJsonValue v = have.extra.value(QLatin1String(own));
 					if (!v.isUndefined() && !l.extra.contains(QLatin1String(own)))
 						kept.insert(QLatin1String(own), v);
@@ -634,6 +634,14 @@ QByteArray message_store::export_lines(const export_query &query) const {
 				}
 				if (!files.isEmpty())
 					o.insert("photo_files", files);
+				QJsonArray videos;
+				for (const QJsonValue &pv : l.extra.value(QLatin1String("videos")).toArray()) {
+					const QString f = pv.toObject().value(QLatin1String("file")).toString();
+					if (!f.isEmpty() && !query.photo_dir.isEmpty())
+						videos.append(QDir(query.photo_dir).filePath(f));
+				}
+				if (!videos.isEmpty())
+					o.insert("video_files", videos);
 				if (!l.link.isEmpty())
 					o.insert("link", l.link);
 				QJsonObject extra = l.extra;

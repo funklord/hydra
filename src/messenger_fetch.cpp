@@ -59,7 +59,10 @@ QString messenger_fetch::needs_force(const message_store *store, const QString &
 
 void messenger_fetch::say_modes() {
 	const QString on = reading() ? m_thread : QString();
-	m_host->command(QStringLiteral("photos_full"), QJsonObject{ { QStringLiteral("thread"), on } });
+	QJsonObject full{ { QStringLiteral("thread"), on } };
+	if (!on.isEmpty())
+		full.insert(QStringLiteral("kept"), m_app->full_photos_kept(on));
+	m_host->command(QStringLiteral("photos_full"), full);
 	m_host->command(QStringLiteral("structure"),
 	                QJsonObject{ { QStringLiteral("thread"), m_structure ? on : QString() } });
 }
@@ -80,6 +83,9 @@ bool messenger_fetch::start(const QString &thread, int older, QString *why, bool
 	m_seen_lines = false;
 	m_asked_again = false;
 	m_status = QStringLiteral("reading 0");
+	qInfo("messenger: reading %s on request, %s older%s (%s)", qPrintable(thread),
+	      qPrintable(m_all ? QStringLiteral("all") : QString::number(m_older_left)),
+	      structure ? ", shape recorded" : "", qPrintable(m_app->kept_summary(thread)));
 	m_ceiling->setInterval(m_all ? k_all_ceiling_ms : k_ceiling_ms);
 	m_host->start();
 	m_host->retry();
@@ -124,6 +130,8 @@ void messenger_fetch::step() {
 		// The ask before this one: did it show anything not yet seen?
 		const int seen = int(m_seen.size());
 		m_dry = seen > m_seen_before ? 0 : m_dry + 1;
+		qInfo("messenger: reading %s: %d lines shown so far, %d new in the last ask, %d dry of %d",
+		      qPrintable(m_thread), seen, seen - m_seen_before, m_dry, k_dry_steps);
 		m_seen_before = seen;
 		if (m_dry >= k_dry_steps) {
 			m_store->mark_start(m_app->id(), m_thread);
@@ -143,10 +151,17 @@ void messenger_fetch::step() {
 	finish(QStringLiteral("done %1").arg(kept()));
 }
 
+void messenger_fetch::cancel(const QString &why) {
+	if (reading())
+		finish(QStringLiteral("failed: ") + why);
+}
+
 void messenger_fetch::finish(const QString &status) {
 	m_quiet->stop();
 	m_ceiling->stop();
 	m_status = status;
+	qInfo("messenger: reading %s ended: %s (%s)", qPrintable(m_thread), qPrintable(status),
+	      qPrintable(m_app->kept_summary(m_thread)));
 	say_modes();   // both off: no longer reading
 	// Back to the list, as the background reading leaves it: a page left in
 	// a conversation goes on marking what arrives there seen.

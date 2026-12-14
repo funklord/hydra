@@ -1134,6 +1134,8 @@ int main(int argc, char **argv) {
 	{
 		QFile::remove(photo_dir.filePath("300/structure.jsonl"));
 		QFile::remove(photo_dir.filePath("100/structure.jsonl"));
+		QFile::remove(photo_dir.filePath("100/mid.100.37-0.jpg"));
+		QFile::remove(photo_dir.filePath("100/mid.100.37-v0.mp4"));
 		messenger_window w(&host, &messenger, &store);
 		w.resize(900, 640);
 		w.show();
@@ -1148,11 +1150,60 @@ int main(int argc, char **argv) {
 		check(wrote && w.structure_thread() == "300" && !w.structure_armed(),
 		      QString("the conversation opened is recorded (%1 bytes)")
 		          .arg(QFileInfo(photo_dir.filePath("300/structure.jsonl")).size()));
+		// **A picture drawn behind the log from outside it** (the
+		// 0.72-018 trial: a conversation's background not shown): 300's is
+		// a pseudo-element of the main area.
+		const bool behind = wait_for([&] {
+			return messenger.looks_of("300").background.path() == "/theme/leaves.png";
+		}, 10000);
+		check(behind, QString("a background drawn from outside the log is found (%1)")
+		                  .arg(messenger.looks_of("300").background.toString()));
+		QFile recorded(photo_dir.filePath("300/structure.jsonl"));
+		const QByteArray shape = recorded.open(QIODevice::ReadOnly) ? recorded.readAll() : QByteArray();
+		check(shape.contains("\"id\":\"backdrop\"") && shape.contains("\"before\":\"url\""),
+		      "and what lies behind the log is in the recorded shape");
 		w.show_thread("100");
 		spin(4000);
 		check(w.structure_thread().isEmpty() &&
 		          !QFileInfo::exists(photo_dir.filePath("100/structure.jsonl")),
 		      "and the next one opened is not");
+		// **Its photos written as it is looked at** (the 0.72-018 trial:
+		// only `--read` wrote them): the stand-in's 100 has one, line 37.
+		const QString photo = photo_dir.filePath("100/mid.100.37-0.jpg");
+		const bool shown = wait_for([&] { return QImage(photo).width() == 200; }, 15000);
+		check(shown, "a conversation opened in the window has its photos written at full size");
+		// **And its videos, whole** (holder, 2026-12-14): 100's line 37
+		// holds 5 MB, read by the page in pieces.
+		const QString video = photo_dir.filePath("100/mid.100.37-v0.mp4");
+		const bool whole = wait_for([&] { return QFileInfo(video).size() == 5 * 1024 * 1024 + 123; }, 30000);
+		QFile vf(video);
+		const QByteArray vb = vf.open(QIODevice::ReadOnly) ? vf.readAll() : QByteArray();
+		bool same = vb.size() == 5 * 1024 * 1024 + 123;
+		for (int i = 0; same && i < vb.size(); i += 4099)
+			same = quint8(vb.at(i)) == quint8((i * 7 + 3) & 255);
+		const QJsonArray vlisted = store.line_extra("messenger", "100", "mid.100.37", "videos").toArray();
+		check(whole && same && !QFileInfo::exists(video + ".part") && vlisted.size() == 1,
+		      QString("and its videos, whole, listed on their line (%1 bytes, %2 listed)")
+		          .arg(QFileInfo(video).size()).arg(vlisted.size()));
+		message_store::export_query vq;
+		vq.site = "messenger";
+		vq.thread = "100";
+		vq.photo_dir = photo_dir.path();
+		bool vexported = false;
+		for (const QByteArray &row : store.export_lines(vq).split('\n'))
+			if (row.contains("mid.100.37"))
+				vexported = QJsonDocument::fromJson(row).object().value("video_files").toArray()
+				              .at(0).toString() == video;
+		check(vexported, "and the export gives the video's full path");
+		// And not encoded again when it is opened again: the page is told
+		// which are on disk.
+		const QDateTime written = QFileInfo(photo).lastModified();
+		w.show_thread("300");
+		spin(1500);
+		w.show_thread("100");
+		spin(5000);
+		check(shown && QFileInfo(photo).lastModified() == written,
+		      "and one already written is not written again");
 	}
 
 	section("a page that leaves the site wants the person");

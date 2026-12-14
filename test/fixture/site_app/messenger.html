@@ -19,7 +19,9 @@ body { font-family: fixture, sans-serif; margin: 0; display: flex; }
 nav { width: 260px; }
 nav a { display: block; padding: 6px; color: inherit; text-decoration: none; }
 nav a span { display: block; }
-main { flex: 1; }
+main { flex: 1; position: relative; }
+main.themed::before { content: ''; position: absolute; inset: 0; z-index: -1;
+                      background-image: url(/theme/leaves.png); }
 .scroll { height: 200px; overflow-y: auto; }
 .bubble { width: 40%; margin: 4px; padding: 4px; }
 .right { margin-left: auto; }
@@ -58,6 +60,9 @@ var load = function (as) {
                                                    thread === '100' ? '#ff7a00' : '#0866FF');
   // And conversation 100's theme draws a picture behind its messages.
   document.getElementById('scroll').style.backgroundImage = thread === '100' ? 'url(/theme/leaves.png)' : '';
+  // Conversation 300's is drawn by a pseudo-element of the whole main
+  // area, behind the log and outside it.
+  document.querySelector('main').classList.toggle('themed', thread === '300');
   // Conversation 400 takes no reply here, as the real account's conversation
   // with itself did (2026-12-04): its lines, a notice, a Continue button, and
   // no message box.
@@ -81,6 +86,16 @@ var load = function (as) {
     for (var i = 0; i < b.length; ++i) bytes[i] = b.charCodeAt(i);
     photo_url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
     return photo_url;
+  };
+  // A video, decrypted into a blob: as the photo is: 5 MB, so it goes in
+  // pieces. Not a playable one; its bytes are what is checked.
+  var video_url = '';
+  var video = function () {
+    if (video_url) return video_url;
+    var bytes = new Uint8Array(5 * 1024 * 1024 + 123);
+    for (var i = 0; i < bytes.length; ++i) bytes[i] = (i * 7 + 3) & 255;
+    video_url = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
+    return video_url;
   };
   var who = thread === '100' ? 'Ana Lind' : 'Ben Ek';
   var groups = [['Sep 1, 2025', '9:15 AM'], ['Mon 2:01 PM', '2:01 PM'],
@@ -121,6 +136,7 @@ var load = function (as) {
       // A photo, as an encrypted chat shows one: decrypted by the page into
       // a blob: address of its own.
       if (n === 37 && (thread === '100' || thread === '500')) text = '<img src="' + photo() + '" width="200" height="150" alt="">';
+      if (n === 37 && thread === '100') text += '<video src="' + video() + '" width="200" height="150"></video>';
       items.push({ id: 'mid.' + thread + '.' + n, out: out, text: text, time: g[1], said: said });
     }
   });

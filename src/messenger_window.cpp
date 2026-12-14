@@ -70,6 +70,7 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	connect(m_app, &messenger_app::page_started, this, [this] {
 		if (!m_structure_thread.isEmpty())
 			say_structure();
+		say_photos();
 	});
 	// A page already running when the window opens has said hello before.
 	if (m_host->current() == site_app_host::state::reading)
@@ -264,11 +265,16 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 		// later than that. Now an ask that brought nothing only waits longer
 		// before the next -- 4, 8, 16 seconds -- while the person stays at
 		// the top, and anything arriving starts the waits over.
-		if (m_model->rowCount() == m_older_rows)
+		const int came = m_model->rowCount() - m_older_rows;
+		if (came <= 0)
 			m_older_misses = qMin(m_older_misses + 1, k_older_misses);
 		else
 			m_older_misses = 0;
 		m_older_wait->setInterval(k_older_wait_ms << m_older_misses);
+		qInfo("messenger: older lines of %s: %d came in %d s; %s; %s",
+		      qPrintable(m_thread), came, int(m_older_wait->interval() / 1000),
+		      qPrintable(m_app->kept_summary(m_thread)),
+		      near_top() ? "still at the top, asking again" : "no longer at the top");
 		if (near_top())
 			want_older();
 		else if (m_lines->verticalScrollBar()->value() == m_lines->verticalScrollBar()->maximum())
@@ -568,12 +574,25 @@ void messenger_window::record_structure_next() {
 	m_structure_armed = true;
 }
 
+void messenger_window::say_photos() {
+	if (m_thread.isEmpty())
+		return;
+	m_host->command(QStringLiteral("photos_full"),
+	                QJsonObject{ { QStringLiteral("thread"), m_thread },
+	                             { QStringLiteral("kept"), m_app->full_photos_kept(m_thread) } });
+}
+
 void messenger_window::say_structure() {
+	if (m_structure_thread.isEmpty())
+		qInfo("messenger: shape recording off");
+	else
+		qInfo("messenger: recording the shape of %s", qPrintable(m_structure_thread));
 	m_host->command(QStringLiteral("structure"),
 	                QJsonObject{ { QStringLiteral("thread"), m_structure_thread } });
 }
 
 messenger_window::~messenger_window() {
+	m_host->command(QStringLiteral("photos_full"), QJsonObject{ { QStringLiteral("thread"), QString() } });
 	if (!m_structure_thread.isEmpty()) {
 		m_structure_thread.clear();
 		say_structure();
@@ -593,12 +612,18 @@ void messenger_window::choose(const QString &thread) {
 		m_structure_thread.clear();
 		say_structure();
 	}
+	qInfo("messenger: opened %s (%s)", qPrintable(thread), qPrintable(m_app->kept_summary(thread)));
 	const site_thread t = m_store->thread(m_app->id(), thread);
 	m_title->setText(t.title.isEmpty() ? thread : t.title);
 	show_head();
 	m_host->command(QStringLiteral("open"),
 	                QJsonObject{ { QStringLiteral("thread"), thread },
 	                             { QStringLiteral("e2ee"), m_app->encrypted(thread) } });
+	// **Its photos at full size, to disk, as it is looked at** (the
+	// 0.72-018 trial: none were written, since only `--read` asked for
+	// them; holder, 2026-12-14: "else fetch everything"). Those already
+	// written are named, so the page does not encode them again.
+	say_photos();
 	m_left = false;
 	m_older_misses = 0;
 	m_older_asked = false;
@@ -676,6 +701,8 @@ void messenger_window::want_older() {
 		return;
 	m_older_rows = m_model->rowCount();
 	m_older_asked = true;
+	qInfo("messenger: asking the page for older lines of %s (%s)", qPrintable(m_thread),
+	      qPrintable(m_app->kept_summary(m_thread)));
 	m_host->command(QStringLiteral("older"));
 	m_older_wait->start();
 }
@@ -686,6 +713,7 @@ void messenger_window::back_to_newest() {
 	if (!m_older_asked || m_older_wait->isActive())
 		return;
 	m_older_asked = false;
+	qInfo("messenger: back at the newest of %s", qPrintable(m_thread));
 	m_host->command(QStringLiteral("newest"));
 }
 

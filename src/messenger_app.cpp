@@ -468,6 +468,12 @@ const char k_capture[] = R"JS(
         if (n !== 'class' && n !== 'style' && n !== 'role' && n !== 'aria-label') names.push(n);
       }
       if (names.length) o.attrs = names;
+      if (o.t === 'video') {
+        o.src = (el.currentSrc || el.src || '').split(':')[0];
+        o.w = Math.round(el.getBoundingClientRect().width);
+        o.h = Math.round(el.getBoundingClientRect().height);
+        if (el.getAttribute('poster')) o.poster = 1;
+      }
       if (o.t === 'img') {
         var src = el.currentSrc || el.src || '';
         o.src = src.split(':')[0];
@@ -499,10 +505,53 @@ const char k_capture[] = R"JS(
     var row = node.closest('[role="row"]') || node.parentElement || node;
     send({ kind: 'structure', thread: thread, id: id, row: outline(row, 0) });
   };
+  // **A message's videos, whole, while its photos are written** (holder,
+  // 2026-12-14: "download sent videos"). The page holds one it decrypted as
+  // a blob: address, or an address on Facebook's servers; either is read by
+  // the page itself, in pieces of 2 MB, each a record, in order. One a
+  // stream feeds (a MediaSource) cannot be read this way and is left.
+  var sent_video = {};
+  var b64 = function (buf) {
+    var bytes = new Uint8Array(buf), out = '';
+    for (var i = 0; i < bytes.length; i += 32768)
+      out += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+    return btoa(out);
+  };
+  var video_full = function (thread, id, n, src) {
+    var key = id + '#v' + n;
+    if (sent_video[key]) return;
+    sent_video[key] = 1;
+    fetch(src).then(function (r) { return r.blob(); }).then(function (blob) {
+      if (!blob.size || blob.size > 1024 * 1024 * 1024) return;
+      var chunk = 2 * 1024 * 1024;
+      var part = function (at) {
+        if (at >= blob.size) return;
+        blob.slice(at, at + chunk).arrayBuffer().then(function (buf) {
+          send({ kind: 'video_part', thread: thread, id: id, n: n, at: at, total: blob.size,
+                 type: String(blob.type || '').slice(0, 40), data: b64(buf) });
+          setTimeout(function () { part(at + chunk); }, 50);
+        });
+      };
+      part(0);
+    }).catch(function () {});
+  };
+  var videos = function (thread, id, node) {
+    var vids = node.querySelectorAll('video');
+    for (var i = 0; i < vids.length && i < 8; ++i) {
+      var src = vids[i].currentSrc || vids[i].src || '';
+      if (!src) {
+        var source = vids[i].querySelector('source[src]');
+        src = source ? source.src : '';
+      }
+      if (src.indexOf('blob:') === 0 || /^https:\/\/[^\/]*\.fbcdn\.net\//.test(src))
+        video_full(thread, id, i, src);
+    }
+  };
   var photos = function (thread, id, node) {
     var imgs = node.querySelectorAll('img');
     var n = 0, m = 0;
     var full = full_photos && full_photos === thread;
+    if (full) videos(thread, id, node);
     for (var i = 0; i < imgs.length && n < 4 + (full ? 36 : 0); ++i) {
       var img = imgs[i];
       var src = img.currentSrc || img.src || '';
@@ -598,16 +647,45 @@ const char k_capture[] = R"JS(
     }
     var colour = getComputedStyle(main).getPropertyValue('--chat-outgoing-message-bubble-background-color').trim();
     if (!/^#[0-9a-f]{3,8}$|^rgba?\([\d.,\s%]+\)$/i.test(colour)) colour = '';
+    // **Whatever is drawn behind the log**, found by asking the page what
+    // lies under its middle (the 0.72-018 trial: a conversation's picture
+    // was not shown, and only elements inside the conversation with a
+    // background of their own were looked at): an element's own
+    // background, its ::before or ::after, or an image, covering half the
+    // log or more.
     var background = '';
     var lr = log.getBoundingClientRect(), area = lr.width * lr.height;
-    var all = main.querySelectorAll('div');
-    for (var j = 0; j < all.length && !background && area > 0; ++j) {
-      var bg = getComputedStyle(all[j]).backgroundImage;
-      if (!bg || bg.indexOf('url(') !== 0) continue;
-      var br = all[j].getBoundingClientRect();
+    var url_of = function (bg) {
+      var m = /url\("?([^")]+)"?\)/.exec(bg || '');
+      return m && /^https?:/.test(m[1]) ? m[1].slice(0, 2000) : '';
+    };
+    var kind_of = function (bg) {
+      return !bg || bg === 'none' ? 'none' : /url\(/.test(bg) ? (url_of(bg) ? 'url' : 'url-other')
+           : /gradient/.test(bg) ? 'gradient' : 'other';
+    };
+    var stack = area > 0 && document.elementsFromPoint
+      ? document.elementsFromPoint(lr.left + lr.width / 2, lr.top + lr.height / 2) : [];
+    var backdrop = [];
+    for (var j = 0; j < stack.length && j < 40; ++j) {
+      var el = stack[j];
+      var br = el.getBoundingClientRect();
       if (br.width * br.height < area / 2) continue;
-      var m = /^url\("?([^")]+)"?\)/.exec(bg);
-      if (m && /^https?:/.test(m[1])) background = m[1].slice(0, 2000);
+      var tag = el.tagName.toLowerCase();
+      var own = getComputedStyle(el).backgroundImage;
+      var before = getComputedStyle(el, '::before').backgroundImage;
+      var after = getComputedStyle(el, '::after').backgroundImage;
+      var src = tag === 'img' ? (el.currentSrc || el.src || '')
+              : tag === 'image' && el.href && el.href.baseVal ? new URL(el.href.baseVal, location.href).href : '';
+      backdrop.push({ t: tag, role: el.getAttribute('role') || '', cover: Math.round(100 * br.width * br.height / area),
+                      own: kind_of(own), before: kind_of(before), after: kind_of(after),
+                      src: src ? src.split(':')[0] : '' });
+      if (!background)
+        background = url_of(own) || url_of(before) || url_of(after) || (/^https?:/.test(src) ? src.slice(0, 2000) : '');
+    }
+    // What lay behind, its shape only, in the recording of the shape.
+    if (structure_on && structure_on === thread && !structure_sent['backdrop']) {
+      structure_sent['backdrop'] = 1;
+      send({ kind: 'structure', thread: thread, id: 'backdrop', row: { stack: backdrop, found: !!background } });
     }
     if (background) want_picture(background);
     var key = thread + '|' + presence + '|' + colour + '|' + background;
@@ -743,6 +821,13 @@ const char k_capture[] = R"JS(
         }
         case 'photos_full': {
           full_photos = String(a.thread || '');
+          // Already on disk: not drawn into a canvas and sent again.
+          var kept = a.kept || [];
+          for (var k = 0; k < kept.length && k < 20000; ++k) {
+            var name = String(kept[k]);
+            if (/#v\d+$/.test(name)) sent_video[name] = 1;
+            else sent_full[name] = 1;
+          }
           if (full_photos) scan();
           return full_photos ? 'full ' + full_photos : 'off';
         }
@@ -809,6 +894,21 @@ messenger_app::messenger_app(message_store *store, const QUrl &base, QObject *pa
 		store->set_time_ordered(id(), true);
 }
 
+QString messenger_app::kept_summary(const QString &thread) const {
+	const QList<site_line> lines = store()->lines(id(), thread);
+	int stretches = 0;
+	QString oldest;
+	for (int i = 0; i < lines.size(); ++i) {
+		const site_line &l = lines.at(i);
+		if (i == 0 || l.after.isEmpty() || l.after != lines.at(i - 1).id)
+			++stretches;
+		if (oldest.isEmpty() && l.when.valid())
+			oldest = l.when.when.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+	}
+	return QStringLiteral("%1 lines, %2 stretches, oldest %3")
+	  .arg(lines.size()).arg(stretches).arg(oldest.isEmpty() ? QStringLiteral("unknown") : oldest);
+}
+
 bool messenger_app::picture_allowed(const QUrl &url) const {
 	if (!url.isValid() || !url.userInfo().isEmpty())
 		return false;
@@ -845,7 +945,9 @@ bool messenger_app::owns(const QUrl &url) const {
 }
 
 bool messenger_app::list_photo(const QString &thread, const QString &line, const QJsonObject &entry) {
-	const QJsonValue have = store()->line_extra(id(), thread, line, QStringLiteral("photos"));
+	const QString key = entry.value(QLatin1String("video")).toBool() ? QStringLiteral("videos")
+	                                                                  : QStringLiteral("photos");
+	const QJsonValue have = store()->line_extra(id(), thread, line, key);
 	QJsonArray list = have.toArray();
 	const int n = entry.value(QLatin1String("n")).toInt();
 	bool had = false;
@@ -856,7 +958,22 @@ bool messenger_app::list_photo(const QString &thread, const QString &line, const
 		}
 	if (!had)
 		list.append(entry);
-	return store()->set_line_extra(id(), thread, line, QStringLiteral("photos"), list);
+	return store()->set_line_extra(id(), thread, line, key, list);
+}
+
+QJsonArray messenger_app::full_photos_kept(const QString &thread) const {
+	QJsonArray kept;
+	const QDir dir(m_photo_dir.isEmpty() ? photo_dir() : m_photo_dir);
+	for (const site_line &l : store()->lines(id(), thread))
+		for (const char *key : { "photos", "videos" })
+			for (const QJsonValue &v : l.extra.value(QLatin1String(key)).toArray()) {
+				const QJsonObject o = v.toObject();
+				const QString file = o.value(QLatin1String("file")).toString();
+				if (!file.isEmpty() && QFile::exists(dir.filePath(file)))
+					kept.append(l.id + (key[0] == 'v' ? QStringLiteral("#v") : QStringLiteral("#")) +
+					            QString::number(o.value(QLatin1String("n")).toInt()));
+			}
+	return kept;
 }
 
 QString messenger_app::photo_dir() {
@@ -1144,6 +1261,10 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		if (picture_allowed(bg))
 			l.background = bg;
 		const QString thread = field(record, "thread");
+		qInfo("messenger: looks of %s: background %s", qPrintable(thread),
+		      bg.isEmpty() ? "none found"
+		      : l.background.isEmpty() ? qPrintable(QStringLiteral("refused, from ") + bg.host())
+		                               : qPrintable(QStringLiteral("from ") + bg.host()));
 		if (!thread.isEmpty()) {
 			m_looks.insert(thread, l);
 			emit looks_changed(thread);
@@ -1197,11 +1318,61 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit())
 			return;
 		QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner);
+		qInfo("messenger: photo written, %s (%dx%d)", qPrintable(name), image.width(), image.height());
 		// The capture sends a line's photos before the line itself, so one
 		// whose line is not kept yet waits for it (the `lines` record).
 		const QJsonObject entry{ { QStringLiteral("n"), n }, { QStringLiteral("file"), name },
 		                         { QStringLiteral("w"), image.width() },
 		                         { QStringLiteral("h"), image.height() } };
+		if (!list_photo(thread, line, entry) && m_waiting_photos.size() < 400)
+			m_waiting_photos[thread + QLatin1Char('|') + line].append(entry);
+	} else if (kind == QLatin1String("video_part")) {
+		// Written as it comes, piece after piece, to a ".part" beside the
+		// photos, and named for its line only when whole. A piece out of
+		// order, or one from a reading started over, throws the part away.
+		static const QRegularExpression unsafe(QStringLiteral("[^A-Za-z0-9._-]"));
+		const QString thread = field(record, "thread");
+		const QString line = field(record, "id");
+		const int n = record.value(QLatin1String("n")).toInt(-1);
+		const qint64 at = qint64(record.value(QLatin1String("at")).toDouble(-1));
+		const qint64 total = qint64(record.value(QLatin1String("total")).toDouble(-1));
+		const QString type = field(record, "type", 40);
+		const QString thread_name = QString(thread).replace(unsafe, QStringLiteral("_"));
+		const QString line_name = QString(line).replace(unsafe, QStringLiteral("_"));
+		if (thread_name.isEmpty() || line_name.isEmpty() || thread_name.startsWith(QLatin1Char('.')) ||
+		    n < 0 || n >= 8 || at < 0 || total <= 0 || total > qint64(1) << 30 || m_photo_dir.isEmpty())
+			return;
+		const QByteArray bytes = QByteArray::fromBase64(record.value(QLatin1String("data")).toString().toLatin1());
+		if (bytes.isEmpty() || bytes.size() > 4 * 1024 * 1024 || at + bytes.size() > total)
+			return;
+		QDir dir(m_photo_dir);
+		if (!dir.mkpath(thread_name))
+			return;
+		const QString ext = type.contains(QLatin1String("webm")) ? QStringLiteral("webm")
+		                  : type.contains(QLatin1String("mp4")) || type.isEmpty() ? QStringLiteral("mp4")
+		                  : QStringLiteral("bin");
+		const QString name = thread_name + QLatin1Char('/') + line_name + QStringLiteral("-v") +
+		                     QString::number(n) + QLatin1Char('.') + ext;
+		QFile part(dir.filePath(name + QStringLiteral(".part")));
+		if (at == 0)
+			part.remove();
+		if (part.size() != at) {
+			part.remove();
+			return;
+		}
+		if (!part.open(QIODevice::Append) || part.write(bytes) != bytes.size())
+			return;
+		part.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+		part.close();
+		if (at + bytes.size() < total)
+			return;
+		QFile::remove(dir.filePath(name));
+		if (!QFile::rename(dir.filePath(name + QStringLiteral(".part")), dir.filePath(name)))
+			return;
+		qInfo("messenger: video written, %s (%lld bytes)", qPrintable(name), total);
+		const QJsonObject entry{ { QStringLiteral("n"), n }, { QStringLiteral("file"), name },
+		                         { QStringLiteral("bytes"), double(total) },
+		                         { QStringLiteral("video"), true } };
 		if (!list_photo(thread, line, entry) && m_waiting_photos.size() < 400)
 			m_waiting_photos[thread + QLatin1Char('|') + line].append(entry);
 	} else if (kind == QLatin1String("structure")) {

@@ -31,6 +31,9 @@ public:
 	// written beside the conversation's photos, as structure.jsonl.
 	bool start(const QString &thread, int older, QString *why, bool structure = false);
 	static constexpr int k_all = -1;
+	// Ended now, as failed, when somebody else needs the page: the window
+	// opened over a reading.
+	void cancel(const QString &why);
 	// **What stands between a reading and --force** (holder, 2026-12-14:
 	// "--force is only to force it to download unread messages, else fetch
 	// everything"): "unread" for a conversation the list last showed with

@@ -96,6 +96,7 @@ protected:
 	bool eventFilter(QObject *watched, QEvent *e) override;
 
 private:
+	void say_photos();
 	void say_structure();
 	bool    m_structure_armed = false;
 	QString m_structure_thread;

@@ -4,6 +4,7 @@
 
 #include <QColor>
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QUrl>
 #include <QImage>
@@ -41,6 +42,13 @@ public:
 	                       QObject *parent = nullptr);
 
 	QString id() const override { return QStringLiteral("messenger"); }
+	// **For the log, never the words** (reported 2026-12-14: a whole trial's
+	// log said nothing of the reading): "N lines, M stretches, oldest <time>"
+	// for a kept conversation.
+	QString kept_summary(const QString &thread) const;
+	// The photos of `thread` already written at full size, as the capture
+	// names them ("<line>#<n>"), so it does not draw and send them again.
+	QJsonArray full_photos_kept(const QString &thread) const;
 	QString title() const override { return QStringLiteral("Messenger"); }
 	QUrl start_url() const override;
 	bool owns(const QUrl &url) const override;
