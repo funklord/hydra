@@ -27,7 +27,7 @@ void usage() {
 	std::fprintf(stderr,
 	  "usage: hydra --messages [--site SITE] [--thread ID] [--since WHEN]\n"
 	  "                        [--threads] [--no-save]\n"
-	  "       hydra --messages --read THREAD [--older N|all] [--structure] --force\n"
+	  "       hydra --messages --read THREAD [--older N|all] [--structure] [--force]\n"
 	  "       hydra --messages --structure\n");
 }
 
@@ -61,33 +61,40 @@ QString thread_of(const QString &text) {
 }
 
 // **The running copy reads one conversation now** (#site-app-export). It
-// opens it on Facebook, which marks it seen for whoever wrote, so it is
-// refused unless the person said --force. Needs a running Hydra: the page
-// and the sign-in are its.
+// opens it on Facebook, which marks it seen for whoever wrote; for a
+// conversation with nothing unread that changes nothing, so only an unread
+// one needs --force (holder, 2026-12-14: "--force is only to force it to
+// download unread messages, else fetch everything"). The running copy
+// decides, since it holds the list. Needs a running Hydra: the page and
+// the sign-in are its.
 int read_command(const QString &thread, int older, bool force, bool structure) {
-	if (!force) {
-		std::fprintf(stderr,
-		  "hydra: --read opens the conversation on Facebook, which marks it seen\n"
-		  "       for whoever wrote. Add --force to do it anyway.\n");
-		return 2;
-	}
 	single_instance guard(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
 	QString reply;
 	QString request = QStringLiteral("read-thread\t%1\t%2").arg(thread).arg(older);
 	if (structure)
 		request += QStringLiteral("\tstructure");
+	if (force)
+		request += QStringLiteral("\tforce");
 	if (!guard.ask(request, &reply, 10000)) {
 		std::fprintf(stderr, "hydra: --read needs Hydra running, signed in to Facebook\n");
 		return 1;
+	}
+	if (reply == QLatin1String("unread")) {
+		std::fprintf(stderr,
+		  "hydra: the conversation has unread messages, and opening it marks them\n"
+		  "       seen for whoever wrote. Add --force to read it anyway.\n");
+		return 2;
+	}
+	if (reply == QLatin1String("unknown")) {
+		std::fprintf(stderr,
+		  "hydra: the conversation is not in the list Hydra has read, so it may be\n"
+		  "       unread. Add --force to read it anyway.\n");
+		return 2;
 	}
 	if (reply != QLatin1String("reading")) {
 		std::fprintf(stderr, "hydra: %s\n", qPrintable(reply));
 		return 1;
 	}
-	// Bounded by progress, not by the clock: reading a long conversation
-	// back to its start takes many minutes. The running side ends a
-	// reading that brings nothing; this only keeps a copy that stopped
-	// moving from holding the command for ever.
 	QElapsedTimer still;
 	still.start();
 	QString last;

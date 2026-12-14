@@ -49,6 +49,14 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 	});
 }
 
+QString messenger_fetch::needs_force(const message_store *store, const QString &site,
+                                     const QString &thread) {
+	const site_thread known = store->thread(site, thread);
+	if (known.id.isEmpty())
+		return QStringLiteral("unknown");
+	return known.unread ? QStringLiteral("unread") : QString();
+}
+
 void messenger_fetch::say_modes() {
 	const QString on = reading() ? m_thread : QString();
 	m_host->command(QStringLiteral("photos_full"), QJsonObject{ { QStringLiteral("thread"), on } });

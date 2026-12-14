@@ -31,6 +31,13 @@ public:
 	// written beside the conversation's photos, as structure.jsonl.
 	bool start(const QString &thread, int older, QString *why, bool structure = false);
 	static constexpr int k_all = -1;
+	// **What stands between a reading and --force** (holder, 2026-12-14:
+	// "--force is only to force it to download unread messages, else fetch
+	// everything"): "unread" for a conversation the list last showed with
+	// unread lines, "unknown" for one it never showed (it may be unread),
+	// empty when opening it marks nothing new seen.
+	static QString needs_force(const message_store *store, const QString &site,
+	                           const QString &thread);
 	// "reading N" (N lines kept so far), "done N", "done N start" (read
 	// back to the conversation's start), or "failed: why"; empty before any.
 	QString status() const { return m_status; }

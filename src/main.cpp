@@ -773,12 +773,15 @@ int main(int argc, char *argv[]) {
 			return w.save_site_store(&why) ? QStringLiteral("saved")
 			                                : QStringLiteral("not saved: ") + why;
 		}
-		// Asked only by `--read ... --force`: the command refuses without it,
-		// since opening a conversation marks it seen on Facebook.
+		// `--read`: refused for a conversation with unread lines unless
+		// the request says force, since opening it marks them seen.
 		const QStringList part = request.split(QLatin1Char('\t'));
-		if (part.value(0) == QLatin1String("read-thread") && (part.size() == 3 || part.size() == 4))
+		if (part.value(0) == QLatin1String("read-thread") && part.size() >= 3 && part.size() <= 5) {
+			const QStringList flags = part.mid(3);
 			return w.read_conversation(part.at(1), part.at(2).toInt(),
-			                           part.value(3) == QLatin1String("structure"));
+			                           flags.contains(QLatin1String("structure")),
+			                           flags.contains(QLatin1String("force")));
+		}
 		if (request == QLatin1String("structure-next"))
 			return w.record_structure_next();
 		if (part.value(0) == QLatin1String("read-status") && part.size() == 2)

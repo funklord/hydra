@@ -29995,6 +29995,15 @@ socket already exists, is the user's alone (`$XDG_RUNTIME_DIR`, 0700), and a
 command is what any language can run; and printing the store file as it is
 -- its shape is this program's to change.
 
+**`--force` only for an unread conversation** (holder, 2026-12-14,
+superseding the next paragraph's "only with `--force`": "--force is only
+to force it to download unread messages, else fetch everything"). The
+running copy answers `unread` for a conversation the list last showed
+unread, and `unknown` for one it never showed, since that may be unread
+too; either refuses without `--force`. Any other conversation is read
+without it, photos included, since opening it marks nothing new seen.
+`messenger_fetch::needs_force` decides; `try_site_app` checks all three.
+
 **Reading a conversation on request, only with `--force`** (holder,
 2026-12-13: "block that without an --override or -force"). `hydra
 --messages --read THREAD [--older N|all] --force` has the running Hydra open
