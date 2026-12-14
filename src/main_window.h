@@ -398,7 +398,8 @@ private slots:
 	// The model loop behind the window's Work On It button, on that tab.
 	void start_investigation(annoyed_dialog *dlg, web_view_backend *view,
 	                         const investigation_evidence &ev);
-	void keep_investigated_rules(const QStringList &rules);
+	void keep_investigated_rules(const QStringList &rules,
+	                             const QString &note = QStringLiteral("kept from an investigation"));
 	void wire_trial_ending(annoyed_dialog *dlg, tab_investigation *hands);
 	void remove_cover(annoyed_dialog *dlg, web_view_backend *view,
 	                  const QString &host, const QStringList &rules);

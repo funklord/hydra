@@ -3530,7 +3530,7 @@ void main_window::remove_cover(annoyed_dialog *dlg, web_view_backend *view,
 
 // Into the person's own list, as rules accepted from filter evolution go, and
 // then the lists are re-read so a kept scriptlet is injected too.
-void main_window::keep_investigated_rules(const QStringList &rules) {
+void main_window::keep_investigated_rules(const QStringList &rules, const QString &note) {
 	if (!m_filters)
 		return;
 	int added = 0;
@@ -3538,7 +3538,7 @@ void main_window::keep_investigated_rules(const QStringList &rules) {
 		filter_rule r;
 		if (!filter_list::parse_rule(text, &r) || m_filters->contains(r.text))
 			continue;
-		r.note = QStringLiteral("kept from an investigation");
+		r.note = note;
 		m_filters->add(r);
 		++added;
 	}
@@ -3558,6 +3558,28 @@ void main_window::open_filter_evolution() {
 	QString why;
 	ai_provider *chosen = choose_ai(&why);
 	if (!chosen) {
+		// **A pick needs no AI to be hidden** (2026-12-14, #android-features:
+		// on a phone, with no Ollama and no key, Zap ended at "No AI
+		// provider"). The element picked has its selector; hiding it on this
+		// site is one cosmetic rule, offered as it is and kept only if said.
+		const picked_element &e = m_picker->last();
+		const QString host = v->url().host();
+		if (e.is_valid() && !e.selector.isEmpty() && QUrl(e.page_url).host() == host) {
+			const QString rule = host + QStringLiteral("##") + e.selector;
+			filter_rule parsed;
+			if (filter_list::parse_rule(rule, &parsed) && m_filters) {
+				const auto answer = QMessageBox::question(
+				  this, QStringLiteral("Hide This Element"),
+				  QStringLiteral("%1\n\nWithout an AI to propose a better rule, Hydra can hide "
+				                 "what you picked on %2 with this one:\n\n%3")
+				    .arg(why, host, rule));
+				if (answer == QMessageBox::Yes) {
+					keep_investigated_rules({ rule }, QStringLiteral("zapped, without an AI"));
+					v->reload();
+				}
+				return;
+			}
+		}
 		m_status->showMessage(why, 8000);
 		return;
 	}
@@ -4120,7 +4142,12 @@ void main_window::start_element_picker() {
 		m_status->showMessage("Open a page first.", 4000);
 		return;
 	}
+#ifdef Q_OS_ANDROID
+	// No Escape on a phone; nothing is kept without being asked.
+	m_status->showMessage("Tap the element to block — you will be asked before anything is kept.", 0);
+#else
 	m_status->showMessage("Click the element to block — Escape cancels.", 0);
+#endif
 	m_picker->begin(v->url().toString());
 }
 
