@@ -1,3 +1,16 @@
+hydra-browser (0.72-024) unstable; urgency=medium
+
+  * Build: which components a build has is chosen by Kconfig, as Linux
+    and hal9001 do (make menuconfig, defconfigs, make check-configs); the
+    mirror is the first component.
+  * Messenger: photos the page holds as data: addresses are saved; the
+    start of a conversation is taken from Facebook's opening card and
+    shown at the top of the window; a page's console no longer writes
+    photo data or endless repeats into the log; --read's progress is
+    whole lines outside a terminal.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Tue, 15 Dec 2026 00:03:57 +0100
+
 hydra-browser (0.72-023) unstable; urgency=medium
 
   * Android: Mute Tab and Reload Ignoring Cache work; importing and
