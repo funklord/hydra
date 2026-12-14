@@ -76,4 +76,6 @@ private:
 	QSet<QString> m_seen;   // the lines this reading has been shown
 	int m_seen_before = 0;  // how many before the last ask
 	bool m_seen_lines = false;
+	bool m_asked_again = false;   // the open asked a second time
+	void ask_open();
 };

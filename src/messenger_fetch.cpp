@@ -70,6 +70,7 @@ bool messenger_fetch::start(const QString &thread, int older, QString *why, bool
 	m_seen.clear();
 	m_seen_before = 0;
 	m_seen_lines = false;
+	m_asked_again = false;
 	m_status = QStringLiteral("reading 0");
 	m_ceiling->setInterval(m_all ? k_all_ceiling_ms : k_ceiling_ms);
 	m_host->start();
@@ -77,12 +78,16 @@ bool messenger_fetch::start(const QString &thread, int older, QString *why, bool
 	// Its photos at full size, to disk, while it is read, and its shape
 	// when asked (#site-app-export).
 	say_modes();
-	m_host->command(QStringLiteral("open"),
-	                QJsonObject{ { QStringLiteral("thread"), thread },
-	                             { QStringLiteral("e2ee"), m_app->encrypted(thread) } });
+	ask_open();
 	m_quiet->start(k_first_ms);
 	m_ceiling->start();
 	return true;
+}
+
+void messenger_fetch::ask_open() {
+	m_host->command(QStringLiteral("open"),
+	                QJsonObject{ { QStringLiteral("thread"), m_thread },
+	                             { QStringLiteral("e2ee"), m_app->encrypted(m_thread) } });
 }
 
 int messenger_fetch::kept() const {
@@ -92,8 +97,19 @@ int messenger_fetch::kept() const {
 void messenger_fetch::step() {
 	if (!reading())
 		return;
+	// **Asked once more before giving up** (2026-12-14): a reading started
+	// just after another had sent the page back to its list lost its open
+	// while the list was still coming, under a loaded machine -- one run of
+	// try_site_app in three at load 25. The page's own navigation, not the
+	// conversation, had not answered.
+	if (!m_seen_lines && !m_asked_again) {
+		m_asked_again = true;
+		ask_open();
+		m_quiet->start(k_first_ms);
+		return;
+	}
 	if (!m_seen_lines) {
-		finish(QStringLiteral("failed: the conversation drew nothing in %1 s").arg(k_first_ms / 1000));
+		finish(QStringLiteral("failed: the conversation drew nothing in %1 s, asked twice").arg(2 * k_first_ms / 1000));
 		return;
 	}
 	if (m_all) {
