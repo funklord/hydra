@@ -825,6 +825,8 @@ public:
 	tree_flat_proxy       *m_flat_proxy = nullptr;
 	QSortFilterProxyModel *m_flat_sort  = nullptr;
 	QListView             *m_flat       = nullptr;
+	class empty_state     *m_flat_empty = nullptr;
+	void update_flat_empty_text();
 	tab_tree_view   *m_tree  = nullptr;
 	QWidget         *m_sidebar = nullptr;      // tree + search + sort
 	QSplitter       *m_splitter = nullptr;

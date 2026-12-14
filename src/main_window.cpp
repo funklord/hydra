@@ -28,6 +28,7 @@
 #include "tab_tree_view.h"
 #include "tree_sort_proxy.h"
 #include "tree_flat_proxy.h"
+#include "empty_state.h"
 #include "memory_pressure.h"
 #include "state_store.h"
 #include "tab_history.h"
@@ -1731,6 +1732,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 		m_proxy->set_shown(static_cast<tree_sort_proxy::shown>(i));
 		if (m_flat_proxy)
 			m_flat_proxy->set_shown(i);
+		update_flat_empty_text();
 		if (filtered)
 			m_tree->expandAll();
 		else
@@ -1747,6 +1749,14 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	m_flat->setAccessibleDescription(
 	  "Every tab in the tree, the one seen most recently first; a row opens it");
 	m_flat->setModel(m_flat_sort);
+	// Blank when a search or a Show choice left nothing; the tree said why
+	// and this list beside it did not.
+	m_flat_empty = new empty_state(m_flat, this);
+	update_flat_empty_text();
+	connect(m_model, &tab_tree_model::structure_changed, this,
+	        &main_window::update_flat_empty_text);
+	connect(m_model, &QAbstractItemModel::modelReset, this,
+	        &main_window::update_flat_empty_text);
 	m_flat->setEditTriggers(QAbstractItemView::NoEditTriggers);
 	m_flat->setUniformItemSizes(true);
 	m_flat->hide();
@@ -8753,6 +8763,15 @@ void main_window::keep_sorted_order() {
 	                      "old one back.", 6000);
 }
 
+void main_window::update_flat_empty_text() {
+	if (!m_flat_empty || !m_proxy || !m_model)
+		return;
+	const bool has_tabs = m_model->root() && !m_model->root()->children.isEmpty();
+	m_flat_empty->set_text(tab_tree_view::empty_text(
+	  has_tabs, m_proxy->shown_kind() != tree_sort_proxy::shown::all,
+	  !m_proxy->search_text().isEmpty()));
+}
+
 void main_window::on_search_changed(const QString &text) {
 	// **Held BEFORE the proxy is told**, because the hold reads which rows are
 	// expanded and a filter that has already hidden them answers for a
@@ -8766,6 +8785,7 @@ void main_window::on_search_changed(const QString &text) {
 	m_proxy->set_search_text(text);
 	if (m_flat_proxy)
 		m_flat_proxy->set_search_text(text);
+	update_flat_empty_text();
 	// Expanding to show matches is right; never putting it back was not. The
 	// hold above is taken once per search, so every later keystroke keeps the
 	// state the first one saved rather than recording the expanded tree the

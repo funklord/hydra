@@ -251,6 +251,11 @@ public:
 	// them visible without unfolding the rest of the tree.
 	void reveal_ids(const QStringList &ids);
 
+	// Why a list of tabs is empty, in words: none at all, or which narrowing
+	// -- the search, the Show choice, or both -- left nothing. Shared with
+	// the flat list, which is narrowed by the same two.
+	static QString empty_text(bool has_tabs, bool by_kind, bool by_text);
+
 protected:
 	// Where the file-manager gestures are actually decided.
 	void dragMoveEvent(QDragMoveEvent *event) override;

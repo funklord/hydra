@@ -119,6 +119,17 @@ tab_tree_view::tab_tree_view(QWidget *parent) : QTreeView(parent) {
 #endif
 }
 
+QString tab_tree_view::empty_text(bool has_tabs, bool by_kind, bool by_text) {
+	if (!has_tabs)
+		return "No tabs yet.\n\nFile > New Tab, or drag one in from another browser.";
+	if (by_kind && by_text)
+		return "Nothing of that kind matches that search.\n\nClear the box above, "
+		       "or Show all tabs.";
+	if (by_kind)
+		return "No tabs of that kind.\n\nShow all tabs to see them all again.";
+	return "Nothing matches that search.\n\nClear the box above to see them all again.";
+}
+
 void tab_tree_view::setModel(QAbstractItemModel *m) {
 	if (tab_tree_model *old = source_model())
 		old->disconnect(this);
@@ -222,17 +233,7 @@ void tab_tree_view::update_empty_state() {
 	const auto *proxy = qobject_cast<const tree_sort_proxy *>(model());
 	const bool by_kind = proxy && proxy->shown_kind() != tree_sort_proxy::shown::all;
 	const bool by_text = !proxy || !proxy->search_text().isEmpty();
-	m_empty->setText(!has_tabs
-	                     ? "No tabs yet.\n\nFile > New Tab, or drag one in from "
-	                        "another browser."
-	                 : by_kind && by_text
-	                     ? "Nothing of that kind matches that search.\n\nClear "
-	                        "the box above, or Show all tabs."
-	                 : by_kind
-	                     ? "No tabs of that kind.\n\nShow all tabs to see the "
-	                        "whole tree again."
-	                     : "Nothing matches that search.\n\nClear the box above "
-	                        "to see the whole tree again.");
+	m_empty->setText(empty_text(has_tabs, by_kind, by_text));
 	m_empty->setGeometry(viewport()->rect());
 	m_empty->show();
 	m_empty->raise();

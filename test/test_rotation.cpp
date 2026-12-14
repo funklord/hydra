@@ -2532,6 +2532,19 @@ int main(int argc, char **argv) {
 			              "Show choice did it, not a search (%1)")
 			          .arg(empty ? empty->text().section('\n', 0, 0) : QString("no label")));
 			{
+				// The flat list beside it is narrowed by the same choice and
+				// says the same; its overlay follows its own model, so it is
+				// asked of the text rather than of whether the hidden list
+				// is drawn.
+				const auto *flat_empty =
+				  w.m_flat->viewport()->findChild<QLabel *>("empty_state");
+				check(w.m_flat->model()->rowCount() == 0 && flat_empty &&
+				          flat_empty->text().startsWith("No tabs of that kind"),
+				      QString("and the flat list, empty too, says the same (%1)")
+				          .arg(flat_empty ? flat_empty->text().section('\n', 0, 0)
+				                          : QString("no label")));
+			}
+			{
 				// One suspended in the shut folder: it arrives, open.
 				node *two = w.m_model->node_by_id("t2");
 				two->type = node_type::suspended_tab;
