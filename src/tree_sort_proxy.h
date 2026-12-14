@@ -33,8 +33,10 @@ public:
 	// type). Open counts a suspended tab, since that is an open tab whose
 	// view was freed and it is in the strip; Unopened is a link filed and
 	// never loaded. A folder stays while it holds something shown, as with
-	// the search, so a hit is never inside something hidden.
-	enum class shown { all, open, unopened, own_settings };
+	// the search, so a hit is never inside something hidden. Suspended is
+	// sec 5.3's "only suspended": the tabs whose views were freed, the ones a
+	// look costs a reload -- appended, since the Show box's index is saved.
+	enum class shown { all, open, unopened, own_settings, suspended };
 	void set_shown(shown which);
 	// For `own_settings`: whether a tab's address is on a site with rules of
 	// its own. Set by the shell from the policy engine; unset, nothing is.
@@ -46,6 +48,7 @@ public:
 	static bool tab_shown(shown which, int node_type, const QString &url,
 	                      const site_test &test);
 	shown shown_kind() const { return m_shown; }
+	QString search_text() const { return m_search; }
 	// The same question as a predicate, for the flat list beside the tree.
 	static bool kind_matches(shown which, int node_type);
 	// Whether a search matches a node's title, address or tags; shared with

@@ -1702,6 +1702,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// Sec 5.3's "by policy state": the tabs on a site somebody made an
 	// exception for, JavaScript blocked among them.
 	m_show_box->addItem("Sites with their own settings");
+	m_show_box->addItem("Suspended tabs");
 	{
 		const auto test = [this](const QString &url) {
 			return m_policy && m_policy->has_own_rule(QUrl(url).host());
@@ -1719,7 +1720,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 		}
 	}
 	connect(m_show_box, &QComboBox::currentIndexChanged, this, [this](int i) {
-		if (i < 0 || i > 3)
+		if (i < 0 || i > int(tree_sort_proxy::shown::suspended))
 			i = 0;
 		const bool filtered = i != 0 ||
 		                      (m_search && !m_search->text().trimmed().isEmpty());

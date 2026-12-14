@@ -203,11 +203,22 @@ void tab_tree_view::update_empty_state() {
 	// an obvious way out.
 	tab_tree_model *src = source_model();
 	const bool has_tabs = src && src->root() && !src->root()->children.isEmpty();
-	m_empty->setText(has_tabs
-	                     ? "Nothing matches that search.\n\nClear the box above "
-	                        "to see the whole tree again."
-	                     : "No tabs yet.\n\nFile > New Tab, or drag one in from "
-	                        "another browser.");
+	// **Which narrowing did it**: the search box or the Show choice, since
+	// "clear the box above" is no way out of a Show choice with an empty box.
+	const auto *proxy = qobject_cast<const tree_sort_proxy *>(model());
+	const bool by_kind = proxy && proxy->shown_kind() != tree_sort_proxy::shown::all;
+	const bool by_text = !proxy || !proxy->search_text().isEmpty();
+	m_empty->setText(!has_tabs
+	                     ? "No tabs yet.\n\nFile > New Tab, or drag one in from "
+	                        "another browser."
+	                 : by_kind && by_text
+	                     ? "Nothing of that kind matches that search.\n\nClear "
+	                        "the box above, or Show all tabs."
+	                 : by_kind
+	                     ? "No tabs of that kind.\n\nShow all tabs to see the "
+	                        "whole tree again."
+	                     : "Nothing matches that search.\n\nClear the box above "
+	                        "to see the whole tree again.");
 	m_empty->setGeometry(viewport()->rect());
 	m_empty->show();
 	m_empty->raise();

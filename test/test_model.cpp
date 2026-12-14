@@ -402,6 +402,28 @@ int main(int argc, char **argv) {
 		model.refresh_node(music);
 		check(visible(&proxy).contains("Music") && flat.rowCount() == 1,
 		      "a suspended tab counts as open, as it is in the strip");
+		proxy.set_shown(tree_sort_proxy::shown::suspended);
+		flat.set_shown(int(tree_sort_proxy::shown::suspended));
+		check(visible(&proxy) == QStringList({ "Play", "Music" }) &&
+		          visible(&flat) == QStringList({ "Music" }),
+		      QString("suspended tabs: that one and its folder, in both (%1)")
+		          .arg(visible(&proxy).join(", ")));
+		music->type = node_type::open_tab;
+		model.refresh_node(music);
+		check(visible(&proxy).isEmpty() && flat.rowCount() == 0,
+		      QString("and woken, it leaves both (%1; %2 flat)").arg(visible(&proxy).join(", ")).arg(flat.rowCount()));
+		// The other way: a tab that comes to match inside a folder shown for
+		// nothing else brings the folder with it.
+		node *zebra_tab = model.node_by_id("a1");
+		zebra_tab->type = node_type::suspended_tab;
+		model.refresh_node(zebra_tab);
+		check(visible(&proxy) == QStringList({ "Work", "Zebra notes" }),
+		      QString("and a tab suspended in a hidden folder appears, folder and "
+		              "all (%1)").arg(visible(&proxy).join(", ")));
+		zebra_tab->type = node_type::unopened_tab;
+		model.refresh_node(zebra_tab);
+		music->type = node_type::suspended_tab;
+		model.refresh_node(music);
 
 		proxy.set_shown(tree_sort_proxy::shown::unopened);
 		const QStringList unopened = visible(&proxy);
@@ -2540,7 +2562,7 @@ int main(int argc, char **argv) {
 				case 16: switch (rnd(4)) {
 				             case 0: proxy.set_search_text(""); break;
 				             case 1: proxy.set_search_text(QString("%1").arg(rnd(10))); break;
-				             case 2: proxy.set_shown(static_cast<tree_sort_proxy::shown>(rnd(3))); break;
+				             case 2: proxy.set_shown(static_cast<tree_sort_proxy::shown>(rnd(5))); break;
 				             default: if (rnd(20) == 0) sm.restore_snapshot(start); break;
 				         } break;
 				}

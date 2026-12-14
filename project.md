@@ -4810,6 +4810,25 @@ a feature -- rather than one feature at a time, which would need a choice
 per feature in a sidebar combo. A rule made or set back to Default while it
 is shown moves the tab in or out at once (`policy_engine::changed`).
 
+**Show: Suspended tabs** (2026-12-14) is sec 5.3's "only suspended": the
+tabs whose views were freed, which Open tabs counts with the live ones
+because they are in the strip. Appended to the box, since its index is what
+`view.ini` keeps. An empty tree now says which narrowing emptied it -- "No
+tabs of that kind ... Show all tabs" -- where it had said "Nothing matches
+that search ... clear the box above" with the box already empty.
+
+**Adding it found a fault in every Show choice and in the search.** The
+proxy kept a hit's ancestors by walking the descendants in
+`filterAcceptsRow` itself, which is right when Qt asks and Qt never asks
+again for the folder: a change re-filters only the row that changed. So a
+tab that stopped matching left its folder in the tree, empty, and a tab
+that came to match inside a folder shown for nothing else never appeared --
+its change was dropped as belonging to a hidden row. Fixed with Qt's own
+`setRecursiveFilteringEnabled`, which re-asks the ancestors on every
+insert, removal and change; `filterAcceptsRow` answers for the node alone.
+`test_model`: both directions, failing with the old walk and passing now;
+the 4000-operation ASan stress run in the same suite stays clean.
+
 ## The profile forgot everything, and nothing meant it to
 
 **Measured, not inferred.** `qtwebengine_factory` took

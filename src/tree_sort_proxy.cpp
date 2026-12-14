@@ -7,6 +7,15 @@
 tree_sort_proxy::tree_sort_proxy(QObject *parent)
   : QSortFilterProxyModel(parent) {
 	setDynamicSortFilter(true);
+	// **Qt keeps a hit's ancestors, not `node_matches`.** This walked the
+	// descendants itself, which answers right when the filter is asked and
+	// is never asked again for the folder: Qt re-filters the row whose data
+	// changed and not its parents. So a tab woken while Suspended was shown
+	// left its folder in the tree, empty, and a tab that came to match
+	// inside a folder shown for nothing else never appeared, its change
+	// dropped as belonging to a hidden row (2026-12-14). Recursive filtering
+	// re-asks the ancestors on every insert, removal and change.
+	setRecursiveFilteringEnabled(true);
 	set_sort_mode(sort_mode::tree_order);
 }
 
@@ -65,6 +74,7 @@ bool tree_sort_proxy::kind_matches(shown which, int node_type) {
 			return t == ::node_type::open_tab || t == ::node_type::suspended_tab;
 		case shown::unopened: return t == ::node_type::unopened_tab;
 		case shown::own_settings: return t != ::node_type::folder;
+		case shown::suspended: return t == ::node_type::suspended_tab;
 	}
 	return true;
 }
@@ -145,14 +155,8 @@ bool tree_sort_proxy::node_matches(const QModelIndex &source_index) const {
 	const bool kind = m_shown == shown::all ||
 	                  (!n->is_folder() &&
 	                   tab_shown(m_shown, int(n->type), n->url, m_site_test));
-	if (kind && (m_search.isEmpty() || text_matches(n->title, n->url, n->tags, m_search)))
-		return true;
-	// Keep a node if any descendant matches (so parents of hits stay visible).
-	const int rows = sourceModel()->rowCount(source_index);
-	for (int i = 0; i < rows; ++i)
-		if (node_matches(sourceModel()->index(i, 0, source_index)))
-			return true;
-	return false;
+	// Its descendants are Qt's to ask (`setRecursiveFilteringEnabled`).
+	return kind && (m_search.isEmpty() || text_matches(n->title, n->url, n->tags, m_search));
 }
 
 bool tree_sort_proxy::filterAcceptsRow(int row, const QModelIndex &parent) const {

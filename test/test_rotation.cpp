@@ -2523,6 +2523,14 @@ int main(int argc, char **argv) {
 			                   policy::setting::unset);
 			spin(50);
 			check(!shown("t2"), "and setting it back to Default hides it again");
+			w.m_show_box->setCurrentIndex(4);   // suspended tabs
+			spin(50);
+			const auto *empty = w.m_tree->viewport()->findChild<QLabel *>("tree_empty");
+			check(!shown("t1") && !shown("t2") && empty && empty->isVisible() &&
+			          empty->text().startsWith("No tabs of that kind"),
+			      QString("Suspended tabs: none yet, and the empty tree says the "
+			              "Show choice did it, not a search (%1)")
+			          .arg(empty ? empty->text().section('\n', 0, 0) : QString("no label")));
 			w.m_show_box->setCurrentIndex(2);
 			spin(50);
 			w.m_view_timer->start(0);
