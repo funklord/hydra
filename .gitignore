@@ -85,3 +85,5 @@ deps/
 # The /go run's work file: a session's own state, not the project's.
 .claude/go.md
 test/android/assistant_probe/build/
+# The builds `make check-without` makes, one per component left out.
+/build-without-*/
