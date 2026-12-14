@@ -1081,12 +1081,25 @@ int main(int argc, char **argv) {
 
 		// **Its photo, full size, on disk** (reported 2026-12-13): the
 		// stand-in's line 37 holds one, 200 by 150, decrypted into a blob.
-		const QString file = photo_dir.filePath("500/mid.500.37-0.jpg");
+		const QString file = photo_dir.filePath("500/mid.500.37-0.png");
 		const QImage written(file);
 		const QJsonArray listed = store.line_extra("messenger", "500", "mid.500.37", "photos").toArray();
+		{
+			QFile own(file);
+			check(own.open(QIODevice::ReadOnly) && own.read(4) == QByteArray("\x89PNG", 4),
+			      "the photo is the page's own file, not redrawn and re-encoded");
+			// **No count on what is kept** (holder, 2026-12-14: "no arbitrary
+			// limits"): line 36 holds fifteen.
+			const QJsonArray many = store.line_extra("messenger", "500", "mid.500.36", "photos").toArray();
+			int on_disk = 0;
+			for (int k = 0; k < 15; ++k)
+				on_disk += QImage(photo_dir.filePath(QString("500/mid.500.36-%1.png").arg(k))).width() == 200;
+			check(many.size() == 15 && on_disk == 15,
+			      QString("a message's fifteen photos all kept (%1 listed, %2 on disk)").arg(many.size()).arg(on_disk));
+		}
 		check(written.width() == 200 && written.height() == 150,
 		      QString("the photo is written at its own size (%1x%2)").arg(written.width()).arg(written.height()));
-		check(listed.size() == 1 && listed.at(0).toObject().value("file").toString() == "500/mid.500.37-0.jpg",
+		check(listed.size() == 1 && listed.at(0).toObject().value("file").toString() == "500/mid.500.37-0.png",
 		      QString("and listed on its line (%1)").arg(listed.size()));
 		message_store::export_query lines_q;
 		lines_q.site = "messenger";
@@ -1142,8 +1155,8 @@ int main(int argc, char **argv) {
 		spin(messenger_download::k_settle_ms + 1000);
 		wait_for([&] { return !download.busy(); }, messenger_fetch::k_ceiling_ms);
 		download.set_on(false);
-		check(read.size() >= 1 && read.size() <= messenger_download::k_per_look && read.contains("100"),
-		      QString("what moved is read, no more than a look's share (%1)").arg(read.join(',')));
+		check(read.contains("100") && read.count("100") == 1,
+		      QString("what moved is read, each once a look (%1)").arg(read.join(',')));
 		// Unread ones are read too (holder, 2026-12-14), and stay unread:
 		// a page nobody sees marks nothing seen.
 		check(!ben_unread || store.thread("messenger", "200").unread,
@@ -1158,7 +1171,7 @@ int main(int argc, char **argv) {
 	{
 		QFile::remove(photo_dir.filePath("300/structure.jsonl"));
 		QFile::remove(photo_dir.filePath("100/structure.jsonl"));
-		QFile::remove(photo_dir.filePath("100/mid.100.37-0.jpg"));
+		QFile::remove(photo_dir.filePath("100/mid.100.37-0.png"));
 		QFile::remove(photo_dir.filePath("100/mid.100.37-v0.mp4"));
 		messenger_window w(&host, &messenger, &store);
 		w.resize(900, 640);
@@ -1193,7 +1206,7 @@ int main(int argc, char **argv) {
 		      "and the next one opened is not");
 		// **Its photos written as it is looked at** (the 0.72-018 trial:
 		// only `--read` wrote them): the stand-in's 100 has one, line 37.
-		const QString photo = photo_dir.filePath("100/mid.100.37-0.jpg");
+		const QString photo = photo_dir.filePath("100/mid.100.37-0.png");
 		const bool shown = wait_for([&] { return QImage(photo).width() == 200; }, 15000);
 		check(shown, "a conversation opened in the window has its photos written at full size");
 		// **And its videos, whole** (holder, 2026-12-14): 100's line 37

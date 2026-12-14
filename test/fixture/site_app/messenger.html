@@ -136,6 +136,11 @@ var load = function (as) {
       // A photo, as an encrypted chat shows one: decrypted by the page into
       // a blob: address of its own.
       if (n === 37 && (thread === '100' || thread === '500')) text = '<img src="' + photo() + '" width="200" height="150" alt="">';
+      // Fifteen photos in one message: more than any cap Hydra once had.
+      if (n === 36 && thread === '500') {
+        text = '';
+        for (var k = 0; k < 15; ++k) text += '<img src="' + photo() + '" width="200" height="150" alt="">';
+      }
       if (n === 37 && thread === '100') text += '<video src="' + video() + '" width="200" height="150"></video>';
       items.push({ id: 'mid.' + thread + '.' + n, out: out, text: text, time: g[1], said: said });
     }

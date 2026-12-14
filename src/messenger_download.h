@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 class message_store;
@@ -24,7 +25,7 @@ class QTimer;
 // say, with the window's Mark as Seen (#messenger-mark-seen).
 //
 // What is chosen: a conversation whose list row says it moved after the
-// newest line kept, newest first, at most `k_per_look` a look. **Only what
+// newest line kept, newest first, every one that moved. **Only what
 // moved, never history** (holder, 2026-12-14: "any poll you do to fb needs
 // to be minimal, prefer to set up some kind of notification"): reading a
 // conversation back is many loads of Facebook's page, and is left to the
@@ -42,7 +43,7 @@ public:
 	bool busy() const { return m_busy; }
 	// Something arrived (Facebook's own notification): the next list read
 	// starts a round, even within the look that already had one.
-	void new_look() { m_this_look = 0; }
+	void new_look() { m_this_look = 0; m_look_done = false; m_read_this_look.clear(); }
 
 	// The next conversation to read and how many pages back, or empty.
 	struct choice {
@@ -52,7 +53,6 @@ public:
 	};
 	choice next() const;
 
-	static constexpr int k_per_look = 4;
 	static constexpr int k_settle_ms = 8000;   // the list loading and redrawing, after a look
 
 signals:
@@ -71,7 +71,10 @@ private:
 	QTimer *m_settle;
 	bool m_on = false;
 	bool m_busy = false;
-	int m_this_look = 0;
+	int m_this_look = 0;      // readings this look, for the log
+	bool m_look_done = false; // nothing left to read this look
+	QSet<QString> m_read_this_look;   // each once a look, so one that still
+	                                  // looks moved after it is read ends
 	QString m_reading;
 	int m_kept_before = 0;
 	QHash<QString, bool> m_dry;            // read back and nothing came: left this run

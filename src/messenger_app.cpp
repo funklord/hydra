@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -421,26 +422,12 @@ const char k_capture[] = R"JS(
   // photo is sent once, scaled to 480 pixels at most, as a JPEG of its own
   // record, so a screenful's lines are never held up by its pictures.
   var sent_photos = {};
-  // **Full size, every one, while another program reads this conversation**
-  // (reported 2026-12-13: photos were not exported at all). Set by the
-  // `photos_full` command for one conversation; each photo then goes once
-  // more at its own size, up to 4096 pixels, as a record of its own.
+  // **Every photo whole, as the page holds it** (reported 2026-12-13: photos
+  // were not exported; holder, 2026-12-14: "no arbitrary limits"). Set by
+  // the `photos_full` command for one conversation; each photo's own file --
+  // the bytes the page decrypted, not a copy redrawn and re-encoded -- is
+  // read as a video is (media_full, below).
   var full_photos = '', sent_full = {};
-  var photo_full = function (thread, id, n, img) {
-    var key = id + '#' + n;
-    if (sent_full[key]) return;
-    try {
-      var scale = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
-      var c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
-      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      var data = c.toDataURL('image/jpeg', 0.92);
-      if (data.length > 15000000) return;
-      sent_full[key] = 1;
-      send({ kind: 'photo_full', thread: thread, id: id, n: n, data: data });
-    } catch (e) {}
-  };
   // **The page's shape, without its words** (#site-app-export): what a
   // message element is made of -- tags, roles, attribute names, and its
   // labels and text with every word masked but Messenger's own -- so how
@@ -510,41 +497,42 @@ const char k_capture[] = R"JS(
   // a blob: address, or an address on Facebook's servers; either is read by
   // the page itself, in pieces of 2 MB, each a record, in order. One a
   // stream feeds (a MediaSource) cannot be read this way and is left.
-  var sent_video = {};
   var b64 = function (buf) {
     var bytes = new Uint8Array(buf), out = '';
     for (var i = 0; i < bytes.length; i += 32768)
       out += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
     return btoa(out);
   };
-  var video_full = function (thread, id, n, src) {
-    var key = id + '#v' + n;
-    if (sent_video[key]) return;
-    sent_video[key] = 1;
+  // A message's photo or video, its own bytes, in pieces of 2 MB, each a
+  // record, in order; whatever its size.
+  var media_full = function (thread, id, what, n, src) {
+    var key = id + (what === 'video' ? '#v' : '#') + n;
+    if (sent_full[key]) return;
+    sent_full[key] = 1;
     fetch(src).then(function (r) { return r.blob(); }).then(function (blob) {
-      if (!blob.size || blob.size > 1024 * 1024 * 1024) return;
+      if (!blob.size) return;
       var chunk = 2 * 1024 * 1024;
       var part = function (at) {
         if (at >= blob.size) return;
         blob.slice(at, at + chunk).arrayBuffer().then(function (buf) {
-          send({ kind: 'video_part', thread: thread, id: id, n: n, at: at, total: blob.size,
+          send({ kind: 'media_part', what: what, thread: thread, id: id, n: n, at: at, total: blob.size,
                  type: String(blob.type || '').slice(0, 40), data: b64(buf) });
           setTimeout(function () { part(at + chunk); }, 50);
         });
       };
       part(0);
-    }).catch(function () {});
+    }).catch(function () { delete sent_full[key]; });
   };
   var videos = function (thread, id, node) {
     var vids = node.querySelectorAll('video');
-    for (var i = 0; i < vids.length && i < 8; ++i) {
+    for (var i = 0; i < vids.length; ++i) {
       var src = vids[i].currentSrc || vids[i].src || '';
       if (!src) {
         var source = vids[i].querySelector('source[src]');
         src = source ? source.src : '';
       }
       if (src.indexOf('blob:') === 0 || /^https:\/\/[^\/]*\.fbcdn\.net\//.test(src))
-        video_full(thread, id, i, src);
+        media_full(thread, id, 'video', i, src);
     }
   };
   var photos = function (thread, id, node) {
@@ -552,7 +540,7 @@ const char k_capture[] = R"JS(
     var n = 0, m = 0;
     var full = full_photos && full_photos === thread;
     if (full) videos(thread, id, node);
-    for (var i = 0; i < imgs.length && n < 12 + (full ? 28 : 0); ++i) {
+    for (var i = 0; i < imgs.length; ++i) {
       var img = imgs[i];
       var src = img.currentSrc || img.src || '';
       // A blob: the page decrypted, or a data: picture it holds itself
@@ -561,18 +549,18 @@ const char k_capture[] = R"JS(
       // Full size: every such picture, counted whether drawn yet or not,
       // and one still decrypting sent when it has loaded -- read while the
       // page steps back, a line is gone before it is scanned again.
-      if (full && m < 40) {
+      if (full) {
         var at = m++;
-        if (img.complete && img.naturalWidth >= 64) photo_full(thread, id, at, img);
+        if (img.complete && img.naturalWidth >= 64) media_full(thread, id, 'photo', at, src);
         else if (!img.complete)
-          img.addEventListener('load', (function (el, k) {
-            return function () { if (el.naturalWidth >= 64) photo_full(thread, id, k, el); };
-          })(img, at), { once: true });
+          img.addEventListener('load', (function (el, k, s) {
+            return function () { if (el.naturalWidth >= 64) media_full(thread, id, 'photo', k, s); };
+          })(img, at, src), { once: true });
       }
       if (!img.complete || img.naturalWidth < 64) continue;
       var key = id + '#' + n;
       ++n;
-      if (sent_photos[key] || n > 12) continue;
+      if (sent_photos[key]) continue;
       try {
         var scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
         var c = document.createElement('canvas');
@@ -825,8 +813,7 @@ const char k_capture[] = R"JS(
           var kept = a.kept || [];
           for (var k = 0; k < kept.length && k < 20000; ++k) {
             var name = String(kept[k]);
-            if (/#v\d+$/.test(name)) sent_video[name] = 1;
-            else sent_full[name] = 1;
+            sent_full[name] = 1;
           }
           if (full_photos) scan();
           return full_photos ? 'full ' + full_photos : 'off';
@@ -1274,7 +1261,7 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		const int n = record.value(QLatin1String("n")).toInt();
 		const QString data = record.value(QLatin1String("data")).toString();
 		static const QString prefix = QStringLiteral("data:image/jpeg;base64,");
-		if (line.isEmpty() || n < 0 || n > 11 || !data.startsWith(prefix))
+		if (line.isEmpty() || n < 0 || !data.startsWith(prefix))
 			return;
 		QImage image;
 		if (!image.loadFromData(QByteArray::fromBase64(data.mid(prefix.size()).toLatin1()), "JPEG") ||
@@ -1290,49 +1277,17 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			list << QImage();
 		list[n] = image;
 		emit photo(field(record, "thread"), line);
-	} else if (kind == QLatin1String("photo_full")) {
-		// Only as a name: the line's id and the conversation's become a
-		// file's name, so anything else in them goes.
-		static const QRegularExpression unsafe(QStringLiteral("[^A-Za-z0-9._-]"));
-		QString thread = field(record, "thread");
-		QString line = field(record, "id");
-		const int n = record.value(QLatin1String("n")).toInt();
-		const QString data = record.value(QLatin1String("data")).toString();
-		static const QString prefix = QStringLiteral("data:image/jpeg;base64,");
-		const QString thread_name = QString(thread).replace(unsafe, QStringLiteral("_"));
-		const QString line_name = QString(line).replace(unsafe, QStringLiteral("_"));
-		if (thread_name.isEmpty() || line_name.isEmpty() || thread_name.startsWith(QLatin1Char('.')) ||
-		    n < 0 || n >= 40 || !data.startsWith(prefix) || m_photo_dir.isEmpty())
-			return;
-		const QByteArray bytes = QByteArray::fromBase64(data.mid(prefix.size()).toLatin1());
-		QImage image;
-		if (!image.loadFromData(bytes, "JPEG") || image.width() > 4096 || image.height() > 4096)
-			return;
-		QDir dir(m_photo_dir);
-		if (!dir.mkpath(thread_name))
-			return;
-		QFile::setPermissions(m_photo_dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-		const QString name = thread_name + QLatin1Char('/') + line_name + QLatin1Char('-') +
-		                     QString::number(n) + QStringLiteral(".jpg");
-		QSaveFile out(dir.filePath(name));
-		if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit())
-			return;
-		QFile::setPermissions(dir.filePath(name), QFile::ReadOwner | QFile::WriteOwner);
-		qInfo("messenger: photo written, %s (%dx%d)", qPrintable(name), image.width(), image.height());
-		// The capture sends a line's photos before the line itself, so one
-		// whose line is not kept yet waits for it (the `lines` record).
-		const QJsonObject entry{ { QStringLiteral("n"), n }, { QStringLiteral("file"), name },
-		                         { QStringLiteral("w"), image.width() },
-		                         { QStringLiteral("h"), image.height() } };
-		if (!list_photo(thread, line, entry) && m_waiting_photos.size() < 400)
-			m_waiting_photos[thread + QLatin1Char('|') + line].append(entry);
-	} else if (kind == QLatin1String("video_part")) {
-		// Written as it comes, piece after piece, to a ".part" beside the
-		// photos, and named for its line only when whole. A piece out of
-		// order, or one from a reading started over, throws the part away.
+	} else if (kind == QLatin1String("media_part")) {
+		// **A photo or video, its own bytes, whatever its size** (holder,
+		// 2026-12-14: "no arbitrary limits"). Written as it comes, piece
+		// after piece, to a ".part" beside the conversation's other files,
+		// and named for its line only when whole. A piece out of order, or
+		// one from a reading started over, throws the part away. The line's
+		// id and the conversation's become file names, so only as names.
 		static const QRegularExpression unsafe(QStringLiteral("[^A-Za-z0-9._-]"));
 		const QString thread = field(record, "thread");
 		const QString line = field(record, "id");
+		const bool video = field(record, "what") == QLatin1String("video");
 		const int n = record.value(QLatin1String("n")).toInt(-1);
 		const qint64 at = qint64(record.value(QLatin1String("at")).toDouble(-1));
 		const qint64 total = qint64(record.value(QLatin1String("total")).toDouble(-1));
@@ -1340,18 +1295,27 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		const QString thread_name = QString(thread).replace(unsafe, QStringLiteral("_"));
 		const QString line_name = QString(line).replace(unsafe, QStringLiteral("_"));
 		if (thread_name.isEmpty() || line_name.isEmpty() || thread_name.startsWith(QLatin1Char('.')) ||
-		    n < 0 || n >= 8 || at < 0 || total <= 0 || total > qint64(1) << 30 || m_photo_dir.isEmpty())
+		    n < 0 || at < 0 || total <= 0 || m_photo_dir.isEmpty())
 			return;
 		const QByteArray bytes = QByteArray::fromBase64(record.value(QLatin1String("data")).toString().toLatin1());
-		if (bytes.isEmpty() || bytes.size() > 4 * 1024 * 1024 || at + bytes.size() > total)
+		if (bytes.isEmpty() || at + bytes.size() > total)
 			return;
 		QDir dir(m_photo_dir);
 		if (!dir.mkpath(thread_name))
 			return;
-		const QString ext = type.contains(QLatin1String("webm")) ? QStringLiteral("webm")
-		                  : type.contains(QLatin1String("mp4")) || type.isEmpty() ? QStringLiteral("mp4")
-		                  : QStringLiteral("bin");
-		const QString name = thread_name + QLatin1Char('/') + line_name + QStringLiteral("-v") +
+		QFile::setPermissions(m_photo_dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+		static const QList<QPair<QLatin1String, QLatin1String>> exts{
+			{ QLatin1String("jpeg"), QLatin1String("jpg") }, { QLatin1String("png"), QLatin1String("png") },
+			{ QLatin1String("webp"), QLatin1String("webp") }, { QLatin1String("gif"), QLatin1String("gif") },
+			{ QLatin1String("avif"), QLatin1String("avif") }, { QLatin1String("heic"), QLatin1String("heic") },
+			{ QLatin1String("webm"), QLatin1String("webm") }, { QLatin1String("mp4"), QLatin1String("mp4") },
+			{ QLatin1String("quicktime"), QLatin1String("mov") } };
+		QString ext = video ? QStringLiteral("mp4") : QStringLiteral("jpg");
+		for (const auto &e : exts)
+			if (type.contains(e.first))
+				ext = e.second;
+		const QString name = thread_name + QLatin1Char('/') + line_name +
+		                     (video ? QStringLiteral("-v") : QStringLiteral("-")) +
 		                     QString::number(n) + QLatin1Char('.') + ext;
 		QFile part(dir.filePath(name + QStringLiteral(".part")));
 		if (at == 0)
@@ -1369,11 +1333,21 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		QFile::remove(dir.filePath(name));
 		if (!QFile::rename(dir.filePath(name + QStringLiteral(".part")), dir.filePath(name)))
 			return;
-		qInfo("messenger: video written, %s (%lld bytes)", qPrintable(name), total);
-		const QJsonObject entry{ { QStringLiteral("n"), n }, { QStringLiteral("file"), name },
-		                         { QStringLiteral("bytes"), double(total) },
-		                         { QStringLiteral("video"), true } };
-		if (!list_photo(thread, line, entry) && m_waiting_photos.size() < 400)
+		QJsonObject entry{ { QStringLiteral("n"), n }, { QStringLiteral("file"), name },
+		                   { QStringLiteral("bytes"), double(total) } };
+		if (video) {
+			entry.insert(QStringLiteral("video"), true);
+			qInfo("messenger: video written, %s (%lld bytes)", qPrintable(name), total);
+		} else {
+			const QSize size = QImageReader(dir.filePath(name)).size();
+			entry.insert(QStringLiteral("w"), size.width());
+			entry.insert(QStringLiteral("h"), size.height());
+			qInfo("messenger: photo written, %s (%dx%d, %lld bytes)", qPrintable(name),
+			      size.width(), size.height(), total);
+		}
+		// The capture sends a line's files before the line itself, so one
+		// whose line is not kept yet waits for it (the `lines` record).
+		if (!list_photo(thread, line, entry))
 			m_waiting_photos[thread + QLatin1Char('|') + line].append(entry);
 	} else if (kind == QLatin1String("structure")) {
 		// The page's shape, its words masked by the capture: one line a

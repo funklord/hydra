@@ -30306,8 +30306,8 @@ it read only the list.
   has loaded the list, and it has settled (8 s), it opens a conversation
   whose list row moved past the newest line kept -- a line came that was
   read elsewhere, or sent -- through `messenger_fetch`, which writes its
-  photos and videos as it reads; newest first, at most four a look
-  (`k_per_look`). One read that brought nothing is left for the rest of
+  photos and videos as it reads; newest first, every one that moved,
+  each once a look. One read that brought nothing is left for the rest of
   the run.
 - **As few loads of Facebook's page as will do** (holder, 2026-12-14: "any
   poll you do to fb needs to be minimal, prefer to set up some kind of
@@ -30346,8 +30346,8 @@ videos"). While a conversation's photos are written -- in the window, a
 address (decrypted by the page) or on Facebook's servers is read by the
 page itself in pieces of 2 MB, written to `<line>-v<n>.mp4` (or `.webm`)
 beside the photos through a `.part` file renamed when whole, listed on the
-line under `videos`, and exported as `video_files`. Up to 1 GB a video,
-eight a line; a piece out of order discards the part. Not known from the
+line under `videos`, and exported as `video_files`. A piece out of order
+discards the part. Not known from the
 real page yet: whether its videos are blobs before they are played, and a
 video fed through a MediaSource cannot be read this way. The recorded
 shape now says each `<video>`'s source kind, size and poster, so the next
@@ -30408,7 +30408,28 @@ buttons and the name over a run (#messenger-calls) -- a value with two
 consumers, one wired. Both use the same two steps now, and
 `test_messenger_view` checks the window's rows; without it the check
 fails. And four photos a message was Hydra's own cap, from when photos
-were first copied out: twelve now, drawn three to a row.
+were first copied out, and twelve the same day's answer to it.
+
+**No caps on what is kept** (holder, 2026-12-14: "No arbitrary limits,
+where do you get these ideas from?"). The caps were this program's own,
+from the design rule that bounds everything a page can fill, carried past
+where it served: four, then twelve photos a message in the window, forty
+written, eight videos a line, 1 GB a video, four conversations a look in
+the background, and a full-size photo redrawn through a canvas, re-encoded
+as JPEG and scaled down past 4096 pixels. Now every photo and video a
+message holds is kept, each as the page's own file -- the bytes it
+decrypted, read in 2 MB pieces like a video, named by its type (`.jpg`,
+`.png`, `.webp`, ...) -- the window shows every photo, three to a row, and
+the background reads every conversation that moved, each once a look
+(once, so one that still looks moved after its reading cannot loop). The
+store's per-line bound measures only the page's part of a line, not the
+photo and video lists this program writes. What stays bounded is what
+protects the program rather than counts the person's data: a record from
+the page (16 MB, the channel's own limit, which a 2 MB piece is far
+under), the length of a name or a text from the page, and the newest 300
+messages' small photos held in memory, which are on disk besides.
+`try_site_app` reads a message of fifteen photos and finds all fifteen,
+each the page's own PNG.
 
 ### Messenger read with its window closed, when chosen (2026-12-08) {#site-app-background}
 

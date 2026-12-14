@@ -45,6 +45,16 @@ site_time::stamp stamp_of(const QJsonObject &o) {
 
 message_store::message_store(QObject *parent) : QObject(parent) {}
 
+// **The page's part of a line's extra**, measured for its bound: the
+// photos and videos this program wrote are listed there too, as many as the
+// message holds (holder, 2026-12-14: "no arbitrary limits"), and are not the
+// page's to grow.
+static qsizetype page_extra_size(QJsonObject extra) {
+	extra.remove(QStringLiteral("photos"));
+	extra.remove(QStringLiteral("videos"));
+	return QJsonDocument(extra).toJson(QJsonDocument::Compact).size();
+}
+
 void message_store::reindex(conversation &c) {
 	c.index.clear();
 	for (int i = 0; i < c.lines.size(); ++i)
@@ -169,8 +179,7 @@ int message_store::take_lines(const QString &site, const QString &thread,
 		l.sender = capped(l.sender, k_field_max);
 		l.text   = capped(l.text, k_text_max);
 		l.link   = capped(l.link, k_link_max);
-		if (!l.extra.isEmpty() &&
-		    QJsonDocument(l.extra).toJson(QJsonDocument::Compact).size() > k_extra_max)
+		if (!l.extra.isEmpty() && page_extra_size(l.extra) > k_extra_max)
 			l.extra = QJsonObject();
 		return l;
 	};
@@ -351,8 +360,6 @@ bool message_store::set_line_extra(const QString &site, const QString &thread,
 		return false;
 	QJsonObject extra = c->lines.at(*at).extra;
 	extra.insert(key, value);
-	if (QJsonDocument(extra).toJson(QJsonDocument::Compact).size() > k_extra_max)
-		return false;
 	c->lines[*at].extra = extra;
 	emit lines_changed(site, thread);
 	return true;
