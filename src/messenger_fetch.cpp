@@ -59,7 +59,8 @@ void messenger_fetch::say_modes() {
 	                QJsonObject{ { QStringLiteral("thread"), m_structure ? on : QString() } });
 }
 
-bool messenger_fetch::start(const QString &thread, int older, QString *why, bool structure) {
+bool messenger_fetch::start(const QString &thread, int older, QString *why, bool structure,
+                            const QString &asker) {
 	if (reading()) {
 		if (why)
 			*why = QStringLiteral("already reading %1").arg(m_thread);
@@ -75,7 +76,7 @@ bool messenger_fetch::start(const QString &thread, int older, QString *why, bool
 	m_seen_lines = false;
 	m_asked_again = false;
 	m_status = QStringLiteral("reading 0");
-	qInfo("messenger: reading %s on request, %s older%s (%s)", qPrintable(thread),
+	qInfo("messenger: reading %s %s, %s older%s (%s)", qPrintable(thread), qPrintable(asker),
 	      qPrintable(m_all ? QStringLiteral("all") : QString::number(m_older_left)),
 	      structure ? ", shape recorded" : "", qPrintable(m_app->kept_summary(thread)));
 	m_ceiling->setInterval(m_all ? k_all_ceiling_ms : k_ceiling_ms);

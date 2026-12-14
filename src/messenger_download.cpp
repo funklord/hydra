@@ -92,7 +92,7 @@ void messenger_download::step() {
 	++m_this_look;
 	qInfo("messenger: background download of %s (%s), %d this look",
 	      qPrintable(c.thread), qPrintable(c.why), m_this_look);
-	if (!m_fetch->start(c.thread, c.older, &why)) {
+	if (!m_fetch->start(c.thread, c.older, &why, false, QStringLiteral("in the background"))) {
 		qInfo("messenger: background download of %s not started: %s", qPrintable(c.thread), qPrintable(why));
 		m_busy = false;
 		m_reading.clear();

@@ -29,7 +29,10 @@ public:
 	// being read.
 	// With `structure`, each message's shape -- its words masked -- is also
 	// written beside the conversation's photos, as structure.jsonl.
-	bool start(const QString &thread, int older, QString *why, bool structure = false);
+	// `asker` names who wants it, for the log: "on request" (another
+	// program, --read) or "in the background" (messenger_download).
+	bool start(const QString &thread, int older, QString *why, bool structure = false,
+	           const QString &asker = QStringLiteral("on request"));
 	static constexpr int k_all = -1;
 	// Ended now, as failed, when somebody else needs the page: the window
 	// opened over a reading.
