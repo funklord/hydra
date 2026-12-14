@@ -2566,7 +2566,7 @@ QMenuBar *main_window::build_menu_bar() {
 	sync->setStatusTip(
 	  QString("Re-read Firefox's session every %1 seconds while it is running")
 	    .arg(session_mirror::k_default_interval_ms / 1000));
-	connect(sync, &QAction::toggled, this, [this](bool on) {
+	connect(sync, &QAction::toggled, this, [this, sync](bool on) {
 		if (!on) {
 			m_fx_mirror->stop();
 			m_status->showMessage("No longer following Firefox.", 5000);
@@ -2575,6 +2575,10 @@ QMenuBar *main_window::build_menu_bar() {
 		const QString path = session_import::firefox_session_path(
 		  session_import::firefox_profile());
 		if (path.isEmpty()) {
+			// Not ticked when nothing is followed: the mark said "following"
+			// with nothing behind it (2026-12-14, found on a phone).
+			const QSignalBlocker quiet(sync);
+			sync->setChecked(false);
 			m_status->showMessage("No Firefox session file to follow.", 8000);
 			return;
 		}
@@ -2586,7 +2590,7 @@ QMenuBar *main_window::build_menu_bar() {
 	  QString("Re-read Chromium's session every %1 seconds; it flushes about "
 	           "every 2.5 seconds, so this is the fresher of the two")
 	    .arg(session_mirror::k_chromium_interval_ms / 1000));
-	connect(syncc, &QAction::toggled, this, [this](bool on) {
+	connect(syncc, &QAction::toggled, this, [this, syncc](bool on) {
 		if (!on) {
 			m_cr_mirror->stop();
 			m_status->showMessage("No longer following Chromium.", 5000);
@@ -2595,6 +2599,8 @@ QMenuBar *main_window::build_menu_bar() {
 		const QString path = session_import::chromium_session_path(
 		  session_import::chromium_profile());
 		if (path.isEmpty()) {
+			const QSignalBlocker quiet(syncc);
+			syncc->setChecked(false);
 			m_status->showMessage("No Chromium session file to follow.", 8000);
 			return;
 		}

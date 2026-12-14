@@ -7141,6 +7141,27 @@ int main(int argc, char **argv) {
 	// deeper level went to the top level. Under the last row of Inner the
 	// gap is Inner's, Outer's and the top's at once, and Qt answered from a
 	// few pixels of height. Here the distance from the left picks.
+	section("following another browser is not ticked when there is nothing to follow");
+	{
+		// Found on a phone (2026-12-14): with no session file the item said
+		// so and stayed ticked, claiming to follow nothing.
+		QTemporaryDir empty_home;
+		const QByteArray home_was = qgetenv("HOME");
+		qputenv("HOME", empty_home.path().toUtf8());
+		QStringList ticked;
+		for (const char *label : { "Keep &Chromium Tabs in Sync", "Keep &Firefox Tabs in Sync" })
+			for (QAction *a : w.findChildren<QAction *>())
+				if (a->text() == QLatin1String(label)) {
+					a->trigger();
+					if (a->isChecked())
+						ticked << a->text();
+					a->setChecked(false);
+				}
+		qputenv("HOME", home_was);
+		check(empty_home.isValid() && ticked.isEmpty(),
+		      QString("neither stays ticked with no session to read (%1)").arg(ticked.join(", ")));
+	}
+
 	section("a drop under a nested folder's last row goes where the pointer says");
 	{
 		tab_tree_model tm;
