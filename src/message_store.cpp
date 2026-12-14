@@ -51,6 +51,68 @@ void message_store::reindex(conversation &c) {
 		c.index.insert(c.lines.at(i).id, i);
 }
 
+// **Stretches read apart are put in order by their times** (reported
+// 2026-12-14, the 0.72-018 trial): a screenful sharing no line with what was
+// kept is placed by the times known when it came, and a line whose day break
+// had scrolled out carries only a rough one, passed over in that placing --
+// so a stretch read later, and older, went in after it. In one conversation
+// 27 November came after 2 December in four places, and the window, showing
+// the kept order, kept 2 December at its top while older lines went in below
+// it: scrolling back "stopped at 2 Dec". A stretch is lines each recorded as
+// following the one before (site_line::after), in the site's own order,
+// which nothing here changes; the stretches are ordered by the first time in
+// each that is a clock time on a known day. One with no such time stays
+// behind the stretch before it, as it was placed. True when anything moved.
+bool message_store::order_stretches(conversation &c) {
+	struct stretch {
+		int from = 0, to = 0;   // [from, to)
+		QDateTime key;
+	};
+	QList<stretch> parts;
+	for (int i = 0; i < c.lines.size(); ++i) {
+		const site_line &l = c.lines.at(i);
+		if (parts.isEmpty() || l.after.isEmpty() || l.after != c.lines.at(i - 1).id)
+			parts.append(stretch{ i, i, {} });
+		stretch &p = parts.last();
+		p.to = i + 1;
+		if (!p.key.isValid() && l.when.valid() && l.when.how == site_time::precision::minute)
+			p.key = l.when.when;
+	}
+	// One with no clock time rides with the one before it; at the very
+	// start, with the one after.
+	QList<stretch> keyed;
+	for (const stretch &p : std::as_const(parts)) {
+		if (!keyed.isEmpty() && !p.key.isValid())
+			keyed.last().to = p.to;
+		else if (!keyed.isEmpty() && !keyed.last().key.isValid()) {
+			keyed.last().to = p.to;
+			keyed.last().key = p.key;
+		} else
+			keyed.append(p);
+	}
+	if (keyed.size() < 2)
+		return false;
+	QList<stretch> sorted = keyed;
+	std::stable_sort(sorted.begin(), sorted.end(), [](const stretch &a, const stretch &b) {
+		if (!a.key.isValid() || !b.key.isValid())
+			return false;
+		return a.key < b.key;
+	});
+	bool moved = false;
+	for (int i = 0; i < sorted.size() && !moved; ++i)
+		moved = sorted.at(i).from != keyed.at(i).from;
+	if (!moved)
+		return false;
+	QList<site_line> lines;
+	lines.reserve(c.lines.size());
+	for (const stretch &p : std::as_const(sorted))
+		for (int i = p.from; i < p.to; ++i)
+			lines.append(c.lines.at(i));
+	c.lines = lines;
+	reindex(c);
+	return true;
+}
+
 void message_store::take_threads(const QString &site, const QList<site_thread> &threads) {
 	if (site.isEmpty())
 		return;
@@ -199,7 +261,10 @@ int message_store::take_lines(const QString &site, const QString &thread,
 					edited = true;
 				}
 			}
+			const site_time::precision was = have.when.how;
 			have.when = site_time::better(have.when, l.when);
+			if (have.when.how != was)
+				edited = true;
 			for (const site_line &w : std::as_const(waiting))
 				if (insert_at(at, w))
 					++at;
@@ -254,6 +319,8 @@ int message_store::take_lines(const QString &site, const QString &thread,
 			before = at != c.index.cend() ? id : QString();
 		}
 	}
+	if ((added || edited) && m_time_ordered.contains(sid) && order_stretches(c))
+		edited = true;
 	if (added || edited)
 		emit lines_changed(sid, tid);
 	return added;
@@ -300,6 +367,13 @@ void message_store::mark_start(const QString &site, const QString &thread) {
 		return;
 	c->head.start = true;
 	emit lines_changed(site, thread);
+}
+
+void message_store::set_time_ordered(const QString &site, bool on) {
+	if (on)
+		m_time_ordered.insert(site);
+	else
+		m_time_ordered.remove(site);
 }
 
 void message_store::set_keep_replaced(const QString &site, bool on) {

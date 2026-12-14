@@ -29852,6 +29852,28 @@ chosen on a marker that saw nothing**, and may have opened an unread one;
 it cannot be told now which it was. `try_site_live` now opens a conversation
 only when some conversation reads as unread, which shows the marker works,
 and the live runs keep the rule: none with anything unread is opened.
+**Stretches read apart go in order by their times** (reported 2026-12-14,
+the 0.72-018 trial: "scrolling back in the window stops at 2 Dec", while
+the store held lines back to 27 Nov). A screenful sharing no line with what
+was kept is placed by the times known then, and lines whose day break had
+scrolled out carry only a rough time, which the placing passes over -- so a
+stretch read with rough times went to the end, and older stretches read
+later went in ahead of it or behind it by chance. The export had 27 Nov
+after 2 Dec in four places, and the window, drawing the kept order, held a
+2 Dec stretch at its top while every older line went in below it, out of
+sight. Now, for a site whose conversations run in time order (Messenger;
+not the feed, which the site ranks), each time lines arrive or a time gets
+more precise the stretches -- lines each recorded as following the one
+before, `site_line::after` -- are ordered by their first clock time; one
+with none rides with the stretch before it, and nothing inside a stretch
+moves (`message_store::order_stretches`). `test_site_app` reads three
+stretches the trial's way; without the ordering its check fails. On the
+holder's conversation, read through the new build: backwards steps in the
+export 4 -> 1, first line 27 Nov. The one left is two stretches whose
+times interleave (03:42-09:36 and 03:43-03:45 on 27 Nov), which no
+ordering of whole stretches can mend; a wrong time on one side is likelier
+than a merge, and it is left.
+
 ### A message's photos, as the page decrypted them (2026-12-03) {#messenger-photos}
 
 Status:  settled 2026-12-03

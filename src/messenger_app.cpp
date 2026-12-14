@@ -801,7 +801,12 @@ QString field(const QJsonObject &o, const char *key, int max = 300) {
 }  // namespace
 
 messenger_app::messenger_app(message_store *store, const QUrl &base, QObject *parent)
-  : site_app(store, parent), m_base(base) {}
+  : site_app(store, parent), m_base(base) {
+	// A conversation is in the order its lines were written, so stretches
+	// read apart are put in order by their times (message_store).
+	if (store)
+		store->set_time_ordered(id(), true);
+}
 
 bool messenger_app::picture_allowed(const QUrl &url) const {
 	if (!url.isValid() || !url.userInfo().isEmpty())

@@ -197,6 +197,38 @@ int main(int argc, char **argv) {
 		check(kept.join(',') == "p,q,r",
 		      QString("a first screenful keeps its own order, rough times and all (%1)")
 		          .arg(kept.join(',')));
+
+		// **Stretches read apart go in order by their times** (the 0.72-018
+		// trial: 27 November after 2 December, and the window's top stuck
+		// there). The newest stretch; one above it sharing nothing, whose
+		// times are still rough; one older again. Then the rough stretch is
+		// read again with its clock times.
+		const auto ids_of = [](const message_store &st, const QString &t) {
+			QStringList ids;
+			for (const site_line &l : st.lines("m", t))
+				ids << l.id;
+			return ids.join(',');
+		};
+		for (const bool timed : { true, false }) {
+			message_store w;
+			w.set_time_ordered("m", timed);
+			w.take_lines("m", "t4", { line("a3", "", "Mon 9:00 AM"), line("a4", "", "Mon 9:05 AM") });
+			site_line b1 = line("b1", "", "Sun 6:43 AM"), b2 = line("b2", "", "Sun 6:45 AM");
+			b1.when.how = b2.when.how = precision::rough;
+			w.take_lines("m", "t4", { b1, b2 });
+			w.take_lines("m", "t4", { line("c1", "", "Sat 6:02 AM"), line("c2", "", "Sat 7:00 AM") });
+			const QString placed = ids_of(w, "t4");
+			w.take_lines("m", "t4", { line("b1", "", "Sun 6:43 AM"), line("b2", "", "Sun 6:45 AM") });
+			const QString after = ids_of(w, "t4");
+			if (timed)
+				check(placed == "c1,c2,a3,a4,b1,b2" && after == "c1,c2,b1,b2,a3,a4",
+				      QString("a stretch placed by rough times moves once its clock times are "
+				              "read (%1, then %2)").arg(placed, after));
+			else
+				check(after == placed,
+				      QString("and a site not ordered by time (a feed) keeps them as placed (%1)")
+				          .arg(after));
+		}
 	}
 
 	section("an unsent or edited message keeps its earlier text, when asked");

@@ -118,6 +118,10 @@ public:
 	// per-site choice; the kept text is as private as the message, so it
 	// lives in the sealed store and goes with Clear browsing data.
 	void set_keep_replaced(const QString &site, bool on);
+	// **A site whose conversations run in time order** (Messenger's, not a
+	// feed's, which the site ranks): stretches of lines read apart are put
+	// in order by their times as they arrive (order_stretches).
+	void set_time_ordered(const QString &site, bool on);
 
 	// Let a conversation's oldest lines go, by time, past `keep`: a feed is
 	// read for what is new, and every save writes all of it.
@@ -214,11 +218,13 @@ private:
 	QHash<QString, QJsonObject> m_aux;   // site -> { key: object }
 
 	void reindex(conversation &c);
+	bool order_stretches(conversation &c);
 	// The store's key, once the keyring has given it: a save every minute
 	// must not be a bus call every minute. Dropped by forget_all().
 	QByteArray m_key;
 	bool key(QString *why, bool create);
 	bool m_from_sealed = false;       // loaded a sealing build's file; rewrite plain
 	bool m_migration_pending = false; // a sealed file exists but could not be read
+	QSet<QString> m_time_ordered;    // sites ordered by time (above)
 	QSet<QString> m_keep_replaced;   // sites that keep replaced text (above)
 };
