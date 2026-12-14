@@ -342,7 +342,8 @@ int main(int argc, char **argv) {
 					mk("c3", false, "Anna Andersson\nAnna deleted a message"),
 					mk("c4", true, "Missed audio call\n10:42 AM\nCall again"),
 					mk("c5", false, "Anna\nAudio call\n1 hr 29 mins\nCall back"),
-					mk("c6", true, "Open photo") });
+					mk("c6", true, "Open photo"),
+					mk("c7", false, "Anna") });
 				message_store::export_query cq;
 				cq.site = "messenger";
 				cq.thread = "78";
@@ -358,7 +359,8 @@ int main(int argc, char **argv) {
 				check(text("c1") == "Anna sent 7 photos" && extra("c1").value("photo_count").toInt() == 7 &&
 				          text("c6").isEmpty(),
 				      QString("the photo buttons are not words, and the count is said (%1)").arg(text("c1")));
-				check(text("c2") == "Words of the line" && text("c3") == "Anna deleted a message",
+				check(text("c2") == "Words of the line" && text("c3") == "Anna deleted a message" &&
+				          text("c7").isEmpty(),
 				      QString("a name heading on its own line is not the words (%1 / %2)")
 				          .arg(text("c2"), text("c3")));
 				const QJsonObject missed = extra("c4").value("call").toObject();

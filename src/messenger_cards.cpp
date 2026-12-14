@@ -389,11 +389,16 @@ QString without_buttons(const QString &text) {
 // breaks keeps it as the first line. Taken off when that line is the
 // sender's name, their full name, or their first name.
 QString without_heading(const QString &text, const QString &sender, const QString &full) {
+	const QString given = sender.section(QLatin1Char(' '), 0, 0);
+	// The heading alone (the 0.72-022 trial: 28 lines whose whole text was a
+	// name): a message whose photos were not read, its name left as words.
+	const QString whole = text.trimmed();
+	if (!whole.isEmpty() && (whole == sender || whole == full || whole == given))
+		return QString();
 	const int nl = int(text.indexOf(QLatin1Char('\n')));
 	if (nl <= 0)
 		return text;
 	const QString first = text.left(nl).trimmed();
-	const QString given = sender.section(QLatin1Char(' '), 0, 0);
 	if (first.isEmpty() || (first != sender && first != full && first != given))
 		return text;
 	return text.mid(nl + 1).trimmed();
