@@ -4250,6 +4250,10 @@ main_window::~main_window() {
 	// before QObject tears down children, so here is the right place.
 	if (m_kiosk && m_kiosk->active())
 		m_kiosk->exit();
+	// Last, after anything above that might still suspend a tab into it.
+	// Never deleted before: one per window, LeakSanitizer in test_rotation.
+	delete m_state;
+	m_state = nullptr;
 }
 
 // How many copies of the tree to keep, and how long to wait between them.

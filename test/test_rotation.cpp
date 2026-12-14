@@ -4385,7 +4385,9 @@ int main(int argc, char **argv) {
 		check(none.referer == "https://site.example/watch/7",
 		      "while the Referer, which the shell does know, is still there");
 
-		delete v;
+		// The fake view is its widget's child; deleting the view alone left
+		// the widget behind (LeakSanitizer).
+		delete v->widget();
 	}
 
 	// **A published stream outlives the page it came from, holding its
