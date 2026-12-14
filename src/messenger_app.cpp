@@ -688,8 +688,9 @@ const char k_capture[] = R"JS(
         background = url_of(own) || url_of(before) || url_of(after) || (/^https?:/.test(src) ? src.slice(0, 2000) : '');
     }
     // What lay behind, its shape only, in the recording of the shape.
-    if (structure_on && structure_on === thread && !structure_sent['backdrop']) {
-      structure_sent['backdrop'] = 1;
+    // Once a conversation, not once a page: one page shows many in turn.
+    if (structure_on && structure_on === thread && !structure_sent['backdrop:' + thread]) {
+      structure_sent['backdrop:' + thread] = 1;
       send({ kind: 'structure', thread: thread, id: 'backdrop', row: { stack: backdrop, found: !!background } });
     }
     if (background) want_picture(background);
