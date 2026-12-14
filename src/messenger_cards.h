@@ -67,6 +67,11 @@ struct call_reading {
 	QString detail;   // "9:57 PM", "9 mins"; empty when none
 };
 call_reading call_of(const QString &text);
+// The page's buttons over a message's photos ("Open photo") out of its
+// words, and a first line that is only the sender's name; the window and
+// the export both clean a line with these.
+QString without_buttons(const QString &text);
+QString without_heading(const QString &text, const QString &sender, const QString &full);
 // **The links in a message's words** (holder, 2026-12-14: a Facebook video
 // linked in a message could not be watched -- no link in a line could be
 // opened at all): each http(s) or www. address, in order, without the

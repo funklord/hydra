@@ -552,7 +552,7 @@ const char k_capture[] = R"JS(
     var n = 0, m = 0;
     var full = full_photos && full_photos === thread;
     if (full) videos(thread, id, node);
-    for (var i = 0; i < imgs.length && n < 4 + (full ? 36 : 0); ++i) {
+    for (var i = 0; i < imgs.length && n < 12 + (full ? 28 : 0); ++i) {
       var img = imgs[i];
       var src = img.currentSrc || img.src || '';
       // A blob: the page decrypted, or a data: picture it holds itself
@@ -572,7 +572,7 @@ const char k_capture[] = R"JS(
       if (!img.complete || img.naturalWidth < 64) continue;
       var key = id + '#' + n;
       ++n;
-      if (sent_photos[key] || n > 4) continue;
+      if (sent_photos[key] || n > 12) continue;
       try {
         var scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
         var c = document.createElement('canvas');
@@ -1274,7 +1274,7 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		const int n = record.value(QLatin1String("n")).toInt();
 		const QString data = record.value(QLatin1String("data")).toString();
 		static const QString prefix = QStringLiteral("data:image/jpeg;base64,");
-		if (line.isEmpty() || n < 0 || n > 3 || !data.startsWith(prefix))
+		if (line.isEmpty() || n < 0 || n > 11 || !data.startsWith(prefix))
 			return;
 		QImage image;
 		if (!image.loadFromData(QByteArray::fromBase64(data.mid(prefix.size()).toLatin1()), "JPEG") ||

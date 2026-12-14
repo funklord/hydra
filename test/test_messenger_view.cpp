@@ -366,6 +366,20 @@ int main(int argc, char **argv) {
 				check(text("c4") == "Missed audio call" && missed.value("missed").toBool() &&
 				          missed.value("kind").toString() == "audio" && !missed.contains("seconds"),
 				      QString("a missed call is fields, its clock and button gone (%1)").arg(text("c4")));
+				// **And the window says the same** (holder, 2026-12-14: "weird
+				// 'Open photo' rows" -- the window cleaned its words apart from
+				// the export, and had not learned these).
+				{
+					messenger_lines shown_lines;
+					shown_lines.set_lines(t.lines("messenger", "78"), {}, "Anna Andersson");
+					QStringList said;
+					for (int r = 0; r < shown_lines.rowCount(); ++r)
+						said << shown_lines.index(r, 0).data(Qt::DisplayRole).toString();
+					const QString all = said.join("\n--\n");
+					check(!all.contains("Open photo") && all.contains("Anna sent 7 photos") &&
+					          all.contains("Words of the line") && !all.contains("Anna\nWords"),
+					      QString("the window shows no photo button and no name line in the words"));
+				}
 				// **Links in the words** (holder, 2026-12-14): a video
 				// linked in a message was not to be opened at all.
 				const QList<QUrl> found = messenger_cards::links_in(

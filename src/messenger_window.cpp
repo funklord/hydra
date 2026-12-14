@@ -663,7 +663,7 @@ void messenger_window::refresh_lines() {
 	  [this, thread](const QString &line) {
 		  QList<QImage> pics = m_app->photos(thread, line);
 		  // Kept from an earlier run, until the page sends them again.
-		  for (int i = 0; pics.isEmpty() && i < 4; ++i) {
+		  for (int i = 0; pics.isEmpty() && i < 12; ++i) {
 			  const QImage kept = m_pictures->get(photo_key(thread, line, i));
 			  if (kept.isNull())
 				  break;

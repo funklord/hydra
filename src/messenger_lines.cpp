@@ -147,13 +147,20 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 			r.reactions = said.join(QLatin1Char(' '));
 		}
 		r.name_shown = group;
+		// **The same words the export gives** (holder, 2026-12-14: "weird
+		// 'Open photo' rows" -- the window cleaned its text apart from the
+		// export, and only the export had learned the photo buttons and the
+		// name over a run on a line of its own).
+		QString words = messenger_cards::without_buttons(l.text);
+		if (!l.outgoing)
+			words = messenger_cards::without_heading(words, l.sender, r.sender);
 		static const QStringMatcher call_word(QStringLiteral("call"), Qt::CaseInsensitive);
-		if (call_word.indexIn(l.text) >= 0)
-			r.call = messenger_cards::call_of(l.text);
+		if (call_word.indexIn(words) >= 0)
+			r.call = messenger_cards::call_of(words);
 		// Lines read before the name over a group's messages was left out
 		// still carry it run into their first word (#messenger-calls).
-		r.text = l.outgoing ? messenger_cards::without_receipt(l.text)
-		                    : messenger_cards::without_name(l.text, l.sender, {}, r.sender);
+		r.text = l.outgoing ? messenger_cards::without_receipt(words)
+		                    : messenger_cards::without_name(words, l.sender, {}, r.sender);
 		// "Edited" as the app shows it, by the time: the capture's mark, or
 		// the page's word run into a kept line's heading (finding 7).
 		bool edited = l.extra.value(QLatin1String("edited")).toBool();
@@ -188,7 +195,7 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 					r.photo_keys << p.cacheKey();
 				}
 		// The whole line as text, for a screen reader and the drivers.
-		const QString said = r.photos.isEmpty() || !l.text.trimmed().isEmpty()
+		const QString said = r.photos.isEmpty() || !r.text.trimmed().isEmpty()
 		                         ? r.text
 		                         : QStringLiteral("[photo]");
 		r.display = who + (r.context.isEmpty() ? QString() : r.context + QLatin1Char('\n')) + said + (r.failed ? QStringLiteral("\n(Messenger couldn't send this)") : QString()) +
@@ -290,20 +297,31 @@ void messenger_lines::cache_height(int r, int width, int height) const {
 	++m_measured;
 }
 
+// **Three to a row** (holder, 2026-12-14: "Madelene sent 6 photos ... and
+// there are only 4 photos?" -- the capture kept four a message, side by
+// side): up to twelve now, in rows of three, as the app draws a set.
 QPixmap messenger_lines::strip_of(const QList<QImage> &photos) {
 	QList<QImage> shown;
 	for (const QImage &p : photos)
 		shown << p.scaledToHeight(qMin(p.height(), k_photo_h), Qt::SmoothTransformation);
+	constexpr int per_row = 3;
 	int w = 0;
-	for (const QImage &p : shown)
-		w += p.width() + 4;
-	QPixmap strip(qMax(1, w - 4), k_photo_h);
+	for (int i = 0; i < shown.size(); i += per_row) {
+		int row = 0;
+		for (int j = i; j < qMin(int(shown.size()), i + per_row); ++j)
+			row += shown.at(j).width() + 4;
+		w = qMax(w, row);
+	}
+	const int rows = (int(shown.size()) + per_row - 1) / per_row;
+	QPixmap strip(qMax(1, w - 4), qMax(1, rows * (k_photo_h + 4) - 4));
 	strip.fill(Qt::transparent);
 	QPainter paint(&strip);
-	int x = 0;
-	for (const QImage &p : shown) {
-		paint.drawImage(x, 0, p);
-		x += p.width() + 4;
+	for (int i = 0; i < shown.size(); ++i) {
+		const int x0 = 0;
+		int x = x0;
+		for (int j = i - i % per_row; j < i; ++j)
+			x += shown.at(j).width() + 4;
+		paint.drawImage(x, (i / per_row) * (k_photo_h + 4), shown.at(i));
 	}
 	return strip;
 }
