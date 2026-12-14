@@ -7,7 +7,9 @@
 #include "cosmetic_filters.h"
 #include "site_extractor.h"
 #include "site_rules.h"
+#ifndef HYDRA_WITHOUT_MIRROR
 #include "session_mirror.h"   // for the mirror and imported_tab
+#endif
 #include "filter_subscription.h"   // for the subscribed lists' index
 #include "subscription_updater.h"
 #include "media_lookup.h"
@@ -289,8 +291,10 @@ private slots:
 	node *selected_parent() const;
 	void update_selection_actions();
 	node *selected_node() const;
+#ifndef HYDRA_WITHOUT_MIRROR
 	void import_firefox_tabs();
 	void import_chromium_tabs();
+#endif
 
 	void on_sort_mode_changed(int combo_index);
 	void keep_sorted_order();
@@ -781,9 +785,11 @@ public:
 	// tree where it meant to reveal one folder -- and a test that composed
 	// `replace_mirror` with `show_node` itself would be asserting its own
 	// arrangement rather than this function's.
+#ifndef HYDRA_WITHOUT_MIRROR
 	void show_mirror_tabs(const QString &source, const QString &label,
 	                       const QList<session_import::imported_tab> &tabs,
 	                       bool from_poll);
+#endif
 
 	// Add an empty tab under the selection (Ctrl+T). Public so the shortcut
 	// and a test drive it: what this must NOT do -- unfold the folders
@@ -1101,8 +1107,10 @@ public:
 	void enter_page_fullscreen(web_view_backend *view);
 	void leave_page_fullscreen(bool tell_page);
 	QAction            *m_key_action    = nullptr;
+#ifndef HYDRA_WITHOUT_MIRROR
 	session_mirror     *m_fx_mirror     = nullptr;
 	session_mirror     *m_cr_mirror     = nullptr;
+#endif
 	QString             m_filters_path;
 	QString             m_subs_index;      // filters-subscribed.json
 	QString             m_subs_dir;        // filters-subscribed/, the bodies

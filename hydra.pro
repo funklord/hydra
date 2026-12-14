@@ -130,6 +130,22 @@ android {
 	HEADERS -= $$files(src/android_*.h)
 }
 
+# **Components left out** (`make HYDRA_WITHOUT="..."`, project.md
+# #build-components): each `without_<name>` config drops the component's
+# sources and defines HYDRA_WITHOUT_<NAME> for the code that reaches it.
+# What was left out is written into build_components.h, for --version.
+HYDRA_LEFT_OUT =
+without_mirror {
+	# Following and importing other browsers' tabs (session_import.h).
+	SOURCES -= src/session_import.cpp src/session_mirror.cpp
+	HEADERS -= src/session_import.h src/session_mirror.h
+	DEFINES += HYDRA_WITHOUT_MIRROR
+	HYDRA_LEFT_OUT += mirror
+}
+HYDRA_COMPONENTS_LINE = "$${LITERAL_HASH}define HYDRA_LEFT_OUT \"$$HYDRA_LEFT_OUT\""
+HYDRA_COMPONENTS_OLD = $$cat($$OUT_PWD/build_components.h, lines)
+!equals(HYDRA_COMPONENTS_OLD, $$HYDRA_COMPONENTS_LINE): write_file($$OUT_PWD/build_components.h, HYDRA_COMPONENTS_LINE)
+
 # **Every header carrying Q_OBJECT has to be in HEADERS or moc never sees it.**
 # CMake's AUTOMOC finds `annoyed_dialog.h` and `cosmetic_filters.h` through the
 # same-named source file, and both are absent from the CMakeLists source list

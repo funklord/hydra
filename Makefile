@@ -45,6 +45,8 @@
 #
 # TARGETS
 #   make              -- build the desktop app
+#   make HYDRA_WITHOUT="mirror ..." -- build it without those components
+#   make check-without -- build each component left out, and all of them
 #   make run          -- build and run it on a copy of the sample tree, so
 #                        running the browser never dirties a tracked file
 #   make test         -- build and run every suite that needs nothing but a
@@ -208,6 +210,28 @@ ifdef SANITIZE
 # and fails as an undefined `__asan_init` a long way from the cause.
 QMAKE_CONFIG += sanitizer sanitize_address sanitize_undefined
 endif
+
+# **Components left out of a build** (holder, 2026-12-14: "We need to be able
+# to build time disable parts of hydra based on need as it has so many
+# different components, this will ensure we don't get crazy code path bugs
+# too"; project.md #build-components). `make HYDRA_WITHOUT="mirror"` builds a
+# hydra without those parts: their sources are not compiled, and the code
+# that reaches them is not either (HYDRA_WITHOUT_<NAME>). A name not in the
+# list stops the build rather than being ignored, and `make check-without`
+# builds each one left out, and all of them, so a path that only one build
+# takes is compiled before somebody needs it.
+HYDRA_COMPONENTS := mirror
+HYDRA_WITHOUT ?=
+ifneq ($(filter-out $(HYDRA_COMPONENTS),$(HYDRA_WITHOUT)),)
+$(error HYDRA_WITHOUT names $(filter-out $(HYDRA_COMPONENTS),$(HYDRA_WITHOUT)); the components are: $(HYDRA_COMPONENTS))
+endif
+QMAKE_CONFIG += $(addprefix without_,$(sort $(HYDRA_WITHOUT)))
+
+# **Every build the switch makes, built** (`make check-without`): each
+# component left out alone, then all of them, each in a directory of its own
+# so none rebuilds another, and each binary asked what it is. A gate, run
+# deliberately: about a full build each, so not part of `make test`.
+WITHOUT_BUILD_DIRS := $(addprefix build-without-,$(HYDRA_COMPONENTS) all)
 
 # What a build hands qmake from the environment, ADDED to what hydra.pro
 # says and never replacing it (the debian-packaging rule). dh puts Debian's
@@ -390,6 +414,24 @@ SOURCE_LIST = $(BUILD_DIR)/sources.list
 all: $(BUILD_DIR)/qt.source $(BUILD_DIR)/Makefile
 	@$(MAKE) --no-print-directory -C $(BUILD_DIR) -j$(JOBS)
 
+# The gate for HYDRA_WITHOUT (above, where the components are named). Below
+# `all`, which make takes as the default goal for being first: put above it,
+# a bare `make` ran this, and this ran make, which ran this (2026-12-14).
+.PHONY: check-without
+check-without:
+	@set -e; \
+	for c in $(HYDRA_COMPONENTS) all; do \
+		if [ "$$c" = all ]; then w="$(HYDRA_COMPONENTS)"; else w="$$c"; fi; \
+		echo "check-without: building without $$w"; \
+		mkdir -p build-without-$$c; \
+		$(MAKE) --no-print-directory all BUILD_DIR=build-without-$$c HYDRA_WITHOUT="$$w" >build-without-$$c/check.log 2>&1 \
+		  || { echo "check-without: FAILED without $$w; see build-without-$$c/check.log"; tail -20 build-without-$$c/check.log; exit 1; }; \
+		got=$$(build-without-$$c/hydra --version | sed -n 's/^built without: //p' | tr ' ' '\n' | sort | xargs); \
+		want=$$(echo $$w | tr ' ' '\n' | sort | xargs); \
+		[ "$$got" = "$$want" ] || { echo "check-without: build-without-$$c/hydra says it left out '$$got', not '$$want'"; exit 1; }; \
+		echo "check-without: ok without $$w"; \
+	done
+
 # **Which Qt this build was compiled against**, and a clean when it changes.
 # An apt upgrade of Qt keeps each file's date from the archive, so every
 # object built before it is "newer" than the header that replaced the one
@@ -439,13 +481,17 @@ $(BUILD_DIR)/Makefile: hydra.pro $(SOURCE_LIST) $(BUILD_DIR)/flags.source
 $(BUILD_DIR)/flags.source $(BUILD_DIR)/Makefile: export HANDED_CFLAGS := $(HANDED_CFLAGS)
 $(BUILD_DIR)/flags.source $(BUILD_DIR)/Makefile: export HANDED_CXXFLAGS := $(HANDED_CXXFLAGS)
 $(BUILD_DIR)/flags.source $(BUILD_DIR)/Makefile: export HANDED_LFLAGS := $(HANDED_LFLAGS)
+# The components left out too: they are defines, and an object compiled with
+# a component and linked into a build without it (or the other way) is the
+# bug the switch exists to keep out.
+$(BUILD_DIR)/flags.source: export HANDED_WITHOUT := $(sort $(HYDRA_WITHOUT))
 $(BUILD_DIR)/flags.source: FORCE
-	@want="$$HANDED_CFLAGS|$$HANDED_CXXFLAGS|$$HANDED_LFLAGS"; \
-	if [ -f '$@' ]; then have=$$(cat '$@'); else have='||'; fi; \
+	@want="$$HANDED_CFLAGS|$$HANDED_CXXFLAGS|$$HANDED_LFLAGS|$$HANDED_WITHOUT"; \
+	if [ -f '$@' ]; then have=$$(cat '$@'); else have='|||'; fi; \
 	[ "$$have" = "$$want" ] && [ -f '$@' ] && exit 0; \
 	mkdir -p '$(BUILD_DIR)' || exit 1; \
 	if [ "$$have" != "$$want" ] && [ -f '$(BUILD_DIR)/Makefile' ]; then \
-		echo "build: the flags handed to qmake changed; cleaning $(BUILD_DIR)'s objects"; \
+		echo "build: the flags or the components left out changed; cleaning $(BUILD_DIR)'s objects"; \
 		make -o Makefile -C '$(BUILD_DIR)' clean >/dev/null || exit 1; \
 	fi; \
 	printf '%s\n' "$$want" > '$@'
@@ -1226,7 +1272,7 @@ uninstall:
 # `..`, and not `.` itself. Anything else is refused and said out loud, because
 # a clean that silently skipped what it was asked to remove is its own problem.
 clean:
-	@for d in $(sort $(BUILD_DIR) $(DEB_BUILD_DIR) $(TESTS_DIR) $(TEST_BUILD_DIRS) $(ANDROID_BUILD_DIR) $(ANDROID_BUILD_DIRS)); do \
+	@for d in $(sort $(BUILD_DIR) $(DEB_BUILD_DIR) $(TESTS_DIR) $(TEST_BUILD_DIRS) $(ANDROID_BUILD_DIR) $(ANDROID_BUILD_DIRS) $(WITHOUT_BUILD_DIRS)); do \
 	   case "$$d" in \
 	     "" ) echo "refusing to remove an empty path"; continue ;; \
 	     /* ) echo "refusing to remove absolute path: $$d"; continue ;; \

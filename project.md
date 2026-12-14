@@ -1353,6 +1353,47 @@ screen blanks, `import` hanging against a modal grab, and libtorrent exempting
 loopback peers from rate limits so a "throttled" local transfer finishes
 instantly.
 
+### Components a build can leave out (2026-12-14) {#build-components}
+
+Status:  settled 2026-12-14 (the mechanism); the components are being moved under it
+Decides: build-components
+
+**Asked by the holder** (2026-12-14): "We need to be able to build time
+disable parts of hydra based on need as it has so many different
+components, this will ensure we don't get crazy code path bugs too."
+
+    make HYDRA_WITHOUT="mirror"                 # a hydra without that part
+    make check-without                          # each left out alone, then all
+
+`HYDRA_WITHOUT` names components from `HYDRA_COMPONENTS` in the Makefile; a
+name not there stops the build. Each becomes a qmake config
+`without_<name>`, and its block in `hydra.pro` drops the component's sources
+and defines `HYDRA_WITHOUT_<NAME>` for the code that reaches it, which is
+guarded `#ifndef` -- so a build without a part has no code path into it at
+all, rather than a path that checks a flag. `hydra --version` says what was
+left out ("built without: mirror", from `build_components.h`). A change of
+what is left out cleans the build directory, as a change of flags does: an
+object compiled with a part linked into a build without it is the bug this
+is for. `make check-without` builds each component left out alone and all of
+them together, each in `build-without-<name>` (`make clean` removes them),
+and checks each binary names what it left out; a gate run deliberately, not
+part of `make test`, about a full build each. The switches are the qmake
+build's; fmake builds the whole program.
+
+| Component | What it is | Sources |
+|---|---|---|
+| `mirror` | importing and following another browser's tabs | `session_import`, `session_mirror` |
+
+**The plan for the rest**, each moved under the switch in turn, smallest
+first so the mechanism is proven before the large ones: `kiosk`
+(`kiosk_controller`), `torrent` (`torrent_download_source`; today it is left
+out only when libtorrent is missing), `keepass` (`keepass_*`), `ai` (the
+providers, jobs, investigation, reorganizer, filter evolution), `media`
+(detection, yt-dlp, streams, capture, players), `site_apps` (Messenger and
+the feed), and Android's `notifications` sorter. The tree, the page view,
+the policy engine and the filters are the browser itself and are not
+switches.
+
 ## Build-verification state
 
 **Builds and runs.** Verified on Debian 13 with Qt 6.8.2 and

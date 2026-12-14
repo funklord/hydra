@@ -17,6 +17,12 @@
 // build that writes the stamp defines HYDRA_STAMPED.
 #ifdef HYDRA_STAMPED
 #include "build_stamp.h"
+#include "build_components.h"
+#endif
+// The components this build left out (`make HYDRA_WITHOUT=...`), said by
+// --version; none, for a build that did not write the list.
+#ifndef HYDRA_LEFT_OUT
+#define HYDRA_LEFT_OUT ""
 #endif
 
 // **A version to fall back on when the build does not supply one.**
@@ -141,6 +147,8 @@ int main(int argc, char *argv[]) {
 		if (HYDRA_DATE[0])
 			std::printf("version of %s\n", HYDRA_DATE);
 		std::printf("Qt %s (built against %s)\n", qVersion(), QT_VERSION_STR);
+		if (HYDRA_LEFT_OUT[0])
+			std::printf("built without: %s\n", HYDRA_LEFT_OUT);
 		std::printf("Copyright (C) 2026 Nabeel Sowan <nabeel@vibes.se>\n");
 		return 0;
 	}

@@ -112,7 +112,9 @@
 #ifdef Q_OS_ANDROID
 #include "android_intents.h"
 #endif
+#ifndef HYDRA_WITHOUT_MIRROR
 #include "session_import.h"
+#endif
 #include "autofill_controller.h"
 #include "consent_blocker.h"
 #include "consent_dialog.h"
@@ -410,6 +412,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	});
 
 	m_keepass  = new keepass_bridge(this);
+#ifndef HYDRA_WITHOUT_MIRROR
 	// Following Firefox, when asked to. The mirror only reports when the *tabs*
 	// differ, so this connection does not fire every time Firefox saves a
 	// scroll position.
@@ -432,6 +435,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	});
 	connect(m_fx_mirror, &session_mirror::failed, this,
 	        [this](const QString &why) { m_status->showMessage(why, 8000); });
+#endif
 
 	// The autofill controllers are created per view in `open_node` and their
 	// window-level signals connected in `wire_autofill`. There is no shared
@@ -2110,6 +2114,7 @@ QMenuBar *main_window::build_menu_bar() {
 
 	// Both importers together, which is the one thing the flat list made
 	// impossible: they were separated by an unrelated action and a sync toggle.
+#ifndef HYDRA_WITHOUT_MIRROR
 	QMenu *import_menu = file_menu->addMenu("&Import");
 	QAction *imp = import_menu->addAction("Tabs from &Firefox", this,
 	                                       [this] { import_firefox_tabs(); });
@@ -2127,6 +2132,7 @@ QMenuBar *main_window::build_menu_bar() {
 	// open. They said "No ... profile found" every time.
 	import_menu->menuAction()->setVisible(false);
 #endif
+#endif  // HYDRA_WITHOUT_MIRROR
 
 	QAction *save_act = file_menu->addAction("&Save Tree", QKeySequence::Save,
 	                                         this, &main_window::flush_tree);
@@ -2556,6 +2562,7 @@ QMenuBar *main_window::build_menu_bar() {
 	// static, whose initialisation C++ makes thread-safe).
 	QThreadPool::globalInstance()->start([] { credential_store::available(); });
 
+#ifndef HYDRA_WITHOUT_MIRROR
 	// The two mirrors together. They are the same feature twice and were four
 	// items apart, so turning both on meant finding the second one by reading.
 	QMenu *follow_menu = tools_menu->addMenu("Follow Other &Browsers");
@@ -2623,6 +2630,8 @@ QMenuBar *main_window::build_menu_bar() {
 		m_cr_mirror->start("chromium", path,
 		                    session_mirror::k_chromium_interval_ms);
 	});
+
+#endif  // HYDRA_WITHOUT_MIRROR
 
 	tools_menu->addSeparator();
 	QAction *reorg = tools_menu->addAction("&Reorganize Tree with AI…", this,
@@ -8631,6 +8640,7 @@ void main_window::new_folder() {
 	}
 }
 
+#ifndef HYDRA_WITHOUT_MIRROR
 void main_window::import_firefox_tabs() {
 	const QString profile = session_import::firefox_profile();
 	const QString path    = session_import::firefox_session_path(profile);
@@ -8736,6 +8746,7 @@ void main_window::show_mirror_tabs(const QString &source, const QString &label,
 		m_status->showMessage(
 		    QString("%1 now has %2 tabs open.").arg(label).arg(nodes.size()), 4000);
 }
+#endif  // HYDRA_WITHOUT_MIRROR
 
 
 void main_window::on_sort_mode_changed(int combo_index) {
