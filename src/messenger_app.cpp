@@ -51,8 +51,10 @@ const char k_capture[] = R"JS(
   // 2026-12-04): one that did not go carries "You sent" before it and
   // "Couldn't send" after it, each an element of its own. Taken out of the
   // text, and the second said as the line's failure; matched only as whole
-  // elements, so a message that says those words keeps them.
-  var status_words = /^(you sent|couldn['\u2019]t send)$/i;
+  // elements, so a message that says those words keeps them. And the
+  // receipt under the last one sent, "Sent 4h ago" (kept lines, 2026-12-14),
+  // only with its age, so a message that says "Sent" keeps it.
+  var status_words = /^(you sent|couldn['\u2019]t send|(sent|seen|delivered) (\d+\s?[a-z]{1,7} ago|just now))$/i;
   var failed_of = function (el) {
     var leaves = el.querySelectorAll('div, span');
     for (var i = 0; i < leaves.length; ++i)

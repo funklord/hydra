@@ -217,8 +217,9 @@ int main(int argc, char **argv) {
 		check(without_name("Annahttps://example.org/x", "Anna") == "https://example.org/x" &&
 		          without_name(QString::fromUtf8("Anna\u0633\u064a\u062f\u0629"), "Anna") ==
 		              QString::fromUtf8("\u0633\u064a\u062f\u0629") &&
-		          without_name("Annabelle", "Anna") == "Annabelle",
-		      "a name run into a link or a script with no capitals goes; a longer name stays");
+		          without_name("Annabelle", "Anna") == "Annabelle" &&
+		          without_name("Anna\"Quoted words\"", "Anna") == "\"Quoted words\"",
+		      "a name run into a link, a quote or a script with no capitals goes; a longer name stays");
 		{
 			// A reply read before the label split it, in the shapes measured.
 			using messenger_cards::split_reply;
@@ -235,6 +236,12 @@ int main(int argc, char **argv) {
 			const QString c = split_reply("Anna replied to youOriginal message:sure thing ok", &ctx);
 			check(c == "sure thing ok" && ctx == "Anna replied to you",
 			      "with no end to find, the quote and the reply stay together as the words");
+			using messenger_cards::without_receipt;
+			check(without_receipt("see you thereSent 4h ago") == "see you there" &&
+			          without_receipt("ok Sent 2d ago") == "ok" &&
+			          without_receipt("Sent 4h ago") == "Sent 4h ago" &&
+			          without_receipt("I sent it") == "I sent it",
+			      "the receipt under the last line sent is not its words");
 			ctx = "kept";
 			check(split_reply("Anna replied to the thread", &ctx) == "Anna replied to the thread" && ctx == "kept",
 			      "and a message that only mentions a reply is left alone");

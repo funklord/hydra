@@ -114,7 +114,11 @@ inline QString without_name(const QString &text, const QString &sender, const QS
 				// measured), or into a link: neither continues a name.
 				const bool caseless = next.isLetter() && !next.isLower() && !next.isUpper();
 				const bool link = QStringView(t).mid(name.size()).startsWith(QLatin1String("http"));
-				if (next.isUpper() || next.isDigit() || caseless || link ||
+				// Or into an opening quote: a name is not followed by one
+				// without a space, a quoted message's first word is.
+				const bool quote = next == QLatin1Char('"') || next == QChar(0x201C) ||
+				                   next == QChar(0x201E) || next == QChar(0x00AB);
+				if (next.isUpper() || next.isDigit() || caseless || link || quote ||
 				    (!next.isLetterOrNumber() && !next.isSpace() && !next.isPunct())) {
 					t = t.mid(name.size()).trimmed();
 					took = true;
@@ -174,6 +178,10 @@ QString drawn_text(const site_thread &head, const QList<site_line> &lines, const
 // runs straight into a capital with no space -- the glue, not a sentence.
 // With neither, the quote and the reply stay together as the text.
 QString split_reply(const QString &text, QString *context);
+
+// An outgoing line read before the capture knew its receipt: "...see
+// youSent 4h ago". The receipt off the end, run in or not.
+QString without_receipt(const QString &text);
 
 // Up to two letters for a person or a group: "Ana Lind" -> "AL".
 QString initials(const QString &name);

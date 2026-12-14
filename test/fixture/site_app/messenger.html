@@ -221,13 +221,16 @@ var load = function () {
     // (2026-12-04): drawn at once, then "Couldn't send" under it.
     var id = 'mid.' + thread + '.sent.' + (sent++), failing = typed.indexOf('[fail]') >= 0;
     items.push({ id: id, out: true, text: typed, time: 'Just now' });
-    if (failing)
-      setTimeout(function () {
-        items.forEach(function (it) {
-          if (it.id === id) it.text = '<div>You sent</div><div>' + it.text + '</div><div>Couldn\u2019t send</div>';
-        });
-        render();
-      }, 1000);
+    // One that goes gets the receipt the real page writes under the last
+    // line sent (2026-12-14): "Sent 1m ago", an element of its own.
+    setTimeout(function () {
+      items.forEach(function (it) {
+        if (it.id === id)
+          it.text = failing ? '<div>You sent</div><div>' + it.text + '</div><div>Couldn\u2019t send</div>'
+                            : '<div>' + it.text + '</div><div>Sent 1m ago</div>';
+      });
+      render();
+    }, 1000);
     typed = '';
     model = '';
     composer.textContent = '';

@@ -30064,8 +30064,17 @@ DevTools scraper's capture. Its eight findings and where each stands:
    measures the true one. Both seen by drawing the holder's kept
    conversations in the window with every letter put through a fixed
    substitution, Messenger's own words left readable, under Xvfb with the
-   network blocked -- the window, not the words. Still open: link cards'
-   titles and lost line breaks -- the real page's structure.
+   network blocked -- the window, not the words. **The receipt under the
+   last line sent** ("Sent 4h ago", 3 kept lines) was read as its words,
+   and not only in old lines: the capture's status words knew "You sent"
+   and "Couldn't send" only. Taken out as an element of its own when it
+   carries an age, and off the end of kept lines. The stand-in now writes
+   one, and its control showed what it had cost: **with a receipt there, a
+   send was never confirmed** -- the window waited for a line saying what
+   was typed, found one with "Sent 1m ago" on it, and said Messenger had
+   not shown it (#site-app-send). A name run into an opening quote mark
+   goes too. Still open: link cards' titles and lost line breaks -- the
+   real page's structure.
 5. *Reactions mostly lost* (2 of 15) -- open, same reason.
 6. *A group's time claimed as the line's minute* (14:52 where the line's
    tooltip says 14:54) -- open: whether the label's time is the line's or

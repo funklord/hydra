@@ -282,10 +282,20 @@ QString split_reply(const QString &text, QString *context) {
 	return cut > 0 ? rest.mid(cut).trimmed() : rest.trimmed();
 }
 
+QString without_receipt(const QString &text) {
+	static const QRegularExpression receipt(
+	  QStringLiteral("\\s*(?:Sent|Seen|Delivered) (?:\\d+\\s?[a-z]{1,7} ago|just now)$"));
+	QString t = text;
+	t.remove(receipt);
+	return t.isEmpty() ? text : t;
+}
+
 QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &line,
                    QString *context) {
-	if (line.outgoing || line.sender.isEmpty())
-		return line.extra.contains(QLatin1String("context")) ? line.text : split_reply(line.text, context);
+	if (line.outgoing || line.sender.isEmpty()) {
+		const QString text = line.outgoing ? without_receipt(line.text) : line.text;
+		return line.extra.contains(QLatin1String("context")) ? text : split_reply(text, context);
+	}
 	QStringList senders;
 	for (const site_line &l : lines)
 		if (!l.outgoing && !l.sender.isEmpty() && !senders.contains(l.sender))
