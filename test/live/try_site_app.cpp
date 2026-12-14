@@ -1047,22 +1047,6 @@ int main(int argc, char **argv) {
 	// asked for, done when the page has drawn nothing new for a while.
 	section("a conversation read on request, older pages included");
 	{
-		// **Only an unread conversation needs --force** (holder,
-		// 2026-12-14): one the list never showed may be unread too.
-		check(messenger_fetch::needs_force(&store, "messenger", "100").isEmpty() &&
-		      messenger_fetch::needs_force(&store, "messenger", "999999") == "unknown",
-		      QString("a read conversation needs no --force, an unlisted one does (%1, %2)")
-		          .arg(messenger_fetch::needs_force(&store, "messenger", "100"),
-		               messenger_fetch::needs_force(&store, "messenger", "999999")));
-		{
-			message_store marked;
-			site_thread seven;
-			seven.id = "7";
-			seven.unread = true;
-			marked.take_threads("messenger", { seven });
-			check(messenger_fetch::needs_force(&marked, "messenger", "7") == "unread",
-			      "an unread one does");
-		}
 		// 500 is a long conversation, 200 lines, that nothing else reads.
 		const int before = int(store.lines("messenger", "500").size());
 		messenger_fetch fetch(&host, &messenger, &store);

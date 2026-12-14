@@ -27,7 +27,7 @@ void usage() {
 	std::fprintf(stderr,
 	  "usage: hydra --messages [--site SITE] [--thread ID] [--since WHEN]\n"
 	  "                        [--threads] [--no-save]\n"
-	  "       hydra --messages --read THREAD [--older N|all] [--structure] [--force]\n"
+	  "       hydra --messages --read THREAD [--older N|all] [--structure]\n"
 	  "       hydra --messages --structure\n");
 }
 
@@ -60,36 +60,21 @@ QString thread_of(const QString &text) {
 	return m.hasMatch() ? m.captured(1) : text;
 }
 
-// **The running copy reads one conversation now** (#site-app-export). It
-// opens it on Facebook, which marks it seen for whoever wrote; for a
-// conversation with nothing unread that changes nothing, so only an unread
-// one needs --force (holder, 2026-12-14: "--force is only to force it to
-// download unread messages, else fetch everything"). The running copy
-// decides, since it holds the list. Needs a running Hydra: the page and
+// **The running copy reads one conversation now** (#site-app-export), any
+// conversation, unread ones included (holder, 2026-12-14: "drop the
+// --force requirement too"): reading on Hydra's hidden page marks nothing
+// seen on Facebook, as the holder found, so nothing needs forcing. --force
+// is still accepted, and means nothing. Needs a running Hydra: the page and
 // the sign-in are its.
-int read_command(const QString &thread, int older, bool force, bool structure) {
+int read_command(const QString &thread, int older, bool structure) {
 	single_instance guard(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
 	QString reply;
 	QString request = QStringLiteral("read-thread\t%1\t%2").arg(thread).arg(older);
 	if (structure)
 		request += QStringLiteral("\tstructure");
-	if (force)
-		request += QStringLiteral("\tforce");
 	if (!guard.ask(request, &reply, 10000)) {
 		std::fprintf(stderr, "hydra: --read needs Hydra running, signed in to Facebook\n");
 		return 1;
-	}
-	if (reply == QLatin1String("unread")) {
-		std::fprintf(stderr,
-		  "hydra: the conversation has unread messages, and opening it marks them\n"
-		  "       seen for whoever wrote. Add --force to read it anyway.\n");
-		return 2;
-	}
-	if (reply == QLatin1String("unknown")) {
-		std::fprintf(stderr,
-		  "hydra: the conversation is not in the list Hydra has read, so it may be\n"
-		  "       unread. Add --force to read it anyway.\n");
-		return 2;
 	}
 	if (reply != QLatin1String("reading")) {
 		std::fprintf(stderr, "hydra: %s\n", qPrintable(reply));
@@ -138,7 +123,6 @@ int site_app_command(int argc, char **argv) {
 	bool ask_running = true;
 	QString read_thread;
 	int older = 0;
-	bool force = false;
 	bool structure = false;
 	for (int i = 2; i < args.size(); ++i) {
 		const QString &a = args.at(i);
@@ -163,7 +147,7 @@ int site_app_command(int argc, char **argv) {
 			const QString n = args.at(++i);
 			older = n == QLatin1String("all") ? -1 : n.toInt();
 		} else if (a == QLatin1String("--force")) {
-			force = true;
+			// Once needed for an unread conversation; nothing now.
 		} else if (a == QLatin1String("--structure")) {
 			structure = true;
 		} else {
@@ -196,7 +180,7 @@ int site_app_command(int argc, char **argv) {
 
 	// Read now, then print that conversation as it was kept.
 	if (!read_thread.isEmpty()) {
-		const int read = read_command(read_thread, older, force, structure);
+		const int read = read_command(read_thread, older, structure);
 		if (read != 0)
 			return read;
 		query.site = QStringLiteral("messenger");

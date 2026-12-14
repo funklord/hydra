@@ -30095,14 +30095,15 @@ socket already exists, is the user's alone (`$XDG_RUNTIME_DIR`, 0700), and a
 command is what any language can run; and printing the store file as it is
 -- its shape is this program's to change.
 
-**`--force` only for an unread conversation** (holder, 2026-12-14,
-superseding the next paragraph's "only with `--force`": "--force is only
-to force it to download unread messages, else fetch everything"). The
-running copy answers `unread` for a conversation the list last showed
-unread, and `unknown` for one it never showed, since that may be unread
-too; either refuses without `--force`. Any other conversation is read
-without it, photos included, since opening it marks nothing new seen.
-`messenger_fetch::needs_force` decides; `try_site_app` checks all three.
+**No `--force`** (holder, 2026-12-14: "drop the --force requirement
+too"; superseding both the next paragraph's "only with `--force`" and the
+same morning's "`--force` only for an unread conversation"). The holder
+found that reading on Hydra's hidden page marks nothing seen on Facebook
+-- "I already read new messages in hydra and they were not marked seen
+until I opened them in the browser" -- so `--read` reads any
+conversation, unread ones included, photos and videos with it. `--force`
+is still accepted and means nothing, so a script that passes it goes on
+working. Seen is the person's to say (#messenger-mark-seen).
 
 **Reading a conversation on request, only with `--force`** (holder,
 2026-12-13: "block that without an --override or -force"). `hydra
@@ -30328,8 +30329,7 @@ it read only the list.
   hidden page is never seen or in front, and Facebook marks nothing seen
   from it; so the download reads unread conversations as well, and they
   stay unread on Facebook until the person says otherwise
-  (#messenger-mark-seen). `--read` keeps its `--force` for an unread
-  one, as the holder set it.
+  (#messenger-mark-seen). `--read` needs no `--force` either.
 - **The window takes the page**: opening it ends a reading in progress
   (`messenger_fetch::cancel`), and the download runs only with the window
   closed.

@@ -10964,18 +10964,10 @@ bool main_window::save_site_store(QString *why) {
 	return m_messages->save_to_disk(why);
 }
 
-QString main_window::read_conversation(const QString &thread, int older, bool structure, bool force) {
+QString main_window::read_conversation(const QString &thread, int older, bool structure) {
 	if (m_messenger_window)
 		return QStringLiteral("refused: the Messenger window is open; read the conversation there");
 	make_messenger();
-	// Unread as the last reading of the list left it: opening it would
-	// mark what is unread seen for whoever wrote. One the list never showed
-	// may be unread too, so it is treated the same.
-	if (!force) {
-		const QString held = messenger_fetch::needs_force(m_messages, m_messenger->id(), thread);
-		if (!held.isEmpty())
-			return held;
-	}
 	// Not away while reading: a look's plan would throw the page away.
 	m_messenger_host->set_away({});
 	QString why;

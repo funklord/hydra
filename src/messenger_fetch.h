@@ -10,11 +10,11 @@ class site_app_host;
 class QTimer;
 
 // **A conversation read on another program's request** (project.md,
-// #site-app-export): `hydra --messages --read THREAD --force`. The hidden
-// page opens the conversation, the lines it draws are kept, `older` pages
-// back are asked for, and the page goes back to the list. Opening a
-// conversation marks it seen for its sender on Facebook, which is why the
-// command refuses without --force; this side only does what it is asked.
+// #site-app-export): `hydra --messages --read THREAD`, and the background
+// download. The hidden page opens the conversation, the lines it draws are
+// kept, `older` pages back are asked for, and the page goes back to the
+// list. Reading there marks nothing seen on Facebook (the holder,
+// 2026-12-14); the window's Mark as Seen does.
 //
 // Done is "nothing new for a while": the page draws a conversation in
 // pieces, and no signal says it has finished. One reading at a time.
@@ -34,13 +34,6 @@ public:
 	// Ended now, as failed, when somebody else needs the page: the window
 	// opened over a reading.
 	void cancel(const QString &why);
-	// **What stands between a reading and --force** (holder, 2026-12-14:
-	// "--force is only to force it to download unread messages, else fetch
-	// everything"): "unread" for a conversation the list last showed with
-	// unread lines, "unknown" for one it never showed (it may be unread),
-	// empty when opening it marks nothing new seen.
-	static QString needs_force(const message_store *store, const QString &site,
-	                           const QString &thread);
 	// "reading N" (N lines kept so far), "done N", "done N start" (read
 	// back to the conversation's start), or "failed: why"; empty before any.
 	QString status() const { return m_status; }

@@ -190,12 +190,12 @@ int main(int argc, char *argv[]) {
 		  "                 what was first read at or after WHEN (an ISO time,\n"
 		  "                 or 30m, 6h, 2d). A running Hydra is asked to save\n"
 		  "                 first, unless --no-save\n"
-		  "  --messages --read THREAD [--older N|all] [--structure] --force\n"
+		  "  --messages --read THREAD [--older N|all] [--structure]\n"
 		  "                 have the running Hydra open a Messenger\n"
 		  "                 conversation now, and N pages before it or all\n"
-		  "                 of it back to its start, then print it. Facebook\n"
-		  "                 then marks it seen for whoever wrote, so it is\n"
-		  "                 refused without --force. With --structure, each\n"
+		  "                 of it back to its start, with its photos and\n"
+		  "                 videos, then print it. Nothing is marked seen on\n"
+		  "                 Facebook by it. With --structure, each\n"
 		  "                 message's shape, its words masked, is written\n"
 		  "                 beside its photos\n"
 		  "  --messages --structure\n"
@@ -776,15 +776,12 @@ int main(int argc, char *argv[]) {
 			return w.save_site_store(&why) ? QStringLiteral("saved")
 			                                : QStringLiteral("not saved: ") + why;
 		}
-		// `--read`: refused for a conversation with unread lines unless
-		// the request says force, since opening it marks them seen.
+		// `--read`: any conversation; a "force" word from an older command
+		// is taken and means nothing.
 		const QStringList part = request.split(QLatin1Char('\t'));
-		if (part.value(0) == QLatin1String("read-thread") && part.size() >= 3 && part.size() <= 5) {
-			const QStringList flags = part.mid(3);
+		if (part.value(0) == QLatin1String("read-thread") && part.size() >= 3 && part.size() <= 5)
 			return w.read_conversation(part.at(1), part.at(2).toInt(),
-			                           flags.contains(QLatin1String("structure")),
-			                           flags.contains(QLatin1String("force")));
-		}
+			                           part.mid(3).contains(QLatin1String("structure")));
 		if (request == QLatin1String("structure-next"))
 			return w.record_structure_next();
 		if (part.value(0) == QLatin1String("read-status") && part.size() == 2)
