@@ -30405,7 +30405,7 @@ size and Android version (API 35). Where a row says *checked*, it was.
 | Tools: Follow Other Browsers | **hidden** -- see below |
 | Tools > Media: Find Media | works for what the page plays; the yt-dlp lookup is the desktop's, and now says so instead of "clone with --recurse-submodules" |
 | Tools > Media: Recent Readings | empty: readings come from yt-dlp lookups |
-| Tools > Media: Capture Playing Video | **not known**: needs a page that plays through Media Source, on a phone |
+| Tools > Media: Capture Playing Video | works (checked: a WebM page playing through Media Source, captured byte for byte into Downloads); every capture was named `.mp4` whatever it held, desktop too -- now named from its first bytes, `.webm` for WebM |
 | Tools: Zap an Element | **ended at "No AI provider"; works now** (checked: the pick offers `host##selector`, kept on Yes, the element hidden after the reload); the hint no longer says Escape |
 | Tools: Reorganize Tree with AI, Evolve Ad Filters, Learn This Site | need an AI: an Ollama on the network named in Settings works; a Claude key is kept in memory only, so it is typed again after each start |
 | Help: Keyboard Shortcuts, About | work |

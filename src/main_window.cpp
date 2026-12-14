@@ -9434,6 +9434,30 @@ void main_window::learn_this_site() {
 	refresh_media_affordance(host);
 }
 
+// A finished file renamed to the suffix its first bytes call for -- ".webm"
+// for EBML, ".mp4" for an ISO box -- beside the name it had; the name it
+// ends with is returned, the old one where nothing needed changing or the
+// rename failed.
+static QString named_for_content(const QString &path) {
+	QFile f(path);
+	if (!f.open(QIODevice::ReadOnly))
+		return path;
+	const QByteArray head = f.read(12);
+	f.close();
+	QString suffix;
+	if (head.startsWith(QByteArray("\x1a\x45\xdf\xa3", 4)))
+		suffix = QStringLiteral("webm");
+	else if (head.mid(4, 4) == "ftyp")
+		suffix = QStringLiteral("mp4");
+	const QFileInfo info(path);
+	if (suffix.isEmpty() || info.suffix() == suffix)
+		return path;
+	QString to = info.dir().filePath(info.completeBaseName() + QLatin1Char('.') + suffix);
+	for (int n = 2; QFileInfo::exists(to) && n < 1000; ++n)
+		to = info.dir().filePath(QStringLiteral("%1-%2.%3").arg(info.completeBaseName()).arg(n).arg(suffix));
+	return QFile::rename(path, to) ? to : path;
+}
+
 // The one name the capture hook is injected and removed under. Written twice
 // before, which is two chances for a removal to miss what an injection made.
 static const char k_capture_script[] = "hydra-mse-capture";
@@ -9464,11 +9488,18 @@ void main_window::toggle_capture() {
 			m_capture_view->remove_script(k_capture_script);
 		m_capture_view = nullptr;
 		m_capture_action->setChecked(false);
+		// **Named for what it holds** (2026-12-14, #android-features): every
+		// capture was called .mp4, and a page that plays WebM -- VP8 or VP9
+		// through Media Source -- left WebM bytes under that name. The first
+		// bytes say which: EBML's mark for WebM, `ftyp` for MP4.
+		if (got > 0)
+			m_capture_path = named_for_content(m_capture_path);
 
 		if (m_capture_src && m_capture_job) {
 			m_capture_src->ended(m_capture_job, got > 0,
 			                      got > 0 ? QString()
-			                              : QString("Nothing was captured."));
+			                              : QString("Nothing was captured."),
+			                      m_capture_path);
 			m_capture_job = 0;
 		}
 		if (got <= 0) {

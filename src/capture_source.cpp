@@ -26,7 +26,9 @@ void capture_source::progressed_to(int job_id, qint64 bytes, const QString &deta
 	emit progressed(job_id, p);
 }
 
-void capture_source::ended(int job_id, bool ok, const QString &message) {
+void capture_source::ended(int job_id, bool ok, const QString &message, const QString &path) {
+	if (!path.isEmpty())
+		m_path = path;
 	if (ok) {
 		// Now the length is known, so say it: a finished recording should show
 		// as complete rather than as something still in flight.

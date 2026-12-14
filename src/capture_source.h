@@ -50,7 +50,9 @@ public:
 	// Driven by the shell as the proxy's byte count moves.
 	void began(int job_id, const QString &path);
 	void progressed_to(int job_id, qint64 bytes, const QString &detail);
-	void ended(int job_id, bool ok, const QString &message);
+	// `path`, when given, is the file's name now: it is renamed for what it
+	// holds when it ends (main_window::toggle_capture).
+	void ended(int job_id, bool ok, const QString &message, const QString &path = QString());
 
 	// Cancel comes from the downloads window, so the shell has to hear about
 	// it and stop the recording -- the source cannot stop the page by itself.
