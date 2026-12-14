@@ -1,3 +1,15 @@
+hydra-browser (0.72-015) unstable; urgency=medium
+
+  * Show: Suspended tabs. A folder now follows its last matching tab in
+    and out of a search or Show choice, opened to show it; the flat list
+    says why it is empty.
+  * At AI load 30% and under, a smaller installed model of the same
+    family answers, named in the log.
+  * hydra --messages --structure records the shape of the next
+    conversation opened in the Messenger window, opening nothing itself.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Mon, 14 Dec 2026 02:05:43 +0100
+
 hydra-browser (0.72-014) unstable; urgency=medium
 
   * hydra --messages says what it has not seen (gap_before, spans, start);
