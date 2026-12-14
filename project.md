@@ -74,7 +74,14 @@ whatever you are touching.
   their own proxy; the model's removals and moves are announced around
   the change, its `row()` is computed live, and `about_to_remove` comes
   before the removal; `beginFilterChange` after the filter changed is
-  harmless, Qt's begin only building the root's mapping.
+  harmless, Qt's begin only building the root's mapping. **And 4000
+  random menu operations, sorts and filters with the current row moving
+  after each, through a real `QTreeView` on the proxy under ASan, find
+  nothing** (`test_model`, last section, 2026-12-14); with `adopt_order`'s
+  `changePersistentIndexList` removed the same run stops on a
+  heap-use-after-free, so it can see this class of fault. What it does not
+  drive is Android's own path: `tab_tree_view`, the replayed `QScroller`
+  press, and the shell's handlers on the model's signals.
 - **Whether Hydra keeps running after its last window closes, to keep
   watching Messenger** (#site-app-background, 2026-12-08). Built: Messenger's
   list is read and new messages told while Hydra runs, with the Messenger

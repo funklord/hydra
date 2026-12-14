@@ -23,6 +23,9 @@
 #include <QMimeData>
 #include <QSet>
 #include <QSortFilterProxyModel>
+#include <QTreeView>
+#include <QDateTime>
+#include <cstdint>
 #include <functional>
 #include <cstdio>
 
@@ -2429,6 +2432,154 @@ int main(int argc, char **argv) {
 		          impostor->children.size() == 1,
 		      "keeping its title and the tab inside it");
 		holds(rm, "after loading a file with a node called root");
+	}
+
+	section("a tree view's current row survives every mutation, in every sort");
+	{
+		// **The Fold3 crash of 2026-12-12**: SIGSEGV in
+		// QSortFilterProxyModel::parent, from QTreeView::isIndexHidden under
+		// currentChanged -- the view asking about the *previous* current row,
+		// whose proxy mapping was gone. Every operation the menus offer,
+		// interleaved at random with sort and filter changes and with the
+		// current row moving, through a real QTreeView on the proxy. A stale
+		// mapping is a use after free, so this is worth most under SANITIZE=1.
+		// Seeded, so a failure repeats.
+		QtMessageHandler prev = qInstallMessageHandler(counting_handler);
+		g_warnings = 0;
+		tab_tree_model sm;
+		check(sm.load(path), "a fresh model for the stress run");
+		{
+			QAbstractItemModelTester tester(
+			  &sm, QAbstractItemModelTester::FailureReportingMode::Warning);
+			tree_sort_proxy proxy;
+			proxy.setSourceModel(&sm);
+			QAbstractItemModelTester proxy_tester(
+			  &proxy, QAbstractItemModelTester::FailureReportingMode::Warning);
+			QTreeView view;
+			view.setModel(&proxy);
+			view.resize(300, 600);
+			view.expandAll();
+			std::uint32_t seed = 20261214u;
+			auto rnd = [&seed](int n) {
+				seed = seed * 1664525u + 1013904223u;
+				return n > 0 ? int((seed >> 8) % std::uint32_t(n)) : 0;
+			};
+			auto all_nodes = [&sm] {
+				QList<node *> out;
+				std::function<void(node *)> walk = [&](node *n) {
+					for (node *c : n->children) {
+						out << c;
+						walk(c);
+					}
+				};
+				walk(sm.root());
+				return out;
+			};
+			auto any_node = [&]() -> node * {
+				const QList<node *> ns = all_nodes();
+				return ns.isEmpty() ? nullptr : ns.at(rnd(int(ns.size())));
+			};
+			auto any_folder = [&]() -> node * {
+				QList<node *> fs;
+				for (node *n : all_nodes())
+					if (n->is_folder())
+						fs << n;
+				return fs.isEmpty() ? nullptr : fs.at(rnd(int(fs.size())));
+			};
+			auto proxy_rows = [&proxy] {
+				QModelIndexList out;
+				std::function<void(const QModelIndex &)> walk =
+				  [&](const QModelIndex &p) {
+					for (int r = 0; r < proxy.rowCount(p); ++r) {
+						const QModelIndex i = proxy.index(r, 0, p);
+						out << i;
+						walk(i);
+					}
+				};
+				walk(QModelIndex());
+				return out;
+			};
+			const tree_snapshot start = sm.take_snapshot();
+			int ops = 0, currents = 0;
+			for (int step = 0; step < 4000; ++step) {
+				switch (rnd(17)) {
+				case 0: sm.add_tab(rnd(2) ? any_folder() : sm.root(),
+				                   QString("t%1").arg(step),
+				                   QString("https://s%1.example/").arg(step));
+					break;
+				case 1: sm.add_folder(rnd(2) ? any_folder() : sm.root(),
+				                      QString("f%1").arg(step));
+					break;
+				case 2: if (node *n = any_node()) sm.remove_node(n, rnd(2)); break;
+				case 3: { QList<node *> ns; for (int i = 0; i < 3; ++i)
+				              if (node *n = any_node()) ns << n;
+				          sm.remove_nodes(ns, true); } break;
+				case 4: sm.undo_delete(); break;
+				case 5: if (sm.closed_count()) sm.reopen_closed_at(0); break;
+				case 6: if (node *n = any_node()) sm.move_sibling(n, rnd(2) ? 1 : -1); break;
+				case 7: if (node *n = any_node()) sm.move_out(n); break;
+				case 8: if (node *n = any_node()) sm.move_into(n, rnd(4) ? any_folder() : nullptr); break;
+				case 9: if (node *f = any_folder()) sm.dissolve_folder(f); break;
+				case 10: { QList<node *> ns; for (int i = 0; i < 2; ++i)
+				               if (node *n = any_node()) ns << n;
+				           sm.group_into_folder(ns, QString("g%1").arg(step)); } break;
+				case 11: if (node *n = any_node()) sm.duplicate_node(n); break;
+				case 12: if (node *n = any_node()) {
+				             n->last_seen = QDateTime::fromSecsSinceEpoch(1700000000 + step);
+				             sm.refresh_node(n);
+				         } break;
+				case 13: if (node *n = any_node()) sm.set_page_title(n, QString("p%1").arg(rnd(50))); break;
+				case 14: { QHash<node *, QList<node *>> orders;
+				           node *p = rnd(2) ? any_folder() : sm.root();
+				           if (p) { QList<node *> c = p->children;
+				               for (int i = int(c.size()) - 1; i > 0; --i)
+				                   c.swapItemsAt(i, rnd(i + 1));
+				               orders.insert(p, c); }
+				           sm.adopt_order(orders); } break;
+				case 15: proxy.set_sort_mode(static_cast<tree_sort_proxy::sort_mode>(rnd(4))); break;
+				case 16: switch (rnd(4)) {
+				             case 0: proxy.set_search_text(""); break;
+				             case 1: proxy.set_search_text(QString("%1").arg(rnd(10))); break;
+				             case 2: proxy.set_shown(static_cast<tree_sort_proxy::shown>(rnd(3))); break;
+				             default: if (rnd(20) == 0) sm.restore_snapshot(start); break;
+				         } break;
+				}
+				++ops;
+				if (rnd(3) == 0)
+					view.expandAll();
+				// Move the current row, which is what reads the previous one.
+				const QModelIndexList rows = proxy_rows();
+				if (!rows.isEmpty()) {
+					const QModelIndex to = rows.at(rnd(int(rows.size())));
+					if (rnd(2))
+						view.setCurrentIndex(to);
+					else
+						view.selectionModel()->setCurrentIndex(
+						  to, QItemSelectionModel::ClearAndSelect);
+					++currents;
+				}
+				// And ask the view the questions a paint and a tap ask.
+				const QModelIndex cur = view.currentIndex();
+				if (cur.isValid()) {
+					(void)view.visualRect(cur);
+					(void)cur.parent();
+				}
+				if (rnd(25) == 0) {
+					const tree_invariants::report r = tree_invariants::check(sm.root());
+					if (!r.ok) {
+						check(false, QString("step %1: %2").arg(step).arg(r.summary().left(200)));
+						break;
+					}
+				}
+			}
+			check(ops == 4000 && currents > 0,
+			      QString("%1 operations, the current row moved %2 times").arg(ops).arg(currents));
+		}
+		qInstallMessageHandler(prev);
+		check(g_warnings == 0,
+		      QString("model, proxy and view agree throughout (%1 complaint(s))")
+		          .arg(g_warnings));
+		holds(sm, "the stress run");
 	}
 
 	QDir(dir).removeRecursively();
