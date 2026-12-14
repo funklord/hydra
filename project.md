@@ -30377,6 +30377,80 @@ now holds a `backdrop` row -- each covering element's tag, role and the
 kind of each background (url, gradient, none), no address -- and the log
 says what was found, so the next trial says where the picture is.
 
+### What works on a phone, action by action (2026-12-14) {#android-features}
+
+Status:  settled 2026-12-14
+Decides: android-features
+
+**Asked by the holder** (2026-12-14): "Follow chromium tabs doesn't work on
+mobile. Have we gone through what works and doesn't work on mobile?" It had
+not been gone through as a whole: Android faults were found one report at
+a time. Every action in the menus and the toolbar was followed through its
+handler on Android (a read of the code), and each that did not work, or
+that the code could not settle, was tried on a hull phone at the Fold3's
+size and Android version (API 35). Where a row says *checked*, it was.
+
+| Action | On a phone |
+|---|---|
+| File: New Tab, New Folder, Close Tab, Open Location, Save Tree, Quit | work |
+| File: Open in Another App, Print, Save Page | work (intent; PrintManager; web archive to Downloads) |
+| File: Import Tabs from Firefox / Chromium | **hidden** -- see below |
+| Edit: everything (undo, reopen, copy, duplicate, rename, delete, find) | work |
+| View: sort, tab tree, expand, zoom, Reader View, View Page Source, Kiosk, Request Desktop Site | work |
+| View: Mute Tab | **was always grey; works now** (checked: page and frame muted, kept muted, kept across a reload, unmuted) |
+| Go: Back, Forward, Reload, Next/Previous Tab | work |
+| Go: Reload Ignoring Cache | **was a plain reload; works now** (checked: the page's picture fetched again, the cache used again after) |
+| Tools: Downloads, Notifications, Cookie Banners We Missed, Something Got Through Here, Site Controls, Settings | work |
+| Tools: Messenger, Facebook Feed; Passwords (KeePassXC); the toolbar key | hidden (desktop only, as before) |
+| Tools: Follow Other Browsers | **hidden** -- see below |
+| Tools > Media: Find Media | works for what the page plays; the yt-dlp lookup is the desktop's, and now says so instead of "clone with --recurse-submodules" |
+| Tools > Media: Recent Readings | empty: readings come from yt-dlp lookups |
+| Tools > Media: Capture Playing Video | **not known**: needs a page that plays through Media Source, on a phone |
+| Tools: Zap an Element | **ended at "No AI provider"; works now** (checked: the pick offers `host##selector`, kept on Yes, the element hidden after the reload); the hint no longer says Escape |
+| Tools: Reorganize Tree with AI, Evolve Ad Filters, Learn This Site | need an AI: an Ollama on the network named in Settings works; a Claude key is kept in memory only, so it is typed again after each start |
+| Help: Keyboard Shortcuts, About | work |
+
+**Following and importing another browser's tabs cannot work on Android,
+and are hidden there.** Both read the other browser's own files -- its
+session, its profile -- and Android keeps an app's files to that app: Chrome
+keeps its tabs in its private directory, which no other app may open
+without root. On the phone the items said "No Chromium session file to
+follow" every time, and Follow stayed ticked while following nothing; that
+tick was a fault on the desktop too, without the browser installed, and is
+fixed for both. **What could be built instead is the holder's call**: the
+phone following the *desktop's* Chromium tabs, which needs a link between
+the phone and the desktop Hydra that does not exist yet (open question
+below).
+
+**Mute, as the WebView allows.** It has no mute of its own, so a listener in
+every frame keeps the page's `<video>` and `<audio>` muted -- again whenever
+one plays or its volume changes -- and Mute reaches frames already loaded by
+a message passed down from the top frame, since the WebView runs script in
+the top frame only. Documents loaded while muted start muted. Web Audio is
+not reached, and a page can unmute itself (Android has one script world),
+so it is a convenience and not a lock.
+
+**Reload Ignoring Cache**: the WebView's cache mode is switched off for the
+one load and its memory cache emptied -- without the second, measured, the
+page's picture came back from memory -- and the mode restored when the
+load ends. Only memory is cleared; the disk cache, every tab's, stays.
+
+**Zap without an AI**, on the desktop too: a pick with no AI to propose a
+rule offers the plain cosmetic rule for the picked selector on that site,
+as it is, and keeps it only on Yes.
+
+**Open: following the desktop's tabs from the phone** {#android-follow-desktop}
+
+Status:  open
+Decides: android-follow-desktop
+
+Whether the phone should show the desktop Hydra's mirror of Chromium's
+tabs (or the desktop's own tree), and how the two would reach each other
+-- the LAN, a shared file, a sync service -- is a new link between two
+installs and the holder's to decide. Best guess: the desktop serving its
+mirror read-only on the LAN, the phone polling it as it polls a session
+file.
+
 ### A hidden page put over the whole phone (2026-12-14) {#android-hidden-page}
 
 Status:  settled 2026-12-14

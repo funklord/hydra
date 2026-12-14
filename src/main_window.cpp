@@ -2119,6 +2119,14 @@ QMenuBar *main_window::build_menu_bar() {
 	                                        [this] { import_chromium_tabs(); });
 	impc->setStatusTip("Replay Chromium's session log and show the tabs it "
 	                    "leaves open");
+#ifdef Q_OS_ANDROID
+	// **Absent on a phone** (holder, 2026-12-14: "Follow chromium tabs
+	// doesn't work on mobile"; #android-features). Both read the other
+	// browser's own files, and Android keeps an app's files to that app:
+	// Chrome's tabs are in its private directory, which no other app may
+	// open. They said "No ... profile found" every time.
+	import_menu->menuAction()->setVisible(false);
+#endif
 
 	QAction *save_act = file_menu->addAction("&Save Tree", QKeySequence::Save,
 	                                         this, &main_window::flush_tree);
@@ -2551,6 +2559,10 @@ QMenuBar *main_window::build_menu_bar() {
 	// The two mirrors together. They are the same feature twice and were four
 	// items apart, so turning both on meant finding the second one by reading.
 	QMenu *follow_menu = tools_menu->addMenu("Follow Other &Browsers");
+#ifdef Q_OS_ANDROID
+	// Absent on a phone, for the reason Import is (#android-features).
+	follow_menu->menuAction()->setVisible(false);
+#endif
 	// Off unless asked for. Reading another program's files on a schedule is
 	// not something to start doing because the feature exists, and the label
 	// says what it costs rather than only what it gives.

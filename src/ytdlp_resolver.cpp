@@ -169,6 +169,13 @@ void ytdlp_resolver::refresh() {
 }
 
 QString ytdlp_resolver::description() const {
+#ifdef Q_OS_ANDROID
+	// A phone runs no yt-dlp (#android-features): what the page plays is
+	// still found and played, only the lookup is the desktop's.
+	if (m_program.isEmpty())
+		return QStringLiteral("Looking a page up with yt-dlp is for the desktop; what this "
+		                      "page plays is still listed here");
+#endif
 	if (m_program.isEmpty())
 		return m_why.isEmpty()
 		         ? QString("yt-dlp not found — clone with --recurse-submodules, "
