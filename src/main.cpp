@@ -599,9 +599,12 @@ int main(int argc, char *argv[]) {
 #ifndef Q_OS_ANDROID
 	// A click goes where the person expects, which a service worker cannot
 	// arrange in this engine (#web-push).
-	if (presenter)
+	if (presenter) {
 		QObject::connect(presenter, &qtwebengine_notifications::clicked, &w,
 		                 &main_window::notification_clicked);
+		QObject::connect(presenter, &qtwebengine_notifications::arrived, &w,
+		                 &main_window::site_notified);
+	}
 #endif
 
 	// Where the tree lives.

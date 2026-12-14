@@ -1,0 +1,77 @@
+#pragma once
+
+#include <QHash>
+#include <QObject>
+#include <QString>
+
+class message_store;
+class messenger_app;
+class messenger_fetch;
+class site_app_host;
+class QTimer;
+
+// **What a conversation holds, fetched with its window closed** (holder,
+// 2026-12-14: "Hydra also does not read/download in the background", and it
+// should -- new lines, photos, videos; project.md #messenger-download).
+// It rides on the background watch's looks (#site-app-background): after a
+// look has read the list, it opens conversations one at a time through
+// `messenger_fetch`, which writes their photos and videos as it reads.
+//
+// **Never one with anything unread**, nor one the list never showed, which
+// may be: opening a conversation marks it seen for whoever wrote, and the
+// holder's refusal of that stands (#site-app-unread, --force). So what
+// arrives unread waits for the person; the rest is fetched.
+//
+// What is chosen: a conversation whose list row says it moved after the
+// newest line kept, newest first, at most `k_per_look` a look. **Only what
+// moved, never history** (holder, 2026-12-14: "any poll you do to fb needs
+// to be minimal, prefer to set up some kind of notification"): reading a
+// conversation back is many loads of Facebook's page, and is left to the
+// window and `--read`. A look itself is started by Facebook's own push
+// where that is on (#web-push), the timed look only a safety net.
+class messenger_download : public QObject {
+	Q_OBJECT
+public:
+	messenger_download(site_app_host *host, messenger_app *app, message_store *store,
+	                   messenger_fetch *fetch, QObject *parent = nullptr);
+
+	// On while the background reading is chosen and no window has the page.
+	void set_on(bool on);
+	bool on() const { return m_on; }
+	bool busy() const { return m_busy; }
+	// Something arrived (Facebook's own notification): the next list read
+	// starts a round, even within the look that already had one.
+	void new_look() { m_this_look = 0; }
+
+	// The next conversation to read and how many pages back, or empty.
+	struct choice {
+		QString thread;
+		int older = 0;
+		QString why;   // "newer", for the log
+	};
+	choice next() const;
+
+	static constexpr int k_per_look = 4;
+	static constexpr int k_settle_ms = 8000;   // the list loading and redrawing, after a look
+
+signals:
+	// A reading started or the round ended: the page must not be let go
+	// while one runs (site_app_host::set_away).
+	void busy_changed(bool busy);
+
+private:
+	void step();
+	void done(const QString &thread);
+
+	site_app_host *m_host;
+	messenger_app *m_app;
+	message_store *m_store;
+	messenger_fetch *m_fetch;
+	QTimer *m_settle;
+	bool m_on = false;
+	bool m_busy = false;
+	int m_this_look = 0;
+	QString m_reading;
+	int m_kept_before = 0;
+	QHash<QString, bool> m_dry;            // read back and nothing came: left this run
+};

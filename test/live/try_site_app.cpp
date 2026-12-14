@@ -15,6 +15,7 @@
 #include "site_pictures.h"
 #include "messenger_watch.h"
 #include "messenger_app.h"
+#include "messenger_download.h"
 #include "messenger_fetch.h"
 #include "messenger_cards.h"
 #include "policy_engine.h"
@@ -1124,6 +1125,45 @@ int main(int argc, char **argv) {
 		      "Messenger's own words and the clock kept, a name masked to its shape");
 		check(!rows.contains("Ben") && !rows.contains("line 3"),
 		      "and no name or message word left in it");
+	}
+
+	// **What a conversation holds, fetched with no window** (holder,
+	// 2026-12-14, #messenger-download): after a look reads the list, a
+	// conversation with nothing unread is opened and read; one unread never.
+	section("conversations fetched in the background, never an unread one");
+	{
+		messenger_fetch fetch(&host, &messenger, &store);
+		messenger_download download(&host, &messenger, &store, &fetch);
+		host.command("list");
+		wait_for([&] { return !store.threads("messenger").isEmpty(); }, 10000);
+		const bool ben_unread = store.thread("messenger", "200").unread;
+		QStringList read;
+		QObject::connect(&download, &messenger_download::busy_changed, [&](bool busy) {
+			if (busy)
+				read << fetch.thread();
+		});
+		// **Minimal** (holder, 2026-12-14): Ana's conversation has been
+		// read; with nothing moved since, a look reads nothing more.
+		const messenger_download::choice idle = download.next();
+		check(idle.thread.isEmpty() || idle.thread != "200",
+		      QString("nothing unread is chosen (%1)").arg(idle.thread));
+		// Ana's conversation has lines the store does not hold -- as when
+		// a line came and was read on the phone -- and Ben's is unread.
+		store.keep_newest("messenger", "100", 0);
+		const messenger_download::choice moved = download.next();
+		check(ben_unread && moved.thread == "100",
+		      QString("the one that moved is chosen, the unread one never (%1, %2)")
+		          .arg(moved.thread, moved.why));
+		download.set_on(true);   // on, with the page already on the list
+		const bool started = wait_for([&] { return download.busy(); }, 30000);
+		const bool ended = started && wait_for([&] { return !download.busy(); }, messenger_fetch::k_ceiling_ms);
+		check(started && ended && fetch.status().startsWith("done"),
+		      QString("a look's list starts a reading, and it ends (%1)").arg(fetch.status()));
+		spin(messenger_download::k_settle_ms + 1000);
+		wait_for([&] { return !download.busy(); }, messenger_fetch::k_ceiling_ms);
+		download.set_on(false);
+		check(read.size() >= 1 && read.size() <= messenger_download::k_per_look && !read.contains("200"),
+		      QString("only what moved is read, not the unread one (%1)").arg(read.join(',')));
 	}
 
 	// **The shape of a conversation the person opens** (holder, 2026-12-14:

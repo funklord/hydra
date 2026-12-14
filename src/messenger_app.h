@@ -82,6 +82,12 @@ public:
 	// come back to it, so the page goes a minute after it falls asleep rather
 	// than ten, and is looked at every five minutes as when away.
 	static constexpr site_app_host::away_plan k_watch{ 60000, 5 * 60000, 15000 };
+	// **With Facebook's own push on** (#web-push; holder, 2026-12-14: "any
+	// poll you do to fb needs to be minimal, prefer to set up some kind of
+	// notification"): a notification from Facebook starts a look at once
+	// (main_window::site_notified), so the timed look is only a safety net
+	// for one that never came -- every half hour.
+	static constexpr site_app_host::away_plan k_watch_pushed{ 60000, 30 * 60000, 15000 };
 
 signals:
 	// The page put up a prompt only the person can answer -- a PIN, a

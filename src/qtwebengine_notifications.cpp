@@ -113,6 +113,7 @@ void qtwebengine_notifications::present(
   std::unique_ptr<QWebEngineNotification> n) {
 	if (!n)
 		return;
+	emit arrived(n->origin());
 #ifndef HYDRA_HAVE_DBUS
 	// Unreachable: nothing installs a presenter without the bus. Closed rather
 	// than dropped anyway, so the page is told, because a notification that is

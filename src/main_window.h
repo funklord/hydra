@@ -144,6 +144,9 @@ public:
 	// or a new one at the site -- since a service worker cannot open anything
 	// in this engine. Facebook's and Messenger's go to Tools -> Messenger.
 	void notification_clicked(const QUrl &origin);
+	// A site's own notification arrived (#web-push): Facebook's starts a
+	// Messenger look now, rather than at the next timed one.
+	void site_notified(const QUrl &origin);
 
 	// **Say in the window that this session has nowhere to save.** Called by
 	// `main()` when neither the tree it was asked for nor the personal one
@@ -939,6 +942,7 @@ public:
 	// one in memory is empty, and saving it would write over the file.
 	bool                m_messages_loaded = false;
 	class messenger_fetch *m_messenger_fetch = nullptr;
+	class messenger_download *m_messenger_download = nullptr;
 	messenger_app      *m_messenger      = nullptr;
 	site_app_host      *m_messenger_host = nullptr;
 	QPointer<messenger_window> m_messenger_window;

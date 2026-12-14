@@ -346,14 +346,16 @@ void set_messenger_notify(bool on) {
 
 bool messenger_background() {
 	QSettings s = open_settings();
-	// **Off by default**, as the two above: on, Facebook's page is loaded
-	// every few minutes whether or not anybody opened Messenger.
-	return s.value("siteApps/messengerBackground", false).toBool();
+	// **On by default** (holder, 2026-12-14: Hydra "should" read and
+	// download in the background; #messenger-download). It was off, as the
+	// two above, since Facebook's page is loaded every few minutes whether
+	// or not anybody opened Messenger; nobody who chose either keeps less.
+	return s.value("siteApps/messengerBackground", true).toBool();
 }
 
 void set_messenger_background(bool on) {
 	QSettings s = open_settings();
-	store_choice(s, "siteApps/messengerBackground", on, false);
+	store_choice(s, "siteApps/messengerBackground", on, true);
 	s.sync();
 }
 
@@ -2679,10 +2681,13 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	v->addWidget(settings_row(
 	  "Keep reading Messenger when its window is closed",
 	  "From when Hydra starts, whether or not Tools → Messenger has been "
-	  "opened, Facebook's page is loaded every five minutes, its list of "
-	  "conversations read and the page let go again, so a new message can "
-	  "be told to you (the setting above) up to five minutes after it "
-	  "arrives. Only the list is read: no conversation is opened, so nothing "
+	  "opened, Facebook's page is loaded to read its list of conversations "
+	  "-- at once when Facebook's own notification arrives (Privacy), "
+	  "otherwise every five minutes, or every half hour with those "
+	  "notifications on -- and let go again, so a new message can be told "
+	  "to you (the setting above). A conversation whose newest lines you "
+	  "have read elsewhere is opened and its new lines, photos and videos "
+	  "kept; one with anything unread is never opened, so nobody's message "
 	  "is marked seen. Between looks the page costs no memory.",
 	  m_messenger_background, page));
 

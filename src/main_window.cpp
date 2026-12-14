@@ -56,6 +56,7 @@
 #include "remote_images.h"
 #include "qtkit/qtkit_desktop_notifier.h"
 #include "messenger_cards.h"
+#include "messenger_download.h"
 #include "messenger_fetch.h"
 #include "download_manager.h"
 #include "download_route.h"
@@ -10711,6 +10712,26 @@ void main_window::make_messenger() {
 	m_messenger_watch->set_looking([this] {
 		return m_messenger_window && m_messenger_window->isActiveWindow();
 	});
+	// One reading at a time, whoever asks: another program (`--read`) or
+	// the background download (#messenger-download).
+	m_messenger_fetch = new messenger_fetch(m_messenger_host, m_messenger, m_messages, this);
+	connect(m_messenger_fetch, &messenger_fetch::finished, this, [this] {
+		QString why;
+		m_messages->save_to_disk(&why);
+		// The page as the settings leave it: on the list and away when
+		// read in the background, stopped otherwise.
+		apply_messenger_background();
+	});
+	m_messenger_download = new messenger_download(m_messenger_host, m_messenger, m_messages,
+	                                              m_messenger_fetch, this);
+	// Not let go while it reads: a look's plan would throw the page away.
+	connect(m_messenger_download, &messenger_download::busy_changed, this, [this](bool busy) {
+		if (busy)
+			m_messenger_host->set_away({});
+		else if (!m_messenger_window && settings_store::messenger_background())
+			m_messenger_host->set_away(settings_store::push_messages() ? messenger_app::k_watch_pushed
+			                                                           : messenger_app::k_watch);
+	});
 	// The notifier outlives the window, so a notification still up after
 	// the window closed opens it again when clicked.
 	m_messenger_notifier = new qtkit_desktop_notifier(QStringLiteral("Hydra"),
@@ -10758,6 +10779,9 @@ void main_window::apply_messenger_background() {
 		                              settings_store::messenger_keep_unsent());
 	if (m_messenger_watch)
 		m_messenger_watch->set_notify(settings_store::messenger_notify());
+	// The download only while nobody else has the page.
+	if (m_messenger_download)
+		m_messenger_download->set_on(!m_messenger_window && settings_store::messenger_background());
 	if (m_messenger_window)
 		return;   // the window has the page; its closing asks again
 	if (!settings_store::messenger_background()) {
@@ -10770,7 +10794,28 @@ void main_window::apply_messenger_background() {
 	// On the list, never in a conversation: opening one marks it seen for
 	// the sender (#site-app-unread), and nobody is reading.
 	m_messenger_host->command(QStringLiteral("list"));
-	m_messenger_host->set_away(messenger_app::k_watch);
+	m_messenger_host->set_away(settings_store::push_messages() ? messenger_app::k_watch_pushed
+	                                                           : messenger_app::k_watch);
+}
+
+void main_window::site_notified(const QUrl &origin) {
+	const QString host = origin.host().toLower();
+	const auto under = [&host](const char *domain) {
+		const QString d = QString::fromLatin1(domain);
+		return host == d || host.endsWith(QLatin1Char('.') + d);
+	};
+	if (!under("facebook.com") && !under("messenger.com"))
+		return;
+	// The window has the live page, which reads what arrives as it comes.
+	if (m_messenger_window || !settings_store::messenger_background() || !m_messenger_host)
+		return;
+	if (m_messenger_fetch && m_messenger_fetch->status().startsWith(QLatin1String("reading")))
+		return;
+	qInfo("messenger: Facebook's notification arrived; looking now");
+	if (m_messenger_download)
+		m_messenger_download->new_look();
+	m_messenger_host->start();
+	m_messenger_host->retry();
 }
 
 void main_window::notification_clicked(const QUrl &origin) {
@@ -10815,6 +10860,10 @@ void main_window::open_messenger() {
 		return;
 	}
 	make_messenger();
+	// The window takes the page: a background reading ends here, so the
+	// conversation is not switched under the person.
+	m_messenger_download->set_on(false);
+	m_messenger_fetch->cancel(QStringLiteral("the Messenger window opened"));
 	m_messenger_host->start();
 	m_messenger_host->retry();
 	auto *w = new messenger_window(m_messenger_host, m_messenger, m_messages, this);
@@ -10926,16 +10975,6 @@ QString main_window::read_conversation(const QString &thread, int older, bool st
 		const QString held = messenger_fetch::needs_force(m_messages, m_messenger->id(), thread);
 		if (!held.isEmpty())
 			return held;
-	}
-	if (!m_messenger_fetch) {
-		m_messenger_fetch = new messenger_fetch(m_messenger_host, m_messenger, m_messages, this);
-		connect(m_messenger_fetch, &messenger_fetch::finished, this, [this] {
-			QString why;
-			m_messages->save_to_disk(&why);
-			// The page as the settings leave it: on the list and away when
-			// read in the background, stopped otherwise.
-			apply_messenger_background();
-		});
 	}
 	// Not away while reading: a look's plan would throw the page away.
 	m_messenger_host->set_away({});

@@ -30265,6 +30265,122 @@ with quotes and a newline intact, the order, each filter and the
 precision; `test_instance` checks that a request is answered and not
 opened, and that with nobody running there is no answer and no wait.
 
+
+**The trial of 0.72-018** (2026-12-14, a consumer session on the holder's
+word, one long encrypted conversation opened in the window and scrolled
+back; its notes in this tree's inbox, recorded here). Fixed from it: the
+window's scrolling back "stopped at 2 Dec" and the export put 27 Nov after
+2 Dec (#messenger-history, stretches ordered by time); no photos without
+`--force` (`--force` now only for an unread conversation, and the window
+writes its photos -- and now videos -- as it is looked at,
+#messenger-download); the log said nothing of the reading (it does now);
+photo buttons, name headings and calls as text (#messenger-calls); the
+conversation's background (#messenger-download, found by what lies behind
+the log). Matched by the trial and needing nothing: every consumer line
+inside Hydra's span was in Hydra, plus six it had missed; reactions,
+"Edited", reply context and side agreed. **Still open**, each for the next
+`--structure` session to decide: `when_precision` is "minute" on every
+line, including the group-time case (a line given 14:52 that hovers as
+14:54) -- with the shape recorded, whether a label's time is the line's
+own can now be read; two lines with text "" and "?" read as outgoing,
+unverified on either side; and reactions say the emoji and how many, not
+who.
+
+### What a conversation holds, fetched with its window closed (2026-12-14) {#messenger-download}
+
+Status:  settled 2026-12-14
+Decides: messenger-download
+
+**The holder** (2026-12-14, relayed with the 0.72-018 trial): Hydra "does
+not read/download in the background", and should -- new lines, photos and
+videos, without the window open -- while the refusal to mark unread
+messages seen stands. Two causes. The background reading
+(#site-app-background) was off by default and the holder had never turned
+it on (no `siteApps/messengerBackground` in their settings); and when on,
+it read only the list.
+
+- **On by default now.** The holder's word reverses the 2026-12-03 default;
+  the setting stores a choice only when made, so a pinned "off" holds.
+- **`messenger_download` reads what moved, after a look.** When a look
+  has loaded the list, and it has settled (8 s), it opens a conversation
+  whose list row moved past the newest line kept -- a line came that was
+  read elsewhere, or sent -- through `messenger_fetch`, which writes its
+  photos and videos as it reads; newest first, at most four a look
+  (`k_per_look`). One read that brought nothing is left for the rest of
+  the run.
+- **As few loads of Facebook's page as will do** (holder, 2026-12-14: "any
+  poll you do to fb needs to be minimal, prefer to set up some kind of
+  notification if you can"). So history is not read in the background --
+  reading a conversation back is many page loads, and stays with the
+  window and `--read` -- and nothing is read when nothing moved. **With
+  Facebook's own push on** (#web-push), a notification from facebook.com
+  or messenger.com starts a look at once (`main_window::site_notified`,
+  from `qtwebengine_notifications::arrived`), and the timed look becomes a
+  half-hourly safety net (`k_watch_pushed`) instead of every five
+  minutes. Push stays the holder's to turn on, with Facebook's own
+  "turn on notifications" answered once on the page: it registers this
+  browser with the account.
+- **Never one with anything unread, nor one the list never showed** --
+  the same rule as `--read` without `--force`
+  (`messenger_fetch::needs_force`). What arrives unread waits for the
+  person. While a conversation is open on the hidden page a message that
+  arrives in it is marked seen; the reading lasts seconds, and the holder
+  accepted that for reading conversations with nothing unread
+  ("else fetch everything").
+- **The window takes the page**: opening it ends a reading in progress
+  (`messenger_fetch::cancel`), and the download runs only with the window
+  closed.
+
+`try_site_app` turns the download on over the stand-in: with nothing
+moved nothing is read, a conversation that moved is read and the reading
+ends, and the unread one is never chosen. **Whether unread conversations can be
+read without the receipt** -- the holder asked the same day whether they
+can be pre-fetched and marked read only when read in Hydra -- is open:
+Facebook's web client is believed to mark a conversation seen only while
+its page is visible and focused, which the hidden page never is, but a
+wrong belief marks a real person's message seen, so it waits on a test the
+holder runs with a message they send themselves. Messenger's own setting
+that turns read receipts off in end-to-end encrypted chats would also do
+it, at the cost of Facebook's unread mark on the holder's other devices;
+that is the holder's call.
+
+**Videos, saved like photos** (holder, 2026-12-14: "download sent
+videos"). While a conversation's photos are written -- in the window, a
+`--read`, or the download -- each `<video>` the page holds as a `blob:`
+address (decrypted by the page) or on Facebook's servers is read by the
+page itself in pieces of 2 MB, written to `<line>-v<n>.mp4` (or `.webm`)
+beside the photos through a `.part` file renamed when whole, listed on the
+line under `videos`, and exported as `video_files`. Up to 1 GB a video,
+eight a line; a piece out of order discards the part. Not known from the
+real page yet: whether its videos are blobs before they are played, and a
+video fed through a MediaSource cannot be read this way. The recorded
+shape now says each `<video>`'s source kind, size and poster, so the next
+`--structure` session answers it. The stand-in's line 37 of conversation
+100 holds a 5 MB one; `try_site_app` checks it whole, byte for byte, and
+exported.
+
+**The reading says what it does, in the log** (the trial: 62 lines of log,
+none from the site apps). `messenger:` lines now say each conversation
+opened in the window and what is kept of it (lines, stretches, oldest
+time), each ask for older lines and how many came, a reading's start,
+steps and end with its reason, each photo and video written, the shape
+recording on and off, what the conversation's background was found to be,
+and each background download. Ids, counts, times and file names; never a
+word of a message.
+
+**A conversation's background picture** (holder, 2026-12-14: Hydra's
+window does not show it). Drawing it was built (2026-12-12); finding it
+looked only at elements inside the conversation with a background of their
+own. Now the page is asked what lies under the log's middle
+(`elementsFromPoint`) and each element covering half of it or more is
+read -- its own background, its `::before` and `::after`, or an image. The
+stand-in's conversation 300 draws its picture by a pseudo-element of the
+whole main area, outside the log, which the old search could not see.
+Whether that is where Facebook draws it is not known; the recorded shape
+now holds a `backdrop` row -- each covering element's tag, role and the
+kind of each background (url, gradient, none), no address -- and the log
+says what was found, so the next trial says where the picture is.
+
 ### Messenger read with its window closed, when chosen (2026-12-08) {#site-app-background}
 
 Status:  settled 2026-12-08

@@ -54,6 +54,9 @@ signals:
 	// with and without a page of the site open (project.md, #web-push) -- so
 	// the shell is what takes the person there.
 	void clicked(const QUrl &origin);
+	// **A site's notification arrived**, shown or not: for a site app, the
+	// event that its page has something new, in place of looking.
+	void arrived(const QUrl &origin);
 
 private slots:
 	// The service's own two signals. They are broadcast to every listener with
