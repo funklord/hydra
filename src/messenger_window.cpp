@@ -34,16 +34,7 @@ namespace {
 const int k_thread_role = Qt::UserRole + 1;
 
 QString when_text(const site_time::stamp &s) {
-	if (!s.valid())
-		return QString();
-	const QLocale here;
-	const QDate today = QDate::currentDate();
-	// A rough time from today ("3h") is still best said as a clock.
-	if (s.how != site_time::precision::day && s.when.date() == today)
-		return here.toString(s.when.time(), QLocale::ShortFormat);
-	if (s.how == site_time::precision::minute)
-		return here.toString(s.when, QLocale::ShortFormat);
-	return here.toString(s.when.date(), QLocale::ShortFormat);
+	return site_time::shown(s);
 }
 
 }  // namespace

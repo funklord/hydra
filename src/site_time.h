@@ -53,4 +53,11 @@ stamp resolve(const QString &text, const QDateTime &read_at);
 // The rule that keeps a stored time from moving when it is read again.
 stamp better(const stamp &stored, const stamp &fresh);
 
+// **The full date before the time, everywhere one is shown** (holder,
+// 2026-12-14: "the timestamping on FB sucks too, likely better to use the
+// full date in front of the time as there is almost always space for
+// it"): "2026-12-14 2:52 PM", the date as ISO and the clock as the locale
+// writes it; a day alone for a day; "~" before a rough one; empty for none.
+QString shown(const stamp &s);
+
 }  // namespace site_time

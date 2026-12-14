@@ -29894,6 +29894,24 @@ times interleave (03:42-09:36 and 03:43-03:45 on 27 Nov), which no
 ordering of whole stretches can mend; a wrong time on one side is likelier
 than a merge, and it is left.
 
+### Times shown with their full date (2026-12-14) {#site-app-dates}
+
+Status:  settled 2026-12-14
+Decides: site-app-dates
+
+**The holder** (2026-12-14): "The timestamping on FB sucks too, likely
+better to use the full date in front of the time as there is almost always
+space for it." The feed's cards, Messenger's list and each Messenger line
+now show `site_time::shown`: the date as ISO, then the clock as the
+locale writes it -- "2026-12-14 2:52 PM" -- a date alone where the site
+gave only a day, and "~" before a time counted back from "3h", whose day
+or hour is not sure. Before, today's times were a bare clock and others the
+locale's short form ("12/14/26, 2:52 PM" for en_US), and a Messenger line
+only a clock under its day's heading. ISO rather than the locale's long
+date: unambiguous in any locale and short enough for a line's foot. The
+day headings in a conversation stay as they were. `test_site_app` checks
+each form.
+
 ### A message's photos, as the page decrypted them (2026-12-03) {#messenger-photos}
 
 Status:  settled 2026-12-03

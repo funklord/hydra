@@ -1,5 +1,7 @@
 #include "site_time.h"
 
+#include <QLocale>
+
 #include <QRegularExpression>
 #include <QTimeZone>
 #include <QStringList>
@@ -218,3 +220,15 @@ stamp better(const stamp &stored, const stamp &fresh) {
 }
 
 }  // namespace site_time
+
+QString site_time::shown(const stamp &s) {
+	if (!s.valid())
+		return QString();
+	const QDateTime local = s.when.toLocalTime();
+	const QString day = local.date().toString(Qt::ISODate);
+	if (s.how == precision::day)
+		return day;
+	const QString clock = QLocale().toString(QTime(local.time().hour(), local.time().minute()),
+	                                         QLocale::ShortFormat);
+	return (s.how == precision::rough ? QStringLiteral("~") : QString()) + day + QLatin1Char(' ') + clock;
+}

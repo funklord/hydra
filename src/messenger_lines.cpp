@@ -50,7 +50,7 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 	}
 	out.reserve(lines.size() + lines.size() / 8 + 1);
 	const QLocale here;
-	QHash<int, QString> clocks;
+	QHash<qint64, QString> clocks;
 	QDate day;
 	// The last message, so a run of one sender's lines shows the name once
 	// and closes with a wider gap (#messenger-design).
@@ -88,10 +88,16 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 			// **Formatted once per minute of the day**: a locale's clock is
 			// most of what making thousands of rows cost (measured
 			// 2026-12-12, test_messenger_view).
-			const int minute = clock.hour() * 60 + clock.minute();
+			// The full date before the clock (holder, 2026-12-14), so the
+			// key is the day's minute, and whether the day is sure.
+			const qint64 minute = (on.toJulianDay() * 1440 + clock.hour() * 60 + clock.minute()) * 2 +
+			                      (l.when.how == site_time::precision::rough ? 1 : 0);
 			auto it = clocks.constFind(minute);
-			if (it == clocks.constEnd())
-				it = clocks.insert(minute, here.toString(QTime(clock.hour(), clock.minute()), QLocale::ShortFormat));
+			if (it == clocks.constEnd()) {
+				const QString clock_text = here.toString(QTime(clock.hour(), clock.minute()), QLocale::ShortFormat);
+				it = clocks.insert(minute, (l.when.how == site_time::precision::rough ? QStringLiteral("~") : QString()) +
+				                             on.toString(Qt::ISODate) + QLatin1Char(' ') + clock_text);
+			}
 			r.time = it.value();
 		}
 		const QString shown_name = l.outgoing ? QString() : name.value(l.sender, l.sender);

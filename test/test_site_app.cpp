@@ -11,6 +11,7 @@
 #include "message_store.h"
 #include "site_time.h"
 
+#include <QLocale>
 #include <QCoreApplication>
 #include <QDir>
 #include <QJsonArray>
@@ -122,6 +123,21 @@ int main(int argc, char **argv) {
 		          site_time::resolve("7:02 AM", k_read).how == precision::minute &&
 		          site_time::resolve("3h", k_read).how == precision::rough,
 		      "and each says how precise it is");
+	}
+
+	section("a time is shown with its full date");
+	{
+		// Holder, 2026-12-14: "likely better to use the full date in front
+		// of the time as there is almost always space for it".
+		const QString clock = QLocale().toString(QTime(7, 2), QLocale::ShortFormat);
+		const QString minute = site_time::shown(site_time::resolve("7:02 AM", k_read));
+		const QString day = site_time::shown(site_time::resolve("Yesterday", k_read));
+		const QString rough = site_time::shown(site_time::resolve("3h", k_read));
+		check(minute == "2026-12-02 " + clock,
+		      QString("a clock time today says its date (%1)").arg(minute));
+		check(day == "2026-12-01", QString("a day says only the day (%1)").arg(day));
+		check(rough.startsWith("~2026-12-02 "), QString("a rough one says it is rough (%1)").arg(rough));
+		check(site_time::shown(site_time::stamp()).isEmpty(), "and none says nothing");
 	}
 
 	section("a stored time does not move when it is read again");

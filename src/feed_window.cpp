@@ -35,11 +35,8 @@ const int k_link_role   = feed_cards::link_role;
 const int k_id_role     = feed_cards::why_role + 1;
 const int k_tie_role    = feed_cards::why_role + 2;   // and +3, the list
 
-QString when_text(const QDateTime &t) {
-	const QLocale here;
-	if (t.date() == QDate::currentDate())
-		return here.toString(t.time(), QLocale::ShortFormat);
-	return here.toString(t, QLocale::ShortFormat);
+QString when_text(const site_time::stamp &t) {
+	return site_time::shown(t);
 }
 
 }  // namespace
@@ -317,12 +314,12 @@ void feed_window::refresh_stories() {
 		// drawn from the roles.
 		auto *item = new QListWidgetItem(
 		  star + (l.sender.isEmpty() ? QStringLiteral("Someone") : l.sender) +
-		    QStringLiteral(" · ") + when_text(l.when.when) +
+		    QStringLiteral(" · ") + when_text(l.when) +
 		    (l.text.isEmpty() ? QString() : QLatin1Char('\n') + l.text),
 		  m_stories);
 		item->setData(k_link_role, l.link);
 		item->setData(feed_cards::author_role, l.sender);
-		item->setData(feed_cards::when_role, when_text(l.when.when));
+		item->setData(feed_cards::when_role, when_text(l.when));
 		item->setData(feed_cards::text_role, l.text);
 		item->setData(feed_cards::extra_role, l.extra);
 		item->setData(feed_cards::fresh_role, !m_since.isValid() || l.when.when > m_since);
@@ -608,7 +605,7 @@ QDialog *feed_window::open_comments(const QString &story_id, const QString &stor
 			const int replies = l.extra.value(QLatin1String("replies")).toInt();
 			const int unread = replies - read.value(l.id);
 			QString text = (l.sender.isEmpty() ? QStringLiteral("Someone") : l.sender) +
-			               QStringLiteral(" · ") + when_text(l.when.when) + QLatin1Char('\n') + l.text;
+			               QStringLiteral(" · ") + when_text(l.when) + QLatin1Char('\n') + l.text;
 			if (unread > 0)
 				text += QStringLiteral("\n(%1 %2 on Facebook)")
 				          .arg(unread == replies ? QString::number(replies)
