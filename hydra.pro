@@ -201,11 +201,12 @@ include(qtkit/qtkit.pri)
 	# API (architecture doc 11.4). Ask for the qualified name, never the bare
 	# one -- CMake reaches `find_package(LibtorrentRasterbar)` for this and
 	# pkg-config has no equivalent, so the discipline is the whole safeguard.
-	packagesExist(libtorrent-rasterbar) {
+	# Linked where the configuration has TORRENT (Kconfig), which is offered
+	# only where pkg-config finds the library (tool/genconfig.py).
+	equals(CONFIG_TORRENT, y) {
 		PKGCONFIG += libtorrent-rasterbar
-		DEFINES   += HYDRA_HAVE_LIBTORRENT
 	} else {
-		warning("libtorrent-rasterbar not found - BitTorrent downloads disabled")
+		message("BitTorrent downloads not in this build (Kconfig TORRENT)")
 	}
 
 	# This one degrades rather than disappearing: without it the KeePassXC
@@ -265,24 +266,24 @@ android {
 	# CMake package exports and must match what it was compiled with; Boost is
 	# headers only, through the script's own link to them.
 	#
-	# **The decision is a header, not a define**, because qmake does not
-	# recompile when DEFINES changes: built once before the library existed,
-	# the object stayed torrent-less after it did, linked cleanly, and the
-	# package had no BitTorrent and no error (measured 2026-10-31: 14 KB
-	# larger instead of 2 MB). `hydra_android_torrent.h` is rewritten only
-	# when the answer changes, so its timestamp moves exactly then and the
-	# dependency tracking rebuilds the one file that reads it.
+	# **Whether it is in the build is Kconfig's TORRENT** (project.md
+	# #build-config), offered where the static library exists for the ABI,
+	# and read through hydra_config.h, a header, so a changed answer
+	# rebuilds what reads it: as a define it did not -- built once before
+	# the library existed, the object stayed torrent-less after it did, and
+	# the package had no BitTorrent and no error (measured 2026-10-31).
+	# `hydra_android_torrent.h` carries only the defines libtorrent's own
+	# headers need, rewritten when they change.
 	HYDRA_LT_LIB = $$HYDRA_SSL_LIB/libtorrent-rasterbar.a
 	HYDRA_LT_CONFIG = $$OUT_PWD/hydra_android_torrent.h
-	exists($$HYDRA_LT_LIB):exists($$HYDRA_SSL_LIB/libssl_3.so) {
+	equals(CONFIG_TORRENT, y) {
 		INCLUDEPATH += $$PWD/deps/android/$$ANDROID_TARGET_ARCH/include \
 		               $$PWD/deps/build/libtorrent-$$ANDROID_TARGET_ARCH/boost-include
 		LIBS        += $$HYDRA_LT_LIB $$HYDRA_SSL_LIB/libssl_3.so $$HYDRA_SSL_LIB/libcrypto_3.so
 		QMAKE_CXXFLAGS += -fexceptions
 		# What its CMake package exports, which its headers must be compiled
 		# with too: two of them change Asio's own declarations.
-		HYDRA_LT_LINES = "$${LITERAL_HASH}define HYDRA_HAVE_LIBTORRENT 1" \
-		                 "$${LITERAL_HASH}define BOOST_ASIO_ENABLE_CANCELIO" \
+		HYDRA_LT_LINES = "$${LITERAL_HASH}define BOOST_ASIO_ENABLE_CANCELIO" \
 		                 "$${LITERAL_HASH}define BOOST_ASIO_NO_DEPRECATED" \
 		                 "$${LITERAL_HASH}define TORRENT_USE_OPENSSL" \
 		                 "$${LITERAL_HASH}define TORRENT_USE_LIBCRYPTO" \
@@ -290,9 +291,9 @@ android {
 		                 "$${LITERAL_HASH}define OPENSSL_NO_SSL2"
 		message("libtorrent: linking $$HYDRA_LT_LIB")
 	} else {
-		HYDRA_LT_LINES = "/* no libtorrent for this ABI: tool/build-libtorrent-android.sh */"
-		warning("libtorrent: $$HYDRA_LT_LIB is missing -- the package will have no " \
-		        "BitTorrent. Run tool/build-libtorrent-android.sh.")
+		HYDRA_LT_LINES = "/* no libtorrent in this build (Kconfig TORRENT) */"
+		warning("libtorrent: not in this build -- the package will have no BitTorrent. " \
+		        "Its library for the ABI comes from tool/build-libtorrent-android.sh.")
 	}
 	HYDRA_LT_OLD = $$cat($$HYDRA_LT_CONFIG, lines)
 	!equals(HYDRA_LT_OLD, $$HYDRA_LT_LINES): write_file($$HYDRA_LT_CONFIG, HYDRA_LT_LINES)

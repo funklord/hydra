@@ -1184,7 +1184,7 @@ android-build: android-fresh android-check android-gradle-check
 	@mkdir -p $(ANDROID_BUILD_DIR)
 	@# Its configuration, as Android: configs/android_defconfig the first
 	@# time, Kconfig's ANDROID true (project.md #build-config).
-	@$(GENCONFIG) --platform android sync $(ANDROID_BUILD_DIR)
+	@$(GENCONFIG) --platform android --abi $(ANDROID_ABI) sync $(ANDROID_BUILD_DIR)
 	cd $(ANDROID_BUILD_DIR) && \
 	  ANDROID_SDK_ROOT=$(ANDROID_SDK_ROOT) ANDROID_NDK_ROOT=$(ANDROID_NDK_ROOT) \
 	  JAVA_HOME=$(JAVA_HOME) \

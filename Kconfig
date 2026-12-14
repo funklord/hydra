@@ -11,6 +11,12 @@ mainmenu "Hydra configuration"
 config ANDROID
 	def_bool "$(HYDRA_PLATFORM)" = "android"
 
+# What the build machine has, found by genconfig, never chosen: libtorrent
+# (pkg-config's libtorrent-rasterbar on the desktop; on Android, the static
+# library tool/build-libtorrent-android.sh leaves for the ABI).
+config HAVE_LIBTORRENT
+	def_bool "$(HYDRA_HAVE_LIBTORRENT)" = "y"
+
 menu "Components"
 
 config MIRROR
@@ -24,5 +30,16 @@ config MIRROR
 
 	  Not on Android: it reads the other browser's own files, and Android
 	  keeps an app's files to that app (project.md #android-features).
+
+config TORRENT
+	bool "BitTorrent downloads"
+	depends on HAVE_LIBTORRENT
+	default y
+	help
+	  Magnet links and .torrent files downloaded in Hydra's own downloads
+	  window, through libtorrent (about 2 MB). Without it a torrent is
+	  offered to another program instead.
+
+	  Offered only where the build machine has libtorrent.
 
 endmenu

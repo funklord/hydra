@@ -1,7 +1,9 @@
 #pragma once
 
-// On Android whether libtorrent is linked is decided in a header qmake
-// writes (hydra.pro says why it is not a define); elsewhere by -D.
+// Whether libtorrent is in this build is the configuration's (Kconfig
+// TORRENT, through config.h). On Android the defines its headers must be
+// compiled with come in a header qmake writes beside the build.
+#include "config.h"
 #if defined(__ANDROID__) && __has_include("hydra_android_torrent.h")
 #include "hydra_android_torrent.h"
 #endif
@@ -45,7 +47,7 @@ class QTimer;
 // idle-friendly; correctness here is worth more than a few milliseconds of
 // latency on a progress bar.
 //
-// Built optional, like libsodium: without HYDRA_HAVE_LIBTORRENT this compiles
+// Built optional, like libsodium: without CONFIG_TORRENT this compiles
 // to a stub whose available() is false, and the shell simply does not add it as
 // a source. There is no degraded mode -- a torrent engine cannot be faked.
 class torrent_download_source : public download_source {
@@ -145,11 +147,11 @@ private:
 	void fetch_torrent_file(const download_request &req);
 	bool add_params(const download_request &req, void *atp_ptr, QString *error);
 	void report(int job_id, download_state state, const QString &detail);
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	download_progress final_progress(int job, const libtorrent::torrent_handle &h);
 #endif
 	QString resume_path(const QString &info_hash) const;
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	static QString hash_string(const libtorrent::info_hash_t &ih);
 #endif
 

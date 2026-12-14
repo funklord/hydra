@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A build directory's configuration: which of hydra's components it has.
 
-usage: genconfig.py [--platform desktop|android] COMMAND DIR [ARG]
+usage: genconfig.py [--platform desktop|android] [--abi ABI] COMMAND DIR [ARG]
 
 The model is Linux's, as hal9001 carries it (project.md #build-config):
 `Kconfig` at the root declares every component, its help and what it
@@ -34,7 +34,9 @@ Commands:
                        exits 1 naming the difference
 
 The platform is a fact, not a choice: Kconfig's ANDROID follows
-HYDRA_PLATFORM, which --platform sets (desktop when not given).
+HYDRA_PLATFORM, which --platform sets (desktop when not given). So is what
+the machine has: HAVE_LIBTORRENT is found here, by pkg-config on the
+desktop and by the static library for --abi on Android.
 """
 
 import os
@@ -47,7 +49,21 @@ sys.path.insert(0, os.path.join(ROOT, "third_party", "kconfiglib"))
 import kconfiglib  # noqa: E402
 
 
-def load_kconfig(platform):
+def detect(platform, abi):
+	"""What the build machine has, for Kconfig's HAVE_ symbols."""
+	import subprocess
+	if platform == "android":
+		lib = os.path.join(ROOT, "deps", "android", abi or "arm64-v8a", "lib")
+		have = (os.path.exists(os.path.join(lib, "libtorrent-rasterbar.a")) and
+		        os.path.exists(os.path.join(lib, "libssl_3.so")))
+	else:
+		have = subprocess.call(["pkg-config", "--exists", "libtorrent-rasterbar"],
+		                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+	os.environ["HYDRA_HAVE_LIBTORRENT"] = "y" if have else "n"
+
+
+def load_kconfig(platform, abi=""):
+	detect(platform, abi)
 	os.environ["HYDRA_PLATFORM"] = platform
 	os.environ.setdefault("srctree", ROOT)
 	return kconfiglib.Kconfig(os.path.join(ROOT, "Kconfig"), warn_to_stderr=True)
@@ -121,15 +137,19 @@ def fallback_list():
 
 def main(argv):
 	platform = "desktop"
-	if len(argv) > 2 and argv[1] == "--platform":
-		platform = argv[2]
+	abi = ""
+	while len(argv) > 2 and argv[1] in ("--platform", "--abi"):
+		if argv[1] == "--platform":
+			platform = argv[2]
+		else:
+			abi = argv[2]
 		argv = argv[:1] + argv[3:]
 	if platform not in ("desktop", "android"):
 		sys.exit("genconfig: --platform is desktop or android, not %r" % platform)
 	if len(argv) < 2:
 		sys.exit(__doc__)
 	command = argv[1]
-	kconf = load_kconfig(platform)
+	kconf = load_kconfig(platform, abi)
 
 	if command == "check-fallback":
 		# Every component, as allyesconfig on the desktop gives it.

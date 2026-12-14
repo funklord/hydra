@@ -22,7 +22,7 @@
 // rakshasa's, which has a different API -- a trap the top-level Makefile
 // records as one a build system has to get right. Written beside the
 // include, it is right for whichever build system reads it.
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 
 #include <libtorrent/add_torrent_params.hpp>
 #include <libtorrent/alert_types.hpp>
@@ -110,7 +110,7 @@ torrent_download_source::torrent_download_source(QObject *parent)
 // nobody has used a torrent in was doing all of it, before the sec 11.4 consent
 // that says what a torrent exposes. `start` is reached only past that consent.
 bool torrent_download_source::start_session() {
-#ifndef HYDRA_HAVE_LIBTORRENT
+#ifndef CONFIG_TORRENT
 	return false;
 #else
 	if (m_d->session)
@@ -168,7 +168,7 @@ bool torrent_download_source::start_session() {
 }
 
 bool torrent_download_source::session_running() const {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	return bool(m_d->session);
 #else
 	return false;
@@ -176,7 +176,7 @@ bool torrent_download_source::session_running() const {
 }
 
 torrent_download_source::~torrent_download_source() {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	if (m_d->session) {
 		save_all_resume_data();
 		// Draining once gives the save_resume_data alerts a chance to land.
@@ -249,7 +249,7 @@ QString torrent_download_source::resume_path(const QString &info_hash) const {
 	return QDir(m_state_dir).filePath(info_hash + ".resume");
 }
 
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 QString torrent_download_source::hash_string(const lt::info_hash_t &ih) {
 	const lt::sha1_hash h = ih.get_best();
 	return QByteArray(h.data(), int(h.size())).toHex();
@@ -263,7 +263,7 @@ void torrent_download_source::set_state_directory(const QString &dir) {
 void torrent_download_source::set_connection_limits(int global, int per_torrent) {
 	m_global_limit  = global;
 	m_torrent_limit = per_torrent;
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	if (m_d->session) {
 		lt::settings_pack sp;
 		sp.set_int(lt::settings_pack::connections_limit, global);
@@ -277,7 +277,7 @@ void torrent_download_source::set_connection_limits(int global, int per_torrent)
 
 void torrent_download_source::set_listen_interfaces(const QString &interfaces) {
 	m_listen_interfaces = interfaces;
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	// A new setting gets a fresh answer, including the same complaint again if
 	// it is still wrong. Without this, fixing the value and then breaking it
 	// the same way in one session would be silent the second time.
@@ -346,7 +346,7 @@ QString torrent_download_source::outgoing_interfaces_for(const QString &listen) 
 
 void torrent_download_source::set_port_mapping(bool on) {
 	m_port_mapping = on;
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	if (m_d->session) {
 		lt::settings_pack sp;
 		sp.set_bool(lt::settings_pack::enable_upnp, maps_ports());
@@ -357,7 +357,7 @@ void torrent_download_source::set_port_mapping(bool on) {
 }
 
 bool torrent_download_source::session_maps_ports() const {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	return m_d->session && m_d->session->get_settings().get_bool(
 	                         lt::settings_pack::enable_upnp);
 #else
@@ -366,7 +366,7 @@ bool torrent_download_source::session_maps_ports() const {
 }
 
 QString torrent_download_source::session_listen() const {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	if (m_d->session)
 		return QString::fromStdString(m_d->session->get_settings().get_str(
 		                                lt::settings_pack::listen_interfaces));
@@ -375,7 +375,7 @@ QString torrent_download_source::session_listen() const {
 }
 
 QString torrent_download_source::session_outgoing() const {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	if (m_d->session)
 		return QString::fromStdString(m_d->session->get_settings().get_str(
 		                                lt::settings_pack::outgoing_interfaces));
@@ -387,7 +387,7 @@ void torrent_download_source::set_seed_ratio(double ratio) { m_seed_ratio = rati
 
 void torrent_download_source::set_sequential(bool on) {
 	m_sequential = on;
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	for (auto it = m_d->handle_of_job.cbegin(); it != m_d->handle_of_job.cend(); ++it) {
 		if (!it.value().is_valid())
 			continue;
@@ -410,7 +410,7 @@ void torrent_download_source::report(int job_id, download_state state,
 // ---------------------------------------------------------------------------
 
 bool torrent_download_source::start(const download_request &req, QString *error) {
-#ifndef HYDRA_HAVE_LIBTORRENT
+#ifndef CONFIG_TORRENT
 	Q_UNUSED(req)
 	if (error)
 		*error = "This build has no BitTorrent support.";
@@ -469,7 +469,7 @@ bool torrent_download_source::start(const download_request &req, QString *error)
 // true if the header stays clean.
 bool torrent_download_source::add_params(const download_request &req,
                                           void *atp_ptr, QString *error) {
-#ifndef HYDRA_HAVE_LIBTORRENT
+#ifndef CONFIG_TORRENT
 	Q_UNUSED(req) Q_UNUSED(atp_ptr) Q_UNUSED(error)
 	return false;
 #else
@@ -536,7 +536,7 @@ bool torrent_download_source::add_params(const download_request &req,
 }
 
 void torrent_download_source::fetch_torrent_file(const download_request &req) {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	// **With what the page's request carried** -- its cookie, referer and
 	// agent -- since a .torrent is as often behind a sign-in as any download;
 	// fetched bare, the sign-in page came back and was "not a torrent".
@@ -583,7 +583,7 @@ void torrent_download_source::fetch_torrent_file(const download_request &req) {
 }
 
 void torrent_download_source::cancel(int id) {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	auto it = m_d->handle_of_job.find(id);
 	if (it == m_d->handle_of_job.end()) {
 		// Cancelled before the add landed. The pending entry must go too, or
@@ -608,7 +608,7 @@ void torrent_download_source::cancel(int id) {
 }
 
 void torrent_download_source::pause(int id) {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	auto it = m_d->handle_of_job.find(id);
 	if (it != m_d->handle_of_job.end() && it.value().is_valid()) {
 		it.value().unset_flags(lt::torrent_flags::auto_managed);
@@ -621,7 +621,7 @@ void torrent_download_source::pause(int id) {
 }
 
 void torrent_download_source::unpause(int id) {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	auto it = m_d->handle_of_job.find(id);
 	if (it != m_d->handle_of_job.end() && it.value().is_valid()) {
 		it.value().set_flags(lt::torrent_flags::auto_managed);
@@ -633,7 +633,7 @@ void torrent_download_source::unpause(int id) {
 #endif
 }
 
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 namespace {
 
 // Map one of the job's reported file paths back to its index. The reported
@@ -654,7 +654,7 @@ lt::file_index_t file_index_for(const lt::file_storage &fs, const QString &file)
 
 void torrent_download_source::prioritize_streaming(int id, const QString &file,
                                                     bool on) {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	auto it = m_d->handle_of_job.find(id);
 	if (it == m_d->handle_of_job.end() || !it.value().is_valid())
 		return;
@@ -697,7 +697,7 @@ void torrent_download_source::prioritize_streaming(int id, const QString &file,
 }
 
 qint64 torrent_download_source::contiguous_bytes(int id, const QString &file) const {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	auto it = m_d->handle_of_job.constFind(id);
 	if (it == m_d->handle_of_job.constEnd() || !it.value().is_valid())
 		return -1;
@@ -735,7 +735,7 @@ qint64 torrent_download_source::contiguous_bytes(int id, const QString &file) co
 }
 
 void torrent_download_source::save_all_resume_data() {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	for (auto it = m_d->handle_of_job.cbegin(); it != m_d->handle_of_job.cend(); ++it) {
 		if (!it.value().is_valid())
 			continue;
@@ -748,7 +748,7 @@ void torrent_download_source::save_all_resume_data() {
 
 // ---------------------------------------------------------------------------
 
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 // The last word on a job: every byte accounted for, with the path and file
 // list, so a completed row is fully populated no matter when it completed
 // relative to the status poll.
@@ -776,7 +776,7 @@ download_progress torrent_download_source::final_progress(int job,
 #endif
 
 void torrent_download_source::poll_alerts() {
-#ifdef HYDRA_HAVE_LIBTORRENT
+#ifdef CONFIG_TORRENT
 	if (!m_d->session)
 		return;
 

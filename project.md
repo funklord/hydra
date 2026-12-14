@@ -1421,15 +1421,24 @@ about a full build each, not part of `make test`.
 | Component | Kconfig | What it is | Sources |
 |---|---|---|---|
 | `MIRROR` | `depends on !ANDROID` | importing and following another browser's tabs | `mirror`, `session_import`, `session_mirror` |
+| `TORRENT` | `depends on HAVE_LIBTORRENT` | BitTorrent downloads through libtorrent | links libtorrent; `torrent_download_source` keeps its own no-library form |
+
+**What the machine has is a symbol too, found, never chosen**: Linux tests
+the compiler (`$(cc-option ...)`); here `tool/genconfig.py` asks pkg-config
+for `libtorrent-rasterbar` on the desktop and looks for the static library
+for the ABI on Android, and Kconfig's `HAVE_LIBTORRENT` follows. So
+`TORRENT` is offered only where it can be built, and is still a choice
+there. Its source tests `CONFIG_TORRENT` inside its own file, as hal9001's
+drivers do, and the rest of hydra asks it `available()`; the Android build
+no longer decides it in `hydra_android_torrent.h`, which now carries only the
+defines libtorrent's headers need.
 
 **The plan for the rest**, each moved under Kconfig as the mirror was --
 its own boundary header, its menus wired from inside, its sources under its
 symbol, smallest first: `KIOSK` -- after page fullscreen is taken off
 the kiosk stage it rides on today (`enter_page_fullscreen` goes through
 `toggle_kiosk`), or a build without kiosk would lose a video's fullscreen
-with it -- `TORRENT` (left out today only when
-libtorrent is missing; that becomes `depends on` a detected symbol),
-`KEEPASS`, `AI`, `MEDIA`, `SITE_APPS` (with `MESSENGER` and `FEED` under it,
+with it -- `KEEPASS`, `AI`, `MEDIA`, `SITE_APPS` (with `MESSENGER` and `FEED` under it,
 and `FEED_JUDGE` depending on `AI`), and Android's `NOTIFICATIONS`. The
 tree, the page view, the policy engine and the filters are the browser
 itself and are not options.
