@@ -1543,6 +1543,45 @@ void android_view::on_url_from_java(const QString &url) {
 	emit url_changed(m_url);
 }
 
+namespace {
+// **Mute, by message, in every frame** (2026-12-14). The WebView runs script
+// in its top frame only, so a frame loaded before Mute is reached by a
+// message: this listener is in every frame from its start, mutes or unmutes
+// its own media, keeps them so, and passes the message on to its frames. A
+// page can unmute itself whatever is done here -- Android has one script
+// world -- so this is a convenience, not a lock.
+const char k_mute_listen[] = R"JS((function () {
+  if (window.__hydraMuteListening) return;
+  window.__hydraMuteListening = true;
+  var set = function (on) {
+    window.__hydraMuted = on;
+    document.querySelectorAll('video, audio').forEach(function (m) { m.muted = on; });
+    for (var i = 0; i < window.frames.length; ++i)
+      try { window.frames[i].postMessage({ __hydraMute: on }, '*'); } catch (e) {}
+  };
+  // The flag a muted tab's documents start with is set by a script that
+  // may run after this one, so it is read when used.
+  var muted_now = function () {
+    return window.__hydraMuted === undefined ? !!window.__hydraMutedAtStart : window.__hydraMuted;
+  };
+  var keep = function (e) {
+    var m = e.target;
+    if (muted_now() && m && 'muted' in m && !m.muted) m.muted = true;
+  };
+  document.addEventListener('play', keep, true);
+  document.addEventListener('playing', keep, true);
+  document.addEventListener('volumechange', keep, true);
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (d && typeof d === 'object' && '__hydraMute' in d) set(!!d.__hydraMute);
+  });
+  // A document loaded while the tab is muted starts muted.
+  var start = function () { if (muted_now()) set(true); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else setTimeout(start, 0);
+})();)JS";
+}  // namespace
+
 android_view::android_view(request_filter *filter, QWidget *parent)
     : web_view_backend(nullptr) {
 	s_filter = filter;
@@ -1584,6 +1623,7 @@ android_view::android_view(request_filter *filter, QWidget *parent)
 	// state is the answer to "is there a WebView".
 	m_native = !QJniEnvironment().checkAndClearExceptions();
 	if (m_native) {
+		set_script(QStringLiteral("hydra-mute-listen"), QString::fromUtf8(k_mute_listen), true);
 		m_widget->installEventFilter(this);
 		// And on the application, for the one thing this arrangement gets wrong.
 		//
@@ -1841,6 +1881,17 @@ void android_view::forward() {
 		QJniObject::callStaticMethod<void>(k_cls, "forward", "(J)V", jlong(m_id));
 }
 
+void android_view::reload_bypass_cache() {
+	push_frame_scripts();
+	if (m_native)
+		QJniObject::callStaticMethod<void>(
+		  k_cls, "reloadBypassCache", "(JLjava/lang/String;Ljava/lang/String;)V",
+		  jlong(m_id),
+		  QJniObject::fromString(m_url.toString()).object<jstring>(),
+		  QJniObject::fromString(document_start_script(m_id, m_url))
+		      .object<jstring>());
+}
+
 void android_view::reload() {
 	// The script goes with the reload, for the same reason it goes with a
 	// desktop-site change: a reload is a navigation, the shim carries the
@@ -1949,6 +2000,25 @@ void android_view::set_script(const QString &name, const QString &source,
 		m_script_frames << subframes;
 	}
 	queue_frame_scripts();   // every script is in the bundle, not only subframes
+}
+
+
+void android_view::set_muted(bool muted) {
+	if (muted == m_muted)
+		return;
+	m_muted = muted;
+	// Documents loaded from now on start as the tab is (a flag the
+	// listener reads at its start); those already loaded hear it by message.
+	if (muted)
+		set_script(QStringLiteral("hydra-mute"), QStringLiteral("window.__hydraMutedAtStart = true;"), true);
+	else
+		remove_script(QStringLiteral("hydra-mute"));
+	// By message, to the listener in the top frame: the bundle keeps its
+	// own names out of the page's `window` (`bundled`), so a probe cannot
+	// call it by name.
+	run_page_probe(QStringLiteral("window.postMessage({ __hydraMute: %1 }, '*'); 'ok'")
+	                 .arg(muted ? QStringLiteral("true") : QStringLiteral("false")),
+	               [](const QString &) {});
 }
 
 void android_view::remove_script(const QString &name) {

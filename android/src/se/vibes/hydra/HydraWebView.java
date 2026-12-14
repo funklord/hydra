@@ -855,9 +855,53 @@ public class HydraWebView {
     }
 
     /** Report the end of a navigation exactly once. */
-    private static void endLoad(long id, boolean ok) {
+    private static void endLoad(final long id, boolean ok) {
         if (ENDED.putIfAbsent(Long.valueOf(id), Boolean.TRUE) == null)
             onLoadFinished(id, ok);
+        // A reload past the cache is one load's: the cache is used again.
+        if (NO_CACHE.remove(Long.valueOf(id)) != null) {
+            onUi(new Runnable() {
+                @Override public void run() {
+                    WebView w = VIEWS.get(id);
+                    if (w != null)
+                        w.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+                }
+            });
+        }
+    }
+
+    // Views reloading past the cache, until that load ends.
+    private static final Map<Long, Boolean> NO_CACHE =
+        new java.util.concurrent.ConcurrentHashMap<Long, Boolean>();
+
+    /**
+     * **Reload Ignoring Cache** (2026-12-14, #android-features): the WebView
+     * has no such reload, so the cache is switched off for this one load --
+     * the memory cache emptied, so every resource is fetched from the
+     * network -- and on again when it ends
+     * (`endLoad`). It was an ordinary reload before, saying it did more.
+     */
+    public static void reloadBypassCache(final long id, final String url, final String startJs) {
+        onUi(new Runnable() {
+            @Override public void run() {
+                WebView w = VIEWS.get(id);
+                if (w == null)
+                    return;
+                NO_CACHE.put(Long.valueOf(id), Boolean.TRUE);
+                w.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
+                // The disk cache is passed by the mode above; what the page
+                // already holds in memory is not, and its pictures came back
+                // from there (measured on the emulator). Only memory is
+                // cleared -- the disk cache, every tab's, stays.
+                w.clearCache(false);
+                armDocumentStart(id, w, url, startJs);
+                final String now = w.getUrl();
+                if (url != null && !url.isEmpty() && now != null && !url.equals(now))
+                    w.loadUrl(url);
+                else
+                    w.reload();
+            }
+        });
     }
 
     private static final Map<Long, String> PAGE_URLS =

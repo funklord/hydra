@@ -270,6 +270,7 @@ public:
 	void back() override;
 	void forward() override;
 	void reload() override;
+	void reload_bypass_cache() override;
 
 	// Both of these were `Q_UNUSED` stubs, which is the worst shape a setting
 	// can have: the dialog offered the toggle, the shell recorded it, and the
@@ -349,6 +350,15 @@ public:
 	// that always said 1.0 would move one step and then stay there whichever
 	// way the user pressed.
 	double zoom_factor() const override { return m_zoom; }
+
+	// **Mute, by the page's own media elements** (holder, 2026-12-14: what
+	// works on mobile; #android-features). The WebView has no mute of its
+	// own, so a document-start script in every frame keeps each <video> and
+	// <audio> muted, again whenever one plays or its volume is changed. Web
+	// Audio (an AudioContext) is not reached by it.
+	void set_muted(bool muted) override;
+	bool is_muted() const override { return m_muted; }
+	bool can_mute() const override { return true; }
 
 	void inject_script(const QString &name, const QString &source,
 	                    bool subframes = false) override;
@@ -435,6 +445,7 @@ private:
 	bool   m_can_back = false;
 	bool   m_can_forward = false;
 	double m_zoom = 1.0;       // what set_zoom_factor() was last asked for
+	bool m_muted = false;      // what set_muted() was last asked for
 
 	QLabel *m_widget = nullptr;
 	QUrl    m_url;

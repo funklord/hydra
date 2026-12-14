@@ -137,9 +137,9 @@ public:
 	// **Not pure, and the shell must ask before offering it**, exactly as
 	// print() does. A backend that cannot mute does nothing and reports itself
 	// unmuted, so an unconditional menu entry would be a control that lies
-	// about a tab's state -- Qt WebEngine mutes the page, but Android's system
-	// WebView exposes no such control, so there `can_mute()` is false and the
-	// shell greys the action rather than showing a checkbox nothing backs.
+	// about a tab's state. Qt WebEngine mutes the page; Android's system
+	// WebView exposes no such control, so `android_view` keeps the page's
+	// media elements muted by script instead (2026-12-14).
 	virtual void set_muted(bool muted) { Q_UNUSED(muted) }
 	virtual bool is_muted() const { return false; }
 	virtual bool can_mute() const { return false; }
