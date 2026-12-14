@@ -60,9 +60,14 @@ QString ollama_provider::name() const {
 	// being true the moment somebody points the endpoint at another host --
 	// which the Settings page invites, and whose own timeout row talks about
 	// exactly that case four lines below the field.
+	// A lighter model answering at low load is named, with why.
+	const QString answering = answering_model();
+	const QString which = answering == m_model
+	  ? m_model
+	  : QString("%1, lighter than %2 at %3% load").arg(answering, m_model).arg(m_load);
 	const QString what = endpoint_is_local(m_endpoint)
-	  ? QString("Local model (Ollama, %1").arg(m_model)
-	  : QString("Ollama on %1 (%2").arg(m_endpoint.host(), m_model);
+	  ? QString("Local model (Ollama, %1").arg(which)
+	  : QString("Ollama on %1 (%2").arg(m_endpoint.host(), which);
 	if (m_reachable && !m_models.isEmpty() && !has_model(m_model))
 		return what + QString(" \u2014 not installed)");
 	return what + ")";
@@ -115,12 +120,17 @@ void ollama_provider::probe() {
 	connect(reply, &QNetworkReply::finished, this, [this, reply] {
 		m_reachable = (reply->error() == QNetworkReply::NoError);
 		m_models.clear();
+		m_sizes.clear();
 		if (m_reachable) {
 			// The same reply, read rather than discarded.
 			const QJsonObject root =
 			    QJsonDocument::fromJson(reply->readAll()).object();
-			for (const QJsonValue &v : root.value("models").toArray())
-				m_models << v.toObject().value("name").toString();
+			for (const QJsonValue &v : root.value("models").toArray()) {
+				const QJsonObject m = v.toObject();
+				m_models << m.value("name").toString();
+				if (m.contains("size"))
+					m_sizes.insert(m_models.last(), qint64(m.value("size").toDouble()));
+			}
 			// An unchosen default Ollama does not have: one it does.
 			if (!m_model_chosen && !m_models.isEmpty() && !has_model(m_model)) {
 				const QString got = default_among(m_model, m_models);
@@ -151,11 +161,43 @@ bool ollama_provider::probe_now() {
 	return m_reachable;
 }
 
-void ollama_provider::send(const QString &system_prompt, const QString &user_prompt) {
-	cancel();
+QString ollama_provider::lighter_among(const QString &model, const QStringList &installed,
+                                       const QHash<QString, qint64> &sizes) {
+	// The configured name as the server lists it: "llama3" is "llama3:latest".
+	QString self = model;
+	if (!sizes.contains(self) && sizes.contains(model + QStringLiteral(":latest")))
+		self = model + QStringLiteral(":latest");
+	const qint64 own = sizes.value(self, 0);
+	if (own <= 0)
+		return QString();
+	const QString family = self.section(QLatin1Char(':'), 0, 0);
+	QString best;
+	qint64 best_size = 0;
+	for (const QString &m : installed) {
+		const qint64 size = sizes.value(m, 0);
+		if (m == self || size <= 0 || size >= own ||
+		    m.section(QLatin1Char(':'), 0, 0) != family ||
+		    m.contains(QLatin1String("embed")))
+			continue;
+		if (size > best_size) {
+			best = m;
+			best_size = size;
+		}
+	}
+	return best;
+}
 
+QString ollama_provider::answering_model() const {
+	if (m_load > 30)
+		return m_model;
+	const QString lighter = lighter_among(m_model, m_models, m_sizes);
+	return lighter.isEmpty() ? m_model : lighter;
+}
+
+QJsonObject ollama_provider::request_body(const QString &system_prompt,
+                                          const QString &user_prompt) const {
 	QJsonObject body;
-	body.insert("model",  m_model);
+	body.insert("model",  answering_model());
 	body.insert("system", system_prompt);
 	body.insert("prompt", user_prompt);
 	body.insert("stream", false);
@@ -171,6 +213,12 @@ void ollama_provider::send(const QString &system_prompt, const QString &user_pro
 		body.insert("options", options);
 	if (load.contains("keep_alive"))
 		body.insert("keep_alive", load.value("keep_alive"));
+	return body;
+}
+
+void ollama_provider::send(const QString &system_prompt, const QString &user_prompt) {
+	cancel();
+	const QJsonObject body = request_body(system_prompt, user_prompt);
 
 	QNetworkRequest req(m_endpoint.resolved(QUrl("/api/generate")));
 	req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");

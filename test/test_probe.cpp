@@ -95,6 +95,51 @@ int main(int argc, char **argv) {
 		stub.models = before;
 	}
 
+	section("at low load a smaller model of the same family answers");
+	{
+		const qint64 gb = 1000000000;
+		const QHash<QString, qint64> sizes = {
+			{ "qwen2.5-coder:14b", 9 * gb }, { "qwen2.5-coder:7b", 5 * gb },
+			{ "qwen2.5-coder:1.5b", 1 * gb }, { "qwen2.5:3b", 2 * gb },
+			{ "llama3:latest", 5 * gb }, { "nomic-embed-text:latest", gb / 4 } };
+		const QStringList all = sizes.keys();
+		check(ollama_provider::lighter_among("qwen2.5-coder:14b", all, sizes) ==
+		          "qwen2.5-coder:7b",
+		      "one step down within the family: 14b finds 7b, not 1.5b or qwen2.5:3b");
+		check(ollama_provider::lighter_among("qwen2.5-coder:1.5b", all, sizes).isEmpty(),
+		      "the smallest of its family has nothing lighter");
+		check(ollama_provider::lighter_among("llama3", all, sizes).isEmpty(),
+		      "llama3 is llama3:latest, and alone in its family");
+		check(ollama_provider::lighter_among("qwen2.5-coder:14b", all, {}).isEmpty(),
+		      "with no sizes there is nothing to compare");
+
+		const QStringList before = stub.models;
+		stub.models = all;
+		stub.sizes = sizes;
+		ollama_provider p;
+		p.set_endpoint(QUrl(up));
+		p.set_model("qwen2.5-coder:14b");
+		p.set_model_chosen(true);
+		p.probe_now();
+		p.set_load(50);
+		check(p.request_body("s", "u").value("model").toString() == "qwen2.5-coder:14b" &&
+		          !p.name().contains("lighter"),
+		      QString("at 50% the chosen model answers (%1)").arg(p.name()));
+		p.set_load(30);
+		check(p.request_body("s", "u").value("model").toString() == "qwen2.5-coder:7b",
+		      QString("at 30% the request names the lighter one (%1)")
+		          .arg(p.request_body("s", "u").value("model").toString()));
+		check(p.name().contains("qwen2.5-coder:7b, lighter than qwen2.5-coder:14b at 30% load"),
+		      QString("and the label says which and why (%1)").arg(p.name()));
+		check(p.model() == "qwen2.5-coder:14b" && p.ready(),
+		      "the setting is untouched, and the provider is ready");
+		p.set_load(100);
+		check(p.request_body("s", "u").value("model").toString() == "qwen2.5-coder:14b",
+		      "turned back up, the chosen model answers again");
+		stub.models = before;
+		stub.sizes.clear();
+	}
+
 	section("probe_now against a reachable server");
 	{
 		ollama_provider p;

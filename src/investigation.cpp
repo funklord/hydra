@@ -182,7 +182,10 @@ void investigation::set_load(int percent) {
 		                   "rest. From the next request.")
 		  : QString("AI load %1%: the model is kept busy about %1% of the "
 		            "time, with fewer threads and less memory where the "
-		            "backend allows. From the next request.").arg(m_load));
+		            "backend allows%2. From the next request.").arg(m_load)
+		      .arg(m_load <= 30 ? QStringLiteral(", and a smaller model of the "
+		                                         "same family if one is installed")
+		                        : QString()));
 	// During a pause, what is left of it is recomputed now rather than at
 	// its end: turning the knob up should be felt at once.
 	if (m_pause->isActive()) {

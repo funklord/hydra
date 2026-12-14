@@ -26,6 +26,8 @@
 class ollama_stub : public QTcpServer {
 public:
 	QStringList models = { QStringLiteral("llama3") };
+	// Bytes per model, sent as /api/tags' "size" where given.
+	QHash<QString, qint64> sizes;
 	QStringList seen;   // the paths asked for, so a suite can say what ran
 	// What /api/generate answers: 404 unless a suite says otherwise.
 	int        generate_status = 404;
@@ -81,6 +83,8 @@ protected:
 			for (const QString &m : models) {
 				QJsonObject o;
 				o.insert("name", m);
+				if (sizes.contains(m))
+					o.insert("size", double(sizes.value(m)));
 				list.append(o);
 			}
 			QJsonObject root;

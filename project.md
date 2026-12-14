@@ -13875,7 +13875,8 @@ makes from its own indicator.
   two should not be merged because they happen to both come from the AI side.
 
 **Built, 2026-12-10: the queue, Stop beside Kill, and one list** -- see
-#ai-jobs. Swapping to a cheaper model is still not built.
+#ai-jobs. Swapping to a cheaper model was built 2026-12-14, under *The AI
+load knob*.
 
 **Since built, in part, for the Annoyed window rather than a batch queue** --
 see *The Annoyed window is a control panel for a model loop* and *The AI
@@ -31170,7 +31171,8 @@ carried along as amendments to a list item.
 
 6. **~~An indicator for the AI batch jobs.~~ Built 2026-12-10**, on the
    holder's word: the queue, Stop beside Kill, the panel and the status-bar
-   line (#ai-jobs). Only the cheaper-model swap is left.
+   line (#ai-jobs). The cheaper-model swap too, 2026-12-14: at 30% and
+   under a smaller model of the same family answers (*The AI load knob*).
 
 7. **Closed: the platform's autofill reaches into the WebView, measured with a
    control.** The four code-level preconditions were already checked; what was
@@ -43667,9 +43669,23 @@ setting actually saves, and the cost of the reload a thread change causes,
 are for the holder's first use. The first thing to look at, if the knob
 seems not to bite, is whether this Ollama honours `num_thread` per request.
 
-**Not built**: the cheaper-model half the 2026-09-01 answer allowed for.
-The knob is in the Annoyed window and, since 2026-12-10, in the AI Work
-panel (#ai-jobs) too; both write the one global setting.
+**Built 2026-12-14: the cheaper-model half the 2026-09-01 answer allowed
+for.** At 30% and under, where keep_alive 0 already says memory is what is
+being saved, a request names a smaller model **of the same family** when
+the server has one: `qwen2.5-coder:14b` steps to `qwen2.5-coder:7b`, one
+step down (the largest still smaller), never to another family, which
+reads the prompt differently, and never to an embedding model. Sizes are
+Ollama's own `size` from the probe's `/api/tags`; with no size for the
+configured model nothing changes. The setting is untouched -- the swap is
+per request -- and the provider's label says it ("qwen2.5-coder:7b,
+lighter than qwen2.5-coder:14b at 30% load"), so every turn's log line
+names the model that answered. Rejected: a second "light model" setting
+(a field to fill in for what the server's list already says), and
+stepping to the smallest at 10% (the knob asks for less, not the least;
+how small a model still follows the investigation's prompt is not
+measured, no Ollama running here). `test_probe`, nine checks. The knob is in the
+Annoyed window and, since 2026-12-10, in the AI Work panel (#ai-jobs)
+too; both write the one global setting.
 
 ## The AI work queue: Stop, Kill, and one list {#ai-jobs}
 

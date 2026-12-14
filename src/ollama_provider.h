@@ -2,6 +2,7 @@
 
 #include "ai_provider.h"
 
+#include <QHash>
 #include <QJsonObject>
 #include <QPointer>
 #include <QStringList>
@@ -52,6 +53,25 @@ public:
 	// The options a request carries at `percent` on a machine of `cores`.
 	// Separate so it can be checked without a server.
 	static QJsonObject load_options(int percent, int cores);
+
+	// **At 30% and under, a smaller model of the same family answers**, where
+	// the server has one: the holder's word of 2026-09-01 was that the load
+	// knob does whatever can be done, "up to and including loading a cheaper
+	// model when that is what lowering memory takes". Same family only -- the
+	// name before the ':' -- so a qwen2.5-coder:14b steps down to
+	// qwen2.5-coder:7b and never to an unrelated model that reads the prompt
+	// differently; one step down, the largest that is still smaller, because
+	// the knob asks for less, not for the least. Sizes are Ollama's own, from
+	// the probe's /api/tags; without a size for the configured model there is
+	// nothing to compare and nothing changes. `name()` says which model is
+	// answering, so a turn's log line names it.
+	static QString lighter_among(const QString &model, const QStringList &installed,
+	                             const QHash<QString, qint64> &sizes);
+	// The model a request names now: `model()`, or the lighter one above.
+	QString answering_model() const;
+	// What `send` posts, separate so it can be checked without a server.
+	QJsonObject request_body(const QString &system_prompt,
+	                         const QString &user_prompt) const;
 
 	// **Fixed sampling**, for a check that must give the same verdict
 	// twice: a temperature and a seed sent with every request. Unset (the
@@ -141,6 +161,7 @@ private:
 	QString m_model    = "llama3";
 	bool    m_model_chosen = false;
 	QStringList m_models;
+	QHash<QString, qint64> m_sizes;   // bytes, by name, from /api/tags
 	bool    m_reachable = false;
 	int     m_probe_timeout = 2500;   // milliseconds
 	double  m_temperature = -1;   // -1: the model's own
