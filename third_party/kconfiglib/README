@@ -1,0 +1,14 @@
+Kconfiglib 14.1.0, Ulf Magnusson's Python implementation of the Kconfig
+language (https://github.com/ulfalizer/Kconfiglib), under its own ISC terms
+(LICENSE). The files are Debian's python3-kconfiglib 14.1.0-4, unchanged
+(checked by sha256 against the package, 2026-12-14; hal9001 carries the
+same three files):
+
+  kconfiglib.py     the library
+  menuconfig.py     the terminal configuration interface (curses)
+  savedefconfig.py  write a minimal configuration
+
+hydra runs them with python3 through tool/genconfig.py and the Makefile's
+config targets (project.md #build-config); nothing is installed. Do not
+edit them here: an update is a fresh copy of a released version, recorded
+in this file.

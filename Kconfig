@@ -1,0 +1,28 @@
+# hydra's configuration: which components a build has (project.md
+# #build-config). tool/genconfig.py turns a configuration into the
+# hydra_config.h the sources read and the config.pri hydra.pro reads;
+# `make menuconfig` edits one, `make savedefconfig` writes it back as a
+# defconfig. A component's help says what a build without it lacks.
+
+mainmenu "Hydra configuration"
+
+# The platform is a fact of the build, never a choice: genconfig sets
+# HYDRA_PLATFORM from the build it serves.
+config ANDROID
+	def_bool "$(HYDRA_PLATFORM)" = "android"
+
+menu "Components"
+
+config MIRROR
+	bool "Follow and import other browsers' tabs"
+	depends on !ANDROID
+	default y
+	help
+	  File > Import > Tabs from Firefox / Chromium, and Tools > Follow
+	  Other Browsers, which re-reads their session files every few
+	  seconds and shows their tabs in a folder of their own.
+
+	  Not on Android: it reads the other browser's own files, and Android
+	  keeps an app's files to that app (project.md #android-features).
+
+endmenu

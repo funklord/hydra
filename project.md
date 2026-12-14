@@ -1353,46 +1353,86 @@ screen blanks, `import` hanging against a modal grab, and libtorrent exempting
 loopback peers from rate limits so a "throttled" local transfer finishes
 instantly.
 
-### Components a build can leave out (2026-12-14) {#build-components}
+### Which components a build has: Kconfig, as Linux and hal9001 do it (2026-12-14) {#build-config}
 
-Status:  settled 2026-12-14 (the mechanism); the components are being moved under it
-Decides: build-components
+Status:  settled 2026-12-14 (the model); components move under it one at a time
+Decides: build-config
 
 **Asked by the holder** (2026-12-14): "We need to be able to build time
 disable parts of hydra based on need as it has so many different
-components, this will ensure we don't get crazy code path bugs too."
+components, this will ensure we don't get crazy code path bugs too" -- and,
+of the first answer (an ad-hoc `HYDRA_WITHOUT` list and `#ifdef`s at the
+call sites): "No, I want you to learn from Linux and HAL9001 how to properly
+handle conditional code projects." That first answer is gone; this replaces
+it whole.
 
-    make HYDRA_WITHOUT="mirror"                 # a hydra without that part
-    make check-without                          # each left out alone, then all
+**What the two do, and what was taken.** Linux: Kconfig declares every
+option with its type, help and dependencies; a `.config` holds a build's
+choices and a defconfig only what differs from the defaults; `autoconf.h`
+carries them to C as `CONFIG_X`, and the Makefiles choose objects by them
+(`obj-$(CONFIG_X)`); its coding style keeps preprocessor conditionals out of
+`.c` files -- a header declares the real function when the option is on and
+a `static inline` stub when it is off, so callers carry no `#ifdef`; and
+`allnoconfig`, `allyesconfig`, the defconfigs and `randconfig` are built,
+so a path one configuration takes is compiled before anybody needs it.
+hal9001 carries the same model in a small tree: Kconfiglib vendored, a
+defconfig per configuration, `tool/genconfig.py` writing the header and a
+make fragment, a feature's API declared only where its option is on.
 
-`HYDRA_WITHOUT` names components from `HYDRA_COMPONENTS` in the Makefile; a
-name not there stops the build. Each becomes a qmake config
-`without_<name>`, and its block in `hydra.pro` drops the component's sources
-and defines `HYDRA_WITHOUT_<NAME>` for the code that reaches it, which is
-guarded `#ifndef` -- so a build without a part has no code path into it at
-all, rather than a path that checks a flag. `hydra --version` says what was
-left out ("built without: mirror", from `build_components.h`). A change of
-what is left out cleans the build directory, as a change of flags does: an
-object compiled with a part linked into a build without it is the bug this
-is for. `make check-without` builds each component left out alone and all of
-them together, each in `build-without-<name>` (`make clean` removes them),
-and checks each binary names what it left out; a gate run deliberately, not
-part of `make test`, about a full build each. The switches are the qmake
-build's; fmake builds the whole program.
+**Here:**
 
-| Component | What it is | Sources |
-|---|---|---|
-| `mirror` | importing and following another browser's tabs | `session_import`, `session_mirror` |
+- **`Kconfig`** at the root declares each component, its help -- what a build
+  without it lacks -- and what it depends on. The platform is a symbol,
+  `ANDROID`, a fact of the build and never a choice (genconfig sets it), so a
+  component that cannot work on a phone says `depends on !ANDROID` once,
+  instead of an `#ifdef Q_OS_ANDROID` hiding its menu.
+- **`configs/desktop_defconfig`, `configs/android_defconfig`**: what each
+  build differs from the defaults by -- nothing, so far.
+- **Each build directory keeps its `.config`**, made from its platform's
+  defconfig the first time; `tool/genconfig.py` (hal9001's, cut to what
+  hydra needs; Kconfiglib 14.1.0 vendored in `third_party/kconfiglib`)
+  writes `hydra_config.h` -- `#define CONFIG_X 1` for each component built
+  in, and `HYDRA_LEFT_OUT` for `--version` -- and `config.pri`, each only when
+  its text changes, so an unchanged configuration rebuilds nothing and a
+  changed one rebuilds what includes the header. No clean by hand.
+- **`hydra.pro` chooses sources by the configuration**: each component's
+  files under its symbol (`MIRROR_SOURCES`), kept only where it is `y`.
+- **The code meets a component in one boundary header**, which reads
+  `CONFIG_` through `src/config.h` and declares the real entry when the
+  component is built and an inline stub when not (`src/mirror.h`). The
+  component wires itself into the window -- its menus, its objects -- so the
+  shell calls the entry and carries no conditional. A `#if CONFIG_` outside a
+  boundary header is a path only some builds compile; it is not written.
+- **A build that runs no configuration** (fmake, which reads the sources
+  alone; the test suites, which compile `src/` themselves) gets every
+  component: `src/config.h`'s fallback list, held equal to Kconfig by
+  `make config-fallback`, part of `make style`.
 
-**The plan for the rest**, each moved under the switch in turn, smallest
-first so the mechanism is proven before the large ones: `kiosk`
-(`kiosk_controller`), `torrent` (`torrent_download_source`; today it is left
-out only when libtorrent is missing), `keepass` (`keepass_*`), `ai` (the
-providers, jobs, investigation, reorganizer, filter evolution), `media`
-(detection, yt-dlp, streams, capture, players), `site_apps` (Messenger and
-the feed), and Android's `notifications` sorter. The tree, the page view,
-the policy engine and the filters are the browser itself and are not
-switches.
+    make menuconfig                # choose; savedefconfig writes it back minimal
+    make desktop_defconfig         # the build's .config from configs/
+    make allnoconfig | allyesconfig | randconfig SEED=n
+    make check-configs             # allno, allyes, desktop, three randconfigs
+
+`make check-configs` builds each in `build-config-<name>` and checks each
+binary's "built without" against its configuration; the random ones print
+their seeds (`CHECK_SEEDS="a b c"` repeats them). A gate run deliberately,
+about a full build each, not part of `make test`.
+
+| Component | Kconfig | What it is | Sources |
+|---|---|---|---|
+| `MIRROR` | `depends on !ANDROID` | importing and following another browser's tabs | `mirror`, `session_import`, `session_mirror` |
+
+**The plan for the rest**, each moved under Kconfig as the mirror was --
+its own boundary header, its menus wired from inside, its sources under its
+symbol, smallest first: `KIOSK` -- after page fullscreen is taken off
+the kiosk stage it rides on today (`enter_page_fullscreen` goes through
+`toggle_kiosk`), or a build without kiosk would lose a video's fullscreen
+with it -- `TORRENT` (left out today only when
+libtorrent is missing; that becomes `depends on` a detected symbol),
+`KEEPASS`, `AI`, `MEDIA`, `SITE_APPS` (with `MESSENGER` and `FEED` under it,
+and `FEED_JUDGE` depending on `AI`), and Android's `NOTIFICATIONS`. The
+tree, the page view, the policy engine and the filters are the browser
+itself and are not options.
 
 ## Build-verification state
 

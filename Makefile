@@ -45,8 +45,9 @@
 #
 # TARGETS
 #   make              -- build the desktop app
-#   make HYDRA_WITHOUT="mirror ..." -- build it without those components
-#   make check-without -- build each component left out, and all of them
+#   make menuconfig   -- choose which components this build has (Kconfig);
+#                        savedefconfig, NAME_defconfig, allno/allyes/randconfig
+#   make check-configs -- build allno, allyes, the defconfigs and randconfigs
 #   make run          -- build and run it on a copy of the sample tree, so
 #                        running the browser never dirties a tracked file
 #   make test         -- build and run every suite that needs nothing but a
@@ -211,27 +212,28 @@ ifdef SANITIZE
 QMAKE_CONFIG += sanitizer sanitize_address sanitize_undefined
 endif
 
-# **Components left out of a build** (holder, 2026-12-14: "We need to be able
-# to build time disable parts of hydra based on need as it has so many
-# different components, this will ensure we don't get crazy code path bugs
-# too"; project.md #build-components). `make HYDRA_WITHOUT="mirror"` builds a
-# hydra without those parts: their sources are not compiled, and the code
-# that reaches them is not either (HYDRA_WITHOUT_<NAME>). A name not in the
-# list stops the build rather than being ignored, and `make check-without`
-# builds each one left out, and all of them, so a path that only one build
-# takes is compiled before somebody needs it.
-HYDRA_COMPONENTS := mirror
-HYDRA_WITHOUT ?=
-ifneq ($(filter-out $(HYDRA_COMPONENTS),$(HYDRA_WITHOUT)),)
-$(error HYDRA_WITHOUT names $(filter-out $(HYDRA_COMPONENTS),$(HYDRA_WITHOUT)); the components are: $(HYDRA_COMPONENTS))
-endif
-QMAKE_CONFIG += $(addprefix without_,$(sort $(HYDRA_WITHOUT)))
-
-# **Every build the switch makes, built** (`make check-without`): each
-# component left out alone, then all of them, each in a directory of its own
-# so none rebuilds another, and each binary asked what it is. A gate, run
-# deliberately: about a full build each, so not part of `make test`.
-WITHOUT_BUILD_DIRS := $(addprefix build-without-,$(HYDRA_COMPONENTS) all)
+# **The configuration: which components a build has** (holder, 2026-12-14,
+# "learn from Linux and HAL9001 how to properly handle conditional code
+# projects"; project.md #build-config). Linux's model, as hal9001 carries it:
+# `Kconfig` declares each component, its help and what it depends on;
+# `configs/<name>_defconfig` records a configuration as what differs from the
+# defaults; each build directory keeps its own `.config` -- made from
+# configs/desktop_defconfig the first time -- and tool/genconfig.py writes
+# hydra_config.h (for the sources) and config.pri (for hydra.pro) from it,
+# each only when its text changes.
+#
+#   make menuconfig          choose, in the terminal; the build's .config
+#   make savedefconfig       that choice, minimal: $(BUILD_DIR)/defconfig
+#   make NAME_defconfig      the build's .config from configs/NAME_defconfig
+#   make allnoconfig, allyesconfig, randconfig [SEED=n]
+#   make check-configs       build every configuration that matters
+PYTHON ?= python3
+GENCONFIG = $(PYTHON) -B tool/genconfig.py
+CONFIG_DEPS = Kconfig tool/genconfig.py third_party/kconfiglib/kconfiglib.py \
+              $(wildcard configs/*_defconfig)
+# The builds `make check-configs` makes, named here so `make clean` removes them.
+CHECK_CONFIGS = allno allyes desktop rand1 rand2 rand3
+CHECK_CONFIG_DIRS := $(addprefix build-config-,$(CHECK_CONFIGS))
 
 # What a build hands qmake from the environment, ADDED to what hydra.pro
 # says and never replacing it (the debian-packaging rule). dh puts Debian's
@@ -411,25 +413,58 @@ SOURCE_LIST = $(BUILD_DIR)/sources.list
 
 # First, because a bare `make` builds the first target in the file: with the
 # stamp's rule above this one, `make` built only the stamp and said nothing.
-all: $(BUILD_DIR)/qt.source $(BUILD_DIR)/Makefile
+all: $(BUILD_DIR)/qt.source $(BUILD_DIR)/config.stamp $(BUILD_DIR)/Makefile
 	@$(MAKE) --no-print-directory -C $(BUILD_DIR) -j$(JOBS)
 
-# The gate for HYDRA_WITHOUT (above, where the components are named). Below
-# `all`, which make takes as the default goal for being first: put above it,
-# a bare `make` ran this, and this ran make, which ran this (2026-12-14).
-.PHONY: check-without
-check-without:
-	@set -e; \
-	for c in $(HYDRA_COMPONENTS) all; do \
-		if [ "$$c" = all ]; then w="$(HYDRA_COMPONENTS)"; else w="$$c"; fi; \
-		echo "check-without: building without $$w"; \
-		mkdir -p build-without-$$c; \
-		$(MAKE) --no-print-directory all BUILD_DIR=build-without-$$c HYDRA_WITHOUT="$$w" >build-without-$$c/check.log 2>&1 \
-		  || { echo "check-without: FAILED without $$w; see build-without-$$c/check.log"; tail -20 build-without-$$c/check.log; exit 1; }; \
-		got=$$(build-without-$$c/hydra --version | sed -n 's/^built without: //p' | tr ' ' '\n' | sort | xargs); \
-		want=$$(echo $$w | tr ' ' '\n' | sort | xargs); \
-		[ "$$got" = "$$want" ] || { echo "check-without: build-without-$$c/hydra says it left out '$$got', not '$$want'"; exit 1; }; \
-		echo "check-without: ok without $$w"; \
+# **The build's configuration, brought up to date** -- made from the
+# desktop's defconfig the first time, a new Kconfig option taking its default
+# after. A stamp, always touched, because genconfig leaves an output alone
+# when its text is unchanged: the outputs' own times then say whether
+# anything built from them is out of date (hal9001's Makefile, the same rule).
+$(BUILD_DIR)/config.stamp: $(CONFIG_DEPS) $(wildcard $(BUILD_DIR)/.config)
+	@$(GENCONFIG) sync $(BUILD_DIR)
+	@touch $@
+$(BUILD_DIR)/hydra_config.h $(BUILD_DIR)/config.pri: $(BUILD_DIR)/config.stamp ;
+
+.PHONY: menuconfig savedefconfig allnoconfig allyesconfig randconfig check-configs config-fallback
+menuconfig: $(BUILD_DIR)/config.stamp
+	@KCONFIG_CONFIG=$(BUILD_DIR)/.config HYDRA_PLATFORM=desktop srctree=$(CURDIR) \
+	   $(PYTHON) -B third_party/kconfiglib/menuconfig.py Kconfig
+	@$(GENCONFIG) sync $(BUILD_DIR)
+savedefconfig: $(BUILD_DIR)/config.stamp
+	@$(GENCONFIG) savedefconfig $(BUILD_DIR) && echo "wrote $(BUILD_DIR)/defconfig"
+%_defconfig: configs/%_defconfig
+	@$(GENCONFIG) defconfig $(BUILD_DIR) $*
+allnoconfig allyesconfig:
+	@$(GENCONFIG) $@ $(BUILD_DIR)
+randconfig:
+	@$(GENCONFIG) randconfig $(BUILD_DIR) $(SEED)
+
+# **Every configuration that matters, built** -- Linux's allnoconfig,
+# allyesconfig, the defconfigs and randconfig, each in a directory of its own,
+# and each binary asked what it left out against what its configuration says.
+# The random ones print their seeds: `make check-configs CHECK_SEEDS="a b c"`
+# builds the same three again. A gate run deliberately, about a full build
+# each, so not part of `make test`. Below `all`, the default goal for being
+# first: above it, a bare `make` ran the gate, and the gate ran make, which
+# ran the gate (2026-12-14).
+CHECK_SEEDS ?= $(shell od -An -N12 -tu4 /dev/urandom)
+check-configs:
+	@set -e; seeds="$(CHECK_SEEDS)"; \
+	for c in $(CHECK_CONFIGS); do \
+		d=build-config-$$c; mkdir -p $$d; \
+		case $$c in \
+		  allno)  $(GENCONFIG) allnoconfig $$d ;; \
+		  allyes) $(GENCONFIG) allyesconfig $$d ;; \
+		  rand*)  set -- $$seeds; seed=$$1; shift; seeds="$$*"; $(GENCONFIG) randconfig $$d $$seed ;; \
+		  *)      $(GENCONFIG) defconfig $$d $$c ;; \
+		esac; \
+		$(MAKE) --no-print-directory all BUILD_DIR=$$d > $$d/check.log 2>&1 \
+		  || { echo "check-configs: $$c FAILED to build; see $$d/check.log"; tail -20 $$d/check.log; exit 1; }; \
+		want=$$(sed -n 's/^#define HYDRA_LEFT_OUT "\(.*\)"$$/\1/p' $$d/hydra_config.h); \
+		got=$$($$d/hydra --version | sed -n 's/^built without: //p'); \
+		[ "$$got" = "$$want" ] || { echo "check-configs: $$c's hydra says it left out '$$got', its configuration '$$want'"; exit 1; }; \
+		echo "check-configs: ok $$c$${want:+ (without $$want)}"; \
 	done
 
 # **Which Qt this build was compiled against**, and a clean when it changes.
@@ -466,7 +501,7 @@ $(BUILD_DIR)/qt.source: FORCE
 	fi; \
 	printf '%s\n' "$$want" > '$@'
 
-$(BUILD_DIR)/Makefile: hydra.pro $(SOURCE_LIST) $(BUILD_DIR)/flags.source
+$(BUILD_DIR)/Makefile: hydra.pro $(SOURCE_LIST) $(BUILD_DIR)/flags.source $(BUILD_DIR)/config.pri
 	@cd $(BUILD_DIR) && $(QMAKE) $(CURDIR)/hydra.pro CONFIG+="$(QMAKE_CONFIG)" \
 	   "QMAKE_CFLAGS+=$$HANDED_CFLAGS" "QMAKE_CXXFLAGS+=$$HANDED_CXXFLAGS" \
 	   "QMAKE_LFLAGS+=$$HANDED_LFLAGS"
@@ -481,17 +516,13 @@ $(BUILD_DIR)/Makefile: hydra.pro $(SOURCE_LIST) $(BUILD_DIR)/flags.source
 $(BUILD_DIR)/flags.source $(BUILD_DIR)/Makefile: export HANDED_CFLAGS := $(HANDED_CFLAGS)
 $(BUILD_DIR)/flags.source $(BUILD_DIR)/Makefile: export HANDED_CXXFLAGS := $(HANDED_CXXFLAGS)
 $(BUILD_DIR)/flags.source $(BUILD_DIR)/Makefile: export HANDED_LFLAGS := $(HANDED_LFLAGS)
-# The components left out too: they are defines, and an object compiled with
-# a component and linked into a build without it (or the other way) is the
-# bug the switch exists to keep out.
-$(BUILD_DIR)/flags.source: export HANDED_WITHOUT := $(sort $(HYDRA_WITHOUT))
 $(BUILD_DIR)/flags.source: FORCE
-	@want="$$HANDED_CFLAGS|$$HANDED_CXXFLAGS|$$HANDED_LFLAGS|$$HANDED_WITHOUT"; \
-	if [ -f '$@' ]; then have=$$(cat '$@'); else have='|||'; fi; \
+	@want="$$HANDED_CFLAGS|$$HANDED_CXXFLAGS|$$HANDED_LFLAGS"; \
+	if [ -f '$@' ]; then have=$$(cat '$@'); else have='||'; fi; \
 	[ "$$have" = "$$want" ] && [ -f '$@' ] && exit 0; \
 	mkdir -p '$(BUILD_DIR)' || exit 1; \
 	if [ "$$have" != "$$want" ] && [ -f '$(BUILD_DIR)/Makefile' ]; then \
-		echo "build: the flags or the components left out changed; cleaning $(BUILD_DIR)'s objects"; \
+		echo "build: the flags handed to qmake changed; cleaning $(BUILD_DIR)'s objects"; \
 		make -o Makefile -C '$(BUILD_DIR)' clean >/dev/null || exit 1; \
 	fi; \
 	printf '%s\n' "$$want" > '$@'
@@ -1151,6 +1182,9 @@ android-build: android-fresh android-check android-gradle-check
 	@$(MAKE) --no-print-directory ANDROID_ABI=$(ANDROID_ABI) \
 	   ANDROID_EDITION=$(ANDROID_EDITION) $(ANDROID_KIT_SOURCE)
 	@mkdir -p $(ANDROID_BUILD_DIR)
+	@# Its configuration, as Android: configs/android_defconfig the first
+	@# time, Kconfig's ANDROID true (project.md #build-config).
+	@$(GENCONFIG) --platform android sync $(ANDROID_BUILD_DIR)
 	cd $(ANDROID_BUILD_DIR) && \
 	  ANDROID_SDK_ROOT=$(ANDROID_SDK_ROOT) ANDROID_NDK_ROOT=$(ANDROID_NDK_ROOT) \
 	  JAVA_HOME=$(JAVA_HOME) \
@@ -1272,7 +1306,7 @@ uninstall:
 # `..`, and not `.` itself. Anything else is refused and said out loud, because
 # a clean that silently skipped what it was asked to remove is its own problem.
 clean:
-	@for d in $(sort $(BUILD_DIR) $(DEB_BUILD_DIR) $(TESTS_DIR) $(TEST_BUILD_DIRS) $(ANDROID_BUILD_DIR) $(ANDROID_BUILD_DIRS) $(WITHOUT_BUILD_DIRS)); do \
+	@for d in $(sort $(BUILD_DIR) $(DEB_BUILD_DIR) $(TESTS_DIR) $(TEST_BUILD_DIRS) $(ANDROID_BUILD_DIR) $(ANDROID_BUILD_DIRS) $(CHECK_CONFIG_DIRS)); do \
 	   case "$$d" in \
 	     "" ) echo "refusing to remove an empty path"; continue ;; \
 	     /* ) echo "refusing to remove absolute path: $$d"; continue ;; \
@@ -1350,7 +1384,13 @@ help:
 # at packaging time is finding out after every commit in between. It says what
 # it could not check rather than failing when the binary is not built.
 style: style-tool style-source style-docs jni seam resources manifest deps desktop man \
-        doc policy version-check cli-check
+        doc policy version-check cli-check config-fallback
+
+# The configuration a build that ran none gets (src/config.h, for fmake) is
+# every component Kconfig offers; a component added to one and not the other
+# is refused here (project.md #build-config).
+config-fallback:
+	@$(GENCONFIG) check-fallback
 
 jni:
 	@python3 tool/jni_check.py

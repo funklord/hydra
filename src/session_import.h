@@ -1,6 +1,6 @@
 #pragma once
 
-#include "tab_history.h"
+#include "mirrored_tab.h"
 
 #include <QByteArray>
 #include <QList>
@@ -20,19 +20,9 @@
 // implied.
 namespace session_import {
 
-struct imported_tab {
-	QString title;
-	QString url;
-	int     window = 0;   // which of the browser's windows it was in
-	bool    pinned = false;
-
-	// Where this tab had been, and which entry it was on. A record, not a Back
-	// button: only urls and titles ever cross from another browser -- no scroll
-	// position, no form contents, no engine state -- because that is all one
-	// browser's session file offers another and all that stays true once it is
-	// written down.
-	tab_history history;
-};
+// The tree's own type (mirrored_tab.h), under the name this file has always
+// given it.
+using imported_tab = mirrored_tab;
 
 // --- mozlz4 ---------------------------------------------------------------
 //

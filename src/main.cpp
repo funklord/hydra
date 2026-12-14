@@ -17,13 +17,10 @@
 // build that writes the stamp defines HYDRA_STAMPED.
 #ifdef HYDRA_STAMPED
 #include "build_stamp.h"
-#include "build_components.h"
 #endif
-// The components this build left out (`make HYDRA_WITHOUT=...`), said by
-// --version; none, for a build that did not write the list.
-#ifndef HYDRA_LEFT_OUT
-#define HYDRA_LEFT_OUT ""
-#endif
+// HYDRA_LEFT_OUT: the components this build's configuration left out, said by
+// --version (project.md #build-config).
+#include "config.h"
 
 // **A version to fall back on when the build does not supply one.**
 //

@@ -112,9 +112,7 @@
 #ifdef Q_OS_ANDROID
 #include "android_intents.h"
 #endif
-#ifndef HYDRA_WITHOUT_MIRROR
-#include "session_import.h"
-#endif
+#include "mirror.h"
 #include "autofill_controller.h"
 #include "consent_blocker.h"
 #include "consent_dialog.h"
@@ -412,30 +410,6 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	});
 
 	m_keepass  = new keepass_bridge(this);
-#ifndef HYDRA_WITHOUT_MIRROR
-	// Following Firefox, when asked to. The mirror only reports when the *tabs*
-	// differ, so this connection does not fire every time Firefox saves a
-	// scroll position.
-	m_fx_mirror = new session_mirror(this);
-	m_cr_mirror = new session_mirror(this);
-	// Named so a driver can tell them apart; they are otherwise identical
-	// objects and `findChildren` would return them in construction order,
-	// which is not a fact worth depending on.
-	m_fx_mirror->setObjectName("firefox_mirror");
-	m_cr_mirror->setObjectName("chromium_mirror");
-	connect(m_cr_mirror, &session_mirror::tabs_changed, this,
-	        [this](const QList<session_import::imported_tab> &tabs) {
-		show_mirror_tabs("chromium", "Chromium", tabs, /*from_poll=*/true);
-	});
-	connect(m_cr_mirror, &session_mirror::failed, this,
-	        [this](const QString &why) { m_status->showMessage(why, 8000); });
-	connect(m_fx_mirror, &session_mirror::tabs_changed, this,
-	        [this](const QList<session_import::imported_tab> &tabs) {
-		show_mirror_tabs("firefox", "Firefox", tabs, /*from_poll=*/true);
-	});
-	connect(m_fx_mirror, &session_mirror::failed, this,
-	        [this](const QString &why) { m_status->showMessage(why, 8000); });
-#endif
 
 	// The autofill controllers are created per view in `open_node` and their
 	// window-level signals connected in `wire_autofill`. There is no shared
@@ -2114,25 +2088,6 @@ QMenuBar *main_window::build_menu_bar() {
 
 	// Both importers together, which is the one thing the flat list made
 	// impossible: they were separated by an unrelated action and a sync toggle.
-#ifndef HYDRA_WITHOUT_MIRROR
-	QMenu *import_menu = file_menu->addMenu("&Import");
-	QAction *imp = import_menu->addAction("Tabs from &Firefox", this,
-	                                       [this] { import_firefox_tabs(); });
-	imp->setStatusTip("Read the tabs Firefox has open and show them in a folder "
-	                   "of their own");
-	QAction *impc = import_menu->addAction("Tabs from &Chromium", this,
-	                                        [this] { import_chromium_tabs(); });
-	impc->setStatusTip("Replay Chromium's session log and show the tabs it "
-	                    "leaves open");
-#ifdef Q_OS_ANDROID
-	// **Absent on a phone** (holder, 2026-12-14: "Follow chromium tabs
-	// doesn't work on mobile"; #android-features). Both read the other
-	// browser's own files, and Android keeps an app's files to that app:
-	// Chrome's tabs are in its private directory, which no other app may
-	// open. They said "No ... profile found" every time.
-	import_menu->menuAction()->setVisible(false);
-#endif
-#endif  // HYDRA_WITHOUT_MIRROR
 
 	QAction *save_act = file_menu->addAction("&Save Tree", QKeySequence::Save,
 	                                         this, &main_window::flush_tree);
@@ -2562,78 +2517,11 @@ QMenuBar *main_window::build_menu_bar() {
 	// static, whose initialisation C++ makes thread-safe).
 	QThreadPool::globalInstance()->start([] { credential_store::available(); });
 
-#ifndef HYDRA_WITHOUT_MIRROR
-	// The two mirrors together. They are the same feature twice and were four
-	// items apart, so turning both on meant finding the second one by reading.
-	QMenu *follow_menu = tools_menu->addMenu("Follow Other &Browsers");
-#ifdef Q_OS_ANDROID
-	// Absent on a phone, for the reason Import is (#android-features).
-	follow_menu->menuAction()->setVisible(false);
-#endif
-	// Off unless asked for. Reading another program's files on a schedule is
-	// not something to start doing because the feature exists, and the label
-	// says what it costs rather than only what it gives.
-	QAction *sync = follow_menu->addAction("Keep &Firefox Tabs in Sync");
-	sync->setCheckable(true);
-	// **The interval is read from the constant rather than restated.** Both
-	// tips said "every 15 seconds" and Chromium's has polled at 5 s since the
-	// interval was measured -- so the sentence a person reads while deciding
-	// whether to turn it on was wrong, and wrong in the same breath as
-	// claiming to be "the fresher of the two", which cannot both hold if both
-	// say 15. A number in prose beside a number in code drifts the moment one
-	// of them is right; composing it is the only version that cannot.
-	sync->setStatusTip(
-	  QString("Re-read Firefox's session every %1 seconds while it is running")
-	    .arg(session_mirror::k_default_interval_ms / 1000));
-	connect(sync, &QAction::toggled, this, [this, sync](bool on) {
-		if (!on) {
-			m_fx_mirror->stop();
-			m_status->showMessage("No longer following Firefox.", 5000);
-			return;
-		}
-		const QString path = session_import::firefox_session_path(
-		  session_import::firefox_profile());
-		if (path.isEmpty()) {
-			// Not ticked when nothing is followed: the mark said "following"
-			// with nothing behind it (2026-12-14, found on a phone).
-			const QSignalBlocker quiet(sync);
-			sync->setChecked(false);
-			m_status->showMessage("No Firefox session file to follow.", 8000);
-			return;
-		}
-		m_fx_mirror->start("firefox", path);
-	});
-	QAction *syncc = follow_menu->addAction("Keep &Chromium Tabs in Sync");
-	syncc->setCheckable(true);
-	syncc->setStatusTip(
-	  QString("Re-read Chromium's session every %1 seconds; it flushes about "
-	           "every 2.5 seconds, so this is the fresher of the two")
-	    .arg(session_mirror::k_chromium_interval_ms / 1000));
-	connect(syncc, &QAction::toggled, this, [this, syncc](bool on) {
-		if (!on) {
-			m_cr_mirror->stop();
-			m_status->showMessage("No longer following Chromium.", 5000);
-			return;
-		}
-		const QString path = session_import::chromium_session_path(
-		  session_import::chromium_profile());
-		if (path.isEmpty()) {
-			const QSignalBlocker quiet(syncc);
-			syncc->setChecked(false);
-			m_status->showMessage("No Chromium session file to follow.", 8000);
-			return;
-		}
-		// Chromium's session flushes about every 2.5 s, six times more often
-		// than Firefox's timer assumed. Measured at 1.3 ms per read of a real
-		// 2.2 MB file, so following it more closely costs nothing worth
-		// counting -- see the constant's own note.
-		m_cr_mirror->start("chromium", path,
-		                    session_mirror::k_chromium_interval_ms);
-	});
 
-#endif  // HYDRA_WITHOUT_MIRROR
-
-	tools_menu->addSeparator();
+	QAction *ai_section = tools_menu->addSeparator();
+	// Following and importing other browsers' tabs, where this build has it
+	// (Kconfig MIRROR): before Save Tree, and before this section.
+	mirror_attach(this, file_menu, save_act, tools_menu, ai_section);
 	QAction *reorg = tools_menu->addAction("&Reorganize Tree with AI…", this,
 	                                        &main_window::open_reorganizer);
 	reorg->setStatusTip("Propose a new tree layout; nothing changes until you accept");
@@ -8640,66 +8528,15 @@ void main_window::new_folder() {
 	}
 }
 
-#ifndef HYDRA_WITHOUT_MIRROR
-void main_window::import_firefox_tabs() {
-	const QString profile = session_import::firefox_profile();
-	const QString path    = session_import::firefox_session_path(profile);
-	if (path.isEmpty()) {
-		m_status->showMessage(
-		    profile.isEmpty()
-		        ? "No Firefox profile found."
-		        : "That Firefox profile has no session file to read.", 8000);
-		return;
-	}
-
-	QString error;
-	const QList<session_import::imported_tab> tabs =
-	  session_import::firefox_tabs(path, &error);
-	if (tabs.isEmpty()) {
-		m_status->showMessage(error.isEmpty() ? "No open tabs found." : error, 8000);
-		return;
-	}
-
-	show_mirror_tabs("firefox", "Firefox", tabs, /*from_poll=*/false);
-	m_status->showMessage(
-	    QString("Read %1 tabs from Firefox, as of %2. Drag one into your tree to "
-	             "keep it.")
-	        .arg(tabs.size())
-	        .arg(QFileInfo(path).lastModified().toString("HH:mm")), 12000);
-}
-
-// The mirror folder, from either route. Shared so a poll and a menu click
-// cannot drift into building the tree two different ways.
-void main_window::import_chromium_tabs() {
-	const QString profile = session_import::chromium_profile();
-	const QString path    = session_import::chromium_session_path(profile);
-	if (path.isEmpty()) {
-		m_status->showMessage(profile.isEmpty()
-		                          ? "No Chromium profile found."
-		                          : "That Chromium profile has no session file.",
-		                      8000);
-		return;
-	}
-	QString error;
-	const QList<session_import::imported_tab> tabs =
-	  session_import::chromium_tabs(path, &error);
-	if (tabs.isEmpty()) {
-		m_status->showMessage(error.isEmpty() ? "No open tabs found." : error, 8000);
-		return;
-	}
-	show_mirror_tabs("chromium", "Chromium", tabs, /*from_poll=*/false);
-	m_status->showMessage(
-	    QString("Replayed %1 tabs from Chromium, as of %2. Drag one into your "
-	             "tree to keep it.")
-	        .arg(tabs.size())
-	        .arg(QFileInfo(path).lastModified().toString("HH:mm")), 12000);
+void main_window::show_message(const QString &text, int timeout_ms) {
+	m_status->showMessage(text, timeout_ms);
 }
 
 void main_window::show_mirror_tabs(const QString &source, const QString &label,
-                                    const QList<session_import::imported_tab> &tabs,
+                                    const QList<mirrored_tab> &tabs,
                                     bool from_poll) {
 	QList<node *> nodes;
-	for (const session_import::imported_tab &t : tabs) {
+	for (const mirrored_tab &t : tabs) {
 		node *n = new node;
 		// Ids scoped to the mirror. A mirrored tab is never written to the tree
 		// file and never gets a state blob, but it *is* in `m_id_index` while
@@ -8746,7 +8583,6 @@ void main_window::show_mirror_tabs(const QString &source, const QString &label,
 		m_status->showMessage(
 		    QString("%1 now has %2 tabs open.").arg(label).arg(nodes.size()), 4000);
 }
-#endif  // HYDRA_WITHOUT_MIRROR
 
 
 void main_window::on_sort_mode_changed(int combo_index) {

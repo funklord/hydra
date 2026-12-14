@@ -130,21 +130,30 @@ android {
 	HEADERS -= $$files(src/android_*.h)
 }
 
-# **Components left out** (`make HYDRA_WITHOUT="..."`, project.md
-# #build-components): each `without_<name>` config drops the component's
-# sources and defines HYDRA_WITHOUT_<NAME> for the code that reaches it.
-# What was left out is written into build_components.h, for --version.
-HYDRA_LEFT_OUT =
-without_mirror {
-	# Following and importing other browsers' tabs (session_import.h).
-	SOURCES -= src/session_import.cpp src/session_mirror.cpp
-	HEADERS -= src/session_import.h src/session_mirror.h
-	DEFINES += HYDRA_WITHOUT_MIRROR
-	HYDRA_LEFT_OUT += mirror
+# **The configuration: which components this build has** (project.md
+# #build-config). The Makefile runs tool/genconfig.py into the build
+# directory before qmake, from `Kconfig` and the build's `.config`; it writes
+# hydra_config.h for the sources (through src/config.h) and config.pri, read
+# here. A component's sources are kept only where the configuration has it --
+# Linux's obj-$(CONFIG_X) -- so a build without a part does not compile it.
+!exists($$OUT_PWD/config.pri) {
+	error("no configuration in $$OUT_PWD: build with make, or run tool/genconfig.py sync $$OUT_PWD first")
 }
-HYDRA_COMPONENTS_LINE = "$${LITERAL_HASH}define HYDRA_LEFT_OUT \"$$HYDRA_LEFT_OUT\""
-HYDRA_COMPONENTS_OLD = $$cat($$OUT_PWD/build_components.h, lines)
-!equals(HYDRA_COMPONENTS_OLD, $$HYDRA_COMPONENTS_LINE): write_file($$OUT_PWD/build_components.h, HYDRA_COMPONENTS_LINE)
+include($$OUT_PWD/config.pri)
+QMAKE_INTERNAL_INCLUDED_FILES += $$OUT_PWD/config.pri
+DEFINES += HYDRA_CONFIGURED
+
+# Each component's own sources, by its Kconfig symbol. A component whose
+# boundary header carries all it needs when left out has none here.
+HYDRA_COMPONENTS = MIRROR
+MIRROR_SOURCES = src/mirror.cpp src/session_import.cpp src/session_mirror.cpp
+MIRROR_HEADERS = src/session_import.h src/session_mirror.h
+for(c, HYDRA_COMPONENTS) {
+	!equals(CONFIG_$${c}, y) {
+		SOURCES -= $$eval($${c}_SOURCES)
+		HEADERS -= $$eval($${c}_HEADERS)
+	}
+}
 
 # **Every header carrying Q_OBJECT has to be in HEADERS or moc never sees it.**
 # CMake's AUTOMOC finds `annoyed_dialog.h` and `cosmetic_filters.h` through the
