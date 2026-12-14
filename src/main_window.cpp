@@ -10827,6 +10827,10 @@ void main_window::open_messenger() {
 	        Qt::QueuedConnection);
 	w->set_let_wait(settings_store::messenger_let_wait());
 	w->set_sending(settings_store::messenger_sending());
+	if (m_structure_next) {
+		m_structure_next = false;
+		w->record_structure_next();
+	}
 	connect(w, &messenger_window::seen, m_messenger_notifier, &qtkit_desktop_notifier::withdraw_all);
 	w->show();
 }
@@ -10918,6 +10922,14 @@ QString main_window::read_conversation(const QString &thread, int older, bool st
 	if (!m_messenger_fetch->start(thread, older, &why, structure))
 		return QStringLiteral("refused: ") + why;
 	return QStringLiteral("reading");
+}
+
+QString main_window::record_structure_next() {
+	if (m_messenger_window)
+		m_messenger_window->record_structure_next();
+	else
+		m_structure_next = true;
+	return QStringLiteral("armed");
 }
 
 QString main_window::read_status(const QString &thread) const {

@@ -31,6 +31,7 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QJsonObject>
 #include <QTemporaryDir>
@@ -1053,6 +1054,35 @@ int main(int argc, char **argv) {
 		      "Messenger's own words and the clock kept, a name masked to its shape");
 		check(!rows.contains("Ben") && !rows.contains("line 3"),
 		      "and no name or message word left in it");
+	}
+
+	// **The shape of a conversation the person opens** (holder, 2026-12-14:
+	// no --force, which would mark unread messages seen): `hydra --messages
+	// --structure` arms the window, and the next conversation opened there
+	// is recorded, and only it.
+	section("the shape of the next conversation opened in the window");
+	{
+		QFile::remove(photo_dir.filePath("300/structure.jsonl"));
+		QFile::remove(photo_dir.filePath("100/structure.jsonl"));
+		messenger_window w(&host, &messenger, &store);
+		w.resize(900, 640);
+		w.show();
+		spin(300);
+		w.record_structure_next();
+		check(w.structure_armed() && w.structure_thread().isEmpty(),
+		      "armed, and nothing recorded before a conversation is opened");
+		w.show_thread("300");
+		const bool wrote = wait_for([&] {
+			return QFileInfo(photo_dir.filePath("300/structure.jsonl")).size() > 0;
+		}, 20000);
+		check(wrote && w.structure_thread() == "300" && !w.structure_armed(),
+		      QString("the conversation opened is recorded (%1 bytes)")
+		          .arg(QFileInfo(photo_dir.filePath("300/structure.jsonl")).size()));
+		w.show_thread("100");
+		spin(4000);
+		check(w.structure_thread().isEmpty() &&
+		          !QFileInfo::exists(photo_dir.filePath("100/structure.jsonl")),
+		      "and the next one opened is not");
 	}
 
 	section("a page that leaves the site wants the person");

@@ -218,6 +218,11 @@ public:
 	// "done N" or "failed: ...". Refused while the Messenger window is open,
 	// which has the page and would see its conversation switched.
 	QString read_conversation(const QString &thread, int older, bool structure = false);
+	// `hydra --messages --structure` alone: the next conversation the person
+	// opens in the Messenger window has its shape recorded. Kept until the
+	// window exists if it does not yet.
+	QString record_structure_next();
+	bool    m_structure_next = false;
 	QString read_status(const QString &thread) const;
 
 	// Bring a node that is already in the tree to the front. `open_node` does

@@ -198,6 +198,10 @@ int main(int argc, char *argv[]) {
 		  "                 refused without --force. With --structure, each\n"
 		  "                 message's shape, its words masked, is written\n"
 		  "                 beside its photos\n"
+		  "  --messages --structure\n"
+		  "                 the running Hydra writes that shape for the next\n"
+		  "                 conversation you open in its Messenger window;\n"
+		  "                 nothing is opened for you\n"
 		  "  --forget-notifications [--dry-run]\n"
 		  "                 apply the rules file's forget lines (90d, 2GB,\n"
 		  "                 each with a search) to the history now\n"
@@ -775,6 +779,8 @@ int main(int argc, char *argv[]) {
 		if (part.value(0) == QLatin1String("read-thread") && (part.size() == 3 || part.size() == 4))
 			return w.read_conversation(part.at(1), part.at(2).toInt(),
 			                           part.value(3) == QLatin1String("structure"));
+		if (request == QLatin1String("structure-next"))
+			return w.record_structure_next();
 		if (part.value(0) == QLatin1String("read-status") && part.size() == 2)
 			return w.read_status(part.at(1));
 		return QStringLiteral("unknown request");

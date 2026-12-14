@@ -43,11 +43,22 @@ public:
 	// its notification does.
 	void show_thread(const QString &thread);
 
+	// **The next conversation the person opens here has its shape
+	// recorded** (#site-app-export): structure.jsonl, words masked, as
+	// `--read --structure` writes it -- but opened by the person reading,
+	// so what it marks seen is theirs (holder, 2026-12-14: no --force).
+	// Only that conversation, until another is opened or the window
+	// closes. The thread being recorded, empty when none.
+	void record_structure_next();
+	bool structure_armed() const { return m_structure_armed; }
+	QString structure_thread() const { return m_structure_thread; }
+
 	// Whether the window may send (#site-app-send). Off by default and
 	// until the holder has tried it against the real Messenger: off, the
 	// window is read-only as before and nothing below it is reachable.
 	void set_sending(bool on);
 	bool sending() const { return m_sending; }
+	~messenger_window() override;
 
 	// How long the window may be in the background before its page goes
 	// back to the conversation list; a suite shortens it.
@@ -82,6 +93,9 @@ protected:
 	bool eventFilter(QObject *watched, QEvent *e) override;
 
 private:
+	void say_structure();
+	bool    m_structure_armed = false;
+	QString m_structure_thread;
 	void apply_away();
 	void send_now();
 	void sending_answered(const QString &nonce, bool ok, const QString &why);

@@ -26,7 +26,8 @@ void usage() {
 	std::fprintf(stderr,
 	  "usage: hydra --messages [--site SITE] [--thread ID] [--since WHEN]\n"
 	  "                        [--threads] [--no-save]\n"
-	  "       hydra --messages --read THREAD [--older N|all] [--structure] --force\n");
+	  "       hydra --messages --read THREAD [--older N|all] [--structure] --force\n"
+	  "       hydra --messages --structure\n");
 }
 
 // An ISO date or time, or a span back from now: 30m, 6h, 2d.
@@ -161,6 +162,28 @@ int site_app_command(int argc, char **argv) {
 			usage();
 			return 2;
 		}
+	}
+
+	// **The shape, from a conversation the person opens** (holder,
+	// 2026-12-14: no --force): the running copy records the next one opened
+	// in its Messenger window, and nothing is opened from here.
+	if (structure && read_thread.isEmpty()) {
+		single_instance guard(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+		QString reply;
+		if (!guard.ask(QStringLiteral("structure-next"), &reply, 10000)) {
+			std::fprintf(stderr, "hydra: --structure needs Hydra running\n");
+			return 1;
+		}
+		if (reply != QLatin1String("armed")) {
+			std::fprintf(stderr, "hydra: %s\n", qPrintable(reply));
+			return 1;
+		}
+		std::fprintf(stderr,
+		  "hydra: the next conversation you open in Hydra's Messenger window has its\n"
+		  "       shape written to %s/<conversation>/structure.jsonl, words masked,\n"
+		  "       until you open another or close the window. Nothing was opened.\n",
+		  qPrintable(messenger_app::photo_dir()));
+		return 0;
 	}
 
 	// Read now, then print that conversation as it was kept.

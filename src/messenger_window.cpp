@@ -73,6 +73,11 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 		m_host->command(QStringLiteral("have"), QJsonObject{ { QStringLiteral("urls"), urls } });
 	};
 	connect(m_app, &messenger_app::page_started, this, tell_kept);
+	// A reloaded capture forgets what it was recording; said again.
+	connect(m_app, &messenger_app::page_started, this, [this] {
+		if (!m_structure_thread.isEmpty())
+			say_structure();
+	});
 	// A page already running when the window opens has said hello before.
 	if (m_host->current() == site_app_host::state::reading)
 		QTimer::singleShot(0, this, tell_kept);
@@ -535,10 +540,35 @@ void messenger_window::refresh_threads() {
 	}
 }
 
+void messenger_window::record_structure_next() {
+	m_structure_armed = true;
+}
+
+void messenger_window::say_structure() {
+	m_host->command(QStringLiteral("structure"),
+	                QJsonObject{ { QStringLiteral("thread"), m_structure_thread } });
+}
+
+messenger_window::~messenger_window() {
+	if (!m_structure_thread.isEmpty()) {
+		m_structure_thread.clear();
+		say_structure();
+	}
+}
+
 void messenger_window::choose(const QString &thread) {
 	if (thread == m_thread)
 		return;
 	m_thread = thread;
+	// The one armed for, or none: leaving it ends the recording.
+	if (m_structure_armed) {
+		m_structure_armed = false;
+		m_structure_thread = thread;
+		say_structure();
+	} else if (!m_structure_thread.isEmpty()) {
+		m_structure_thread.clear();
+		say_structure();
+	}
 	const site_thread t = m_store->thread(m_app->id(), thread);
 	m_title->setText(t.title.isEmpty() ? thread : t.title);
 	show_head();

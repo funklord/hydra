@@ -30059,11 +30059,28 @@ schemes and drawn sizes, and labels, alt text and text with every word
 masked to its shape ("Xxx Xx") except Messenger's own vocabulary (sent,
 by, replied, edited, unsent, reacted, photo, call, days, months) and
 clock times; other digits become 9. try_site_app checks the stand-in's
-names and words are not in it. **What it waits for: the holder running
-`hydra --messages --read THREAD --older all --structure --force` once on
-a conversation with headings, reactions, edits, calls and photos** --
-which marks that conversation seen -- and handing `structure.jsonl` to a
-session; it holds no words, so it may be read.
+names and words are not in it. ~~What it waits for: the holder running `--read ... --structure --force`
+once~~ -- **the holder will not** (2026-12-14, relayed by the consumer:
+"don't run it with --force as that would read unread messages").
+
+**So the shape is taken from a conversation the person opens** (built
+2026-12-14, the consumer's first suggestion): `hydra --messages
+--structure`, with no `--read`, asks the running Hydra to record the
+**next conversation opened in its Messenger window** -- the same masked
+`structure.jsonl`, beside its photos -- and opens nothing itself.
+Recording ends when another conversation is opened or the window closes,
+and starts again when the page reloads under it. Opening it is the
+person's own reading, so what it marks seen is theirs. Rejected: `--read`
+without `--force` where the list shows nothing unread -- the list is as
+old as its last reading, and a message arriving since would be marked
+seen by a command. Rows the window brings by scrolling back are recorded
+as the capture sees them, up to its 400 a page load (not measured on the
+stand-in's older pages). **What it waits for now: the holder
+running `hydra --messages --structure`, then opening a conversation with
+headings, reactions, edits, calls and photos in Hydra's Messenger window
+and scrolling back through it**, and handing `structure.jsonl` to a
+session; it holds no words, so it may be read. `try_site_app` checks the
+one opened is recorded and the next is not.
 
 Tested: `test_site_app` (*the export*) checks one object a line, a text
 with quotes and a newline intact, the order, each filter and the
