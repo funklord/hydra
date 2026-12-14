@@ -215,6 +215,13 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 int messenger_lines::set_lines(const QList<site_line> &lines, const photo_lookup &photos,
                                const QString &title) {
 	QList<row> next = rows_of(lines, photos, title);
+	if (!m_top.isEmpty() && !lines.isEmpty()) {
+		row top;
+		top.day = true;
+		top.key = QStringLiteral("top");
+		top.display = m_top;
+		next.prepend(top);
+	}
 	// **Only what changed.** The common head and tail are kept as they are,
 	// with their measured heights; what lies between is replaced. Older lines
 	// arriving are an insertion at the top, a new message one at the bottom

@@ -341,6 +341,48 @@ const char k_capture[] = R"JS(
   // new one was held. So once Hydra has asked for a conversation, nothing
   // is read until the address names it, for 15 s at most.
   var awaiting = '', awaiting_at = 0;
+  // **The conversation's opening card, which Messenger draws above its first
+  // message** (holder, 2026-12-14: "It needs to inform us the same way
+  // facebook does that that is the start of the history"): the person's
+  // picture and name, "You're friends on Facebook", and in an encrypted chat
+  // the notice that it is secured end to end. Found by those words, in an
+  // element of the log above every message; its lines are sent once a
+  // conversation, and its shape goes into the recorded structure, since its
+  // markup has not been seen yet.
+  var opening_words = /end-to-end encrypt|you(?:'|\u2019)re friends on facebook|you are friends on facebook|say hi to your new|you both (?:follow|like|went|work|live)|you started this chat|messages and calls are secured/i;
+  var opening_sent = {};
+  var opening = function (thread, log) {
+    if (opening_sent[thread]) return;
+    var first = log.querySelector('[data-message-id]');
+    // Only below this conversation's own lines: just after a switch the page
+    // can still hold the last one's card with none of this one's drawn, and
+    // that card is the other conversation's (found by try_site_app).
+    if (!first || stale) return;
+    var leaves = log.querySelectorAll('span, div, h1, h2, h3, h4');
+    for (var i = 0; i < leaves.length; ++i) {
+      var leaf = leaves[i];
+      if (leaf.children.length || leaf.closest('[data-message-id]')) continue;
+      if (!opening_words.test(leaf.textContent || '')) continue;
+      // Above the first message drawn.
+      if (!(first.compareDocumentPosition(leaf) & Node.DOCUMENT_POSITION_PRECEDING)) continue;
+      var card = leaf.closest('[role="row"]') || leaf.parentElement || leaf;
+      for (var up = 0; up < 4 && card.parentElement && card.parentElement !== log &&
+                       !card.parentElement.querySelector('[data-message-id]'); ++up)
+        card = card.parentElement;
+      var said = [];
+      var bits = card.querySelectorAll('span, div, h1, h2, h3, h4');
+      for (var j = 0; j < bits.length && said.length < 12; ++j) {
+        if (bits[j].children.length) continue;
+        var t = (bits[j].textContent || '').replace(/\s+/g, ' ').trim();
+        if (t && t.length < 300 && said.indexOf(t) < 0) said.push(t);
+      }
+      opening_sent[thread] = 1;
+      send({ kind: 'opening', thread: thread, lines: said });
+      if (structure_on && structure_on === thread)
+        send({ kind: 'structure', thread: thread, id: 'opening', row: outline(card, 0) });
+      return;
+    }
+  };
   var lines = function () {
     var thread = thread_of(location.pathname);
     if (!thread) return;
@@ -360,6 +402,7 @@ const char k_capture[] = R"JS(
         if (stale[held[s].getAttribute('data-message-id').slice(0, 300)]) return;
       if (held.length) stale = null;
     }
+    opening(thread, log);
     var box = log.getBoundingClientRect();
     var middle = box.left + box.width / 2;
     var nodes = log.querySelectorAll('[data-message-id], [role="row"], [role="heading"], h2, h3, h4');
@@ -1243,6 +1286,29 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 				list_photo(thread, l.id, entry);
 		}
 		emit lines_read(thread, ids);
+	} else if (kind == QLatin1String("opening")) {
+		// The conversation's opening card, drawn above its first message:
+		// the page's own word that the history starts here.
+		const QString thread = field(record, "thread");
+		QStringList said;
+		for (const QJsonValue &v : record.value(QLatin1String("lines")).toArray())
+			if (said.size() < 12)
+				said << v.toString().left(300);
+		if (thread.isEmpty())
+			return;
+		// **Only a card naming this conversation**: the page can draw one
+		// conversation while its address still names another, and a card
+		// read then is the other's (try_site_app found Ben's kept for Ana).
+		// The card's name is the conversation's title, as the list gives it.
+		const QString title = store()->thread(id(), thread).title;
+		if (!title.isEmpty() && !said.contains(title)) {
+			qInfo("messenger: %s: an opening card naming another conversation, not kept", qPrintable(thread));
+			return;
+		}
+		store()->mark_start(id(), thread, QStringLiteral("page"), said);
+		qInfo("messenger: %s: the page drew the conversation's opening (%lld lines)",
+		      qPrintable(thread), qlonglong(said.size()));
+		emit opening_seen(thread);
 	} else if (kind == QLatin1String("hello")) {
 		emit page_started();
 	} else if (kind == QLatin1String("picture")) {

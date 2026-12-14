@@ -629,7 +629,9 @@ line_delegate::layout line_delegate::lay_out(const QRect &rect, const QFont &fon
 	const QFontMetrics fm(font);
 	const QFontMetrics sm(smaller(font));
 	if (index.data(day_role).toBool()) {
-		l.height = sm.lineSpacing() + 2 * k_pad + k_run_gap;
+		// A heading of more than one line: the conversation's opening card.
+		const int n = int(index.data(Qt::DisplayRole).toString().count(QLatin1Char('\n'))) + 1;
+		l.height = n * sm.lineSpacing() + 2 * k_pad + k_run_gap;
 		return l;
 	}
 	const bool own = index.data(outgoing_role).toBool();
@@ -817,15 +819,19 @@ void line_delegate::paint(QPainter *p, const QStyleOptionViewItem &option,
 		// A day: a small label in the middle, as the site's own breaks are.
 		const QString day = index.data(Qt::DisplayRole).toString();
 		const QFontMetrics sm(small);
-		const int w = sm.horizontalAdvance(day) + 3 * k_pad;
+		const QStringList rows = day.split(QLatin1Char('\n'));
+		int widest = 0;
+		for (const QString &r : rows)
+			widest = qMax(widest, sm.horizontalAdvance(r));
+		const int w = qMin(widest + 3 * k_pad, option.rect.width() - 2 * k_pad);
 		const QRect pill(option.rect.center().x() - w / 2, option.rect.top() + k_run_gap / 2 + k_pad / 2,
-		                 w, sm.lineSpacing() + k_pad);
+		                 w, int(rows.size()) * sm.lineSpacing() + k_pad);
 		QPainterPath path;
 		path.addRoundedRect(pill, pill.height() / 2.0, pill.height() / 2.0);
 		p->fillPath(path, their_bubble(pal));
 		p->setFont(small);
 		p->setPen(soft);
-		p->drawText(pill, Qt::AlignCenter, day);
+		p->drawText(pill, Qt::AlignCenter | Qt::TextWordWrap, day);
 		p->restore();
 		return;
 	}

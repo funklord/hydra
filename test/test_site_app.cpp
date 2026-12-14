@@ -126,6 +126,26 @@ int main(int argc, char **argv) {
 		      "and each says how precise it is");
 	}
 
+	section("the start of a conversation is the page's word before a guess");
+	{
+		message_store s;
+		s.take_lines("m", "t", { line("a", "first") });
+		s.mark_start("m", "t", "dry");
+		const site_thread guessed = s.thread("m", "t");
+		s.mark_start("m", "t", "page", { "Ana Lind", "You're friends on Facebook" });
+		const site_thread seen = s.thread("m", "t");
+		s.mark_start("m", "t", "dry");
+		check(guessed.start && guessed.start_by == "dry" && seen.start_by == "page" &&
+		          seen.opening.size() == 2 && s.thread("m", "t").start_by == "page",
+		      QString("a guess is made certain by the page, and not undone by a later guess (%1, %2, %3)")
+		          .arg(guessed.start_by, seen.start_by, s.thread("m", "t").start_by));
+		message_store back;
+		back.from_json(s.to_json());
+		check(back.thread("m", "t").start_by == "page" &&
+		          back.thread("m", "t").opening == QStringList({ "Ana Lind", "You're friends on Facebook" }),
+		      "and both are kept across a save");
+	}
+
 	section("a page's console line reaches the log without what it carried");
 	{
 		// The 0.72-022 trial: "Refused to connect to 'data:image/jpeg;base64,

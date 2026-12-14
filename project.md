@@ -30348,6 +30348,29 @@ precision; `test_instance` checks that a request is answered and not
 opened, and that with nobody running there is no answer and no wait.
 
 
+**The start of a conversation, as Facebook marks it** (holder, 2026-12-14:
+"It needs to inform us the same way facebook does that that is the start
+of the history"). Messenger draws an opening card above a conversation's
+first message -- the person's picture and name, "You're friends on
+Facebook", in an encrypted chat the notice that messages and calls are
+secured end to end -- and loads nothing above it. The capture finds it by
+those words in the log above the first message drawn, and only below that
+conversation's own lines and naming its title (the page can draw one
+conversation while its address names another; try_site_app found Ben's
+card kept for Ana before both guards). The store then holds `start_by:
+"page"` and the card's lines (`opening`); six asks with nothing new remain
+the fallback, `start_by: "dry"`, and a guess never undoes the page's word.
+A reading back to the start ends at the card, and the log says which ended
+it ("reached the conversation's start" or "stopped, nothing new in 6
+asks"). The export's conversation line carries both. The window draws the
+card above the first line; where the start was only guessed it says so,
+and where it is not reached, "Older messages not loaded -- scroll up for
+more", never a first line that looks like the beginning. The card's real
+markup is not yet seen: the words are what Messenger shows, and the shape
+recording now keeps the card's (`id: "opening"`) for the next trial to
+check. `test_site_app` and `try_site_app` (the stand-in draws the card at
+the top) check each part.
+
 **Photos the page holds as `data:` addresses** (the 0.72-022 trial): 155 of
 376 photos were written, and 3336 times in one reading the page's
 Content-Security-Policy refused the capture's `fetch()` of a `data:` URL --

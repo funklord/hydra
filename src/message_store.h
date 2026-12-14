@@ -9,6 +9,7 @@
 #include <QObject>
 #include <QSet>
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 
@@ -68,6 +69,15 @@ struct site_thread {
 	// Read back to the conversation's start: its first kept line is its
 	// first (messenger_fetch, `--older all`).
 	bool    start = false;
+	// **How the start is known** (holder, 2026-12-14: "It needs to inform us
+	// the same way facebook does that that is the start of the history"):
+	// "page" when the page drew the conversation's opening card above its
+	// first message -- certain -- or "dry" when asks for older lines stopped
+	// bringing any, which is a judgement. Empty while the start is not known.
+	QString start_by;
+	// The opening card's own lines, as the page drew them: the person's name,
+	// "You're friends on Facebook", the encryption notice. Empty until seen.
+	QStringList opening;
 };
 
 class message_store : public QObject {
@@ -90,7 +100,11 @@ public:
 	int take_lines(const QString &site, const QString &thread,
 	               const QList<site_line> &lines, bool screenful = true);
 	// The conversation was read back to its start.
-	void mark_start(const QString &site, const QString &thread);
+	// `by` is "page" (the opening card was seen; `opening` its lines) or
+	// "dry"; a start the page showed is never made a guess again.
+	void mark_start(const QString &site, const QString &thread,
+	                const QString &by = QStringLiteral("dry"),
+	                const QStringList &opening = QStringList());
 	// One field of a line's `extra`, read or set; set refuses past
 	// k_extra_max and for a line not kept. For what this program adds to a
 	// line itself: the photos written for another program.

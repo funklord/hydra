@@ -365,14 +365,28 @@ bool message_store::set_line_extra(const QString &site, const QString &thread,
 	return true;
 }
 
-void message_store::mark_start(const QString &site, const QString &thread) {
+void message_store::mark_start(const QString &site, const QString &thread,
+                               const QString &by, const QStringList &opening) {
 	auto s = m_sites.find(site);
 	if (s == m_sites.end())
 		return;
 	auto c = s->find(thread);
-	if (c == s->end() || c->head.start)
+	if (c == s->end())
 		return;
-	c->head.start = true;
+	site_thread &h = c->head;
+	const QString how = by == QLatin1String("page") ? by : QStringLiteral("dry");
+	QStringList lines;
+	for (const QString &l : opening.mid(0, 12))
+		lines << capped(l, k_field_max);
+	// The page's word outranks a guess, and is not taken back by one.
+	const bool better = !h.start || (how == QLatin1String("page") && h.start_by != how) ||
+	                    (how == QLatin1String("page") && !lines.isEmpty() && lines != h.opening);
+	if (!better)
+		return;
+	h.start = true;
+	h.start_by = h.start_by == QLatin1String("page") ? h.start_by : how;
+	if (!lines.isEmpty())
+		h.opening = lines;
 	emit lines_changed(site, thread);
 }
 
@@ -610,6 +624,11 @@ QByteArray message_store::export_lines(const export_query &query) const {
 				               { "unread", c->head.unread },
 				               { "lines", int(c->lines.size()) },
 				               { "spans", spans }, { "start", c->head.start } };
+				// How the start is known, and the page's own opening card.
+				if (c->head.start)
+					o.insert("start_by", c->head.start_by.isEmpty() ? QStringLiteral("dry") : c->head.start_by);
+				if (!c->head.opening.isEmpty())
+					o.insert("opening", QJsonArray::fromStringList(c->head.opening));
 				put_stamp(o, "last", c->head.last);
 				emit_line(o);
 				continue;
@@ -703,8 +722,12 @@ QByteArray message_store::to_json() const {
 			                  { "read", c.head.read_up_to },
 			                  { "picture", c.head.picture },
 			                  { "lines", lines } };
-			if (c.head.start)
+			if (c.head.start) {
 				head.insert("start", true);
+				head.insert("start_by", c.head.start_by.isEmpty() ? QStringLiteral("dry") : c.head.start_by);
+			}
+			if (!c.head.opening.isEmpty())
+				head.insert("opening", QJsonArray::fromStringList(c.head.opening));
 			convs.append(head);
 		}
 		sites.insert(site, convs);
@@ -760,8 +783,12 @@ bool message_store::from_json(const QByteArray &json) {
 				lines << l;
 			}
 			take_lines(s.key(), t.id, lines, false);
-			if (c.value("start").toBool())
-				mark_start(s.key(), t.id);
+			if (c.value("start").toBool()) {
+				QStringList opening;
+				for (const QJsonValue &v : c.value("opening").toArray())
+					opening << v.toString();
+				mark_start(s.key(), t.id, c.value("start_by").toString(), opening);
+			}
 			const QString read = c.value("read").toString();
 			if (!read.isEmpty())
 				mark_read(s.key(), t.id, read);

@@ -38,6 +38,14 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 		if (reading())
 			say_modes();
 	});
+	// The page drew the conversation's opening: what remains of a reading
+	// back to the start ends at its next step.
+	connect(m_app, &messenger_app::opening_seen, this, [this](const QString &thread) {
+		if (reading() && thread == m_thread && m_all) {
+			m_reached = true;
+			qInfo("messenger: reading %s: reached the conversation's start", qPrintable(m_thread));
+		}
+	});
 	// A page sent to a sign-in or a check reads nothing; say so at once.
 	connect(m_host, &site_app_host::state_changed, this, [this](site_app_host::state s) {
 		if (!reading())
@@ -75,6 +83,7 @@ bool messenger_fetch::start(const QString &thread, int older, QString *why, bool
 	m_seen_before = 0;
 	m_seen_lines = false;
 	m_asked_again = false;
+	m_reached = false;
 	m_status = QStringLiteral("reading 0");
 	qInfo("messenger: reading %s %s, %s older%s (%s)", qPrintable(thread), qPrintable(asker),
 	      qPrintable(m_all ? QStringLiteral("all") : QString::number(m_older_left)),
@@ -122,12 +131,22 @@ void messenger_fetch::step() {
 	if (m_all) {
 		// The ask before this one: did it show anything not yet seen?
 		const int seen = int(m_seen.size());
+		// **The page's own word first** (holder, 2026-12-14): its opening
+		// card drawn above the first message is the start, certain; six
+		// asks with nothing new is the fallback, a judgement, and the
+		// status and the store say which ended it.
+		if (m_reached) {
+			finish(QStringLiteral("done %1 start").arg(kept()));
+			return;
+		}
 		m_dry = seen > m_seen_before ? 0 : m_dry + 1;
 		qInfo("messenger: reading %s: %d lines shown so far, %d new in the last ask, %d dry of %d",
 		      qPrintable(m_thread), seen, seen - m_seen_before, m_dry, k_dry_steps);
 		m_seen_before = seen;
 		if (m_dry >= k_dry_steps) {
-			m_store->mark_start(m_app->id(), m_thread);
+			m_store->mark_start(m_app->id(), m_thread, QStringLiteral("dry"));
+			qInfo("messenger: reading %s: stopped, nothing new in %d asks; taken as the start",
+			      qPrintable(m_thread), k_dry_steps);
 			finish(QStringLiteral("done %1 start").arg(kept()));
 			return;
 		}

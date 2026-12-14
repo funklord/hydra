@@ -743,7 +743,11 @@ void messenger_window::refresh_lines() {
 	QString anchor;
 	int anchor_off = 0;
 	if (!at_bottom) {
-		const QModelIndex top = m_lines->indexAt(QPoint(4, 1));
+		QModelIndex top = m_lines->indexAt(QPoint(4, 1));
+		// Not the heading above the first line, which stays first whatever
+		// arrives: held by it, older lines would go in below the view.
+		if (top.isValid() && m_model->key(top.row()) == QLatin1String("top"))
+			top = m_model->index(top.row() + 1);
 		if (top.isValid()) {
 			anchor = m_model->key(top.row());
 			anchor_off = m_lines->visualRect(top).top();
@@ -756,6 +760,18 @@ void messenger_window::refresh_lines() {
 		return;
 	}
 	const QString thread = m_thread;
+	// **Where the history starts, as Facebook shows it** (holder,
+	// 2026-12-14): the page's opening card when it drew one; otherwise what
+	// is known, never a first line that looks like the beginning.
+	{
+		const site_thread head = m_store->thread(m_app->id(), thread);
+		if (head.start && !head.opening.isEmpty())
+			m_model->set_top(head.opening.join(QLatin1Char('\n')));
+		else if (head.start)
+			m_model->set_top(QStringLiteral("The start of the conversation, as far as Hydra could read it"));
+		else
+			m_model->set_top(QStringLiteral("Older messages not loaded \u2014 scroll up for more"));
+	}
 	const int changed = m_model->set_lines(
 	  m_store->lines(m_app->id(), thread),
 	  [this, thread](const QString &line) {

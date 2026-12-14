@@ -616,7 +616,8 @@ int main(int argc, char **argv) {
 		      "a click on a conversation opens it");
 		spin(1500);
 		int dated = 0, said = 0;
-		for (int i = 0; msgs && i < msg_count(); ++i) {
+		// From the second row: the first says where the history starts.
+		for (int i = 1; msgs && i < msg_count(); ++i) {
 			if (msgs->model()->flags(msgs->model()->index(i, 0)) == Qt::NoItemFlags)
 				++dated;
 			else
@@ -1078,6 +1079,14 @@ int main(int argc, char **argv) {
 		const QJsonObject head = QJsonDocument::fromJson(store.export_lines(q).split('\n').value(0)).object();
 		check(head.value("start").toBool() && head.value("spans").toInt() == 1,
 		      QString("one run with no gap, from the start (%1 runs)").arg(head.value("spans").toInt()));
+		// **The start as the page says it** (holder, 2026-12-14): the
+		// opening card above the first message, not six empty asks.
+		const QJsonArray card = head.value("opening").toArray();
+		check(head.value("start_by").toString() == "page" &&
+		          card.contains(QJsonValue("You're friends on Facebook")) &&
+		          card.contains(QJsonValue("Messages and calls are secured with end-to-end encryption.")),
+		      QString("the start is the page's opening card, its lines exported (%1, %2 lines)")
+		          .arg(head.value("start_by").toString()).arg(card.size()));
 
 		// **Its photo, full size, on disk** (reported 2026-12-13): the
 		// stand-in's line 37 holds one, 200 by 150, decrypted into a blob.
@@ -1247,6 +1256,31 @@ int main(int argc, char **argv) {
 		spin(5000);
 		check(shown && QFileInfo(photo).lastModified() == written,
 		      "and one already written is not written again");
+		// **The top of a conversation says where its history stands**: 300,
+		// read only near its newest, says older lines are not loaded; 500,
+		// read to its start, shows the page's opening card.
+		{
+			QListView *rows = nullptr;
+			for (QListView *l : w.findChildren<QListView *>())
+				if (l->accessibleName() == "Messages")
+					rows = l;
+			const auto top_text = [&] {
+				return rows && rows->model()->rowCount() ? rows->model()->index(0, 0).data().toString() : QString();
+			};
+			w.show_thread("300");
+			const bool partial = wait_for([&] { return top_text().startsWith("Older messages not loaded"); }, 10000);
+			check(partial, QString("a conversation not read to its start says so at the top (%1)").arg(top_text()));
+			w.show_thread("500");
+			const bool card = wait_for([&] { return top_text().contains("You're friends on Facebook"); }, 10000);
+			check(card, QString("and one read to its start shows the opening card (%1)").arg(top_text().left(80)));
+			// Each conversation's own card: just after a switch the page can
+			// still hold the last one's (Ben's card was once kept for Ana).
+			const QStringList ana = store.thread("messenger", "100").opening;
+			check(!ana.isEmpty() && ana.first() == "Ana Lind" && !ana.contains("Ben Ek"),
+			      QString("and a conversation keeps its own card, not the last one's (%1)").arg(ana.join(" / ")));
+			w.show_thread("100");
+			spin(1500);
+		}
 		// **Seen only when the person says so** (holder, 2026-12-14): Ben's
 		// conversation, unread, read in the window, stays unread; Mark as
 		// Seen marks it, as Facebook does for a page looked at.

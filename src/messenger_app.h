@@ -105,6 +105,9 @@ signals:
 	// The page's capture has started, on every load: what it should know
 	// from the window (the pictures kept) is told again.
 	void page_started();
+	// The page drew `thread`'s opening card: its history starts here
+	// (message_store::mark_start, "page").
+	void opening_seen(const QString &thread);
 	// How a conversation looks changed: looks(thread).
 	void looks_changed(const QString &thread);
 	// Whether the open conversation has a message box on the page: the

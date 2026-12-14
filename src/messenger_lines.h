@@ -35,6 +35,11 @@ public:
 	// Show these lines, in the store's order. Returns how many rows were
 	// inserted, removed or changed: zero when nothing did.
 	// `title` is the conversation's, which names its people (full_name).
+	// **What stands above the first line** (holder, 2026-12-14: tell the
+	// start of the history as Facebook does): the conversation's opening, or
+	// that older lines are not loaded. Drawn as a day heading is; none when
+	// empty. Takes effect at the next set_lines.
+	void set_top(const QString &text) { m_top = text; }
 	int set_lines(const QList<site_line> &lines, const photo_lookup &photos = {},
 	              const QString &title = {});
 	void clear();
@@ -97,6 +102,7 @@ private:
 	                          const QString &title);
 	static QPixmap strip_of(const QList<QImage> &photos);
 
+	QString m_top;   // set_top
 	QList<row> m_rows;
 	face_lookup m_faces;
 	art_lookup m_art;

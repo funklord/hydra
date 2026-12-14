@@ -163,6 +163,13 @@ var load = function (as) {
   var plain = function (html) { var d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
   var render = function () {
     var html = '';
+    // **The conversation's opening card**, as Messenger draws it above the
+    // first message once the top is reached (holder, 2026-12-14): the
+    // person's name, the friends line, and the encryption notice.
+    if (start === 0)
+      html += '<div role="row"><div><img src="/avatar/ben.png" width="60" height="60" alt="">' +
+              '<h2>' + who + '</h2><span>You\'re friends on Facebook</span>' +
+              '<span>Messages and calls are secured with end-to-end encryption.</span></div></div>';
     items.slice(start, start + shown).forEach(function (it) {
       if (it.brk) { html += '<div role="row"><h4>' + it.brk + '</h4></div>'; return; }
       var label = 'Enter, Message sent ' + it.time + ' by ' + (it.out ? 'You' : who) +
