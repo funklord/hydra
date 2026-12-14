@@ -1,4 +1,6 @@
 #include "qtwebengine_view.h"
+
+#include "console_log.h"
 #include "scheme_rules.h"
 
 #include <algorithm>
@@ -224,8 +226,18 @@ protected:
 		// default would also print it to stderr once per frame.
 		if (message.startsWith(scriptlets::report_prefix()))
 			return;
-		QWebEnginePage::javaScriptConsoleMessage(level, message, line, source);
+		// Not the engine's own printing, which writes the line whole: a
+		// data: URL's payload cut, a repeat counted (console_log.h).
+		QString print;
+		if (!m_console_repeats.next(console_log::safe(message), &print))
+			return;
+		QWebEnginePage::javaScriptConsoleMessage(level, print, line, console_log::safe(source));
 	}
+
+private:
+	console_log::repeats m_console_repeats;
+
+protected:
 
 	bool acceptNavigationRequest(const QUrl &url, NavigationType type,
 	                              bool is_main_frame) override {

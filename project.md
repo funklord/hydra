@@ -30348,6 +30348,15 @@ precision; `test_instance` checks that a request is answered and not
 opened, and that with nobody running there is no answer and no wait.
 
 
+**A page's console in the log** (the 0.72-022 trial, 2026-12-14): a long
+reading wrote 10 MB of log, two thirds of it the page refusing
+`data:image/jpeg;base64,...` -- the start of the holder's photos, in a log
+file. Every view's console line now goes through `console_log`: a `data:`
+payload cut to its length, the line capped at 500 characters, and a line
+said again printed only at its 2nd, 4th, 8th... time with the count -- ten
+thousand repeats are fourteen lines (`test_site_app`; without the cut, its
+checks fail).
+
 **The trial of 0.72-018** (2026-12-14, a consumer session on the holder's
 word, one long encrypted conversation opened in the window and scrolled
 back; its notes in this tree's inbox, recorded here). Fixed from it: the

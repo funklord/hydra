@@ -8,6 +8,7 @@
 #include "box_crypto.h"
 #include "credential_store.h"
 #include "feed_app.h"
+#include "console_log.h"
 #include "message_store.h"
 #include "site_time.h"
 
@@ -123,6 +124,31 @@ int main(int argc, char **argv) {
 		          site_time::resolve("7:02 AM", k_read).how == precision::minute &&
 		          site_time::resolve("3h", k_read).how == precision::rough,
 		      "and each says how precise it is");
+	}
+
+	section("a page's console line reaches the log without what it carried");
+	{
+		// The 0.72-022 trial: "Refused to connect to 'data:image/jpeg;base64,
+		// /9j/4AAQ...'" thousands of times, the holder's photos in the log.
+		const QString photo = QString("/9j/") + QString(1800, 'A');
+		const QString said = "Refused to connect to 'data:image/jpeg;base64," + photo + "' because it violates";
+		const QString kept = console_log::safe(said);
+		check(!kept.contains("/9j/") && kept.contains("data:image/jpeg;base64,<1804 chars>") &&
+		          kept.endsWith("because it violates"),
+		      QString("a data: URL's payload is cut to its length (%1)").arg(kept.left(120)));
+		check(console_log::safe(QString(3000, 'x')).size() < 600, "and a long line is capped");
+		console_log::repeats r;
+		int printed = 0;
+		QString print, last;
+		for (int i = 0; i < 10000; ++i)
+			if (r.next(kept, &print)) {
+				++printed;
+				last = print;
+			}
+		check(printed == 14 && last.endsWith("(8192 times)"),
+		      QString("ten thousand of one line print %1 times (%2)").arg(printed).arg(last.right(14)));
+		check(r.next("something else", &print) && print == "something else",
+		      "and a different line starts over");
 	}
 
 	section("a time is shown with its full date");
