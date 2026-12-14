@@ -540,8 +540,13 @@ line_delegate::layout line_delegate::lay_out(const QRect &rect, const QFont &fon
 	const QString context = index.data(context_role).toString();
 	QRect context_r;
 	if (!context.isEmpty()) {
-		context_r = sm.boundingRect(QRect(0, 0, inner_max - 6, 1 << 20), Qt::TextWordWrap, context);
-		context_r.setWidth(context_r.width() + 6);
+		// Laid out as it is drawn: italic, and with its emoji in colour --
+		// it was measured upright and drawn with a font that has no emoji,
+		// a box where the quote had a smile (2026-12-14).
+		QFont quoted = smaller(font);
+		quoted.setItalic(true);
+		context_r = QRect(0, 0, emoji_text_width(context, quoted, inner_max - 6) + 6,
+		                  emoji_text(nullptr, {}, context, quoted, inner_max - 6));
 		inner_w = qMax(inner_w, context_r.width());
 		if (inner_h)
 			inner_h += k_gap;
@@ -754,10 +759,8 @@ void line_delegate::paint(QPainter *p, const QStyleOptionViewItem &option,
 		p->drawLine(l.context.topLeft() + QPoint(0, 1), l.context.bottomLeft() - QPoint(0, 1));
 		QFont quoted = small;
 		quoted.setItalic(true);
-		p->setFont(quoted);
-		p->setPen(soft);
-		p->drawText(l.context.adjusted(6, 0, 0, 0), Qt::TextWordWrap | Qt::AlignLeft,
-		            index.data(context_role).toString());
+		emoji_text(p, l.context.topLeft() + QPoint(6, 0), index.data(context_role).toString(), quoted,
+		           l.context.width() - 6, soft);
 		p->setFont(option.font);
 		p->setPen(ink);
 	}
