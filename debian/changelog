@@ -1,3 +1,13 @@
+hydra-browser (0.72-020) unstable; urgency=medium
+
+  * Messenger: Mark as Seen in the window's header for an unread
+    conversation; reading in Hydra marks nothing seen, so unread
+    conversations are fetched in the background too. The window drops
+    the "Open photo" rows and name lines as the export does, and shows up
+    to twelve photos a message, three to a row.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Mon, 14 Dec 2026 17:18:07 +0100
+
 hydra-browser (0.72-019) unstable; urgency=medium
 
   * Messenger: --read needs --force only for an unread conversation;
