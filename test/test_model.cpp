@@ -2533,38 +2533,57 @@ int main(int argc, char **argv) {
 				                      QString("f%1").arg(step));
 					break;
 				case 2: if (node *n = any_node()) sm.remove_node(n, rnd(2)); break;
-				case 3: { QList<node *> ns; for (int i = 0; i < 3; ++i)
-				              if (node *n = any_node()) ns << n;
-				          sm.remove_nodes(ns, true); } break;
+				case 3: {
+					QList<node *> ns;
+					for (int i = 0; i < 3; ++i)
+						if (node *n = any_node())
+							ns << n;
+					sm.remove_nodes(ns, true);
+					break;
+				}
 				case 4: sm.undo_delete(); break;
 				case 5: if (sm.closed_count()) sm.reopen_closed_at(0); break;
 				case 6: if (node *n = any_node()) sm.move_sibling(n, rnd(2) ? 1 : -1); break;
 				case 7: if (node *n = any_node()) sm.move_out(n); break;
 				case 8: if (node *n = any_node()) sm.move_into(n, rnd(4) ? any_folder() : nullptr); break;
 				case 9: if (node *f = any_folder()) sm.dissolve_folder(f); break;
-				case 10: { QList<node *> ns; for (int i = 0; i < 2; ++i)
-				               if (node *n = any_node()) ns << n;
-				           sm.group_into_folder(ns, QString("g%1").arg(step)); } break;
+				case 10: {
+					QList<node *> ns;
+					for (int i = 0; i < 2; ++i)
+						if (node *n = any_node())
+							ns << n;
+					sm.group_into_folder(ns, QString("g%1").arg(step));
+					break;
+				}
 				case 11: if (node *n = any_node()) sm.duplicate_node(n); break;
-				case 12: if (node *n = any_node()) {
-				             n->last_seen = QDateTime::fromSecsSinceEpoch(1700000000 + step);
-				             sm.refresh_node(n);
-				         } break;
+				case 12:
+					if (node *n = any_node()) {
+						n->last_seen = QDateTime::fromSecsSinceEpoch(1700000000 + step);
+						sm.refresh_node(n);
+					}
+					break;
 				case 13: if (node *n = any_node()) sm.set_page_title(n, QString("p%1").arg(rnd(50))); break;
-				case 14: { QHash<node *, QList<node *>> orders;
-				           node *p = rnd(2) ? any_folder() : sm.root();
-				           if (p) { QList<node *> c = p->children;
-				               for (int i = int(c.size()) - 1; i > 0; --i)
-				                   c.swapItemsAt(i, rnd(i + 1));
-				               orders.insert(p, c); }
-				           sm.adopt_order(orders); } break;
+				case 14: {
+					QHash<node *, QList<node *>> orders;
+					node *p = rnd(2) ? any_folder() : sm.root();
+					if (p) {
+						QList<node *> c = p->children;
+						for (int i = int(c.size()) - 1; i > 0; --i)
+							c.swapItemsAt(i, rnd(i + 1));
+						orders.insert(p, c);
+					}
+					sm.adopt_order(orders);
+					break;
+				}
 				case 15: proxy.set_sort_mode(static_cast<tree_sort_proxy::sort_mode>(rnd(4))); break;
-				case 16: switch (rnd(4)) {
-				             case 0: proxy.set_search_text(""); break;
-				             case 1: proxy.set_search_text(QString("%1").arg(rnd(10))); break;
-				             case 2: proxy.set_shown(static_cast<tree_sort_proxy::shown>(rnd(5))); break;
-				             default: if (rnd(20) == 0) sm.restore_snapshot(start); break;
-				         } break;
+				case 16:
+					switch (rnd(4)) {
+						case 0: proxy.set_search_text(""); break;
+						case 1: proxy.set_search_text(QString("%1").arg(rnd(10))); break;
+						case 2: proxy.set_shown(static_cast<tree_sort_proxy::shown>(rnd(5))); break;
+						default: if (rnd(20) == 0) sm.restore_snapshot(start); break;
+					}
+					break;
 				}
 				++ops;
 				if (rnd(3) == 0)

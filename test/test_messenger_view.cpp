@@ -337,12 +337,12 @@ int main(int argc, char **argv) {
 					return l;
 				};
 				t.take_lines("messenger", "78", {
-				  mk("c1", false, "Anna sent 7 photos\nOpen photo\nOpen photo\nOpen photo\nOpen photo"),
-				  mk("c2", false, "Anna\nWords of the line"),
-				  mk("c3", false, "Anna Andersson\nAnna deleted a message"),
-				  mk("c4", true, "Missed audio call\n10:42 AM\nCall again"),
-				  mk("c5", false, "Anna\nAudio call\n1 hr 29 mins\nCall back"),
-				  mk("c6", true, "Open photo") });
+					mk("c1", false, "Anna sent 7 photos\nOpen photo\nOpen photo\nOpen photo\nOpen photo"),
+					mk("c2", false, "Anna\nWords of the line"),
+					mk("c3", false, "Anna Andersson\nAnna deleted a message"),
+					mk("c4", true, "Missed audio call\n10:42 AM\nCall again"),
+					mk("c5", false, "Anna\nAudio call\n1 hr 29 mins\nCall back"),
+					mk("c6", true, "Open photo") });
 				message_store::export_query cq;
 				cq.site = "messenger";
 				cq.thread = "78";

@@ -423,7 +423,7 @@ QString drawn_text(const site_thread &head, const QList<site_line> &lines, const
 	if (line.extra.contains(QLatin1String("context")))
 		return text;
 	// The reply's own words may open with the name again, printed under
-	// the quote: "...quote😊Anna AnderssonThanks".
+	// the quote: "...quote<emoji>Anna AnderssonThanks".
 	return without_name(split_reply(text, context), line.sender, {}, full);
 }
 

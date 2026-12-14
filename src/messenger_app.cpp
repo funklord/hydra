@@ -951,8 +951,8 @@ bool messenger_app::list_photo(const QString &thread, const QString &line, const
 QJsonArray messenger_app::full_photos_kept(const QString &thread) const {
 	QJsonArray kept;
 	const QDir dir(m_photo_dir.isEmpty() ? photo_dir() : m_photo_dir);
-	for (const site_line &l : store()->lines(id(), thread))
-		for (const char *key : { "photos", "videos" })
+	for (const site_line &l : store()->lines(id(), thread)) {
+		for (const char *key : { "photos", "videos" }) {
 			for (const QJsonValue &v : l.extra.value(QLatin1String(key)).toArray()) {
 				const QJsonObject o = v.toObject();
 				const QString file = o.value(QLatin1String("file")).toString();
@@ -960,6 +960,8 @@ QJsonArray messenger_app::full_photos_kept(const QString &thread) const {
 					kept.append(l.id + (key[0] == 'v' ? QStringLiteral("#v") : QStringLiteral("#")) +
 					            QString::number(o.value(QLatin1String("n")).toInt()));
 			}
+		}
+	}
 	return kept;
 }
 
