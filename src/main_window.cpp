@@ -55,6 +55,7 @@
 #include "player_launcher.h"
 #include "remote_images.h"
 #include "qtkit/qtkit_desktop_notifier.h"
+#include "messenger_cards.h"
 #include "messenger_fetch.h"
 #include "download_manager.h"
 #include "download_route.h"
@@ -10819,6 +10820,13 @@ void main_window::open_messenger() {
 	auto *w = new messenger_window(m_messenger_host, m_messenger, m_messages, this);
 	w->setAttribute(Qt::WA_DeleteOnClose);
 	connect(w, &messenger_window::open_in_tab, this, [this](const QUrl &url) { open_url(url); });
+	connect(w, &messenger_window::open_link, this, [this](const QUrl &url) {
+		open_url(url);
+		// A Facebook video: Find Media opens over its tab and looks it up
+		// with yt-dlp, which is where it is watched (#messenger-links).
+		if (messenger_cards::facebook_video(url))
+			open_media();
+	});
 	keep_site_store_with(w, QStringLiteral("Messenger"));
 	m_messenger_window = w;
 	// Queued, so the window is gone -- `m_messenger_window` null -- by the
@@ -10854,7 +10862,12 @@ void main_window::open_feed() {
 	// Judging waits its turn with the other background AI work (#ai-jobs).
 	w->judge()->set_queue(m_ai_jobs);
 	w->setAttribute(Qt::WA_DeleteOnClose);
-	connect(w, &feed_window::open_in_tab, this, [this](const QUrl &url) { open_url(url); });
+	connect(w, &feed_window::open_in_tab, this, [this](const QUrl &url) {
+		open_url(url);
+		// A post's link to a Facebook video: watched through Find Media.
+		if (messenger_cards::facebook_video(url))
+			open_media();
+	});
 	// A story's video by the person's own player, as Watch hands one over.
 	connect(w, &feed_window::play_video, this, [this](const QUrl &file, const QUrl &page) {
 		media_item item;

@@ -29909,6 +29909,31 @@ times interleave (03:42-09:36 and 03:43-03:45 on 27 Nov), which no
 ordering of whole stretches can mend; a wrong time on one side is likelier
 than a merge, and it is left.
 
+### A message's links open; a Facebook video's is watched (2026-12-14) {#messenger-links}
+
+Status:  settled 2026-12-14
+Decides: messenger-links
+
+**The holder** (2026-12-14): "Enable watching of linked FB-videos." Two
+causes, one of them total: **no link in a Messenger line could be opened**
+-- the window drew the words and nothing more -- and a Facebook video's
+page, reached in a tab, is a page like any other. The engine is not the
+cause: measured the same day, this machine's WebEngine plays H.264, AAC,
+VP9 and AV1, MSE included.
+
+Now a click on a line with one link opens it; with several, and on the
+context click, a menu names each ("Watch ..." for a video). A Facebook
+video's page -- `/watch?v=`, `/reel/`, `/share/v/` and `/share/r/`,
+`<name>/videos/`, `video.php`, `fb.watch` -- opens in a tab with Find
+Media over it, which looks it up with yt-dlp and offers Watch through the
+chosen player, the route every other video site already has; a feed
+post's link to one does the same. Links are found in the words
+(`messenger_cards::links_in`: http(s) and `www.` addresses, a sentence's
+punctuation off, each once); `test_messenger_view` checks both. **Not
+known**: whether yt-dlp reads a Facebook video that needs the account's
+sign-in; it is not given the browser's cookies. The links are not drawn
+apart from the words yet.
+
 ### Times shown with their full date (2026-12-14) {#site-app-dates}
 
 Status:  settled 2026-12-14

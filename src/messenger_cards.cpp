@@ -246,6 +246,36 @@ call_reading call_of(const QString &text) {
 	return c;
 }
 
+QList<QUrl> links_in(const QString &text) {
+	static const QRegularExpression address(
+	  QStringLiteral("\\b(?:https?://|www\\.)[^\\s<>\"\u201c\u201d]+"),
+	  QRegularExpression::CaseInsensitiveOption);
+	QList<QUrl> out;
+	auto it = address.globalMatch(text);
+	while (it.hasNext() && out.size() < 20) {
+		QString a = it.next().captured(0);
+		while (!a.isEmpty() && QStringLiteral(".,;:!?)]}'\u2019").contains(a.back()))
+			a.chop(1);
+		const QUrl url = QUrl::fromUserInput(a);
+		if (url.isValid() && (url.scheme() == QLatin1String("http") || url.scheme() == QLatin1String("https")) &&
+		    !out.contains(url))
+			out << url;
+	}
+	return out;
+}
+
+bool facebook_video(const QUrl &url) {
+	const QString host = url.host().toLower();
+	if (host == QLatin1String("fb.watch"))
+		return true;
+	if (host != QLatin1String("facebook.com") && !host.endsWith(QLatin1String(".facebook.com")))
+		return false;
+	static const QRegularExpression page(
+	  QStringLiteral("^/(?:watch/?$|reel/|share/[vr]/|[^/]+/videos/|video\\.php)"));
+	return page.match(url.path()).hasMatch() ||
+	       (url.path().startsWith(QLatin1String("/watch")) && url.query().contains(QLatin1String("v=")));
+}
+
 int call_seconds(const QString &detail) {
 	static const QRegularExpression part(
 	  QStringLiteral("(\\d+)\\s*(h|hr|hrs|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)\\b"),

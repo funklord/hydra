@@ -6,6 +6,8 @@
 #include "messenger_lines.h"
 #include "site_pictures.h"
 
+#include <QMenu>
+#include <QCursor>
 #include <QEvent>
 #include <QKeyEvent>
 #include <QIcon>
@@ -134,6 +136,37 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	m_lines->setFrameShape(QFrame::NoFrame);
 	// Sizes depend on the width: laid out again when it changes.
 	m_lines->setResizeMode(QListView::Adjust);
+	// **A message's links open** (holder, 2026-12-14): a click on a line
+	// with one link opens it, with several a menu of them; the same menu
+	// on the context click.
+	m_lines->setContextMenuPolicy(Qt::CustomContextMenu);
+	const auto links_menu = [this](const QModelIndex &index, const QPoint &at, bool one_opens) {
+		if (!index.isValid())
+			return;
+		const QList<QUrl> links = messenger_cards::links_in(index.data(messenger_cards::text_role).toString());
+		if (links.isEmpty())
+			return;
+		if (one_opens && links.size() == 1) {
+			emit open_link(links.first());
+			return;
+		}
+		QMenu menu(this);
+		for (const QUrl &u : links) {
+			QString shown = u.toDisplayString();
+			if (shown.size() > 80)
+				shown = shown.left(77) + QStringLiteral("…");
+			QAction *a = menu.addAction(messenger_cards::facebook_video(u) ? QStringLiteral("Watch ") + shown
+			                                                               : QStringLiteral("Open ") + shown);
+			connect(a, &QAction::triggered, this, [this, u] { emit open_link(u); });
+		}
+		menu.exec(at);
+	};
+	connect(m_lines, &QListView::clicked, this, [this, links_menu](const QModelIndex &index) {
+		links_menu(index, QCursor::pos(), true);
+	});
+	connect(m_lines, &QWidget::customContextMenuRequested, this, [this, links_menu](const QPoint &pos) {
+		links_menu(m_lines->indexAt(pos), m_lines->viewport()->mapToGlobal(pos), false);
+	});
 	rv->addWidget(m_lines, 1);
 	m_note = new QLabel(QStringLiteral("Read-only here: reply with Open in a Tab."), right);
 	m_note->setEnabled(false);

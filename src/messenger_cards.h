@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QUrl>
 #include <QColor>
 #include <QList>
 #include <QPair>
@@ -66,6 +67,14 @@ struct call_reading {
 	QString detail;   // "9:57 PM", "9 mins"; empty when none
 };
 call_reading call_of(const QString &text);
+// **The links in a message's words** (holder, 2026-12-14: a Facebook video
+// linked in a message could not be watched -- no link in a line could be
+// opened at all): each http(s) or www. address, in order, without the
+// punctuation a sentence puts after it.
+QList<QUrl> links_in(const QString &text);
+// A video's page on Facebook: /watch, /reel/, /videos/, fb.watch, a shared
+// video or reel. Opened with Find Media, where it can be watched.
+bool facebook_video(const QUrl &url);
 // A call's length from its detail, "1 hr 29 mins" -> 5340; 0 for a clock
 // ("10:42 AM") or none.
 int call_seconds(const QString &detail);

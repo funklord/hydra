@@ -82,6 +82,9 @@ public:
 signals:
 	// The person wants the real page: a reply, a call, a photo, a setting.
 	void open_in_tab(const QUrl &url);
+	// A link in a message, chosen: a Facebook video's page is opened with
+	// Find Media, to be watched (main_window).
+	void open_link(const QUrl &url);
 
 	// What arrived is `messenger_watch`'s to say (#site-app-background),
 	// since the page can outlive this window.

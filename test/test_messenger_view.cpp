@@ -366,6 +366,21 @@ int main(int argc, char **argv) {
 				check(text("c4") == "Missed audio call" && missed.value("missed").toBool() &&
 				          missed.value("kind").toString() == "audio" && !missed.contains("seconds"),
 				      QString("a missed call is fields, its clock and button gone (%1)").arg(text("c4")));
+				// **Links in the words** (holder, 2026-12-14): a video
+				// linked in a message was not to be opened at all.
+				const QList<QUrl> found = messenger_cards::links_in(
+				  "see https://www.facebook.com/reel/123456/, and www.example.org/a?b=1.\n"
+				  "also (https://fb.watch/abc) twice https://fb.watch/abc");
+				check(found.size() == 3 && found.at(0).toString() == "https://www.facebook.com/reel/123456/" &&
+				          found.at(1).host() == "www.example.org" && found.at(1).query() == "b=1" &&
+				          found.at(2).toString() == "https://fb.watch/abc",
+				      QString("a line's links found, sentence punctuation off, each once (%1)").arg(found.size()));
+				check(messenger_cards::facebook_video(found.at(0)) && messenger_cards::facebook_video(found.at(2)) &&
+				          messenger_cards::facebook_video(QUrl("https://www.facebook.com/watch/?v=42")) &&
+				          messenger_cards::facebook_video(QUrl("https://www.facebook.com/ana/videos/42/")) &&
+				          !messenger_cards::facebook_video(found.at(1)) &&
+				          !messenger_cards::facebook_video(QUrl("https://www.facebook.com/photo.php?fbid=1")),
+				      "and a Facebook video's page told from other links");
 				check(text("c5") == "Audio call" && !held.value("missed").toBool() &&
 				          held.value("seconds").toInt() == 5340,
 				      QString("and a call held says how long (%1, %2 s)").arg(text("c5"))
