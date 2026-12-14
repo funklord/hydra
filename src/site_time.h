@@ -29,7 +29,12 @@ enum class precision {
 struct stamp {
 	QDateTime when;
 	precision how = precision::none;
-	bool valid() const { return how != precision::none && when.isValid(); }
+	// **Nothing before 2004 is a time**: no site read here existed then, and
+	// a kept Messenger line from "a participant" said 1 January 1970 -- the
+	// epoch, a zero read as a time -- and was drawn under that day.
+	bool valid() const {
+		return how != precision::none && when.isValid() && when.date().year() >= 2004;
+	}
 };
 
 // `text` as printed, against `read_at`, the moment it was read (local time).

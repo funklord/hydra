@@ -236,11 +236,20 @@ int main(int argc, char **argv) {
 			const QString c = split_reply("Anna replied to youOriginal message:sure thing ok", &ctx);
 			check(c == "sure thing ok" && ctx == "Anna replied to you",
 			      "with no end to find, the quote and the reply stay together as the words");
+			site_time::stamp epoch;
+			epoch.when = QDateTime::fromSecsSinceEpoch(0);
+			epoch.how = site_time::precision::minute;
+			site_time::stamp lately = epoch;
+			lately.when = QDateTime(QDate(2026, 12, 12), QTime(9, 0));
+			check(!epoch.valid() && lately.valid(),
+			      "a time in 1970, a zero read as one, is no time; one this year is");
 			using messenger_cards::without_receipt;
 			check(without_receipt("see you thereSent 4h ago") == "see you there" &&
 			          without_receipt("ok Sent 2d ago") == "ok" &&
 			          without_receipt("Sent 4h ago") == "Sent 4h ago" &&
-			          without_receipt("I sent it") == "I sent it",
+			          without_receipt("I sent it") == "I sent it" &&
+			          without_receipt("ok thanksSent") == "ok thanks" &&
+			          without_receipt("It was Sent") == "It was Sent",
 			      "the receipt under the last line sent is not its words");
 			ctx = "kept";
 			check(split_reply("Anna replied to the thread", &ctx) == "Anna replied to the thread" && ctx == "kept",

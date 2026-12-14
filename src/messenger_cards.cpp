@@ -285,8 +285,12 @@ QString split_reply(const QString &text, QString *context) {
 QString without_receipt(const QString &text) {
 	static const QRegularExpression receipt(
 	  QStringLiteral("\\s*(?:Sent|Seen|Delivered) (?:\\d+\\s?[a-z]{1,7} ago|just now)$"));
+	// An older one with no age, run straight onto the last word: "thanksSent".
+	static const QRegularExpression bare(
+	  QStringLiteral("(?<=[\\p{Ll}\\p{P}])(?:Sent|Seen|Delivered)$"));
 	QString t = text;
 	t.remove(receipt);
+	t.remove(bare);
 	return t.isEmpty() ? text : t;
 }
 

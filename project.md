@@ -30073,8 +30073,12 @@ DevTools scraper's capture. Its eight findings and where each stands:
    send was never confirmed** -- the window waited for a line saying what
    was typed, found one with "Sent 1m ago" on it, and said Messenger had
    not shown it (#site-app-send). A name run into an opening quote mark
-   goes too. Still open: link cards' titles and lost line breaks -- the
-   real page's structure.
+   goes too, and an older receipt with no age run onto the last word
+   ("thanksSent"). **A kept line from "a participant" was dated 1 January
+   1970** -- the epoch, a zero read as a time -- and drawn under that day;
+   a stamp before 2004 is no time now (`site_time::stamp::valid`), for the
+   window, the export and what the store writes. Still open: link cards'
+   titles and lost line breaks -- the real page's structure.
 5. *Reactions mostly lost* (2 of 15) -- open, same reason.
 6. *A group's time claimed as the line's minute* (14:52 where the line's
    tooltip says 14:54) -- open: whether the label's time is the line's or
