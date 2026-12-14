@@ -28940,6 +28940,21 @@ hands the file to the person's own player as Watch does; on a link, opens it
 in a tab. Likes and comments stay on the real page (#site-app-send has the
 reasoning for writing; the feed does not write).
 
+**A photo post's own page is not its link** (holder, 2026-12-14: "there
+are still many bugs with the posts that have images"; no examples given).
+Read in the kept feed, addresses and counts only: every story with a photo
+also carried a `link` to `facebook.com/photo.php` with no title or picture --
+the attachment's own address, taken as an outside link when the renderer
+named none -- so each drew an empty three-line link box over its picture.
+Now an attachment that is the story's own photo or video gives no link when
+its address is on facebook.com (a real outside link behind the click
+tracker still does), and a kept story's untitled, pictureless link to a
+Facebook photo or video page is not drawn. `test_site_app` reads such a
+post; without the rule its check fails. The same post kept twice was not a
+fault: it was in two of the feed's views. Only 3 of the 25 kept stories had
+a picture, so the holder's other faults with image posts are not yet seen;
+examples, or a feed with albums and shared photo posts, would show them.
+
 ### A story's comments, read (2026-12-03) {#site-app-feed-comments}
 
 Status:  settled 2026-12-03

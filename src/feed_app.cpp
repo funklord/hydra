@@ -621,8 +621,18 @@ feed_story story_of(const QJsonValue &node) {
 		// A link: where it goes, what it is called, whose it is, its picture.
 		const QJsonValue lr = at(att, "story_attachment_link_renderer.attachment");
 		const QString web = web_link(at(lr, "web_link.url").toString());
+		// The attachment's own address is the photo's or video's page on
+		// Facebook when it is the story's media (the holder, 2026-12-14:
+		// "many bugs with the posts that have images" -- every photo post
+		// drew an empty link box over its picture): a link only otherwise.
+		const bool own_media = !subs.isEmpty() || type == QLatin1String("Photo") ||
+		                       type == QLatin1String("Video");
+		const QString address = web_link(at(att, "url").toString());
+		const QString host = QUrl(address).host().toLower();
+		const bool on_facebook = host == QLatin1String("facebook.com") ||
+		                         host.endsWith(QLatin1String(".facebook.com"));
 		if (s.outside.isEmpty())
-			s.outside = !web.isEmpty() ? web : web_link(at(att, "url").toString());
+			s.outside = !web.isEmpty() ? web : own_media && on_facebook ? QString() : address;
 		if (!web.isEmpty() && s.link_title.isEmpty()) {
 			s.link_title  = text_at(att, { "title_with_entities.text" }).left(300);
 			s.link_domain = text_at(a, { "source.text" }).left(100);

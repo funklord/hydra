@@ -2,6 +2,7 @@
 
 #include "remote_images.h"
 
+#include <QRegularExpression>
 #include <QApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -22,6 +23,22 @@ const int k_link_image = 72;
 const int k_picture_h = 180;
 const int k_single_h_max = 360;
 const int k_video_h = 220;
+
+// **A link card only for a link somewhere** (2026-12-14): stories kept before
+// the reader learned better carry their own photo's page on Facebook as a
+// link with no title or picture, and drew an empty box over the photo.
+bool shown_link(const QJsonObject &link) {
+	if (link.isEmpty())
+		return false;
+	if (!link.value(QLatin1String("title")).toString().isEmpty() ||
+	    !link.value(QLatin1String("image")).toString().isEmpty())
+		return true;
+	const QUrl url(link.value(QLatin1String("url")).toString());
+	const QString host = url.host().toLower();
+	const bool facebook = host == QLatin1String("facebook.com") || host.endsWith(QLatin1String(".facebook.com"));
+	static const QRegularExpression own(QStringLiteral("^/(photo(\\.php)?|photos|videos|watch|reel)\\b"));
+	return !(facebook && own.match(url.path()).hasMatch());
+}
 
 QString count_text(const QJsonObject &x) {
 	QStringList parts;
@@ -86,7 +103,7 @@ layout delegate::lay_out(const QRect &rect, const QFont &font, const QModelIndex
 		y += body + k_gap;
 	}
 	const QJsonObject link = x.value(QLatin1String("link")).toObject();
-	if (!link.isEmpty()) {
+	if (shown_link(link)) {
 		const bool pic = !link.value(QLatin1String("image")).toString().isEmpty();
 		const QFontMetrics fm(font);
 		const int h = qMax(pic ? k_link_image : 0, fm.lineSpacing() * 3 + 2 * k_gap);

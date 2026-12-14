@@ -659,6 +659,16 @@ int main(int argc, char **argv) {
 		check(rx.value("photos").toInt() == 2 &&
 		        rx.value("link").toObject().value("url").toString() == "https://example.org/a",
 		      "the photos and the link go with it, beside the words");
+		// **A photo's own page is not a link** (2026-12-14: every photo post
+		// drew an empty link box over its picture): the attachment's address
+		// is the photo on Facebook.
+		QJsonObject photo = QJsonDocument::fromJson(story("11", t0, "Fa", "sun").toUtf8()).object();
+		photo.insert("attachments", QJsonDocument::fromJson(R"([{"styles":{"attachment":{)"
+		  R"("url":"https://www.facebook.com/photo.php?fbid=1&set=a.2",)"
+		  R"("media":{"__typename":"Photo"}}}}])").array());
+		const feed_story ph = feed_app::stories_in(edge(line_of(photo))).value(0);
+		check(ph.photos == 1 && ph.outside.isEmpty() && !feed_app::extra_of(ph).contains("link"),
+		      QString("a photo post's own page is not taken as its link (%1)").arg(ph.outside));
 
 		// **A whole story** (#site-app-feed-whole), every part where the
 		// measured answers keep it.
