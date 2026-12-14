@@ -30377,6 +30377,44 @@ now holds a `backdrop` row -- each covering element's tag, role and the
 kind of each background (url, gradient, none), no address -- and the log
 says what was found, so the next trial says where the picture is.
 
+### A hidden page put over the whole phone (2026-12-14) {#android-hidden-page}
+
+Status:  settled 2026-12-14
+Decides: android-hidden-page
+
+**The holder** (2026-12-14): "there was a problem before with facebook
+blocking the whole browser with some cookie prompt on the mobile making
+hydra impossible to use." Reproduced on a hull phone at the Fold3's size
+and Android version (API 35, 1768x2208 at 420 dpi), logged out. Two faults
+of one cause:
+
+- **A site app's hidden page covered the screen.** `site_app_host` holds
+  its page in a window marked `WA_DontShowOnScreen`, which Qt counts as
+  shown; on the desktop the engine then draws nothing. `android_view`
+  showed its native WebView whenever its widget was visible, so the page
+  -- 3675x6300 device pixels at 0,0 -- went over Hydra from the moment it
+  was woken until `sleep()` hid it, and `sleep()` waits for the page to
+  finish loading, which Facebook's cookie prompt keeps it from doing. The
+  log showed "view 2: shown" ten seconds after start and a blank white
+  screen over everything. It came with 0.72-019, when background reading
+  became on by default (#messenger-download): before that the page was
+  made only by opening Tools -> Messenger. Now `android_view` never shows a
+  view whose window is marked so.
+- **A first tap on the page was lost** -- Facebook's own prompt answered
+  only on the second "Decline optional cookies" -- while that view, shown
+  and hidden again, had been over the page; with the fix the first tap
+  answers it.
+
+**Background reading stays off by default on Android.** It was asked for
+and built for the desktop, Android is deferred until the desktop is done,
+and on a phone it would load Facebook every few minutes on the phone's
+data and battery, behind a cookie prompt nobody could answer. Chosen in
+Settings, it runs, unseen.
+
+`test/android/hidden_page.sh SERIAL APK` (an emulator or a hull phone
+only; it clears Hydra's data) checks both: left alone, no hidden page is
+made; chosen, it loads and is never shown.
+
 ### Mark as Seen, the person's to press (2026-12-14) {#messenger-mark-seen}
 
 Status:  settled 2026-12-14

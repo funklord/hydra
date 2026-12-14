@@ -1708,7 +1708,16 @@ void android_view::sync_geometry() {
 	                                    jint(m_widget->height() * dpr));
 	// Never visible while a dialog is up, whatever the widget thinks: the widget
 	// is perfectly visible, it is just underneath something.
-	const bool shown = m_widget->isVisible() && !m_blocked && !m_obscured;
+	// **Nor in a window that is never drawn** (holder, 2026-12-14: "facebook
+	// blocking the whole browser with some cookie prompt on the mobile
+	// making hydra impossible to use"). A site app's page is held by a
+	// window marked WA_DontShowOnScreen, which Qt counts as shown; on the
+	// desktop the engine then draws nothing, but here the native WebView was
+	// put over everything -- 3675x6300 at 0,0 on a Fold3-sized emulator --
+	// from the moment the page was woken until it finished loading, which
+	// Facebook's cookie prompt keeps it from doing (#android-hidden-page).
+	const bool drawn = !m_widget->window()->testAttribute(Qt::WA_DontShowOnScreen);
+	const bool shown = drawn && m_widget->isVisible() && !m_blocked && !m_obscured;
 	// The live page is back: its picture goes.
 	if (shown && !m_widget->pixmap().isNull()) {
 		m_widget->clear();

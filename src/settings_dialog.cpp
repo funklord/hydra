@@ -344,18 +344,28 @@ void set_messenger_notify(bool on) {
 	s.sync();
 }
 
+// On the desktop only (#android-hidden-page): it was asked for and built
+// there, Android is deferred until the desktop is done, and on a phone it
+// would load Facebook every few minutes, on its data and battery, behind a
+// cookie prompt nobody could answer.
+#ifdef Q_OS_ANDROID
+constexpr bool k_messenger_background_default = false;
+#else
+constexpr bool k_messenger_background_default = true;
+#endif
+
 bool messenger_background() {
 	QSettings s = open_settings();
 	// **On by default** (holder, 2026-12-14: Hydra "should" read and
 	// download in the background; #messenger-download). It was off, as the
 	// two above, since Facebook's page is loaded every few minutes whether
 	// or not anybody opened Messenger; nobody who chose either keeps less.
-	return s.value("siteApps/messengerBackground", true).toBool();
+	return s.value("siteApps/messengerBackground", k_messenger_background_default).toBool();
 }
 
 void set_messenger_background(bool on) {
 	QSettings s = open_settings();
-	store_choice(s, "siteApps/messengerBackground", on, true);
+	store_choice(s, "siteApps/messengerBackground", on, k_messenger_background_default);
 	s.sync();
 }
 
