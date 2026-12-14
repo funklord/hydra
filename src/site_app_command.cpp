@@ -15,6 +15,7 @@
 #include <QThread>
 
 #include <cstdio>
+#include <unistd.h>
 
 // `hydra --messages`: what the site apps have read, for another program
 // (project.md, #site-app-export). No window, no engine: it reads the store
@@ -83,6 +84,12 @@ int read_command(const QString &thread, int older, bool structure) {
 	QElapsedTimer still;
 	still.start();
 	QString last;
+	// **A line rewritten in place only on a terminal** (the 0.72-022 trial:
+	// in a log the \r lines ran together, "hydra: read 0 lineshydra: read 274
+	// lines..."). Anywhere else, a whole line at most every 30 seconds.
+	const bool terminal = isatty(fileno(stderr));
+	QElapsedTimer said;
+	said.start();
 	while (still.elapsed() < 600000) {
 		QThread::msleep(1000);
 		if (!guard.ask(QStringLiteral("read-status\t%1").arg(thread), &reply, 5000)) {
@@ -105,7 +112,12 @@ int read_command(const QString &thread, int older, bool structure) {
 		if (reply != last) {
 			last = reply;
 			still.restart();
-			std::fprintf(stderr, "hydra: read %s lines\r", qPrintable(reply.section(' ', 1, 1)));
+			if (terminal) {
+				std::fprintf(stderr, "hydra: read %s lines\r", qPrintable(reply.section(' ', 1, 1)));
+			} else if (said.elapsed() >= 30000) {
+				said.restart();
+				std::fprintf(stderr, "hydra: read %s lines\n", qPrintable(reply.section(' ', 1, 1)));
+			}
 		}
 	}
 	std::fprintf(stderr, "hydra: the reading stopped moving\n");
