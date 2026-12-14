@@ -2531,6 +2531,22 @@ int main(int argc, char **argv) {
 			      QString("Suspended tabs: none yet, and the empty tree says the "
 			              "Show choice did it, not a search (%1)")
 			          .arg(empty ? empty->text().section('\n', 0, 0) : QString("no label")));
+			{
+				// One suspended in the shut folder: it arrives, open.
+				node *two = w.m_model->node_by_id("t2");
+				two->type = node_type::suspended_tab;
+				w.m_model->refresh_node(two);
+				spin(50);
+				const QModelIndex f2 = w.m_proxy->mapFromSource(
+				  w.m_model->index_for_node(w.m_model->node_by_id("f2")));
+				check(shown("t2") && shown("f2") && w.m_tree->isExpanded(f2),
+				      QString("a tab suspended meanwhile appears, its folder open to "
+				              "show it (%1 %2 %3 type %4)").arg(shown("t2")).arg(shown("f2"))
+				          .arg(w.m_tree->isExpanded(f2)).arg(int(two->type)));
+				two->type = node_type::unopened_tab;
+				w.m_model->refresh_node(two);
+				spin(50);
+			}
 			w.m_show_box->setCurrentIndex(2);
 			spin(50);
 			w.m_view_timer->start(0);

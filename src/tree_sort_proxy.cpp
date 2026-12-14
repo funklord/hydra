@@ -19,6 +19,36 @@ tree_sort_proxy::tree_sort_proxy(QObject *parent)
 	set_sort_mode(sort_mode::tree_order);
 }
 
+void tree_sort_proxy::setSourceModel(QAbstractItemModel *source) {
+	if (sourceModel())
+		disconnect(sourceModel(), nullptr, this, nullptr);
+	QSortFilterProxyModel::setSourceModel(source);
+	// Connected after the base class's own handler, so this sees its result.
+	if (source)
+		connect(source, &QAbstractItemModel::dataChanged, this, &tree_sort_proxy::recheck);
+}
+
+// **A row that now matches and is still not shown is filtered again.**
+// Recursive filtering brings the folder of a newly matching row back, but
+// a folder whose rows Qt had already mapped -- hidden by a Show choice
+// after being shown -- came back with that old list, and the row it came
+// back for stayed out of it: Show: Suspended tabs, a tab suspended in a
+// folder, and the folder appeared open and empty (test_rotation,
+// 2026-12-14). Asked only of the rows that changed, so a filter that
+// changes nothing costs a lookup per row.
+void tree_sort_proxy::recheck(const QModelIndex &top_left, const QModelIndex &bottom_right) {
+	if (!top_left.isValid() || (m_search.isEmpty() && m_shown == shown::all))
+		return;
+	const QModelIndex parent = top_left.parent();
+	for (int r = top_left.row(); r <= bottom_right.row(); ++r) {
+		const QModelIndex at = sourceModel()->index(r, 0, parent);
+		if (node_matches(at) && !mapFromSource(at).isValid()) {
+			refilter();
+			return;
+		}
+	}
+}
+
 bool tree_sort_proxy::in_tree_order() const {
 	return sortRole() == tab_tree_model::tree_order_role;
 }

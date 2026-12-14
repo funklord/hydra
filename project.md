@@ -4829,6 +4829,15 @@ insert, removal and change; `filterAcceptsRow` answers for the node alone.
 `test_model`: both directions, failing with the old walk and passing now;
 the 4000-operation ASan stress run in the same suite stays clean.
 
+**Through the real shell it took two more halves** (`test_rotation`, each
+failing without it). A folder Qt had mapped before a Show choice hid it
+came back with its old list of rows, so the newly matching tab stayed out
+of it: `tree_sort_proxy::recheck` filters again when a changed row matches
+and is still unmapped, a lookup per changed row otherwise. And the
+filter's `expandAll` ran once, when it was set, so the folder arrived shut;
+`tab_tree_view` now opens rows inserted while a search or Show choice
+holds the folds.
+
 ## The profile forgot everything, and nothing meant it to
 
 **Measured, not inferred.** `qtwebengine_factory` took

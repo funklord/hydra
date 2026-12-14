@@ -137,6 +137,20 @@ void tab_tree_view::setModel(QAbstractItemModel *m) {
 		        this, &tab_tree_view::update_empty_state);
 		connect(m, &QAbstractItemModel::rowsRemoved,
 		        this, &tab_tree_view::update_empty_state);
+		// **A row arriving while a search or a Show choice holds the folds
+		// is opened like the rest.** The filter's expandAll ran once, when it
+		// was set; a folder that comes to hold a match afterwards -- a tab
+		// suspended while Suspended tabs is shown -- arrived shut, hiding the
+		// one row it was shown for.
+		connect(m, &QAbstractItemModel::rowsInserted, this,
+		        [this](const QModelIndex &parent, int first, int last) {
+			if (!m_folds_held)
+				return;
+			for (int r = first; r <= last; ++r)
+				expandRecursively(model()->index(r, 0, parent));
+			if (parent.isValid())
+				expand(parent);
+		});
 	}
 	update_empty_state();
 	if (tab_tree_model *src = source_model()) {

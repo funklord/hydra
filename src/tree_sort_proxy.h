@@ -15,6 +15,7 @@ public:
 	enum class sort_mode { tree_order, title_asc, newest_created, recently_seen };
 
 	explicit tree_sort_proxy(QObject *parent = nullptr);
+	void setSourceModel(QAbstractItemModel *source) override;
 
 	void set_sort_mode(sort_mode mode);
 
@@ -62,6 +63,7 @@ protected:
 
 private:
 	bool node_matches(const QModelIndex &source_index) const;
+	void recheck(const QModelIndex &top_left, const QModelIndex &bottom_right);
 
 	QString m_search;
 	shown   m_shown = shown::all;
