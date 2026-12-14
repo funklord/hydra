@@ -105,6 +105,9 @@ int main(int argc, char **argv) {
 		      QString("a call and its length (%1 | %2)").arg(c2.what, c2.detail));
 		const auto c3 = call_of("Missed audio call12:04");
 		check(c3.is && c3.missed && c3.detail == "12:04", "a 24-hour clock");
+		const auto c4 = call_of("Missed video call5:36 PMCall again");
+		check(c4.is && c4.what == "Missed video call" && c4.detail == "5:36 PM",
+		      QString("the card's button is not its clock (%1)").arg(c4.detail));
 		check(call_of("Missed call").is && call_of("The video call ended").is,
 		      "the lines printed with neither");
 		check(!call_of("call me at 5").is && !call_of("can you call me tomorrow?").is &&
@@ -217,6 +220,26 @@ int main(int argc, char **argv) {
 		          without_name("Annabelle", "Anna") == "Annabelle",
 		      "a name run into a link or a script with no capitals goes; a longer name stays");
 		{
+			// A reply read before the label split it, in the shapes measured.
+			using messenger_cards::split_reply;
+			QString ctx;
+			const QString a = split_reply("Anna replied to youOriginal message:Is it on?It starts at six", &ctx);
+			check(a == "It starts at six" && ctx == "Anna replied to you: Is it on?",
+			      QString("a reply's heading and quote come out of its words (%1 | %2)").arg(a, ctx));
+			ctx.clear();
+			const QString b = split_reply(QString::fromUtf8("You replied to AnnaOriginal message:We could go to the lake, or…Yes, the lake"), &ctx);
+			check(b == "Yes, the lake" &&
+			          ctx == QString::fromUtf8("You replied to Anna: We could go to the lake, or…"),
+			      QString("a quote the page cut short ends at its ellipsis (%1 | %2)").arg(b, ctx));
+			ctx.clear();
+			const QString c = split_reply("Anna replied to youOriginal message:sure thing ok", &ctx);
+			check(c == "sure thing ok" && ctx == "Anna replied to you",
+			      "with no end to find, the quote and the reply stay together as the words");
+			ctx = "kept";
+			check(split_reply("Anna replied to the thread", &ctx) == "Anna replied to the thread" && ctx == "kept",
+			      "and a message that only mentions a reply is left alone");
+		}
+		{
 			// The export gives the words as the window draws them; the store
 			// keeps what was read (finding 4, #site-app-export).
 			message_store kept;
@@ -233,7 +256,11 @@ int main(int argc, char **argv) {
 			out.sender = "You";
 			out.outgoing = true;
 			out.text = "AnnaBelle is here";
-			kept.take_lines("messenger", "77", { in, out });
+			site_line reply;
+			reply.id = "m3";
+			reply.sender = "Anna";
+			reply.text = "Anna replied to youOriginal message:Is it on?It starts at six";
+			kept.take_lines("messenger", "77", { in, out, reply });
 			message_store::export_query q;
 			q.site = "messenger";
 			const QByteArray raw = kept.export_lines(q);
@@ -245,6 +272,9 @@ int main(int argc, char **argv) {
 			      QString("the export says the words, the name taken off an incoming line "
 			              "and an outgoing one left as it is (%1)")
 			          .arg(QString::fromUtf8(drawn).simplified().left(160)));
+			check(drawn.contains("\"text\":\"It starts at six\"") &&
+			          drawn.contains("\"context\":\"Anna replied to you: Is it on?\""),
+			      "and a reply's heading and quote go out as its context");
 			check(kept.lines("messenger", "77").value(0).text == "AnnaAnna AnderssonHello there",
 			      "and the store still holds what was read");
 		}

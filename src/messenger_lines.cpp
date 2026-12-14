@@ -148,6 +148,10 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 		// still carry it run into their first word (#messenger-calls).
 		r.text = l.outgoing ? l.text : messenger_cards::without_name(l.text, l.sender, {}, r.sender);
 		r.context = l.extra.value(QLatin1String("context")).toString();
+		// A reply read before the label split it: its heading and quote
+		// out of the words, as a new reading keeps them.
+		if (r.context.isEmpty())
+			r.text = messenger_cards::split_reply(r.text, &r.context);
 		r.outgoing = l.outgoing;
 		// A call stands on its own, as the app draws it.
 		const bool starts = last < 0 || last_own != l.outgoing || last_who != r.sender ||

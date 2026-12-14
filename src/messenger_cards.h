@@ -162,7 +162,18 @@ QString full_name(const QString &sender, const QStringList &others, const QStrin
 // its sender's names taken off the front, the whole name found among the
 // conversation's senders and its title. For `hydra --messages`, which
 // printed what the store kept (#site-app-export, finding 4).
-QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &line);
+QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &line,
+                   QString *context = nullptr);
+
+// **A reply read before the label split it** (2026-12-14, the holder's kept
+// lines through a masked window): "Anna replied to you", "Original
+// message:", the quoted line and the reply, run together. Returns the reply
+// and puts the heading and the quote in `context`, as a new reading keeps
+// them; the text unchanged and `context` untouched when it is not one. The
+// quote ends at an ellipsis the page cut it with, or where a sentence's end
+// runs straight into a capital with no space -- the glue, not a sentence.
+// With neither, the quote and the reply stay together as the text.
+QString split_reply(const QString &text, QString *context);
 
 // Up to two letters for a person or a group: "Ana Lind" -> "AL".
 QString initials(const QString &name);

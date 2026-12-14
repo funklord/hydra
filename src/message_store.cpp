@@ -541,13 +541,14 @@ QByteArray message_store::export_lines(const export_query &query) const {
 				const QString seen = l.first_seen.isValid()
 				                         ? l.first_seen.toUTC().toString(Qt::ISODate)
 				                         : QString();
+				QString context;
+				const QString text = query.text_for.contains(site)
+				                         ? query.text_for.value(site)(c->head, c->lines, l, &context)
+				                         : l.text;
 				QJsonObject o{ { "site", site }, { "thread", c->head.id },
 				               { "title", c->head.title }, { "id", l.id },
 				               { "out", l.outgoing }, { "from", l.sender },
-				               { "text", query.text_for.contains(site)
-				                            ? query.text_for.value(site)(c->head, c->lines, l)
-				                            : l.text },
-				               { "seen", seen } };
+				               { "text", text }, { "seen", seen } };
 				put_stamp(o, "when", l.when);
 				o.insert("gap_before", gap_before(i));
 				// The photos written for another program, by their full path.
@@ -561,8 +562,11 @@ QByteArray message_store::export_lines(const export_query &query) const {
 					o.insert("photo_files", files);
 				if (!l.link.isEmpty())
 					o.insert("link", l.link);
-				if (!l.extra.isEmpty())
-					o.insert("extra", l.extra);
+				QJsonObject extra = l.extra;
+				if (!context.isEmpty() && !extra.contains(QLatin1String("context")))
+					extra.insert(QStringLiteral("context"), context);
+				if (!extra.isEmpty())
+					o.insert("extra", extra);
 				emit_line(o);
 			}
 		}

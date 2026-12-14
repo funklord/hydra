@@ -177,9 +177,10 @@ public:
 		// **A line's words as the site's own view draws them**, by site:
 		// the store keeps what was read, and lines read before a capture
 		// learned better still carry its headings run into the words.
-		// Unset, the kept text.
+		// Unset, the kept text. What it takes out of the words as a heading
+		// it hands back in `context`, exported as the line's extra.context.
 		using text_fn = std::function<QString(const site_thread &, const QList<site_line> &,
-		                                      const site_line &)>;
+		                                      const site_line &, QString *context)>;
 		QHash<QString, text_fn> text_for;
 	};
 	QByteArray export_lines(const export_query &query) const;

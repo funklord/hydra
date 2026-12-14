@@ -225,6 +225,11 @@ call_reading call_of(const QString &text) {
 	if (m.hasMatch()) {
 		c.what = m.captured(1).trimmed();
 		c.detail = m.captured(2).trimmed();
+		// The card's button, run into the clock: "5:36 PMCall again"
+		// (2026-12-14, the holder's kept lines through a masked window).
+		static const QRegularExpression button(
+		  QStringLiteral("\\s*(?:call again|call back|join|rejoin)$"), QRegularExpression::CaseInsensitiveOption);
+		c.detail.remove(button);
 	} else if (bare.match(t).hasMatch()) {
 		c.what = t;
 	} else {
@@ -250,14 +255,43 @@ QString full_name(const QString &sender, const QStringList &others, const QStrin
 	return best;
 }
 
-QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &line) {
+QString split_reply(const QString &text, QString *context) {
+	static const QRegularExpression shape(
+	  QStringLiteral("^(.{1,120}? replied to .{1,80}?)\\s*Original message:\\s*(.+)$"),
+	  QRegularExpression::DotMatchesEverythingOption);
+	const QRegularExpressionMatch m = shape.match(text);
+	if (!m.hasMatch())
+		return text;
+	const QString head = m.captured(1).trimmed();
+	const QString rest = m.captured(2);
+	// Where the quote ends: after an ellipsis that something follows, or
+	// after a sentence's end (or an emoji) with a capital straight after it.
+	int cut = -1;
+	const int dots = int(rest.indexOf(QChar(0x2026)));
+	if (dots > 0 && dots + 1 < rest.size())
+		cut = dots + 1;
+	if (cut < 0) {
+		static const QRegularExpression end_then_capital(
+		  QStringLiteral("(?:[.!?)]|[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}]\\x{FE0F}?)(?=\\p{Lu})"));
+		const QRegularExpressionMatch e = end_then_capital.match(rest);
+		if (e.hasMatch())
+			cut = int(e.capturedEnd());
+	}
+	if (context)
+		*context = cut > 0 ? head + QStringLiteral(": ") + rest.left(cut).trimmed() : head;
+	return cut > 0 ? rest.mid(cut).trimmed() : rest.trimmed();
+}
+
+QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &line,
+                   QString *context) {
 	if (line.outgoing || line.sender.isEmpty())
-		return line.text;
+		return line.extra.contains(QLatin1String("context")) ? line.text : split_reply(line.text, context);
 	QStringList senders;
 	for (const site_line &l : lines)
 		if (!l.outgoing && !l.sender.isEmpty() && !senders.contains(l.sender))
 			senders << l.sender;
-	return without_name(line.text, line.sender, {}, full_name(line.sender, senders, head.title));
+	const QString text = without_name(line.text, line.sender, {}, full_name(line.sender, senders, head.title));
+	return line.extra.contains(QLatin1String("context")) ? text : split_reply(text, context);
 }
 
 QString initials(const QString &name) {
@@ -492,8 +526,13 @@ line_delegate::layout line_delegate::lay_out(const QRect &rect, const QFont &fon
 		const call_reading c = call_of(text);
 		QFont bold = font;
 		bold.setBold(true);
+		// Rounded up from the fractional advance: the integer one rounds
+		// down, and elidedText measures the true width, so a title a
+		// fraction wider than its rounded width was cut to "Missed video c..."
+		// (2026-12-14).
 		const int w = k_call_icon + k_pad +
-		              qMax(QFontMetrics(bold).horizontalAdvance(c.what), sm.horizontalAdvance(c.detail));
+		              int(std::ceil(qMax(QFontMetricsF(bold).horizontalAdvance(c.what),
+		                                 QFontMetricsF(smaller(font)).horizontalAdvance(c.detail)))) + 1;
 		text_r = QRect(0, 0, qMin(w, inner_max), qMax(k_call_icon, fm.lineSpacing() + sm.lineSpacing()));
 		inner_w = qMax(inner_w, text_r.width());
 		inner_h += text_r.height();

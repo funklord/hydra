@@ -30052,9 +30052,20 @@ DevTools scraper's capture. Its eight findings and where each stands:
    system lines ("sent a photo"). `hydra --messages` printed the kept text
    raw; it now prints the words as the window draws them
    (`export_query::text_for`, `messenger_cards::drawn_text`), and the store
-   keeps what was read. Still open: a reply's quote run into its message
-   on lines read before the label-based split, link cards' titles, calls,
-   and lost line breaks -- the real page's structure.
+   keeps what was read. **A reply read before the label-based split**
+   ("Anna replied to you", "Original message:", the quote and the reply
+   run together; 7 kept lines) is split where the quote was cut with an
+   ellipsis or a sentence's end runs into a capital, the heading and quote
+   drawn over the reply and exported as `extra.context`
+   (`messenger_cards::split_reply`); with neither, quote and reply stay
+   together. **Calls**: the card's button ran into its clock ("5:36
+   PMCall again") and its title was cut to "Missed video c..." -- the
+   width was the integer advance, which rounds down, and `elidedText`
+   measures the true one. Both seen by drawing the holder's kept
+   conversations in the window with every letter put through a fixed
+   substitution, Messenger's own words left readable, under Xvfb with the
+   network blocked -- the window, not the words. Still open: link cards'
+   titles and lost line breaks -- the real page's structure.
 5. *Reactions mostly lost* (2 of 15) -- open, same reason.
 6. *A group's time claimed as the line's minute* (14:52 where the line's
    tooltip says 14:54) -- open: whether the label's time is the line's or
