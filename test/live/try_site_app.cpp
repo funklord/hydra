@@ -711,10 +711,12 @@ int main(int argc, char **argv) {
 				if (l.id == "mid.100.36")
 					faced = l;
 			}
-			site_line headed, replied, two;
+			site_line headed, replied, two, changed;
 			for (const site_line &l : store.lines("messenger", "100")) {
 				if (l.id == "mid.100.38")
 					two = l;
+				if (l.id == "mid.100.28")
+					changed = l;
 				if (l.id == "mid.100.30")
 					headed = l;
 				if (l.id == "mid.100.32")
@@ -722,6 +724,8 @@ int main(int argc, char **argv) {
 			}
 			check(headed.text == "line 30" && !headed.extra.contains("context"),
 			      QString("a group's name over the message is not its words (%1)").arg(headed.text));
+			check(changed.text == "line 28" && changed.extra.value("edited").toBool(),
+			      QString("the page's Edited mark is the line's, not its words (%1)").arg(changed.text));
 			check(two.text == "line 38\nand its second line" && !two.extra.contains("context"),
 			      QString("a message keeps its line break, and both names over it go (%1)")
 			          .arg(QString(two.text).replace('\n', " / ")));

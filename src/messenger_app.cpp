@@ -55,6 +55,16 @@ const char k_capture[] = R"JS(
   // receipt under the last one sent, "Sent 4h ago" (kept lines, 2026-12-14),
   // only with its age, so a message that says "Sent" keeps it.
   var status_words = /^(you sent|couldn['\u2019]t send|(sent|seen|delivered) (\d+\s?[a-z]{1,7} ago|just now))$/i;
+  // "Edited", the page's mark on a changed message, an element of its own
+  // (finding 7, 2026-12-14): out of the words, said as the line's own.
+  var edited_word = /^edited$/i;
+  var edited_of = function (el) {
+    var leaves = el.querySelectorAll('div, span');
+    for (var i = 0; i < leaves.length; ++i)
+      if (!leaves[i].children.length && edited_word.test((leaves[i].textContent || '').trim()))
+        return true;
+    return false;
+  };
   var failed_of = function (el) {
     var leaves = el.querySelectorAll('div, span');
     for (var i = 0; i < leaves.length; ++i)
@@ -126,7 +136,8 @@ const char k_capture[] = R"JS(
       if (tag === 'SCRIPT' || tag === 'STYLE') return;
       if (reaction_label.test(n.getAttribute('aria-label') || '')) return;
       if ((tag === 'DIV' || tag === 'SPAN') && !n.children.length &&
-          status_words.test((n.textContent || '').trim())) return;
+          (status_words.test((n.textContent || '').trim()) ||
+           edited_word.test((n.textContent || '').trim()))) return;
       var block = false;
       try { block = block_display.test(getComputedStyle(n).display); } catch (e) {}
       if (block) brk();
@@ -353,7 +364,7 @@ const char k_capture[] = R"JS(
       var r = n.getBoundingClientRect();
       photos(thread, id.slice(0, 300), n);
       structure(thread, id.slice(0, 300), n);
-      items.push({ id: id.slice(0, 300), text: text_of(n), failed: failed_of(n), art: art_of(n),
+      items.push({ id: id.slice(0, 300), text: text_of(n), failed: failed_of(n), edited: edited_of(n), art: art_of(n),
                    reactions: reactions_of(n), face: face_of(n),
                    side: (r.left + r.width / 2) > middle ? 'right' : 'left',
                    label: label_of(n).slice(0, 600), brk: brk.slice(0, 60) });
@@ -1034,6 +1045,8 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			// Messenger said under it that it could not send it.
 			if (o.value(QLatin1String("failed")).toBool())
 				l.extra.insert(QStringLiteral("failed"), true);
+			if (o.value(QLatin1String("edited")).toBool())
+				l.extra.insert(QStringLiteral("edited"), true);
 			// Its art, by address -- only addresses a picture may be fetched
 			// from -- and the size the page drew it (#messenger-art).
 			QJsonArray art;

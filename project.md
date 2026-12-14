@@ -30094,8 +30094,15 @@ DevTools scraper's capture. Its eight findings and where each stands:
 6. *A group's time claimed as the line's minute* (14:52 where the line's
    tooltip says 14:54) -- open: whether the label's time is the line's or
    its group's is the real page's to say.
-7. *Edited, unsent, replied-to only inside the glued heading* -- open,
-   with 4.
+7. *Edited, unsent, replied-to only inside the glued heading* --
+   **edited: done, 2026-12-14.** The page's "Edited", an element of its
+   own, is out of the words and kept as `extra.edited` (stand-in line 28;
+   try_site_app); on kept lines it was run into the heading ("Anna",
+   "Edited", "Anna Andersson", the words -- 2 of the holder's lines) and
+   comes off there, the window showing "Edited" by the time and the export
+   giving `extra.edited`. Replied-to: done under 4. Unsent: a whole line
+   of its own ("X unsent a message"), nothing run into anything in the
+   kept lines.
 8. *A "?" line read as outgoing where the label names nobody* -- open:
    `out` is the bubble's side, or a label naming "You".
 

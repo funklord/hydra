@@ -148,6 +148,18 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 		// still carry it run into their first word (#messenger-calls).
 		r.text = l.outgoing ? messenger_cards::without_receipt(l.text)
 		                    : messenger_cards::without_name(l.text, l.sender, {}, r.sender);
+		// "Edited" as the app shows it, by the time: the capture's mark, or
+		// the page's word run into a kept line's heading (finding 7).
+		bool edited = l.extra.value(QLatin1String("edited")).toBool();
+		if (!l.outgoing) {
+			bool was = false;
+			r.text = messenger_cards::without_edited(r.text, &was);
+			if (was)
+				r.text = messenger_cards::without_name(r.text, l.sender, {}, r.sender);
+			edited = edited || was;
+		}
+		if (edited)
+			r.time = r.time.isEmpty() ? QStringLiteral("Edited") : r.time + QStringLiteral(" \u00b7 Edited");
 		r.context = l.extra.value(QLatin1String("context")).toString();
 		// A reply read before the label split it: its heading and quote
 		// out of the words, as a new reading keeps them.

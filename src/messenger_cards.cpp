@@ -306,8 +306,20 @@ QString without_receipt(const QString &text) {
 	return t.isEmpty() ? text : t;
 }
 
+QString without_edited(const QString &text, bool *edited) {
+	static const QLatin1String mark("Edited");
+	if (!text.startsWith(mark) || text.size() == mark.size())
+		return text;
+	const QChar next = text.at(mark.size());
+	if (!(next.isUpper() || next.isDigit() || (!next.isLetterOrNumber() && !next.isSpace())))
+		return text;
+	if (edited)
+		*edited = true;
+	return text.mid(mark.size()).trimmed();
+}
+
 QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &line,
-                   QString *context) {
+                   QString *context, bool *edited) {
 	if (line.outgoing || line.sender.isEmpty()) {
 		const QString text = line.outgoing ? without_receipt(line.text) : line.text;
 		return line.extra.contains(QLatin1String("context")) ? text : split_reply(text, context);
@@ -317,12 +329,31 @@ QString drawn_text(const site_thread &head, const QList<site_line> &lines, const
 		if (!l.outgoing && !l.sender.isEmpty() && !senders.contains(l.sender))
 			senders << l.sender;
 	const QString full = full_name(line.sender, senders, head.title);
-	const QString text = without_name(line.text, line.sender, {}, full);
+	QString text = without_name(line.text, line.sender, {}, full);
+	bool was = false;
+	text = without_edited(text, &was);
+	if (was) {
+		text = without_name(text, line.sender, {}, full);
+		if (edited)
+			*edited = true;
+	}
 	if (line.extra.contains(QLatin1String("context")))
 		return text;
 	// The reply's own words may open with the name again, printed under
 	// the quote: "...quote😊Anna AnderssonThanks".
 	return without_name(split_reply(text, context), line.sender, {}, full);
+}
+
+QString exported_text(const site_thread &head, const QList<site_line> &lines, const site_line &line,
+                      QJsonObject *extra) {
+	QString context;
+	bool edited = false;
+	const QString text = drawn_text(head, lines, line, &context, &edited);
+	if (extra && !context.isEmpty())
+		extra->insert(QStringLiteral("context"), context);
+	if (extra && edited)
+		extra->insert(QStringLiteral("edited"), true);
+	return text;
 }
 
 QString initials(const QString &name) {

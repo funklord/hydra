@@ -167,7 +167,7 @@ QString full_name(const QString &sender, const QStringList &others, const QStrin
 // conversation's senders and its title. For `hydra --messages`, which
 // printed what the store kept (#site-app-export, finding 4).
 QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &line,
-                   QString *context = nullptr);
+                   QString *context = nullptr, bool *edited = nullptr);
 
 // **A reply read before the label split it** (2026-12-14, the holder's kept
 // lines through a masked window): "Anna replied to you", "Original
@@ -179,9 +179,20 @@ QString drawn_text(const site_thread &head, const QList<site_line> &lines, const
 // With neither, the quote and the reply stay together as the text.
 QString split_reply(const QString &text, QString *context);
 
+// drawn_text for the export: what it took out of the words as extra
+// fields ("context", "edited").
+QString exported_text(const site_thread &head, const QList<site_line> &lines, const site_line &line,
+                      QJsonObject *extra);
+
 // An outgoing line read before the capture knew its receipt: "...see
 // youSent 4h ago". The receipt off the end, run in or not.
 QString without_receipt(const QString &text);
+
+// **"Edited", the page's mark, run into a kept line's heading** (finding 7,
+// 2026-12-14): "Anna" "Edited" "Anna Andersson" "Hey", as one run. Taken
+// off the front where a capital, a digit or a symbol follows it, and said
+// in `edited`; the text unchanged otherwise.
+QString without_edited(const QString &text, bool *edited);
 
 // Up to two letters for a person or a group: "Ana Lind" -> "AL".
 QString initials(const QString &name);

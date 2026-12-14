@@ -215,7 +215,7 @@ int site_app_command(int argc, char **argv) {
 		return 1;
 	}
 	query.photo_dir = messenger_app::photo_dir();
-	query.text_for.insert(QStringLiteral("messenger"), &messenger_cards::drawn_text);
+	query.text_for.insert(QStringLiteral("messenger"), &messenger_cards::exported_text);
 	const QByteArray out = store.export_lines(query);
 	std::fwrite(out.constData(), 1, size_t(out.size()), stdout);
 	return 0;

@@ -541,9 +541,9 @@ QByteArray message_store::export_lines(const export_query &query) const {
 				const QString seen = l.first_seen.isValid()
 				                         ? l.first_seen.toUTC().toString(Qt::ISODate)
 				                         : QString();
-				QString context;
+				QJsonObject found;
 				const QString text = query.text_for.contains(site)
-				                         ? query.text_for.value(site)(c->head, c->lines, l, &context)
+				                         ? query.text_for.value(site)(c->head, c->lines, l, &found)
 				                         : l.text;
 				QJsonObject o{ { "site", site }, { "thread", c->head.id },
 				               { "title", c->head.title }, { "id", l.id },
@@ -563,8 +563,9 @@ QByteArray message_store::export_lines(const export_query &query) const {
 				if (!l.link.isEmpty())
 					o.insert("link", l.link);
 				QJsonObject extra = l.extra;
-				if (!context.isEmpty() && !extra.contains(QLatin1String("context")))
-					extra.insert(QStringLiteral("context"), context);
+				for (auto f = found.constBegin(); f != found.constEnd(); ++f)
+					if (!extra.contains(f.key()))
+						extra.insert(f.key(), f.value());
 				if (!extra.isEmpty())
 					o.insert("extra", extra);
 				emit_line(o);

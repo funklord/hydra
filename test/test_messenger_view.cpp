@@ -243,6 +243,10 @@ int main(int argc, char **argv) {
 			lately.when = QDateTime(QDate(2026, 12, 12), QTime(9, 0));
 			check(!epoch.valid() && lately.valid(),
 			      "a time in 1970, a zero read as one, is no time; one this year is");
+			bool ed = false;
+			check(messenger_cards::without_edited("EditedAnna AnderssonHey", &ed) == "Anna AnderssonHey" && ed &&
+			          messenger_cards::without_edited("Edited by me", nullptr) == "Edited by me",
+			      "the page's Edited mark comes off a kept line's front, and a sentence keeps the word");
 			using messenger_cards::without_receipt;
 			check(without_receipt("see you thereSent 4h ago") == "see you there" &&
 			          without_receipt("ok Sent 2d ago") == "ok" &&
@@ -284,7 +288,7 @@ int main(int argc, char **argv) {
 			message_store::export_query q;
 			q.site = "messenger";
 			const QByteArray raw = kept.export_lines(q);
-			q.text_for.insert("messenger", &messenger_cards::drawn_text);
+			q.text_for.insert("messenger", &messenger_cards::exported_text);
 			const QByteArray drawn = kept.export_lines(q);
 			check(raw.contains("AnnaAnna AnderssonHello there") &&
 			          drawn.contains("\"text\":\"Hello there\"") &&
@@ -295,6 +299,24 @@ int main(int argc, char **argv) {
 			check(drawn.contains("\"text\":\"It starts at six\"") &&
 			          drawn.contains("\"context\":\"Anna replied to you: Is it on?\""),
 			      "and a reply's heading and quote go out as its context");
+			{
+				site_line changed;
+				changed.id = "m4";
+				changed.sender = "Anna";
+				changed.text = "AnnaEditedAnna AnderssonHey you";
+				kept.take_lines("messenger", "77", { in, out, reply, changed });
+				const QByteArray again = kept.export_lines(q);
+				check(again.contains("\"text\":\"Hey you\"") && again.contains("\"edited\":true"),
+				      "an edited kept line goes out with its words and edited, not \"Edited\" in them");
+				messenger_lines drawn;
+				drawn.set_lines(kept.lines("messenger", "77"), {}, "Anna Andersson");
+				bool shown = false;
+				for (int r = 0; r < drawn.rowCount(); ++r) {
+					const QString all = drawn.index(r, 0).data(Qt::DisplayRole).toString();
+					shown |= all.contains("Hey you") && all.contains("Edited") && !all.contains("EditedAnna");
+				}
+				check(shown, "and the window says Edited by its time, the words without it");
+			}
 			check(kept.lines("messenger", "77").value(0).text == "AnnaAnna AnderssonHello there",
 			      "and the store still holds what was read");
 		}
