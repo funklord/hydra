@@ -28350,6 +28350,20 @@ counts Ana's lines under Ben: 0.
   was open when it was read. A line misfiled before its own conversation
   was ever read is not caught until that conversation is read; one never
   read again stays where it was put.
+- **And the other order, 2026-12-14.** The holder's kept lines held one:
+  a one-to-one conversation with 14 lines of another person's
+  (October-December 2026) atop its own from 2019, read on 12-12, after
+  the fix above -- the other conversation never read, so no guard saw a
+  line already held. The route is a page that draws the chosen
+  conversation before its address moves. The stand-in does that now when
+  the driver sets `data-late-address` on the document, and with a
+  conversation emptied as if never read it filed all 8 of its lines under
+  the one before. The capture now reads nothing after Hydra asks for a
+  conversation until the address names it, 15 s at most: 0 of 8, and
+  try_site_app 99/0. Whether the real page draws first is not measured;
+  the guard holds either way. **The holder's 14 kept lines were left
+  where they are** -- moving them is a guess about their data, and reading
+  that conversation again in the window puts nothing new wrong.
 - **Own lines were white on light blue** on a dark desktop (the holder, the
   same day): the highlight made lighter, the text left as it was. Now a
   quarter of the highlight over the base, in the text's colour.

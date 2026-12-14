@@ -45,11 +45,11 @@ main { flex: 1; }
 // Each drawing is a generation: what an earlier one left listening (the
 // composer, the scroll) does nothing once another has drawn.
 var generation = 0;
-var load = function () {
+var load = function (as) {
   var mine = ++generation;
   var m = /\/messages\/(?:e2ee\/)?t\/([^\/]+)/.exec(location.pathname);
-  if (!m) return;
-  var thread = m[1];
+  if (!m && !as) return;
+  var thread = as || m[1];
   // How the conversation looks (#messenger-pictures): its header says who is
   // active, and a theme sets one's own bubbles' colour as the real page does,
   // by a CSS variable; conversation 200 has the default theme.
@@ -270,10 +270,20 @@ load();
 document.querySelectorAll('nav a').forEach(function (a) {
   a.addEventListener('click', function (e) {
     e.preventDefault();
-    history.pushState({}, '', a.getAttribute('href'));
     // Marked as the real list marks the chosen row: with no words of its
     // own, so the conversation's last line is not changed by it.
     a.appendChild(document.createElement('i'));
+    // **Or the other order**, when the driver sets data-late-address on the
+    // document (2026-12-14): the chosen conversation drawn first and the
+    // address moved 1.5 s later -- the route a kept block of one person's
+    // lines in another's conversation suggests.
+    if (document.documentElement.getAttribute('data-late-address') === '1') {
+      var href = a.getAttribute('href');
+      load(/\/t\/([^\/]+)/.exec(href)[1]);
+      setTimeout(function () { history.pushState({}, '', href); }, 1500);
+      return;
+    }
+    history.pushState({}, '', a.getAttribute('href'));
     setTimeout(load, 1500);
   });
 });

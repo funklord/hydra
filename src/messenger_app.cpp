@@ -331,9 +331,21 @@ const char k_capture[] = R"JS(
   // the conversation before is remembered when the address changes, and a
   // log still holding any of it is not read until it has been redrawn.
   var shown = { thread: '', ids: {} }, stale = null;
+  // **And the other order** (2026-12-14): a page that draws the chosen
+  // conversation before its address moves filed it under the one before
+  // -- a kept block of one person's lines sat atop another's conversation,
+  // and the stand-in, made to draw first, filed all eight of a never-read
+  // conversation's lines so. The guard above cannot see it: nothing of the
+  // new one was held. So once Hydra has asked for a conversation, nothing
+  // is read until the address names it, for 15 s at most.
+  var awaiting = '', awaiting_at = 0;
   var lines = function () {
     var thread = thread_of(location.pathname);
     if (!thread) return;
+    if (awaiting) {
+      if (thread === awaiting || Date.now() - awaiting_at > 15000) awaiting = '';
+      else return;
+    }
     if (thread !== shown.thread) {
       stale = shown.ids;
       shown = { thread: thread, ids: {} };
@@ -665,6 +677,10 @@ const char k_capture[] = R"JS(
         case 'open': {
           var id = String(a.thread || '');
           if (!id) return 'no thread';
+          if (id !== thread_of(location.pathname)) {
+            awaiting = id;
+            awaiting_at = Date.now();
+          }
           var links = document.querySelectorAll('a[href*="/t/"]');
           for (var i = 0; i < links.length; ++i)
             if (thread_of(links[i].getAttribute('href')) === id) {

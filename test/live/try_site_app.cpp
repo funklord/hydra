@@ -823,6 +823,51 @@ int main(int argc, char **argv) {
 			check(wait_for([&] { return host.page_url().path() == "/messages/t/100/"; }, 15000),
 			      "and back to the first");
 			spin(2500);
+			// **The other order** (2026-12-14): the page draws the chosen
+			// conversation before its address moves. A kept block of one
+			// person's lines in another's conversation pointed here.
+			QString flipped;
+			host.view()->run_page_probe(
+			  "(function(){document.documentElement.setAttribute('data-late-address','1');return 'set';})()",
+			  [&flipped](const QString &r) { flipped = r; });
+			wait_for([&] { return !flipped.isEmpty(); }, 3000);
+			// As if Ben's conversation had never been read: the capture's
+			// other guard refuses a line another conversation already holds,
+			// and the kept block that pointed here was of one never read.
+			const int ben_before = int(store.lines("messenger", "200").size());
+			store.keep_newest("messenger", "200", 0);
+			// What the capture sends, before the store's own repair has a
+			// say: a line it already holds under Ben would be dropped there.
+			int bens_under_ana = 0;
+			const QMetaObject::Connection counting = QObject::connect(
+			  &messenger, &messenger_app::lines_read, [&](const QString &thread, const QStringList &ids) {
+				if (thread == "100")
+					for (const QString &id : ids)
+						bens_under_ana += id.startsWith("mid.200.");
+			});
+			for (int i = 0; threads && i < threads->count(); ++i)
+				if (threads->item(i)->text().startsWith("Ben Ek"))
+					threads->setCurrentRow(i);
+			spin(700);
+			QString between;
+			host.view()->run_page_probe(
+			  "(function(){var m=document.querySelector('[data-message-id]');"
+			  "return location.pathname+' '+(m?m.getAttribute('data-message-id'):'none');})()",
+			  [&between](const QString &r) { between = r; });
+			wait_for([&] { return !between.isEmpty(); }, 3000);
+			const bool moved = wait_for([&] { return host.page_url().path() == "/messages/e2ee/t/200/"; }, 15000);
+			spin(3000);
+			QObject::disconnect(counting);
+			check(flipped == "set" && moved && bens_under_ana == 0,
+			      QString("drawn before its address moves, none of it is filed under the one before "
+			              "(%1 of Ben's under Ana, %2 under Ben before; between: %3)")
+			          .arg(bens_under_ana).arg(ben_before).arg(between));
+			host.view()->run_page_probe(
+			  "(function(){document.documentElement.removeAttribute('data-late-address');return 'off';})()",
+			  [](const QString &) {});
+			w.show_thread("100");
+			wait_for([&] { return host.page_url().path() == "/messages/t/100/"; }, 15000);
+			spin(2500);
 		}
 
 		// **Against the stand-in only** (holder, 2026-12-03: built, not sent
