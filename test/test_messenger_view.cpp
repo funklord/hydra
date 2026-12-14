@@ -251,6 +251,10 @@ int main(int argc, char **argv) {
 			          without_receipt("ok thanksSent") == "ok thanks" &&
 			          without_receipt("It was Sent") == "It was Sent",
 			      "the receipt under the last line sent is not its words");
+			ctx.clear();
+			const QString d = split_reply("You replied to AnnaOriginal message:we can go laterWe went", &ctx);
+			check(d == "We went" && ctx == "You replied to Anna: we can go later",
+			      QString("with no punctuation, a word run into a capitalised one is the seam (%1 | %2)").arg(d, ctx));
 			ctx = "kept";
 			check(split_reply("Anna replied to the thread", &ctx) == "Anna replied to the thread" && ctx == "kept",
 			      "and a message that only mentions a reply is left alone");

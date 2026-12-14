@@ -281,6 +281,14 @@ QString split_reply(const QString &text, QString *context) {
 		if (e.hasMatch())
 			cut = int(e.capturedEnd());
 	}
+	if (cut < 0) {
+		// Last: a word run straight into a capitalised one, "goodWe" --
+		// a reply is known to be here, so this is the likeliest seam.
+		static const QRegularExpression camel(QStringLiteral("\\p{Ll}(?=\\p{Lu}\\p{Ll})"));
+		const QRegularExpressionMatch e = camel.match(rest);
+		if (e.hasMatch())
+			cut = int(e.capturedEnd());
+	}
 	if (context)
 		*context = cut > 0 ? head + QStringLiteral(": ") + rest.left(cut).trimmed() : head;
 	return cut > 0 ? rest.mid(cut).trimmed() : rest.trimmed();
@@ -308,8 +316,13 @@ QString drawn_text(const site_thread &head, const QList<site_line> &lines, const
 	for (const site_line &l : lines)
 		if (!l.outgoing && !l.sender.isEmpty() && !senders.contains(l.sender))
 			senders << l.sender;
-	const QString text = without_name(line.text, line.sender, {}, full_name(line.sender, senders, head.title));
-	return line.extra.contains(QLatin1String("context")) ? text : split_reply(text, context);
+	const QString full = full_name(line.sender, senders, head.title);
+	const QString text = without_name(line.text, line.sender, {}, full);
+	if (line.extra.contains(QLatin1String("context")))
+		return text;
+	// The reply's own words may open with the name again, printed under
+	// the quote: "...quote😊Anna AnderssonThanks".
+	return without_name(split_reply(text, context), line.sender, {}, full);
 }
 
 QString initials(const QString &name) {

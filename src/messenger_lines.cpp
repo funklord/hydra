@@ -151,7 +151,10 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 		r.context = l.extra.value(QLatin1String("context")).toString();
 		// A reply read before the label split it: its heading and quote
 		// out of the words, as a new reading keeps them.
-		if (r.context.isEmpty())
+		if (r.context.isEmpty() && !l.outgoing)
+			r.text = messenger_cards::without_name(messenger_cards::split_reply(r.text, &r.context),
+			                                       l.sender, {}, r.sender);
+		else if (r.context.isEmpty())
 			r.text = messenger_cards::split_reply(r.text, &r.context);
 		r.outgoing = l.outgoing;
 		// A call stands on its own, as the app draws it.
