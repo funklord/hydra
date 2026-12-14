@@ -250,6 +250,16 @@ QString full_name(const QString &sender, const QStringList &others, const QStrin
 	return best;
 }
 
+QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &line) {
+	if (line.outgoing || line.sender.isEmpty())
+		return line.text;
+	QStringList senders;
+	for (const site_line &l : lines)
+		if (!l.outgoing && !l.sender.isEmpty() && !senders.contains(l.sender))
+			senders << l.sender;
+	return without_name(line.text, line.sender, {}, full_name(line.sender, senders, head.title));
+}
+
 QString initials(const QString &name) {
 	static const QRegularExpression words(QStringLiteral("[\\s\\-]+"));
 	QString out;

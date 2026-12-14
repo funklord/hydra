@@ -10,6 +10,8 @@
 #include <QSet>
 #include <QString>
 
+#include <functional>
+
 // What a site app has read: conversations and their lines, kept in the
 // order the site showed them, with every time made absolute when first seen.
 //
@@ -172,6 +174,13 @@ public:
 		bool      threads_only = false;
 		// Where a line's photos were written, to give their full paths.
 		QString   photo_dir;
+		// **A line's words as the site's own view draws them**, by site:
+		// the store keeps what was read, and lines read before a capture
+		// learned better still carry its headings run into the words.
+		// Unset, the kept text.
+		using text_fn = std::function<QString(const site_thread &, const QList<site_line> &,
+		                                      const site_line &)>;
+		QHash<QString, text_fn> text_for;
 	};
 	QByteArray export_lines(const export_query &query) const;
 

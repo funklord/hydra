@@ -544,7 +544,10 @@ QByteArray message_store::export_lines(const export_query &query) const {
 				QJsonObject o{ { "site", site }, { "thread", c->head.id },
 				               { "title", c->head.title }, { "id", l.id },
 				               { "out", l.outgoing }, { "from", l.sender },
-				               { "text", l.text }, { "seen", seen } };
+				               { "text", query.text_for.contains(site)
+				                            ? query.text_for.value(site)(c->head, c->lines, l)
+				                            : l.text },
+				               { "seen", seen } };
 				put_stamp(o, "when", l.when);
 				o.insert("gap_before", gap_before(i));
 				// The photos written for another program, by their full path.

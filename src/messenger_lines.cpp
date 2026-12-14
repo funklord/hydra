@@ -146,7 +146,7 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 			r.call = messenger_cards::call_of(l.text);
 		// Lines read before the name over a group's messages was left out
 		// still carry it run into their first word (#messenger-calls).
-		r.text = l.outgoing ? l.text : messenger_cards::without_name(l.text, l.sender);
+		r.text = l.outgoing ? l.text : messenger_cards::without_name(l.text, l.sender, {}, r.sender);
 		r.context = l.extra.value(QLatin1String("context")).toString();
 		r.outgoing = l.outgoing;
 		// A call stands on its own, as the app draws it.

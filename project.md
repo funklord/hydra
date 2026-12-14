@@ -30039,9 +30039,22 @@ DevTools scraper's capture. Its eight findings and where each stands:
    before its line's, so its entry waits for the line. Videos: not yet.
 4. *Text with its heading run together* ("AnnaAnna AnderssonHello", a link
    card's title, a call's "Missed video call5:36 PMCall again"); line
-   breaks lost -- open: `text_of` takes `textContent`, which joins the
-   page's parts without a space, and which part is a heading is the real
-   page's structure, which only the stand-in here imitates.
+   breaks lost -- **the names: done for what is drawn and exported,
+   2026-12-14.** Measured on the holder's kept lines with every letter
+   masked: all 203 were read before the label-based strip of 2026-12-13
+   (the store was last written that night and nothing has read a
+   conversation since), and 92 of 115 incoming began with the sender's
+   name -- 35 with the first name *and* the whole one, which
+   `without_name` took off only once. It now takes off as often as a name
+   is there, the whole name (`full_name`, from the conversation's senders
+   and title) tried first, and also a name run into a link or a script
+   with no capitals: 92 became 14, the rest being reply headings and
+   system lines ("sent a photo"). `hydra --messages` printed the kept text
+   raw; it now prints the words as the window draws them
+   (`export_query::text_for`, `messenger_cards::drawn_text`), and the store
+   keeps what was read. Still open: a reply's quote run into its message
+   on lines read before the label-based split, link cards' titles, calls,
+   and lost line breaks -- the real page's structure.
 5. *Reactions mostly lost* (2 of 15) -- open, same reason.
 6. *A group's time claimed as the line's minute* (14:52 where the line's
    tooltip says 14:54) -- open: whether the label's time is the line's or

@@ -200,6 +200,54 @@ int main(int argc, char **argv) {
 		      "a message that begins with the name, or a word that begins like it, keeps it");
 		check(without_name("AnnaHello", "Anna") == "Hello" && without_name("Anna\U0001F43F", "Anna") == QString::fromUtf8("\U0001F43F"),
 		      "with no label, a name run into a capital or a symbol is the heading");
+		// The shapes measured on kept lines (2026-12-14): the first name, the
+		// whole name for a reader, then the words, all run together.
+		check(without_name("AnnaAnna AnderssonHello there", "Anna", "", "Anna Andersson") == "Hello there" &&
+		          without_name("Anna AnderssonHello", "Anna", "", "Anna Andersson") == "Hello" &&
+		          without_name("AnnaAnna Andersson Hello", "Anna", "", "Anna Andersson") == "Hello" &&
+		          without_name("AnnaAnna", "Anna", "", "Anna Andersson") == "Anna",
+		      QString("the short name and the whole one, both taken off (%1)")
+		          .arg(without_name("AnnaAnna AnderssonHello there", "Anna", "", "Anna Andersson")));
+		check(without_name("Anna Andersson is late", "Anna", "", "Anna Andersson") == "Anna Andersson is late" &&
+		          without_name("Anna Andersson Hello", "Anna", "", "Anna Andersson") == "Anna Andersson Hello",
+		      "but a message that opens with the whole name and a space keeps it");
+		check(without_name("Annahttps://example.org/x", "Anna") == "https://example.org/x" &&
+		          without_name(QString::fromUtf8("Anna\u0633\u064a\u062f\u0629"), "Anna") ==
+		              QString::fromUtf8("\u0633\u064a\u062f\u0629") &&
+		          without_name("Annabelle", "Anna") == "Annabelle",
+		      "a name run into a link or a script with no capitals goes; a longer name stays");
+		{
+			// The export gives the words as the window draws them; the store
+			// keeps what was read (finding 4, #site-app-export).
+			message_store kept;
+			site_thread head;
+			head.id = "77";
+			head.title = "Anna Andersson";
+			kept.take_threads("messenger", { head });
+			site_line in;
+			in.id = "m1";
+			in.sender = "Anna";
+			in.text = "AnnaAnna AnderssonHello there";
+			site_line out;
+			out.id = "m2";
+			out.sender = "You";
+			out.outgoing = true;
+			out.text = "AnnaBelle is here";
+			kept.take_lines("messenger", "77", { in, out });
+			message_store::export_query q;
+			q.site = "messenger";
+			const QByteArray raw = kept.export_lines(q);
+			q.text_for.insert("messenger", &messenger_cards::drawn_text);
+			const QByteArray drawn = kept.export_lines(q);
+			check(raw.contains("AnnaAnna AnderssonHello there") &&
+			          drawn.contains("\"text\":\"Hello there\"") &&
+			          drawn.contains("\"text\":\"AnnaBelle is here\""),
+			      QString("the export says the words, the name taken off an incoming line "
+			              "and an outgoing one left as it is (%1)")
+			          .arg(QString::fromUtf8(drawn).simplified().left(160)));
+			check(kept.lines("messenger", "77").value(0).text == "AnnaAnna AnderssonHello there",
+			      "and the store still holds what was read");
+		}
 		messenger_lines m;
 		QList<site_line> ls = span(0, 1);
 		ls[0].text = "Ana LindHej";

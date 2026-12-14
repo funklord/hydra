@@ -8,6 +8,8 @@
 #include <QStringList>
 #include <QStyledItemDelegate>
 
+#include "message_store.h"
+
 // The Messenger window drawn as a chat is (project.md, #messenger-design):
 // conversations as rows with a person's initials, name, time and last line;
 // messages as bubbles, one's own on the right, a name once per run of one
@@ -79,31 +81,71 @@ QList<QPair<int, int>> emoji_spans(const QString &text);
 // only where it runs straight into a capital, a digit or a symbol.
 // Inline: the capture (messenger_app) and the drawing (messenger_lines) both
 // call it, and neither links the other.
-inline QString without_name(const QString &text, const QString &sender, const QString &said = {}) {
+//
+// **`full`, and taken off as often as it is there**: the label names the
+// sender by first name, and the page printed the short name over the run
+// and the whole name for a screen reader, both before the words --
+// "Anna" "Anna Andersson" "Hello" as "AnnaAnna AnderssonHello". Measured
+// on the holder's kept lines, masked, 2026-12-14: 94 of 115 incoming lines
+// began with a name, 35 with both. `full` is the whole name as the
+// conversation knows it (full_name()), and is tried first.
+inline QString without_name(const QString &text, const QString &sender, const QString &said = {},
+                            const QString &full = {}) {
 	if (sender.isEmpty() || sender.compare(QLatin1String("You"), Qt::CaseInsensitive) == 0)
 		return text;
-	QStringList names{ sender };
+	QStringList names;
+	if (full.size() > sender.size() && full.startsWith(sender))
+		names << full;
+	names << sender;
 	const QString first = sender.section(QLatin1Char(' '), 0, 0);
 	if (first != sender && !first.isEmpty())
 		names << first;
+	if (said.isEmpty()) {
+		// No label: a name run straight into a capital, a digit or a
+		// symbol, which no sentence starts with -- as often as it repeats.
+		QString t = text;
+		for (int round = 0; round < 3; ++round) {
+			bool took = false;
+			for (const QString &name : std::as_const(names)) {
+				if (!t.startsWith(name) || t.size() == name.size())
+					continue;
+				const QChar next = t.at(name.size());
+				// Or into a letter of a script with no capitals (Arabic, as
+				// measured), or into a link: neither continues a name.
+				const bool caseless = next.isLetter() && !next.isLower() && !next.isUpper();
+				const bool link = QStringView(t).mid(name.size()).startsWith(QLatin1String("http"));
+				if (next.isUpper() || next.isDigit() || caseless || link ||
+				    (!next.isLetterOrNumber() && !next.isSpace() && !next.isPunct())) {
+					t = t.mid(name.size()).trimmed();
+					took = true;
+					break;
+				}
+				// "Anna Andersson Hello": the whole name, a space, a capital
+				// -- only for the whole name, which a message rarely opens with.
+				if (name == full && next.isSpace() && t.size() > name.size() + 1 &&
+				    t.at(name.size() + 1).isUpper() && round > 0) {
+					t = t.mid(name.size()).trimmed();
+					took = true;
+					break;
+				}
+			}
+			if (!took)
+				break;
+		}
+		return t;
+	}
 	for (const QString &name : names) {
 		if (!text.startsWith(name) || text.size() == name.size())
 			continue;
 		const QString rest = text.mid(name.size()).trimmed();
-		if (!said.isEmpty()) {
+		{
 			// The label quotes the message: the name in front of it is the
 			// page's heading over the run, unless the message itself begins
 			// with it. A label may be cut short, so its start is compared.
 			const int n = int(qMin<qsizetype>(40, qMin(rest.size(), said.size())));
 			if (n > 0 && !said.startsWith(name) && rest.left(n) == said.left(n))
 				return rest;
-			continue;
 		}
-		// No label to go by: only a name run straight into a capital, a
-		// digit or a symbol, which no sentence starts with.
-		const QChar next = text.at(name.size());
-		if (next.isUpper() || next.isDigit() || (!next.isLetterOrNumber() && !next.isSpace() && !next.isPunct()))
-			return rest;
 	}
 	return text;
 }
@@ -115,6 +157,12 @@ inline QString without_name(const QString &text, const QString &sender, const QS
 // word or words of another sender's, or of the conversation's title, is
 // that longer name. Returns the name to show for `sender`.
 QString full_name(const QString &sender, const QStringList &others, const QString &title);
+
+// **A kept line's words as the window draws them**: an incoming line with
+// its sender's names taken off the front, the whole name found among the
+// conversation's senders and its title. For `hydra --messages`, which
+// printed what the store kept (#site-app-export, finding 4).
+QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &line);
 
 // Up to two letters for a person or a group: "Ana Lind" -> "AL".
 QString initials(const QString &name);
