@@ -56,7 +56,7 @@ messenger_download::choice messenger_download::next() const {
 	});
 	// Moved since the newest line kept: a line came, read elsewhere or sent.
 	for (const site_thread &t : std::as_const(threads)) {
-		if (t.id.isEmpty() || t.unread || !t.last.valid() || m_dry.value(t.id))
+		if (t.id.isEmpty() || !t.last.valid() || m_dry.value(t.id))
 			continue;
 		const QList<site_line> lines = m_store->lines(site, t.id);
 		QDateTime newest;

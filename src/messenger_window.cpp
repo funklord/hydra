@@ -5,6 +5,7 @@
 #include "messenger_cards.h"
 #include "messenger_lines.h"
 #include "site_pictures.h"
+#include "web_view_backend.h"
 
 #include <QMenu>
 #include <QCursor>
@@ -34,6 +35,28 @@
 namespace {
 
 const int k_thread_role = Qt::UserRole + 1;
+
+// Run in the page's own world: the capture's world has its own `document`
+// properties, and Facebook's script reads the page's. %1 the conversation,
+// %2 how long the page says it is seen.
+const char k_seen_source[] = R"JS((function () {
+  if (location.pathname.indexOf('/t/%1') < 0) return 'not open';
+  var d = document, had_focus = d.hasFocus;
+  try { Object.defineProperty(d, 'visibilityState', { configurable: true, get: function () { return 'visible'; } }); } catch (e) {}
+  try { Object.defineProperty(d, 'hidden', { configurable: true, get: function () { return false; } }); } catch (e) {}
+  d.hasFocus = function () { return true; };
+  d.dispatchEvent(new Event('visibilitychange'));
+  window.dispatchEvent(new FocusEvent('focus'));
+  var log = d.querySelector('[role="log"]');
+  (log || d.body).dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+  setTimeout(function () {
+    try { delete d.visibilityState; delete d.hidden; } catch (e) {}
+    d.hasFocus = had_focus;
+    d.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new FocusEvent('blur'));
+  }, %2);
+  return 'seen';
+})())JS";
 
 QString when_text(const site_time::stamp &s) {
 	return site_time::shown(s);
@@ -115,6 +138,15 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	m_presence->hide();
 	names->addWidget(m_presence);
 	head->addLayout(names, 1);
+	// **Seen only when the person says so** (holder, 2026-12-14: "I do
+	// not want you to mark them seen, instead put a button 'Mark as seen'
+	// at the top of that chat"). Shown while the open conversation is
+	// unread on Facebook (#messenger-mark-seen).
+	m_mark_seen = new QPushButton(QStringLiteral("Mark as &Seen"), right);
+	m_mark_seen->setToolTip(QStringLiteral("Tell Facebook you have seen this conversation; "
+	                                       "reading it here does not"));
+	m_mark_seen->hide();
+	head->addWidget(m_mark_seen);
 	m_open = new QPushButton(QStringLiteral("Open in a &Tab"), right);
 	m_open->setFlat(true);
 	m_open->setToolTip(QStringLiteral("Reply, call or see photos on Messenger's own page"));
@@ -298,8 +330,25 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 			show_background();
 	});
 	connect(m_store, &message_store::threads_changed, this, [this](const QString &site) {
-		if (site == m_app->id())
+		if (site == m_app->id()) {
 			refresh_threads();
+			show_mark_seen();
+		}
+	});
+	connect(m_mark_seen, &QPushButton::clicked, this, &messenger_window::mark_seen);
+	m_mark_wait = new QTimer(this);
+	m_mark_wait->setSingleShot(true);
+	m_mark_wait->setInterval(k_mark_wait_ms);
+	connect(m_mark_wait, &QTimer::timeout, this, [this] {
+		// Still unread on the list: Facebook did not take it from a page
+		// nobody sees. Its own page in a tab, looked at, does.
+		if (!m_store->thread(m_app->id(), m_marking).unread)
+			return;
+		qInfo("messenger: %s still unread after Mark as Seen", qPrintable(m_marking));
+		if (m_marking == m_thread) {
+			m_mark_seen->setEnabled(true);
+			m_mark_seen->setText(QStringLiteral("Not taken: mark it in a &Tab"));
+		}
 	});
 	connect(m_store, &message_store::lines_changed, this,
 	        [this](const QString &site, const QString &thread) {
@@ -574,6 +623,54 @@ void messenger_window::record_structure_next() {
 	m_structure_armed = true;
 }
 
+void messenger_window::show_mark_seen() {
+	const bool unread = !m_thread.isEmpty() && m_store->thread(m_app->id(), m_thread).unread;
+	m_mark_seen->setVisible(unread);
+	if (!unread || m_marking != m_thread) {
+		m_mark_seen->setEnabled(true);
+		m_mark_seen->setText(QStringLiteral("Mark as &Seen"));
+		if (!unread && m_marking == m_thread && !m_marking.isEmpty()) {
+			qInfo("messenger: %s marked seen", qPrintable(m_marking));
+			m_marking.clear();
+		}
+	}
+}
+
+// The page is told, in its own world, that it is seen and in front: what
+// Facebook waits for before it marks a conversation seen, and what a page
+// nobody looks at never says. Only for the conversation open on it, and
+// only for a few seconds, so what arrives later is not marked by it.
+void messenger_window::mark_seen() {
+	if (m_thread.isEmpty())
+		return;
+	// The second press, after Facebook did not take the first: the
+	// conversation's own page, which marks it as any browser does.
+	if (m_marking == m_thread && !m_mark_wait->isActive() &&
+	    m_store->thread(m_app->id(), m_thread).unread) {
+		emit open_in_tab(m_app->address(m_thread));
+		return;
+	}
+	web_view_backend *v = m_host->view();
+	if (!v)
+		return;
+	m_marking = m_thread;
+	m_mark_seen->setEnabled(false);
+	m_mark_seen->setText(QStringLiteral("Marking…"));
+	qInfo("messenger: marking %s seen", qPrintable(m_thread));
+	const QString thread = m_thread;
+	v->run_page_probe(QString::fromUtf8(k_seen_source).arg(m_thread, QString::number(k_seen_for_ms)),
+	                  [thread](const QString &said) {
+		qInfo("messenger: the page, told %s is seen: %s", qPrintable(thread), qPrintable(said));
+	});
+	m_host->command(QStringLiteral("newest"));
+	// The list read again once the page has had its seconds: a row that
+	// only loses its bold changes no element, and the capture watches
+	// elements.
+	QTimer::singleShot(k_seen_for_ms / 2, this, [this] { m_host->command(QStringLiteral("scan")); });
+	QTimer::singleShot(k_seen_for_ms + 1000, this, [this] { m_host->command(QStringLiteral("scan")); });
+	m_mark_wait->start();
+}
+
 void messenger_window::say_photos() {
 	if (m_thread.isEmpty())
 		return;
@@ -603,6 +700,7 @@ void messenger_window::choose(const QString &thread) {
 	if (thread == m_thread)
 		return;
 	m_thread = thread;
+	show_mark_seen();
 	// The one armed for, or none: leaving it ends the recording.
 	if (m_structure_armed) {
 		m_structure_armed = false;

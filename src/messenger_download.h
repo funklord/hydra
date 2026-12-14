@@ -17,10 +17,11 @@ class QTimer;
 // look has read the list, it opens conversations one at a time through
 // `messenger_fetch`, which writes their photos and videos as it reads.
 //
-// **Never one with anything unread**, nor one the list never showed, which
-// may be: opening a conversation marks it seen for whoever wrote, and the
-// holder's refusal of that stands (#site-app-unread, --force). So what
-// arrives unread waits for the person; the rest is fetched.
+// **Unread ones too** (holder, 2026-12-14: "I already read new messages in
+// hydra and they were not marked seen until I opened them in the browser
+// so clearly it is already working"): the hidden page is never seen or in
+// front, and Facebook marks nothing seen from it. Seen is the person's to
+// say, with the window's Mark as Seen (#messenger-mark-seen).
 //
 // What is chosen: a conversation whose list row says it moved after the
 // newest line kept, newest first, at most `k_per_look` a look. **Only what

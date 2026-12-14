@@ -30320,29 +30320,25 @@ it read only the list.
   minutes. Push stays the holder's to turn on, with Facebook's own
   "turn on notifications" answered once on the page: it registers this
   browser with the account.
-- **Never one with anything unread, nor one the list never showed** --
-  the same rule as `--read` without `--force`
-  (`messenger_fetch::needs_force`). What arrives unread waits for the
-  person. While a conversation is open on the hidden page a message that
-  arrives in it is marked seen; the reading lasts seconds, and the holder
-  accepted that for reading conversations with nothing unread
-  ("else fetch everything").
+- **Unread ones too** (holder, 2026-12-14, superseding the same day's
+  "never one with anything unread"): "I already read new messages in
+  hydra and they were not marked seen until I opened them in the browser
+  so clearly it is already working. I do not want you to mark them seen,
+  instead put a button 'Mark as seen' at the top of that chat." The
+  hidden page is never seen or in front, and Facebook marks nothing seen
+  from it; so the download reads unread conversations as well, and they
+  stay unread on Facebook until the person says otherwise
+  (#messenger-mark-seen). `--read` keeps its `--force` for an unread
+  one, as the holder set it.
 - **The window takes the page**: opening it ends a reading in progress
   (`messenger_fetch::cancel`), and the download runs only with the window
   closed.
 
 `try_site_app` turns the download on over the stand-in: with nothing
 moved nothing is read, a conversation that moved is read and the reading
-ends, and the unread one is never chosen. **Whether unread conversations can be
-read without the receipt** -- the holder asked the same day whether they
-can be pre-fetched and marked read only when read in Hydra -- is open:
-Facebook's web client is believed to mark a conversation seen only while
-its page is visible and focused, which the hidden page never is, but a
-wrong belief marks a real person's message seen, so it waits on a test the
-holder runs with a message they send themselves. Messenger's own setting
-that turns read receipts off in end-to-end encrypted chats would also do
-it, at the cost of Facebook's unread mark on the holder's other devices;
-that is the holder's call.
+ends, and an unread one read stays unread. **Whether unread conversations can be
+read without the receipt** was settled by the holder's own use the same
+day (above).
 
 **Videos, saved like photos** (holder, 2026-12-14: "download sent
 videos"). While a conversation's photos are written -- in the window, a
@@ -30380,6 +30376,39 @@ Whether that is where Facebook draws it is not known; the recorded shape
 now holds a `backdrop` row -- each covering element's tag, role and the
 kind of each background (url, gradient, none), no address -- and the log
 says what was found, so the next trial says where the picture is.
+
+### Mark as Seen, the person's to press (2026-12-14) {#messenger-mark-seen}
+
+Status:  settled 2026-12-14
+Decides: messenger-mark-seen
+
+**The holder** (2026-12-14): reading in Hydra did not mark messages seen,
+"I do not want you to mark them seen, instead put a button 'Mark as seen'
+at the top of that chat". The window's header shows **Mark as Seen** while
+the open conversation is unread on Facebook's list. Pressed, the page is
+told in its own script world -- the capture's world has its own
+`document` -- that it is visible and in front (`visibilityState`,
+`hidden`, `hasFocus`, with the events a browser sends) for six seconds,
+and sent to its newest line; Facebook's script then does what it does for
+a page looked at. The list shows the row read, and the button goes. The
+pretence ends by itself, so what arrives later is not marked by it. **If
+Facebook does not take it** within twenty seconds the button says so and
+offers the conversation's own page in a tab, which marks it as any
+browser does. Whether Facebook takes the in-page way is not yet known
+from the real page; the stand-in marks a row read only while its page
+says it is seen and in front, as the holder found Facebook does, and
+`try_site_app` checks both halves: read in the window it stays unread,
+pressed it is marked.
+
+**Photos and words, the window's half** (the same day: "Madelene sent 6
+photos then a bunch of weird 'Open photo' rows. And there are only 4
+photos?"). The window cleans a line's words in `messenger_lines`, apart
+from the export's `drawn_text`, and only the export had learned the photo
+buttons and the name over a run (#messenger-calls) -- a value with two
+consumers, one wired. Both use the same two steps now, and
+`test_messenger_view` checks the window's rows; without it the check
+fails. And four photos a message was Hydra's own cap, from when photos
+were first copied out: twelve now, drawn three to a row.
 
 ### Messenger read with its window closed, when chosen (2026-12-08) {#site-app-background}
 

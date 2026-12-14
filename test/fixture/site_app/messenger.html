@@ -303,5 +303,16 @@ document.querySelectorAll('nav a').forEach(function (a) {
     setTimeout(load, 1500);
   });
 });
+// **Seen as Facebook marks it** (holder, 2026-12-14: reading in Hydra did
+// not mark messages seen; the browser, looked at, did): an open
+// conversation's row loses its bold only while the page says it is seen
+// and in front.
+setInterval(function () {
+  if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
+  var m = /\/t\/([^\/]+)/.exec(location.pathname);
+  if (!m) return;
+  var rows = document.querySelectorAll('nav a[href*="/t/' + m[1] + '/"] span');
+  for (var i = 0; i < rows.length; ++i) rows[i].style.fontWeight = '400';
+}, 500);
 </script>
 </body></html>

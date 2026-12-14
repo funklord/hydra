@@ -2685,10 +2685,10 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	  "-- at once when Facebook's own notification arrives (Privacy), "
 	  "otherwise every five minutes, or every half hour with those "
 	  "notifications on -- and let go again, so a new message can be told "
-	  "to you (the setting above). A conversation whose newest lines you "
-	  "have read elsewhere is opened and its new lines, photos and videos "
-	  "kept; one with anything unread is never opened, so nobody's message "
-	  "is marked seen. Between looks the page costs no memory.",
+	  "to you (the setting above). A conversation with new lines is opened "
+	  "and its lines, photos and videos kept. Reading here marks nothing "
+	  "seen on Facebook; the Messenger window's Mark as Seen does. Between "
+	  "looks the page costs no memory.",
 	  m_messenger_background, page));
 
 	m_messenger_send = new QCheckBox(page);

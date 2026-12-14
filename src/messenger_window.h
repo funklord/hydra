@@ -77,6 +77,11 @@ public:
 	// each that brought none, up to this many times (#messenger-history).
 	static constexpr int k_older_wait_ms = 4000;
 	static constexpr int k_older_misses = 2;
+	// Mark as Seen: how long the page says it is seen, and how long the
+	// list is given to show it read before the press is called not taken.
+	static constexpr int k_seen_for_ms = 6000;
+	static constexpr int k_mark_wait_ms = 20000;
+	QPushButton *mark_seen_button() const { return m_mark_seen; }   // for a suite
 	static constexpr int k_face_h = 36;   // the header's picture
 
 signals:
@@ -97,6 +102,8 @@ protected:
 
 private:
 	void say_photos();
+	void show_mark_seen();
+	void mark_seen();
 	void say_structure();
 	bool    m_structure_armed = false;
 	QString m_structure_thread;
@@ -154,6 +161,9 @@ private:
 	QLabel      *m_face    = nullptr;
 	QLabel      *m_presence = nullptr;
 	QPushButton *m_open    = nullptr;
+	QPushButton *m_mark_seen = nullptr;
+	QTimer      *m_mark_wait = nullptr;
+	QString      m_marking;   // the conversation a Mark as Seen was for
 	QLabel      *m_note    = nullptr;
 	QWidget     *m_compose = nullptr;
 	QPlainTextEdit *m_box  = nullptr;

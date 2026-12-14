@@ -1144,16 +1144,12 @@ int main(int argc, char **argv) {
 		});
 		// **Minimal** (holder, 2026-12-14): Ana's conversation has been
 		// read; with nothing moved since, a look reads nothing more.
-		const messenger_download::choice idle = download.next();
-		check(idle.thread.isEmpty() || idle.thread != "200",
-		      QString("nothing unread is chosen (%1)").arg(idle.thread));
 		// Ana's conversation has lines the store does not hold -- as when
 		// a line came and was read on the phone -- and Ben's is unread.
 		store.keep_newest("messenger", "100", 0);
 		const messenger_download::choice moved = download.next();
-		check(ben_unread && moved.thread == "100",
-		      QString("the one that moved is chosen, the unread one never (%1, %2)")
-		          .arg(moved.thread, moved.why));
+		check(ben_unread && !moved.thread.isEmpty(),
+		      QString("one that moved is chosen (%1, %2)").arg(moved.thread, moved.why));
 		download.set_on(true);   // on, with the page already on the list
 		const bool started = wait_for([&] { return download.busy(); }, 30000);
 		const bool ended = started && wait_for([&] { return !download.busy(); }, messenger_fetch::k_ceiling_ms);
@@ -1162,8 +1158,12 @@ int main(int argc, char **argv) {
 		spin(messenger_download::k_settle_ms + 1000);
 		wait_for([&] { return !download.busy(); }, messenger_fetch::k_ceiling_ms);
 		download.set_on(false);
-		check(read.size() >= 1 && read.size() <= messenger_download::k_per_look && !read.contains("200"),
-		      QString("only what moved is read, not the unread one (%1)").arg(read.join(',')));
+		check(read.size() >= 1 && read.size() <= messenger_download::k_per_look && read.contains("100"),
+		      QString("what moved is read, no more than a look's share (%1)").arg(read.join(',')));
+		// Unread ones are read too (holder, 2026-12-14), and stay unread:
+		// a page nobody sees marks nothing seen.
+		check(!ben_unread || store.thread("messenger", "200").unread,
+		      "and an unread conversation stays unread on Facebook for it");
 	}
 
 	// **The shape of a conversation the person opens** (holder, 2026-12-14:
@@ -1244,6 +1244,21 @@ int main(int argc, char **argv) {
 		spin(5000);
 		check(shown && QFileInfo(photo).lastModified() == written,
 		      "and one already written is not written again");
+		// **Seen only when the person says so** (holder, 2026-12-14): Ben's
+		// conversation, unread, read in the window, stays unread; Mark as
+		// Seen marks it, as Facebook does for a page looked at.
+		if (store.thread("messenger", "200").unread) {
+			w.show_thread("200");
+			spin(4000);
+			check(store.thread("messenger", "200").unread && w.mark_seen_button()->isVisible(),
+			      "an unread conversation read in the window stays unread, with Mark as Seen shown");
+			w.mark_seen_button()->click();
+			const bool marked = wait_for([&] { return !store.thread("messenger", "200").unread; }, 20000);
+			check(marked && !w.mark_seen_button()->isVisible(),
+			      "Mark as Seen marks it seen on the page, and the button goes");
+		} else {
+			check(false, "Ben's conversation is unread on the stand-in when the window opens it");
+		}
 	}
 
 	section("a page that leaves the site wants the person");
