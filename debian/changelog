@@ -1,3 +1,12 @@
+hydra-browser (0.72-017) unstable; urgency=medium
+
+  * Messenger: a reply's quote apart from its words, with its emoji; a
+    call's card whole; the "Sent 4h ago" receipt is not a message's
+    words, and a send with one is confirmed; no line dated 1970; a
+    message keeps its line breaks.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Mon, 14 Dec 2026 04:17:24 +0100
+
 hydra-browser (0.72-016) unstable; urgency=medium
 
   * Messenger: a sender's names no longer run into the words of lines
