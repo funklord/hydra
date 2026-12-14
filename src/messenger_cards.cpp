@@ -213,9 +213,10 @@ call_reading call_of(const QString &text) {
 	const QString t = text.simplified();
 	if (t.isEmpty() || t.size() > 90)
 		return c;
-	// What it says, then a clock or a length glued on: the page's own parts.
+	// What it says, then a clock or a length, glued on or, since the walk
+	// keeps the page's line breaks (2026-12-14), on a line of its own.
 	static const QRegularExpression glued(
-	  QStringLiteral("^(.{0,60}?\\b(?:call|called|calling))"
+	  QStringLiteral("^(.{0,60}?\\b(?:call|called|calling))\\s*"
 	                 "(\\d{1,2}[:.]\\d{2}(?:\\s*[AaPp]\\.?[Mm]\\.?)?(?:\\s.{0,20})?"
 	                 "|\\d+\\s*(?:s|sec|secs|seconds?|m|min|mins|minutes?|h|hr|hrs|hours?)\\b.{0,20})$"),
 	  QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
@@ -243,6 +244,23 @@ call_reading call_of(const QString &text) {
 	c.missed = c.what.contains(QStringLiteral("missed"), Qt::CaseInsensitive);
 	c.video = c.what.contains(QStringLiteral("video"), Qt::CaseInsensitive);
 	return c;
+}
+
+int call_seconds(const QString &detail) {
+	static const QRegularExpression part(
+	  QStringLiteral("(\\d+)\\s*(h|hr|hrs|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)\\b"),
+	  QRegularExpression::CaseInsensitiveOption);
+	if (detail.contains(QLatin1Char(':')))
+		return 0;   // a clock, when it was; not how long
+	int total = 0;
+	auto it = part.globalMatch(detail);
+	while (it.hasNext()) {
+		const QRegularExpressionMatch m = it.next();
+		const int n = m.captured(1).toInt();
+		const QChar unit = m.captured(2).at(0).toLower();
+		total += unit == QLatin1Char('h') ? n * 3600 : unit == QLatin1Char('m') ? n * 60 : n;
+	}
+	return total;
 }
 
 QString full_name(const QString &sender, const QStringList &others, const QString &title) {
@@ -318,8 +336,43 @@ QString without_edited(const QString &text, bool *edited) {
 	return text.mid(mark.size()).trimmed();
 }
 
-QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &line,
+// **The page's buttons over a message's photos** (the 0.72-018 trial: 9
+// lines read "Open photo" once or four times, under "<name> sent 7
+// photos"): each a line of its own in the kept text, and no word of the
+// message. Taken out wherever they are.
+QString without_buttons(const QString &text) {
+	static const QRegularExpression button(
+	  QStringLiteral("^(?:Open (?:photo|video|attachment|GIF|sticker))$"),
+	  QRegularExpression::CaseInsensitiveOption);
+	if (!text.contains(QLatin1String("Open "), Qt::CaseInsensitive))
+		return text;
+	QStringList kept;
+	for (const QString &part : text.split(QLatin1Char('\n')))
+		if (!button.match(part.trimmed()).hasMatch())
+			kept << part;
+	return kept.join(QLatin1Char('\n')).trimmed();
+}
+
+// **A name heading on a line of its own** (the trial: ~13 lines read
+// "<name>\n<words>" or "<name>\nAudio call..."): the page prints the
+// sender's name over the first of a run, and the walk that keeps line
+// breaks keeps it as the first line. Taken off when that line is the
+// sender's name, their full name, or their first name.
+QString without_heading(const QString &text, const QString &sender, const QString &full) {
+	const int nl = int(text.indexOf(QLatin1Char('\n')));
+	if (nl <= 0)
+		return text;
+	const QString first = text.left(nl).trimmed();
+	const QString given = sender.section(QLatin1Char(' '), 0, 0);
+	if (first.isEmpty() || (first != sender && first != full && first != given))
+		return text;
+	return text.mid(nl + 1).trimmed();
+}
+
+QString drawn_text(const site_thread &head, const QList<site_line> &lines, const site_line &raw,
                    QString *context, bool *edited) {
+	site_line line = raw;
+	line.text = without_buttons(raw.text);
 	if (line.outgoing || line.sender.isEmpty()) {
 		const QString text = line.outgoing ? without_receipt(line.text) : line.text;
 		return line.extra.contains(QLatin1String("context")) ? text : split_reply(text, context);
@@ -329,7 +382,7 @@ QString drawn_text(const site_thread &head, const QList<site_line> &lines, const
 		if (!l.outgoing && !l.sender.isEmpty() && !senders.contains(l.sender))
 			senders << l.sender;
 	const QString full = full_name(line.sender, senders, head.title);
-	QString text = without_name(line.text, line.sender, {}, full);
+	QString text = without_name(without_heading(line.text, line.sender, full), line.sender, {}, full);
 	bool was = false;
 	text = without_edited(text, &was);
 	if (was) {
@@ -348,7 +401,26 @@ QString exported_text(const site_thread &head, const QList<site_line> &lines, co
                       QJsonObject *extra) {
 	QString context;
 	bool edited = false;
-	const QString text = drawn_text(head, lines, line, &context, &edited);
+	QString text = drawn_text(head, lines, line, &context, &edited);
+	// **A call as fields** (the trial: "Missed audio call\n10:42 AM\nCall
+	// again" as words): its kind, missed or how long, and the page's clock
+	// and button out of the text.
+	const call_reading call = call_of(text);
+	if (call.is && extra) {
+		QJsonObject c{ { QStringLiteral("kind"), call.video ? QStringLiteral("video") : QStringLiteral("audio") },
+		               { QStringLiteral("missed"), call.missed } };
+		const int length = call_seconds(call.detail);
+		if (length > 0)
+			c.insert(QStringLiteral("seconds"), length);
+		extra->insert(QStringLiteral("call"), c);
+		text = call.what;
+	}
+	// "<name> sent 7 photos": how many the message holds, which the page
+	// may draw fewer of.
+	static const QRegularExpression sent_photos(QStringLiteral("\\bsent (\\d{1,3}) (?:photos|videos|attachments)\\b"));
+	const QRegularExpressionMatch n = sent_photos.match(text);
+	if (n.hasMatch() && extra)
+		extra->insert(QStringLiteral("photo_count"), n.captured(1).toInt());
 	if (extra && !context.isEmpty())
 		extra->insert(QStringLiteral("context"), context);
 	if (extra && edited)

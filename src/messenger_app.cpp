@@ -137,7 +137,8 @@ const char k_capture[] = R"JS(
       if (reaction_label.test(n.getAttribute('aria-label') || '')) return;
       if ((tag === 'DIV' || tag === 'SPAN') && !n.children.length &&
           (status_words.test((n.textContent || '').trim()) ||
-           edited_word.test((n.textContent || '').trim()))) return;
+           edited_word.test((n.textContent || '').trim()) ||
+           /^open (photo|video|attachment|gif|sticker)$/i.test((n.textContent || '').trim()))) return;
       var block = false;
       try { block = block_display.test(getComputedStyle(n).display); } catch (e) {}
       if (block) brk();

@@ -6,6 +6,8 @@
 #include "messenger_lines.h"
 #include "site_time.h"
 
+#include <QHash>
+#include <QJsonDocument>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QJsonArray>
@@ -316,6 +318,58 @@ int main(int argc, char **argv) {
 					shown |= all.contains("Hey you") && all.contains("Edited") && !all.contains("EditedAnna");
 				}
 				check(shown, "and the window says Edited by its time, the words without it");
+			}
+			{
+				// **The trial of 0.72-018**, its shapes with the words
+				// replaced: the page's photo buttons, a name heading on a
+				// line of its own, and calls as text.
+				site_thread call_head;
+				call_head.id = "78";
+				call_head.title = "Anna Andersson";
+				message_store t;
+				t.take_threads("messenger", { call_head });
+				const auto mk = [](const char *id, bool out, const char *text) {
+					site_line l;
+					l.id = id;
+					l.outgoing = out;
+					l.sender = out ? "You" : "Anna";
+					l.text = QString::fromUtf8(text);
+					return l;
+				};
+				t.take_lines("messenger", "78", {
+				  mk("c1", false, "Anna sent 7 photos\nOpen photo\nOpen photo\nOpen photo\nOpen photo"),
+				  mk("c2", false, "Anna\nWords of the line"),
+				  mk("c3", false, "Anna Andersson\nAnna deleted a message"),
+				  mk("c4", true, "Missed audio call\n10:42 AM\nCall again"),
+				  mk("c5", false, "Anna\nAudio call\n1 hr 29 mins\nCall back"),
+				  mk("c6", true, "Open photo") });
+				message_store::export_query cq;
+				cq.site = "messenger";
+				cq.thread = "78";
+				cq.text_for.insert("messenger", &messenger_cards::exported_text);
+				QHash<QString, QJsonObject> row;
+				for (const QByteArray &r : t.export_lines(cq).split('\n'))
+					if (!r.isEmpty()) {
+						const QJsonObject o = QJsonDocument::fromJson(r).object();
+						row.insert(o.value("id").toString(), o);
+					}
+				const auto text = [&](const char *id) { return row.value(id).value("text").toString(); };
+				const auto extra = [&](const char *id) { return row.value(id).value("extra").toObject(); };
+				check(text("c1") == "Anna sent 7 photos" && extra("c1").value("photo_count").toInt() == 7 &&
+				          text("c6").isEmpty(),
+				      QString("the photo buttons are not words, and the count is said (%1)").arg(text("c1")));
+				check(text("c2") == "Words of the line" && text("c3") == "Anna deleted a message",
+				      QString("a name heading on its own line is not the words (%1 / %2)")
+				          .arg(text("c2"), text("c3")));
+				const QJsonObject missed = extra("c4").value("call").toObject();
+				const QJsonObject held = extra("c5").value("call").toObject();
+				check(text("c4") == "Missed audio call" && missed.value("missed").toBool() &&
+				          missed.value("kind").toString() == "audio" && !missed.contains("seconds"),
+				      QString("a missed call is fields, its clock and button gone (%1)").arg(text("c4")));
+				check(text("c5") == "Audio call" && !held.value("missed").toBool() &&
+				          held.value("seconds").toInt() == 5340,
+				      QString("and a call held says how long (%1, %2 s)").arg(text("c5"))
+				          .arg(held.value("seconds").toInt()));
 			}
 			check(kept.lines("messenger", "77").value(0).text == "AnnaAnna AnderssonHello there",
 			      "and the store still holds what was read");

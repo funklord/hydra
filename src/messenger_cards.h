@@ -66,6 +66,9 @@ struct call_reading {
 	QString detail;   // "9:57 PM", "9 mins"; empty when none
 };
 call_reading call_of(const QString &text);
+// A call's length from its detail, "1 hr 29 mins" -> 5340; 0 for a clock
+// ("10:42 AM") or none.
+int call_seconds(const QString &detail);
 
 // **The emoji in a text**, as UTF-16 (start, length) spans: a character
 // followed by U+FE0F, or a pictograph from the supplementary planes, with

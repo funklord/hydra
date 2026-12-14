@@ -28546,6 +28546,26 @@ person's presence before the name. Now:
 - **A presence line is never a title**, in the capture and again when taken;
   "Active now" there means active.
 
+**The 0.72-018 trial's leftovers in the words** (2026-12-14, the consumer's
+note). Read through a masked export of the holder's conversation: the
+page's buttons over a message's photos were kept as lines of words ("Open
+photo" once, or four times under "<name> sent 7 photos"; 9 lines); a name
+printed over the first of a run was kept as the first line (13 lines, the
+sender's name or first name alone, then the words); and 14 calls read as
+"Missed audio call\n10:42 AM\nCall again" -- the call regex wanted the
+clock glued on, and the walk that keeps line breaks had put it on a line of
+its own, so the window drew them as text too. Now the buttons and the
+heading line go from what is drawn and exported (`without_buttons`,
+`without_heading`), the capture skips the buttons, a call is matched with
+its clock or length on its own line, and the export says a call as
+`extra.call` -- `kind` audio or video, `missed`, `seconds` when it says how
+long ("1 hr 29 mins" is 5340) -- with only "Missed audio call" or "Audio
+call" left as its text, and "sent N photos" as `extra.photo_count`, since
+the page draws four of them however many there are. Measured on the same
+export: 14 of 14 calls as fields, no button or heading line left.
+`test_messenger_view` has each shape; with the three fixes taken out, its
+four checks fail.
+
 ### Stickers and the art in messages (2026-12-12) {#messenger-art}
 
 Status:  settled 2026-12-12
