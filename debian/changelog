@@ -1,3 +1,17 @@
+hydra-browser (0.72-019) unstable; urgency=medium
+
+  * Messenger: --read needs --force only for an unread conversation;
+    stretches read apart kept in time order, so scrolling back no longer
+    stops at a misplaced day; calls, photo buttons and name headings out
+    of the words; photos and videos kept as a conversation is looked at;
+    the reading logged; links in messages open, a Facebook video's with
+    Find Media; with the window closed, conversations that moved are
+    fetched (never an unread one), woken by Facebook's push where on.
+  * Site apps: times shown with their full date.
+  * Feed: a photo post no longer draws an empty link box.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Mon, 14 Dec 2026 16:32:14 +0100
+
 hydra-browser (0.72-018) unstable; urgency=medium
 
   * Messenger: "Edited" shown by the time, not in the words; a
