@@ -18,7 +18,7 @@ bool messenger_lines::row::same(const row &o) const {
 	       run_end == o.run_end && name_shown == o.name_shown && call.is == o.call.is &&
 	       photo_keys == o.photo_keys && art == o.art && art_sizes == o.art_sizes &&
 	       reactions == o.reactions && face == o.face && context == o.context &&
-	       photo_files == o.photo_files && video_files == o.video_files;
+	       photo_files == o.photo_files && video_files == o.video_files && big == o.big;
 }
 
 QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lines,
@@ -182,6 +182,10 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 			                                       l.sender, {}, r.sender);
 		else if (r.context.isEmpty())
 			r.text = messenger_cards::split_reply(r.text, &r.context);
+		// **The big like** (holder, 2026-12-15: "it was a special big one"):
+		// Messenger's thumbs-up sent on its own is drawn large and with no
+		// bubble, not as an emoji in one; the line's words are that alone.
+		r.big = r.text.trimmed() == QStringLiteral("\U0001F44D") && r.photos.isEmpty() && r.art.isEmpty();
 		r.outgoing = l.outgoing;
 		// A call stands on its own, as the app draws it.
 		const bool starts = last < 0 || last_own != l.outgoing || last_who != r.sender ||
@@ -420,6 +424,8 @@ QVariant messenger_lines::data(const QModelIndex &index, int role) const {
 		return r.bare;
 	case reactions_role:
 		return r.reactions;
+	case big_role:
+		return r.big;
 	case line_key_role:
 		return r.key;
 	case photo_files_role:

@@ -78,6 +78,16 @@ bool pictographic(char32_t c) {
 	       (c >= 0x231A && c <= 0x23FF) || c == 0x3030 || c == 0x303D;
 }
 
+// The big like's size: four times the text's.
+QFont big_font(const QFont &font) {
+	QFont f = font;
+	if (f.pointSizeF() > 0)
+		f.setPointSizeF(f.pointSizeF() * 4);
+	else
+		f.setPixelSize(qMax(1, f.pixelSize()) * 4);
+	return f;
+}
+
 // The emoji runs in `text`, as ranges in a layout's terms.
 QList<QTextLayout::FormatRange> emoji_runs(const QString &text, const QFont &font) {
 	QList<QTextLayout::FormatRange> runs;
@@ -734,7 +744,8 @@ line_delegate::layout line_delegate::lay_out(const QRect &rect, const QFont &fon
 		inner_w = qMax(inner_w, text_r.width());
 		inner_h += text_r.height();
 	} else if (!text.isEmpty()) {
-		text_r = QRect(0, 0, emoji_text_width(text, font, inner_max), emoji_text(nullptr, {}, text, font, inner_max));
+		const QFont &tf = index.data(big_role).toBool() ? big_font(font) : font;
+		text_r = QRect(0, 0, emoji_text_width(text, tf, inner_max), emoji_text(nullptr, {}, text, tf, inner_max));
 		inner_w = qMax(inner_w, text_r.width());
 		if (inner_h)
 			inner_h += k_gap;
@@ -881,7 +892,7 @@ void line_delegate::paint(QPainter *p, const QStyleOptionViewItem &option,
 	QPainterPath bubble;
 	bubble.addRoundedRect(l.bubble, k_radius, k_radius);
 	// A sticker alone stands on the page, as the app draws it.
-	if (!index.data(bare_role).toBool())
+	if (!index.data(bare_role).toBool() && !index.data(big_role).toBool())
 		p->fillPath(bubble, own ? own_bubble(pal) : their_bubble(pal));
 	if (index.data(failed_role).toBool()) {
 		p->setPen(QPen(alarm(pal), 1.5));
@@ -953,7 +964,8 @@ void line_delegate::paint(QPainter *p, const QStyleOptionViewItem &option,
 		p->setFont(option.font);
 		p->setPen(ink);
 	} else if (!l.text.isEmpty()) {
-		emoji_text(p, l.text.topLeft(), index.data(text_role).toString(), option.font, l.text.width(), ink);
+		emoji_text(p, l.text.topLeft(), index.data(text_role).toString(),
+		           index.data(big_role).toBool() ? big_font(option.font) : option.font, l.text.width(), ink);
 	}
 	if (!l.earlier.isEmpty()) {
 		QFont was = small;

@@ -215,6 +215,20 @@ int main(int argc, char **argv) {
 		check(like.data(messenger_cards::text_role).toString() == QString::fromUtf8("\xF0\x9F\x91\x8D"),
 		      QString("the big like is the thumbs up, its name heading gone (%1)")
 		        .arg(like.data(messenger_cards::text_role).toString()));
+		check(like.data(messenger_cards::big_role).toBool() && !shots.data(messenger_cards::big_role).toBool(),
+		      "and drawn big, as Messenger draws its like; nothing else is");
+		// A picture to look at, where asked for (HYDRA_SHOTS).
+		const QString shots_dir = qEnvironmentVariable("HYDRA_SHOTS");
+		if (!shots_dir.isEmpty()) {
+			QListView view;
+			view.setModel(&m);
+			view.setItemDelegate(new messenger_cards::line_delegate(&view));
+			view.setUniformItemSizes(false);
+			view.resize(420, 520);
+			view.show();
+			QApplication::processEvents();
+			view.grab().save(shots_dir + "/messenger_like.png");
+		}
 		check(shots.data(messenger_cards::text_role).toString().contains("+2 more") &&
 		          shots.data(messenger_cards::photo_files_role).toStringList().size() == 4 &&
 		          shots.data(messenger_cards::line_key_role).toString() == "mid.000001",
