@@ -26,7 +26,7 @@ class QSpinBox;
 class QTimer;
 class QVBoxLayout;
 class download_manager;
-class ai_providers;
+struct ai_providers;
 class player_launcher;
 class torrent_download_source;
 

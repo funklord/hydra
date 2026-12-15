@@ -10,7 +10,7 @@
 class QObject;
 class QString;
 class QWidget;
-class ai_providers;
+struct ai_providers;
 
 // **The AI backends** (Kconfig AI, project.md #build-config): a local model
 // through Ollama and Claude through Anthropic's API, which of them is used,

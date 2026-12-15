@@ -89,7 +89,7 @@ class consent_blocker;
 class antiadblock_watch;
 class local_proxy;
 class element_picker;
-class ai_providers;
+struct ai_providers;
 struct node;
 
 // True for a page loaded over a plaintext connection, where what the user

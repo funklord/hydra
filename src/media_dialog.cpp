@@ -681,8 +681,10 @@ void media_dialog::save(const media_item &item, bool separate) {
 	                                   : item.audio_file_name);
 	const download_hints hints{ item.known_media, item.chunk_size, item.chapters,
 	                            separate, item.sheet };
+	// The sound half of a pair carries no chapters and no sheet: the
+	// picture's file holds them.
 	const download_hints sound_hints{ item.known_media, item.audio_chunk_size, {},
-	                                  separate };
+	                                  separate, {} };
 	// A learned stream carries the headers its CDN checks; without them the
 	// download is refused where Watch would have succeeded.
 	const int id = pair
