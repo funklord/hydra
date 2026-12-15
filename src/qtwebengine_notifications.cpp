@@ -113,6 +113,9 @@ void qtwebengine_notifications::present(
   std::unique_ptr<QWebEngineNotification> n) {
 	if (!n)
 		return;
+	// The site only: the title and body are the site's words, a message's
+	// text among them.
+	qInfo("notify: %s sent a notification; showing it", qPrintable(n->origin().toString()));
 	emit arrived(n->origin());
 #ifndef HYDRA_HAVE_DBUS
 	// Unreachable: nothing installs a presenter without the bus. Closed rather

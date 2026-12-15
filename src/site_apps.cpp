@@ -220,10 +220,18 @@ void site_apps::notified(const QUrl &origin) {
 	if (!under("facebook.com") && !under("messenger.com"))
 		return;
 	// The window has the live page, which reads what arrives as it comes.
-	if (m_messenger_window || !settings_store::messenger_background() || !m_messenger_host)
+	if (m_messenger_window) {
+		qDebug("messenger: Facebook's notification arrived; the open window reads it live");
 		return;
-	if (m_messenger_fetch && m_messenger_fetch->status().startsWith(QLatin1String("reading")))
+	}
+	if (!settings_store::messenger_background() || !m_messenger_host) {
+		qInfo("messenger: Facebook's notification arrived; not looking, background reading is off");
 		return;
+	}
+	if (m_messenger_fetch && m_messenger_fetch->status().startsWith(QLatin1String("reading"))) {
+		qDebug("messenger: Facebook's notification arrived; a reading is under way, it will see it");
+		return;
+	}
 	qInfo("messenger: Facebook's notification arrived; looking now");
 	if (m_messenger_download)
 		m_messenger_download->new_look();

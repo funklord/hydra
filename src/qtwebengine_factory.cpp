@@ -685,8 +685,12 @@ QString qtwebengine_factory::user_agent() const {
 }
 
 void qtwebengine_factory::set_push_enabled(bool on) {
-	if (m_profile)
-		m_profile->setPushServiceEnabled(on);
+	if (!m_profile || m_profile->isPushServiceEnabled() == on)
+		return;
+	m_profile->setPushServiceEnabled(on);
+	qInfo("push: the push service is %s", on ? "on: a site allowed notifications may subscribe, "
+	                                           "and Google's push service is reached once one does"
+	                                         : "off: no site is woken while none of its pages is open");
 }
 
 bool qtwebengine_factory::push_enabled() const {

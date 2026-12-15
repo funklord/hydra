@@ -31001,6 +31001,17 @@ uses Facebook on the phone reaches a subscribed desktop Hydra like any other --
 whether Facebook holds a desktop push back while a phone is active was not
 measured.
 
+**What the log says while it is tried** (holder, 2026-12-15: "log to see
+it's working"): `push: the push service is on` (or off) when the setting
+changes the profile; `permission: https://www.facebook.com asked for
+Notifications -> ...` with the answer; `notify: <site> sent a notification;
+showing it` for each one shown, the site and never its words; and for
+Facebook's, `messenger: Facebook's notification arrived; looking now`, or
+why it did not look (the window is open, background reading off, a reading
+already under way). The subscription itself happens inside the engine, which
+tells the browser nothing, so the first `notify:` from facebook.com with no
+Facebook page open is what shows it was made.
+
 Tested: `try_push` (engine, end to end, needs the network); `test_rotation`
 checks that a click shows the site's most recently seen tab or opens a new one,
 and that push follows the setting from the start -- each fails with its half of
