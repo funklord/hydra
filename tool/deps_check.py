@@ -50,6 +50,15 @@ def pro_macros(text):
 	return set(re.findall(r"DEFINES\s*\+=\s*(HYDRA_HAVE_\w+)", text))
 
 
+def kconfig_macros(text):
+	"""HYDRA_HAVE_ macros src/config.h turns into a component's CONFIG_
+	symbol for a build that ran no configuration -- the suites among them.
+	The application has the same component from Kconfig (project.md
+	#build-config), so for this comparison it defines the macro too."""
+	return set(re.findall(r"#ifdef\s+(HYDRA_HAVE_\w+)\s*\n\s*#define\s+CONFIG_\w+",
+	                      text))
+
+
 def test_packages(text):
 	m = re.search(r"OPT_PKGS\s*:?=\s*\$\(strip\s*\$\(foreach\s+\w+,([^,]+),",
 	               text)
@@ -118,6 +127,7 @@ def main():
 		"hydra.pro": ROOT / "hydra.pro",
 		"test/Makefile": ROOT / "test" / "Makefile",
 		"debian/control": ROOT / "debian" / "control",
+		"src/config.h": ROOT / "src" / "config.h",
 	}
 	for name, path in files.items():
 		if not path.is_file():
@@ -131,6 +141,8 @@ def main():
 
 	app_pkgs, suite_pkgs = pro_packages(pro), test_packages(tst)
 	app_macros, suite_macros = pro_macros(pro), test_macros(tst)
+	app_macros |= kconfig_macros(
+	  files["src/config.h"].read_text(encoding="utf-8"))
 	depends = build_depends(deb)
 
 	# Each list is computed, so an empty one compares clean against anything.
