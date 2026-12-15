@@ -328,9 +328,16 @@ int main(int argc, char **argv) {
 		check(f.marks().isEmpty(), "unmarking takes back every mark that reaches it");
 
 		notification_record lisa = make("com.chat", "Lisa", "hi", "msg");
+		// Like this one means this one (holder, 2026-12-15: one restaurant
+		// of Too Good To Go's highlighted them all): with no sender, the
+		// channel and the title; a title with a digit is the channel's.
+		notification_record counted = make("com.shop", "3 new deals", "Shoes", QString(), "promotions");
 		check(notification_filter::scope_of(lisa) == "app \"com.chat\" from \"Lisa\"" &&
-		          notification_filter::scope_of(sale) == "app \"com.shop\" channel \"com.shop/promotions\"",
-		       "the narrowest reach: the sender, else the channel");
+		          notification_filter::scope_of(sale) ==
+		            "app \"com.shop\" channel \"com.shop/promotions\" text \"" + sale.title + "\"" &&
+		          notification_filter::scope_of(counted) == "app \"com.shop\" channel \"com.shop/promotions\"",
+		       QString("the narrowest reach: the sender, else the channel and the title (%1)")
+		         .arg(notification_filter::scope_of(sale)));
 	}
 
 	section("the whole history, searched");

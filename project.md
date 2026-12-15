@@ -44610,7 +44610,13 @@ The pieces:
   and a highlight on the type, the highlight winning. The reaches are the
   sender, the channel, the whole app, or the words that make it the type
   (`loud app "com.shop" text "has shipped"`). The default is the
-  narrowest: the sender, else the channel. Marking the same reach again
+  narrowest: the sender, else the channel and the title -- **"Like this
+  one" means this one** (holder, 2026-12-15: highlighting one restaurant
+  on Too Good To Go highlighted them all, since a notification nobody sent
+  reached its whole channel, the same as *On this channel*). A title with a
+  digit in it is a count or a time and stays the channel's; a row Varies
+  made one stands for every copy, so it is the channel too, and Varies
+  itself reaches the channel by default. Marking the same reach again
   replaces the mark there, leaving wider and narrower ones standing.
   Unmarking takes back every mark that reaches the notification: its
   highlights and bans, its noise mark, and what the learners are sure of

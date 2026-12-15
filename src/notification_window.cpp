@@ -647,6 +647,10 @@ void notification_window::mark(const QString &what) {
 		                          "nor marked."));
 		return;
 	}
+	// A row Varies made one stands for every copy: "like this one" is all
+	// of them, not the one whose title it happens to show.
+	if (reach.isEmpty() && e->status && !e->record.is_status())
+		reach = QStringLiteral("channel");
 	const QStringList varied = m_store->filter.varies();
 	const notification_record record = e->record;
 	notification_apply_mark(m_store->filter, record, what, reach);

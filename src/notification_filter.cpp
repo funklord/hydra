@@ -709,10 +709,22 @@ QString notification_filter::scope_of(const notification_record &n, reach r, con
 	case reach::words:
 		return words.trimmed().isEmpty() ? app : app + QStringLiteral(" text ") + quoted(words.trimmed());
 	case reach::from:
+		return from.isEmpty() ? by_channel : app + QStringLiteral(" from ") + quoted(from.first());
 	case reach::narrowest:
 		break;
 	}
-	return from.isEmpty() ? by_channel : app + QStringLiteral(" from ") + quoted(from.first());
+	if (!from.isEmpty())
+		return app + QStringLiteral(" from ") + quoted(from.first());
+	// **Like this one, where nobody sent it: its channel and its title**
+	// (holder, 2026-12-15: "highlight only certain restaurants on Too Good
+	// To Go"). The channel alone was every restaurant. A title with a
+	// number in it is a count or a time that will not come again, so such a
+	// one stays the channel's.
+	static const QRegularExpression digit(QStringLiteral("\\d"));
+	const QString title = n.title.simplified();
+	if (title.isEmpty() || title.contains(digit))
+		return by_channel;
+	return by_channel + QStringLiteral(" text ") + quoted(title);
 }
 
 void notification_filter::set_marks(const QStringList &lines) {
@@ -767,7 +779,9 @@ void notification_filter::mark_noise(const notification_record &n, const QString
 }
 
 void notification_filter::mark_varies(const notification_record &n, const QString &scope) {
-	const QString reach_text = scope.isEmpty() ? scope_of(n) : scope;
+	// Not "like this one": what varies is what differs between copies, so
+	// the narrowest that can hold several is the channel.
+	const QString reach_text = scope.isEmpty() ? scope_of(n, reach::channel) : scope;
 	m_varies.removeAll(reach_text);
 	m_varies << reach_text;
 }

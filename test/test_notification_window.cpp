@@ -236,6 +236,42 @@ int main(int argc, char **argv) {
 		check(list->topLevelItemCount() == before, "Not Varies parts them again, each with its own words");
 	}
 
+	// The holder, 2026-12-15: "I want to be able to highlight only certain
+	// restaurants on Too Good To Go notifications. I clicked Varies and then
+	// the others disappeared." They were one row, not gone.
+	section("one restaurant highlighted, the others not; Varies taken back");
+	{
+		auto *varies = w.findChild<QPushButton *>("mark_varies");
+		const char *pkg = "com.app.tgtg";
+		store.history.add(make(pkg, "Bageriet Kanel", "New Surprise Bags are available", "stores", 9), 0);
+		store.history.add(make(pkg, "Sushi Yama", "New Surprise Bags are available", "stores", 8), 0);
+		store.history.add(make(pkg, "Cafe Lind", "New Surprise Bags are available", "stores", 7), 0);
+		w.refresh();
+		const int before = list->topLevelItemCount();
+		select(list, "Sushi Yama");
+		reach->setCurrentIndex(reach->findData("app"));
+		varies->click();
+		check(list->topLevelItemCount() == before - 2, "Varies over the app makes the three one row");
+		select(list, "Surprise Bags");
+		check(varies->text().contains("Not"), "and that row offers Not Varies");
+		varies->click();
+		check(list->topLevelItemCount() == before && verdict_of(list, "Bageriet") != "(no row)" &&
+		          verdict_of(list, "Sushi Yama") != "(no row)" && verdict_of(list, "Cafe Lind") != "(no row)",
+		      "Not Varies brings every restaurant back as its own row");
+		select(list, "Sushi Yama");
+		reach->setCurrentIndex(reach->findData(QString()));
+		highlight->click();
+		const auto act = [&store, pkg](const char *title) {
+			return store.filter.judge(make(pkg, title, "New Surprise Bags are available", "stores", 0)).act;
+		};
+		check(act("Sushi Yama") == notification_rule::action::loud &&
+		          act("Bageriet Kanel") != notification_rule::action::loud &&
+		          act("Cafe Lind") != notification_rule::action::loud,
+		      "Highlight, like this one, makes that restaurant's next one loud and no other's");
+		select(list, "Sushi Yama");
+		unmark->click();
+	}
+
 	section("long lines wrap, and a click does not move the list");
 	{
 		w.resize(560, 600);

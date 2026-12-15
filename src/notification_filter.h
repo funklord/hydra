@@ -267,8 +267,9 @@ public:
 	// message only, from an app, with a loud signal, and most others
 	// hidden" -- a ban on the app and a highlight on the type, the highlight
 	// winning). As a rule's tests:
-	//   narrowest  `app P from "S"`, else `app P channel P/C`, else `app P`
-	//   from       `app P from "S"` (the first sender), else as narrowest
+	//   narrowest  `app P from "S"`, else `app P channel P/C text "TITLE"`
+	//              (a title with no digit), else `app P channel P/C`, else `app P`
+	//   from       `app P from "S"` (the first sender), else as channel
 	//   channel    `app P channel P/C`, else `app P`
 	//   app        `app P`
 	//   words      `app P text "WORDS"`: the type, by what it says
