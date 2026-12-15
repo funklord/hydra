@@ -1,3 +1,10 @@
+hydra-browser (0.72-036) unstable; urgency=medium
+
+  * Messenger: a Facebook Push... button turns on Hydra's push service and
+    Facebook's notification permission, and opens Facebook's own switch.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Tue, 15 Dec 2026 20:12:59 +0100
+
 hydra-browser (0.72-035) unstable; urgency=medium
 
   * Notifications: groups -- rule lines that file notifications under a
