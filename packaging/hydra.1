@@ -82,16 +82,13 @@ keeps what was first read at or after
 holds first, unless
 .BR \-\-no\-save .
 .TP
-.B \-\-messages \-\-read \fITHREAD\fR [\fB\&\-\-older \fIN\fR|\fBall\fR] [\fB\&\-\-structure\fR] \fB\-\-force\fR
+.B \-\-messages \-\-read \fITHREAD\fR [\fB\&\-\-older \fIN\fR|\fBall\fR] [\fB\&\-\-structure\fR]
 Have the running hydra open a Messenger conversation now, and
 .I N
 pages of older lines before it, or with
 .B all
-every line back to its start, then print it as above.
-Facebook then marks the conversation seen for whoever wrote, so this is
-refused without
-.BR \-\-force ,
-and while the Messenger window is open. With
+every line back to its start, with its photos and videos, then print it
+as above. Nothing is marked seen on Facebook by it. With
 .BR \-\-structure ,
 each message's shape \(em its tags, roles and labels, every word but
 Messenger's own masked \(em is written beside the conversation's photos.
