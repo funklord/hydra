@@ -1,3 +1,12 @@
+hydra-browser (0.72-035) unstable; urgency=medium
+
+  * Notifications: groups -- rule lines that file notifications under a
+    name, a Group... button, a chooser above the list, loudest first.
+  * Messenger: a conversation's background picture with no address of its
+    own is read by the page; a miss says in the log what was behind.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Tue, 15 Dec 2026 17:12:44 +0100
+
 hydra-browser (0.72-034) unstable; urgency=medium
 
   * Find Media's reading of what a download is uses the AI model again
