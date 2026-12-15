@@ -1355,6 +1355,24 @@ int main(int argc, char **argv) {
 		}, 10000);
 		check(layered, QString("a background on a layer that takes no pointer events is found (%1)")
 		                   .arg(messenger.looks_of("500").background.toString()));
+		// **The photos past the tiles** (holder, 2026-12-15: "the 6 photos
+		// she just sent are only 4"): 500's line 34 says six and draws four;
+		// the rest come through its viewer.
+		{
+			const auto colour_of = [&](int k) {
+				for (const char *ext : { ".png", ".jpg" }) {
+					const QImage im(photo_dir.filePath(QString("500/mid.500.34-%1%2").arg(k).arg(QLatin1String(ext))));
+					if (!im.isNull())
+						return QColor(im.pixel(im.width() / 2, im.height() / 2));
+				}
+				return QColor();
+			};
+			const bool all6 = wait_for([&] { return colour_of(4).isValid() && colour_of(5).isValid(); }, 25000);
+			check(all6 && colour_of(4).red() > 200 && colour_of(4).blue() > 200 && colour_of(4).green() < 60 &&
+			          colour_of(5).green() > 200 && colour_of(5).blue() > 200 && colour_of(5).red() < 60,
+			      QString("the two photos past the tiles are taken through the viewer, each its own (%1, %2)")
+			        .arg(colour_of(4).name(), colour_of(5).name()));
+		}
 		// **A picture with no address** (the duck and the rabbit, still none
 		// found with the walk): 400's is a blob the page made; the page reads
 		// it and hands it over, under an address of the site's own.

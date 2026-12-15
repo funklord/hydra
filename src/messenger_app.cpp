@@ -629,11 +629,94 @@ const char k_capture[] = R"JS(
         media_full(thread, id, 'video', i, src);
     }
   };
+  // **The photos Messenger keeps behind its viewer** (holder, 2026-12-15:
+  // "the 6 photos she just sent are only 4"): the page draws four tiles
+  // and puts the rest behind its own viewer. While the window shows the
+  // conversation, a message whose heading says it holds more than its
+  // tiles has its last tile clicked; the viewer's picture is taken, its
+  // Next pressed, until the count is reached or nothing new comes, and
+  // the viewer closed. One message at a time, each once. Facebook's
+  // viewer is looked for by its usual shape -- a dialog with a picture, a
+  // button labelled Next, one labelled Close -- and given up on safely.
+  var viewer_done = {}, viewer_busy = false, viewer_queue = [];
+  var viewer_pump = function () {
+    if (viewer_busy || !viewer_queue.length) return;
+    var job = viewer_queue.shift();
+    if (!full_photos || full_photos !== job.thread || !document.contains(job.tile)) return viewer_pump();
+    viewer_busy = true;
+    var seen = {}, got = 0, steps = 0, idle = 0, index = job.from;
+    var biggest = function (d) {
+      var best = null, area = 0, imgs = d.querySelectorAll('img');
+      for (var i = 0; i < imgs.length; ++i) {
+        var r = imgs[i].getBoundingClientRect(), a = r.width * r.height;
+        var s = imgs[i].currentSrc || imgs[i].src || '';
+        if (a > area && /^(blob|data):/.test(s)) { best = imgs[i]; area = a; }
+      }
+      return best;
+    };
+    var button = function (d, re) {
+      var bs = d.querySelectorAll('[role="button"], button, [aria-label]');
+      for (var i = 0; i < bs.length; ++i)
+        if (re.test(bs[i].getAttribute('aria-label') || '')) return bs[i];
+      return null;
+    };
+    var finish = function (why) {
+      var d = document.querySelector('[role="dialog"]');
+      var close = d && button(d, /^close/i);
+      if (close) close.click();
+      else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      viewer_done[job.id] = 1;
+      viewer_busy = false;
+      send({ kind: 'viewer', thread: job.thread, id: job.id, want: job.want, got: got, why: why });
+      setTimeout(viewer_pump, 500);
+    };
+    var step = function () {
+      var d = document.querySelector('[role="dialog"]');
+      var img = d && biggest(d);
+      if (!d || !img) return ++idle > 20 ? finish(d ? 'no picture in the viewer' : 'no viewer opened') : setTimeout(step, 250);
+      var src = img.currentSrc || img.src;
+      if (seen[src] || !img.complete) return ++idle > 20 ? finish('nothing new came') : setTimeout(step, 250);
+      seen[src] = 1;
+      idle = 0;
+      // The first is the tile clicked, already kept; each after is new.
+      if (steps > 0) {
+        media_full(job.thread, job.id, 'photo', index, src);
+        ++got;
+      }
+      ++index;
+      ++steps;
+      if (index >= job.want) return finish('all');
+      var next = button(d, /^next/i);
+      if (next) next.click();
+      else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      setTimeout(step, 400);
+    };
+    job.tile.click();
+    setTimeout(step, 600);
+  };
+  var beyond_tiles = function (thread, id, node, tiles) {
+    if (viewer_done[id] || !tiles.length) return;
+    var m = /\bsent (\d{1,3}) photos\b/.exec(node.textContent || '');
+    var want = m ? parseInt(m[1], 10) : 0;
+    if (want <= tiles.length) return;
+    viewer_done[id] = 1;   // queued once, whatever comes of it
+    var last = tiles[tiles.length - 1];
+    var tile = last.closest('[role="button"], a, [tabindex]') || last;
+    viewer_queue.push({ thread: thread, id: id, tile: tile, from: tiles.length - 1, want: Math.min(want, 60) });
+    viewer_pump();
+  };
+
   var photos = function (thread, id, node) {
     var imgs = node.querySelectorAll('img');
     var n = 0, m = 0;
     var full = full_photos && full_photos === thread;
     if (full) videos(thread, id, node);
+    if (full) {
+      var tiles = [];
+      for (var t = 0; t < imgs.length; ++t)
+        if (/^(blob|data):/.test(imgs[t].currentSrc || imgs[t].src || '')) tiles.push(imgs[t]);
+      beyond_tiles(thread, id, node, tiles);
+    }
     for (var i = 0; i < imgs.length; ++i) {
       var img = imgs[i];
       var src = img.currentSrc || img.src || '';
@@ -1605,6 +1688,14 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		// whose line is not kept yet waits for it (the `lines` record).
 		if (!list_photo(thread, line, entry))
 			m_waiting_photos[thread + QLatin1Char('|') + line].append(entry);
+	} else if (kind == QLatin1String("viewer")) {
+		// What a walk through Facebook's viewer brought, for the photos the
+		// page draws no tile for.
+		qInfo("messenger: %s, line %s: Facebook's viewer for the photos past the tiles: %d more, of %d "
+		      "in the message (%s)",
+		      qPrintable(field(record, "thread")), qPrintable(field(record, "id", 300)),
+		      record.value(QLatin1String("got")).toInt(), record.value(QLatin1String("want")).toInt(),
+		      qPrintable(field(record, "why", 60)));
 	} else if (kind == QLatin1String("structure")) {
 		// The page's shape, its words masked by the capture: one line a
 		// message, beside the conversation's photos (#site-app-export).

@@ -30179,8 +30179,16 @@ videos to watch them"):
   shape recording: an `h4` "<name> sent 6 photos" over four empty tiles).
   The count was in that heading, which the reading drops as a name; it is
   read first now (`photo_count`), and the window says "+2 more only on
-  Messenger's page". Fetching the rest would mean opening Facebook's
-  viewer on the hidden page; not built.
+  Messenger's page". **And the rest are fetched through the viewer**
+  (later the same day, "still ... don't fetch all the images"): while the
+  window shows the conversation, a message holding more than its tiles has
+  its last tile clicked on the hidden page; the viewer's picture is
+  written as the photos are, Next pressed, until the count or nothing new,
+  and the viewer closed -- one message at a time, each once, and the log
+  says what came ("2 more, of 6 in the message (all)"). Facebook's viewer
+  is looked for by its usual shape -- a dialog with a picture, buttons
+  labelled Next and Close, else the arrow key and Escape -- which the
+  stand-in has and the real page is yet to show.
 - **A click opens what a line holds**: its photos large, from the full
   size kept on disk (one at a time, Left and Right), a kept video in a tab,
   a link; with several, a menu. A kept video is said under the line

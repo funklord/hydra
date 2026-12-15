@@ -109,6 +109,39 @@ var load = function (as) {
   }
   // The conversation: day breaks and lines, oldest first.
   var items = [];
+  // A picture of its own colour for each of the six, as a blob.
+  var shots = [];
+  var shot = function (k) {
+    if (shots[k]) return shots[k];
+    var c = document.createElement('canvas');
+    c.width = 120; c.height = 90;
+    var g = c.getContext('2d');
+    g.fillStyle = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'][k];
+    g.fillRect(0, 0, 120, 90);
+    var b = atob(c.toDataURL('image/png').split(',')[1]);
+    var u8 = new Uint8Array(b.length);
+    for (var q = 0; q < b.length; ++q) u8[q] = b.charCodeAt(q);
+    shots[k] = URL.createObjectURL(new Blob([u8], { type: 'image/png' }));
+    return shots[k];
+  };
+  // Its viewer: a dialog with the picture, Next and Close.
+  document.addEventListener('click', function (ev) {
+    var tile = ev.target.closest && ev.target.closest('[data-shot]');
+    if (!tile) return;
+    var at = parseInt(tile.getAttribute('data-shot'), 10);
+    var d = document.createElement('div');
+    d.setAttribute('role', 'dialog');
+    d.style.cssText = 'position:fixed;inset:0;background:#000;z-index:10';
+    var show = function () {
+      d.innerHTML = '<img src="' + shot(at) + '" style="width:600px;height:450px">' +
+                    '<div role="button" aria-label="Next photo">Next</div>' +
+                    '<div role="button" aria-label="Close">Close</div>';
+      d.querySelector('[aria-label="Next photo"]').onclick = function () { if (at < 5) { ++at; show(); } };
+      d.querySelector('[aria-label="Close"]').onclick = function () { d.remove(); };
+    };
+    show();
+    document.body.appendChild(d);
+  }, true);
   var photo_url = '';
   var photo = function () {
     if (photo_url) return photo_url;
@@ -180,6 +213,15 @@ var load = function (as) {
         dc.getContext('2d').fillStyle = '#00ff00';
         dc.getContext('2d').fillRect(0, 0, 120, 90);
         text = '<img src="' + dc.toDataURL('image/png') + '" width="120" height="90" alt="">';
+      }
+      // **Six photos, four tiles** (holder, 2026-12-15: "the 6 photos she
+      // just sent are only 4"): Messenger draws four and puts "+2" on the
+      // last; the rest are only in its viewer, a dialog a click opens.
+      if (n === 34 && thread === '500') {
+        text = '<span>Dag Ros sent 6 photos</span>';
+        for (var tk = 0; tk < 4; ++tk)
+          text += '<div role="button" tabindex="0" data-shot="' + tk + '"><img src="' + shot(tk) +
+                  '" width="100" height="75" alt="">' + (tk === 3 ? '<span>+2</span>' : '') + '</div>';
       }
       // Fifteen photos in one message: more than any cap Hydra once had.
       if (n === 36 && thread === '500') {
