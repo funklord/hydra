@@ -53,6 +53,7 @@
 #include "ai_provider.h"
 #include "site_rules.h"
 #include "kiosk_controller.h"
+#include "kiosk_mode.h"
 #include "tab_tree_view.h"
 #include "tab_tree_model.h"
 #include "download_manager.h"
@@ -507,17 +508,17 @@ int main(int argc, char **argv) {
 		// private and stays private -- widening it for a test would be
 		// testing the easy half, and the wiring is where the defect was:
 		// both clear paths went straight to the view factory and nothing
-		// told the window anything. `toggle_kiosk` builds the controller and
+		// told the window anything. Kiosk mode builds the controller and
 		// makes the connection; emitting its signal is what the idle timer,
 		// entering and leaving all do.
 		// Through the menu action, which is how a person reaches it and needs
 		// no access this test has no business having.
-		if (w.m_kiosk_action)
-			w.m_kiosk_action->trigger();
-		spin(80);
-		check(w.m_kiosk != nullptr, "kiosk mode built its controller");
 		if (w.m_kiosk)
-			emit w.m_kiosk->session_forgotten();
+			w.m_kiosk->action()->trigger();
+		spin(80);
+		check(w.m_kiosk && w.m_kiosk->controller(), "kiosk mode built its controller");
+		if (w.m_kiosk && w.m_kiosk->controller())
+			emit w.m_kiosk->controller()->session_forgotten();
 		spin(20);
 		check(w.m_session_permissions.isEmpty(),
 		      "forgetting drops the session permission answers");
@@ -529,8 +530,8 @@ int main(int argc, char **argv) {
 		check(policy.setting_for("chosen.test", policy::feature::ads) ==
 		       policy::setting::block,
 		      "while a rule the person set themselves is left alone");
-		if (w.m_kiosk_action)
-			w.m_kiosk_action->trigger();
+		if (w.m_kiosk)
+			w.m_kiosk->action()->trigger();
 		spin(80);
 	}
 
@@ -4583,11 +4584,11 @@ int main(int argc, char **argv) {
 		settings_store::set_kiosk(c);
 		{
 			main_window w(&kfac, &kpol, &kfilt);
-			check(w.m_kiosk_action &&
-			          w.m_kiosk_action->statusTip().contains("Esc returns"),
+			check(w.m_kiosk &&
+			          w.m_kiosk->action()->statusTip().contains("Esc returns"),
 			      QString("with Esc on, it says Esc returns (%1)")
-			          .arg(w.m_kiosk_action ? w.m_kiosk_action->statusTip()
-			                                 : QString()));
+			          .arg(w.m_kiosk ? w.m_kiosk->action()->statusTip()
+			                         : QString()));
 		}
 
 		c.allow_escape = false;
@@ -4595,7 +4596,7 @@ int main(int argc, char **argv) {
 		{
 			main_window w(&kfac, &kpol, &kfilt);
 			const QString tip =
-			  w.m_kiosk_action ? w.m_kiosk_action->statusTip() : QString();
+			  w.m_kiosk ? w.m_kiosk->action()->statusTip() : QString();
 			check(!tip.contains("Esc returns"),
 			      QString("with it off, it does not promise Esc (%1)").arg(tip));
 			check(tip.contains("no way out"),
@@ -5579,16 +5580,16 @@ int main(int argc, char **argv) {
 		web_view_backend *vb = w10.m_views_by_id.value(b->id, nullptr);
 		check(va && vb && w10.m_stack->currentWidget() == va->widget(),
 		      "A in front, B's page kept behind it");
-		if (va && vb && w10.m_kiosk_action) {
+		if (va && vb && w10.m_kiosk) {
 			show_count counter;
 			vb->widget()->installEventFilter(&counter);
-			w10.m_kiosk_action->trigger();
+			w10.m_kiosk->action()->trigger();
 			spin(150);
-			check(w10.m_kiosk && w10.m_kiosk->active() && w10.m_kiosk->view() == va,
+			check(w10.m_kiosk->active() && w10.m_kiosk->view() == va,
 			      "kiosk holds A");
 			check(counter.shows == 0,
 			      QString("and B's page was never put up (%1 shows)").arg(counter.shows));
-			w10.m_kiosk_action->trigger();
+			w10.m_kiosk->action()->trigger();
 			spin(150);
 			check(w10.m_stack->currentWidget() == va->widget(),
 			      "leaving it brings A back in front");
@@ -7023,9 +7024,9 @@ int main(int argc, char **argv) {
 				// was missing from the list, so Back fell through to leaving.
 				if (pv) {
 					emit pv->fullscreen_requested(true);
-					// In this window on the desktop, in the kiosk stage on
-					// Android (#page-fullscreen-in-place): either covers the screen.
-					const auto full = [&] { return w.m_fs_in_place || (w.m_kiosk && w.m_kiosk->active()); };
+					// In this window, never the kiosk stage
+					// (#page-fullscreen-in-place).
+					const auto full = [&] { return w.m_fs_in_place; };
 					check(full(), "a page's fullscreen takes the screen");
 					check(w.handle_back() && !full(), "and Back leaves it, keeping the app");
 				}

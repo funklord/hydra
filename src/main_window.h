@@ -64,7 +64,7 @@ class policy_engine;
 class web_view_backend;
 class web_view_factory;
 class site_policy_dialog;
-class kiosk_controller;
+class kiosk_mode;
 class ai_provider;
 class media_detector;
 class player_launcher;
@@ -121,6 +121,11 @@ bool scheme_is_insecure(const QUrl &url);
 // (sec 19.3) both need to rearrange later.
 class main_window : public QWidget {
 	Q_OBJECT
+	// The kiosk component (Kconfig KIOSK) moves the page between this
+	// window's stack and its stage, which needs the stack, the placeholder
+	// and the page's own fullscreen; a friend rather than a public surface
+	// that would exist for one component.
+	friend class kiosk_mode;
 public:
 	// The factory and policy engine are injected rather than constructed here:
 	// that is what keeps this class free of any engine-specific type, and it
@@ -372,7 +377,6 @@ private slots:
 	void open_site_controls();
 	void on_policy_changed();
 	void on_about();
-	void toggle_kiosk();
 	void open_reorganizer();
 	void open_media();
 	void open_filter_evolution();
@@ -447,13 +451,6 @@ private:
 	autofill_controller *current_autofill() const;
 	// Connect a per-view autofill controller's window-level signals.
 	void wire_autofill(autofill_controller *c);
-	// Keep the Kiosk Mode entry's status tip honest about how to get out.
-	// **It said "Esc returns" unconditionally**, and both Esc and F11 are
-	// gated on the saved `allow_escape` -- whose own settings row warns that
-	// turning it off may leave "no way out except ending the process". The
-	// menu was promising the opposite of that, in the status bar, at the
-	// moment somebody was deciding whether to press it.
-	void refresh_kiosk_tip();
 	// **Give up the path to a file that is there and would not load.**
 	//
 	// Every store in this window loads a file at startup and saves it back
@@ -918,7 +915,8 @@ public:
 	state_store        *m_state         = nullptr;
 	policy_engine      *m_policy        = nullptr;   // injected, not owned
 	site_policy_dialog *m_policy_dialog = nullptr;
-	kiosk_controller   *m_kiosk         = nullptr;
+	// Kiosk mode (kiosk.h), or null in a build without it.
+	kiosk_mode         *m_kiosk         = nullptr;
 	ollama_provider    *m_local_ai      = nullptr;
 	claude_provider    *m_external_ai   = nullptr;
 	media_detector     *m_media         = nullptr;
@@ -1089,7 +1087,6 @@ public:
 	QString             m_page_after_delete;
 	bool                m_warm_tabs = true;
 	QWidget            *m_shield_button = nullptr;   // where Site Controls drops from
-	web_view_backend   *m_kiosk_view      = nullptr;
 	// **A page's fullscreen, in this window** (desktop; #page-fullscreen-in-place):
 	// the window goes fullscreen with everything but the page hidden, and
 	// what was hidden, the layouts' margins and the window's state come back.
@@ -1119,7 +1116,6 @@ public:
 	QList<scriptlet_call> m_scriptlets;
 	scriptlets::source_cache m_scriptlet_source;
 	QTimer              *m_subs_timer   = nullptr;
-	QAction            *m_kiosk_action  = nullptr;
 	QAction            *m_undo_action   = nullptr;
 	QAction            *m_reopen_action = nullptr;
 	// Copy Address, Duplicate, Rename, Delete: greyed with nothing selected.

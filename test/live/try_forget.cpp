@@ -7,10 +7,9 @@
 // Four things around it were not, and they are what this file is for: the
 // settings dialog's wiring to the factory, kiosk's `clear_between_sessions` in
 // a live session, the idle timer that is the third and least-watched of the
-// three moments that setting clears on, and the guard in
-// `main_window::toggle_kiosk()` that switches that flag off again when the
-// request came from a *page* asking for fullscreen rather than from an
-// operator setting up a screen.
+// three moments that setting clears on, and that a *page* asking for
+// fullscreen clears nothing -- it never reaches kiosk mode at all
+// (#page-fullscreen-in-place).
 //
 // **The measurement is the `Cookie:` header a local server was sent**, never a
 // return value, a `clear_report` or the label the dialog writes. Every one of
@@ -75,6 +74,7 @@
 // `requestFullscreen()` needs a user gesture and there is no synthetic input
 // here -- the same limit `test/README.md` records for every driver.
 #include "kiosk_controller.h"
+#include <QAction>
 #include "main_window.h"
 #include "extractor_signals.h"
 #include "filter_signals.h"
@@ -149,6 +149,14 @@ static QtMessageHandler g_previous_handler = nullptr;
 // is written from the callback, so a fixed delay is a guess about how long
 // emptying three stores takes on a machine under load. Guessed short it reports
 // an absence that is impatience; guessed long it is time added to every run.
+// View > Kiosk Mode, the way a person reaches it.
+static void toggle_kiosk(QWidget &w) {
+	if (auto *a = w.findChild<QAction *>("kiosk_action"))
+		a->trigger();
+	else
+		qWarning("try_forget: the window has no kiosk_action");
+}
+
 static bool wait_for_kiosk_line(int from, const QString &what, int ms) {
 	for (int waited = 0; waited < ms; waited += 100) {
 		spin(100);
@@ -626,14 +634,14 @@ int main(int argc, char *argv[]) {
 		      "the cookie is back, so there is something for kiosk to delete");
 		log_before_kiosk = g_kiosk_log.size();
 
-		QMetaObject::invokeMethod(&w, "toggle_kiosk");
+		toggle_kiosk(w);
 		spin(5000);
 		// The shell hides itself when the stage goes up. If this is false the
 		// controller was never entered and nothing below measures kiosk.
 		const bool entered = !w.isVisible();
 		check(entered, "kiosk was entered (the shell hides for the stage)");
 
-		QMetaObject::invokeMethod(&w, "toggle_kiosk");
+		toggle_kiosk(w);
 		spin(5000);
 		check(w.isVisible(), "and left again, with the window back");
 
@@ -765,7 +773,7 @@ int main(int argc, char *argv[]) {
 		const int log_before = g_kiosk_log.size();
 		QElapsedTimer since_entry;
 		since_entry.start();
-		QMetaObject::invokeMethod(&w, "toggle_kiosk");
+		toggle_kiosk(w);
 		spin(2000);
 		check(!w.isVisible(), "kiosk was entered (the shell hides for the stage)");
 
@@ -877,7 +885,7 @@ int main(int argc, char *argv[]) {
 		               "still up and only the idle clear behind us "
 		               "(server saw: %1)").arg(after));
 
-		QMetaObject::invokeMethod(&w, "toggle_kiosk");
+		toggle_kiosk(w);
 		spin(5000);
 		check(w.isVisible(), "and the window came back when kiosk was left");
 	}

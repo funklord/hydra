@@ -31,6 +31,19 @@ config MIRROR
 	  Not on Android: it reads the other browser's own files, and Android
 	  keeps an app's files to that app (project.md #android-features).
 
+config KIOSK
+	bool "Kiosk mode"
+	default y
+	help
+	  View > Kiosk Mode (F11) and its settings page: one page shown
+	  fullscreen with no browser controls, for a screen left showing it,
+	  with a home to return to when idle, a watchdog, scaling to a
+	  design size, an optional lockdown and forgetting between visitors.
+
+	  Without it a page's own fullscreen (a video) works the same: that
+	  was never kiosk mode (project.md #page-fullscreen-in-place). Saved
+	  kiosk settings are kept, unread.
+
 config TORRENT
 	bool "BitTorrent downloads"
 	depends on HAVE_LIBTORRENT

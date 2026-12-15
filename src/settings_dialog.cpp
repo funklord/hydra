@@ -53,6 +53,8 @@
 #include <QStackedWidget>
 #include "policy_engine.h"
 #include "settings_bundle.h"
+#include "settings_ui.h"
+#include "kiosk.h"
 #include "theme.h"
 #include <QHBoxLayout>
 #include <QScreen>
@@ -620,7 +622,7 @@ void save_from(player_launcher *players, download_manager *downloads,
 
 // -------------------------------------------------------------- the dialog --
 
-namespace {
+namespace settings_ui {
 
 // **Put a value in a box and show its beginning.**
 //
@@ -642,6 +644,14 @@ void put_value(QLineEdit *box, const QString &value) {
 	box->setText(value);
 	box->setCursorPosition(0);
 }
+
+}  // namespace settings_ui
+
+// The pieces every page is built from, shared with the pages a component
+// brings of its own (settings_ui.h).
+using namespace settings_ui;
+
+namespace {
 
 // Which page a per-site feature belongs on, and in which group.
 //
@@ -846,14 +856,12 @@ settings_dialog::settings_dialog(player_launcher *players,
 	auto *privacy_page = new QWidget;
 	auto *appearance_page = new QWidget;
 	auto *tabs_page  = new QWidget(stack);
-	auto *kiosk_page  = new QWidget;
 	auto *filter_page = new QWidget;
 	auto *player_page = new QWidget;
 	auto *dl_page     = new QWidget;
 	auto *ai_page     = new QWidget;
 	privacy_page->setObjectName("page_privacy");
 	appearance_page->setObjectName("page_appearance");
-	kiosk_page->setObjectName("page_kiosk");
 	filter_page->setObjectName("page_filters");
 	player_page->setObjectName("page_players");
 	dl_page->setObjectName("page_downloads");
@@ -861,7 +869,6 @@ settings_dialog::settings_dialog(player_launcher *players,
 	build_privacy_page(privacy_page);
 	build_appearance_page(appearance_page);
 	build_tabs_page(tabs_page);
-	build_kiosk_page(kiosk_page);
 	build_filter_page(filter_page);
 	build_player_page(player_page);
 	build_download_page(dl_page);
@@ -910,7 +917,10 @@ settings_dialog::settings_dialog(player_launcher *players,
 	add_page(wrap(dl_page), "Downloads");
 	add_page(wrap(filter_page), "Filters");
 	add_page(wrap(tabs_page), "Tabs");
-	add_page(wrap(kiosk_page), "Kiosk");
+	// Offered by the kiosk component when the build has it (Kconfig KIOSK).
+	m_kiosk_page = kiosk_settings_page();
+	if (m_kiosk_page)
+		add_page(wrap(m_kiosk_page), "Kiosk");
 
 	// The AI page scrolls, but its status line does not. It is the answer to
 	// the button directly above it, and a result that has scrolled out of
@@ -1026,7 +1036,6 @@ settings_dialog::settings_dialog(player_launcher *players,
 	}
 
 	load();
-	load_kiosk();
 }
 
 void settings_dialog::fill_route_choices(const QString &current) {
@@ -1107,7 +1116,7 @@ void settings_dialog::run_search(const QString &text) {
 // The description is dimmed and one step smaller, which is the whole visual
 // grammar: it says "context, not another setting" without needing a rule about
 // it.
-namespace {
+namespace settings_ui {
 
 QLabel *dim_label(const QString &text, QWidget *parent) {
 	auto *l = new QLabel(text, parent);
@@ -1193,7 +1202,7 @@ private:
 // edit squeezed to its size hint shows the *end* of a path and nothing else,
 // which is the half nobody needs.
 QWidget *settings_row(const QString &title, const QString &help,
-                       QWidget *control, QWidget *parent, bool wide = false) {
+                       QWidget *control, QWidget *parent, bool wide) {
 	auto *row = new QWidget(parent);
 	auto *h = new QHBoxLayout(row);
 	h->setContentsMargins(0, 6, 0, 6);
@@ -1230,6 +1239,10 @@ QWidget *settings_row(const QString &title, const QString &help,
 	name->setBuddy(control);
 	return row;
 }
+
+}  // namespace settings_ui
+
+namespace {
 
 // Turn a clear's report into something a person can read.
 //
@@ -1921,21 +1934,7 @@ void settings_dialog::restore_page_defaults(int page) {
 		if (m_ask_delete)
 			m_ask_delete->setChecked(false);
 	} else if (name.startsWith("Kiosk")) {
-		const kiosk_config d;   // the struct's own initialisers are the defaults
-		put_value(m_kiosk_home, d.home.toString());
-		m_kiosk_w->setValue(d.design_size.isValid() ? d.design_size.width() : 0);
-		m_kiosk_h->setValue(d.design_size.isValid() ? d.design_size.height() : 0);
-		m_kiosk_scale->setCurrentIndex(m_kiosk_scale->findData(int(d.scale)));
-		m_kiosk_fit->setCurrentIndex(m_kiosk_fit->findData(int(d.fit)));
-		// Centre, which is `kiosk_config`'s own initialiser. Restoring the
-		// page's defaults and leaving one control at whatever it happened to
-		// hold is the same half-finished shape this whole entry is about.
-		m_kiosk_align->setCurrentIndex(m_kiosk_align->findData(1 * 3 + 1));
-		m_kiosk_cursor->setChecked(d.hide_cursor);
-		m_kiosk_idle->setValue(d.idle_reset_seconds);
-		m_kiosk_dog->setChecked(d.watchdog);
-		m_kiosk_escape->setChecked(d.allow_escape);
-		m_kiosk_clear->setChecked(d.clear_between_sessions);
+		kiosk_settings_defaults(m_kiosk_page);
 	} else if (name.startsWith("AI")) {
 		ollama_provider fresh_local;
 		claude_provider fresh_remote;
@@ -1966,7 +1965,7 @@ void settings_dialog::export_settings() {
 	// they were when the window opened, which is the one thing nobody means by
 	// "export what I have".
 	apply();
-	apply_kiosk();
+	kiosk_settings_apply(m_kiosk_page);
 	const settings_bundle::summary s =
 	  settings_bundle::write(path, m_policy, m_filters);
 	m_bundle_note->setText(
@@ -2746,175 +2745,6 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	v->addStretch(1);
 }
 
-void settings_dialog::build_kiosk_page(QWidget *page) {
-	auto *v = new QVBoxLayout(page);
-	auto *intro = new QLabel(
-	  "Kiosk mode (View → Kiosk Mode, F11) shows one page fullscreen with no "
-	  "browser controls, for a screen left showing it — a display, a shop "
-	  "counter. This is what it shows and how.", page);
-	intro->setWordWrap(true);
-	v->addWidget(intro);
-
-	v->addWidget(section_heading("What it shows", page));
-
-	m_kiosk_home = new QLineEdit(page);
-	m_kiosk_home->setObjectName("kiosk_home");
-	m_kiosk_home->setPlaceholderText("Empty: the tab you were on");
-	v->addWidget(settings_row(
-	  "Home page",
-	  "Where kiosk mode starts, and where it returns to when left alone.",
-	  m_kiosk_home, page, /*wide=*/true));
-
-	m_kiosk_idle = new QSpinBox(page);
-	m_kiosk_idle->setRange(0, 86400);
-	m_kiosk_idle->setSuffix(" s");
-	m_kiosk_idle->setSpecialValueText("never");
-	v->addWidget(settings_row(
-	  "Return home when idle",
-	  "How long an abandoned session sits before it walks back to the home "
-	  "page. Never means never.",
-	  m_kiosk_idle, page));
-
-	v->addWidget(section_heading("How it is scaled", page));
-
-	m_kiosk_scale = new QComboBox(page);
-	// Short names, so the choice shows whole in its box; what each does is
-	// the description under it (2026-12-11: "Reflow -- one zoom factor, th"
-	// was all a new user saw).
-	m_kiosk_scale->addItem("Reflow", int(scale_mode::reflow));
-	m_kiosk_scale->addItem("None (cropped)", int(scale_mode::none));
-	m_kiosk_scale->addItem("Geometric", int(scale_mode::geometric));
-	m_kiosk_scale->setObjectName("kiosk_scale");
-	// **A combo's minimum width is its longest item**, and the longest here
-	// was "Geometric -- exact transform (test on the target GPU)" until the
-	// items took short names (2026-12-11). That one line made this page 439
-	// pixels wide at minimum, which is why the settings
-	// window would not fit a phone and why its text came out clipped -- the
-	// page overflowed the scroll area it sits in and had to be scrolled
-	// sideways to read.
-	//
-	// Costs the desktop nothing: this is a `wide` row, so the control is given
-	// a share of the width by the layout's stretch rather than by its own size
-	// hint. Lowering the hint changes what it will *accept*, not what it gets.
-	// Kept with the short names, against a long one coming back: twelve
-	// characters show what is selected, and the description says what each
-	// one does.
-	m_kiosk_scale->setSizeAdjustPolicy(
-	  QComboBox::AdjustToMinimumContentsLengthWithIcon);
-	m_kiosk_scale->setMinimumContentsLength(12);
-	v->addWidget(settings_row(
-	  "Scaling",
-	  "Reflow re-lays the page out at a zoom factor and is the robust choice. "
-	  "None shows it at its own size, cropped to the screen. Geometric transforms the pixels exactly, and is the one that has "
-	  "historically rendered black on some GPUs — try it on the hardware you "
-	  "will deploy on.",
-	  m_kiosk_scale, page, /*wide=*/true));
-
-	m_kiosk_fit = new QComboBox(page);
-	m_kiosk_fit->addItem("Contain", int(fit_mode::contain));
-	m_kiosk_fit->addItem("Cover", int(fit_mode::cover));
-	m_kiosk_fit->addItem("Stretch", int(fit_mode::stretch));
-	m_kiosk_fit->addItem("Actual size", int(fit_mode::actual));
-	m_kiosk_fit->setObjectName("kiosk_fit");
-	v->addWidget(settings_row(
-	  "Fit",
-	  "How the design size meets the screen — the same words CSS uses. Not "
-	  "every pair means something: reflow cannot stretch, because one zoom "
-	  "factor cannot scale the axes independently, so it approximates with "
-	  "cover rather than pretending.",
-	  m_kiosk_fit, page));
-
-	// **It means something under two of the three scaling modes, and not the
-	// default one.** This comment used to say it "only means anything under
-	// Cover" and cite `aligned_rect` as the proof that the controller honoured
-	// it -- and `aligned_rect` is called from the `scale_mode::none` branch,
-	// which has nothing to do with Cover. Read rather than recalled:
-	//
-	//     scale_mode::none       aligned_rect(design, stage, alignment)
-	//     scale_mode::geometric  m_gview->setAlignment(alignment)
-	//     scale_mode::reflow     never reads alignment at all
-	//
-	// So the question it answers -- keep the top of a poster, keep the bottom
-	// of a departure board -- is a real one, and it is asked of the crop modes
-	// rather than of `fit`. Under Reflow the viewport is the whole stage and
-	// the page is laid out into it by the engine, so there is no design
-	// rectangle to place.
-	//
-	// Nine positions rather than two combos: it is one decision, and a grid of
-	// names is how every tool that has this setting spells it.
-	m_kiosk_align = new QComboBox(page);
-	m_kiosk_align->setObjectName("kiosk_align");
-	struct { const char *name; int h; int v; } spots[] = {
-		{ "Top left",      0, 0 }, { "Top",     1, 0 }, { "Top right",     2, 0 },
-		{ "Left",          0, 1 }, { "Centre",  1, 1 }, { "Right",         2, 1 },
-		{ "Bottom left",   0, 2 }, { "Bottom",  1, 2 }, { "Bottom right",  2, 2 },
-	};
-	for (const auto &sp : spots)
-		m_kiosk_align->addItem(sp.name, sp.h * 3 + sp.v);
-	v->addWidget(settings_row(
-	  "Anchor",
-	  "Where the design sits on a screen it does not fill, and which edges go "
-	  "when it is larger than the screen. Applies to the two scaling modes "
-	  "that place a design rectangle — No scaling and Geometric. Reflow lays "
-	  "the page into the whole screen, so there is nothing to anchor.",
-	  m_kiosk_align, page));
-
-	m_kiosk_w = new QSpinBox(page);
-	m_kiosk_w->setRange(0, 16384);
-	m_kiosk_w->setSpecialValueText("screen");
-	m_kiosk_h = new QSpinBox(page);
-	m_kiosk_h->setRange(0, 16384);
-	m_kiosk_h->setSpecialValueText("screen");
-	auto *size_pair = new QWidget(page);
-	auto *sh = new QHBoxLayout(size_pair);
-	sh->setContentsMargins(0, 0, 0, 0);
-	sh->addWidget(m_kiosk_w);
-	sh->addWidget(new QLabel("×", size_pair));
-	sh->addWidget(m_kiosk_h);
-	v->addWidget(settings_row(
-	  "Design size",
-	  "The size the page was built for. Leave both on \"screen\" to use "
-	  "whatever display it ends up on.",
-	  size_pair, page));
-
-	v->addWidget(section_heading("Running unattended", page));
-
-	m_kiosk_cursor = new QCheckBox(page);
-	v->addWidget(settings_row("Hide the mouse pointer",
-	                           "There is usually no mouse on a kiosk, and a "
-	                           "stationary cursor on a display looks like a "
-	                           "fault.", m_kiosk_cursor, page));
-	m_kiosk_dog = new QCheckBox(page);
-	v->addWidget(settings_row("Reload if the page's process dies",
-	                           "A renderer crash leaves a blank screen that "
-	                           "nobody is there to notice.", m_kiosk_dog, page));
-	m_kiosk_escape = new QCheckBox(page);
-	m_kiosk_escape->setObjectName("kiosk_escape");
-	v->addWidget(settings_row(
-	  "Esc leaves kiosk mode",
-	  "Turning this off locks the screen down: Esc and F11 will not leave, and "
-	  "on a machine with no keyboard shortcut left there may be no way out "
-	  "except ending the process. It is here because unattended displays need "
-	  "it — not because it is a normal thing to switch on.",
-	  m_kiosk_escape, page));
-
-	m_kiosk_clear = new QCheckBox(page);
-	m_kiosk_clear->setObjectName("kiosk_clear");
-	v->addWidget(settings_row(
-	  "Forget the session between visitors",
-	  "Kiosk shows a tab from the ordinary browser, in the ordinary profile, "
-	  "so without this the last person's cookies and logins are still there "
-	  "for the next one — returning to the home page resets the navigation "
-	  "and nothing else. Switching it on clears cookies, cached files and "
-	  "visited links when kiosk starts, each time it returns home after "
-	  "being left alone, and when it is left. Those are Hydra's own cookies, "
-	  "not a copy: your logins go too, which is why it is off unless you ask "
-	  "for it. It does not apply when a page asks for fullscreen.",
-	  m_kiosk_clear, page));
-
-	v->addStretch(1);
-}
-
 void settings_dialog::build_player_page(QWidget *page) {
 	auto *v = new QVBoxLayout(page);
 
@@ -3590,51 +3420,6 @@ void settings_dialog::update_custom_state() {
 	}
 }
 
-void settings_dialog::load_kiosk() {
-	const kiosk_config c = settings_store::kiosk();
-	put_value(m_kiosk_home, c.home.toString());
-	m_kiosk_w->setValue(c.design_size.isValid() ? c.design_size.width() : 0);
-	m_kiosk_h->setValue(c.design_size.isValid() ? c.design_size.height() : 0);
-	m_kiosk_scale->setCurrentIndex(m_kiosk_scale->findData(int(c.scale)));
-	m_kiosk_fit->setCurrentIndex(m_kiosk_fit->findData(int(c.fit)));
-	{
-		const int h_align = c.alignment.testFlag(Qt::AlignLeft) ? 0
-		                   : c.alignment.testFlag(Qt::AlignRight) ? 2 : 1;
-		const int v_align = c.alignment.testFlag(Qt::AlignTop) ? 0
-		                   : c.alignment.testFlag(Qt::AlignBottom) ? 2 : 1;
-		m_kiosk_align->setCurrentIndex(
-		    m_kiosk_align->findData(h_align * 3 + v_align));
-	}
-	m_kiosk_cursor->setChecked(c.hide_cursor);
-	m_kiosk_idle->setValue(c.idle_reset_seconds);
-	m_kiosk_dog->setChecked(c.watchdog);
-	m_kiosk_escape->setChecked(c.allow_escape);
-	m_kiosk_clear->setChecked(c.clear_between_sessions);
-}
-
-void settings_dialog::apply_kiosk() {
-	kiosk_config c;
-	c.home = QUrl(m_kiosk_home->text().trimmed());
-	if (m_kiosk_w->value() > 0 && m_kiosk_h->value() > 0)
-		c.design_size = QSize(m_kiosk_w->value(), m_kiosk_h->value());
-	c.scale = static_cast<scale_mode>(m_kiosk_scale->currentData().toInt());
-	c.fit = static_cast<fit_mode>(m_kiosk_fit->currentData().toInt());
-	{
-		const int packed = m_kiosk_align->currentData().toInt();
-		static const Qt::Alignment hs[] = { Qt::AlignLeft, Qt::AlignHCenter,
-		                                     Qt::AlignRight };
-		static const Qt::Alignment vs[] = { Qt::AlignTop, Qt::AlignVCenter,
-		                                     Qt::AlignBottom };
-		c.alignment = hs[qBound(0, packed / 3, 2)] | vs[qBound(0, packed % 3, 2)];
-	}
-	c.hide_cursor = m_kiosk_cursor->isChecked();
-	c.idle_reset_seconds = m_kiosk_idle->value();
-	c.watchdog = m_kiosk_dog->isChecked();
-	c.allow_escape = m_kiosk_escape->isChecked();
-	c.clear_between_sessions = m_kiosk_clear->isChecked();
-	settings_store::set_kiosk(c);
-}
-
 void settings_dialog::reject() {
 	// The colour scheme was applied while the user was choosing it, so Cancel
 	// has to undo that too -- otherwise "Cancel" leaves the window in a theme
@@ -3669,7 +3454,7 @@ void settings_dialog::update_layout_mode() {
 
 void settings_dialog::accept() {
 	apply();
-	apply_kiosk();
+	kiosk_settings_apply(m_kiosk_page);
 	QDialog::accept();
 }
 

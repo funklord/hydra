@@ -145,9 +145,11 @@ DEFINES += HYDRA_CONFIGURED
 
 # Each component's own sources, by its Kconfig symbol. A component whose
 # boundary header carries all it needs when left out has none here.
-HYDRA_COMPONENTS = MIRROR
+HYDRA_COMPONENTS = MIRROR KIOSK
 MIRROR_SOURCES = src/mirror.cpp src/session_import.cpp src/session_mirror.cpp
 MIRROR_HEADERS = src/session_import.h src/session_mirror.h
+KIOSK_SOURCES = src/kiosk.cpp src/kiosk_controller.cpp
+KIOSK_HEADERS = src/kiosk_mode.h src/kiosk_controller.h
 for(c, HYDRA_COMPONENTS) {
 	!equals(CONFIG_$${c}, y) {
 		SOURCES -= $$eval($${c}_SOURCES)

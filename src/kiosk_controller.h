@@ -2,6 +2,7 @@
 
 // QPointer needs its target types complete wherever this header is included,
 // so these are real includes rather than forward declarations.
+#include "kiosk_config.h"
 #include "web_view_backend.h"
 
 #include <QObject>
@@ -16,43 +17,6 @@ class QGraphicsScene;
 class QGraphicsView;
 class QGraphicsProxyWidget;
 class web_view_factory;
-
-// How pixels get from the page to the screen (architecture doc sec 8.1).
-enum class scale_mode {
-	reflow,      // setZoomFactor: the page re-lays out. Robust, and the default.
-	none,        // no scaling; oversize geometry + parent clipping crops.
-	geometric,   // QGraphicsProxyWidget transform: exact layout, no reflow.
-};
-
-// Composes scale and crop the way CSS object-fit does (architecture doc sec 8.2).
-enum class fit_mode { contain, cover, stretch, actual };
-
-struct kiosk_config {
-	QUrl  home;                       // idle-reset and watchdog target
-	QSize design_size;                // invalid = "whatever the screen is"
-	scale_mode scale = scale_mode::reflow;
-	fit_mode   fit   = fit_mode::contain;
-	Qt::Alignment alignment = Qt::AlignCenter;   // which edges crop under cover
-	bool hide_cursor = true;
-	int  idle_reset_seconds = 0;      // 0 = off
-	bool watchdog = true;             // reload if the render process dies
-	bool allow_escape = true;         // false = locked down; Esc will not exit
-	// F leaves too, as in mplayer and most players -- for a page's own
-	// fullscreen only, and only when the page did not use the key, so a
-	// player's own F and a letter typed into a field keep working.
-	bool exit_on_f = false;
-
-	// **Off by default, and the default is the decision.** Turning it on
-	// empties the browser's cookies and cached files -- the *shared* ones,
-	// because there is one profile and kiosk borrows a tab from it -- when a
-	// session starts, when the idle timer walks back to the home page, and
-	// when kiosk is left. That is what a public screen needs and it is also
-	// destructive to whoever set the screen up, so it is asked for rather than
-	// assumed. It must stay off on the path where a *page* asks for
-	// fullscreen: that route goes through the same controller, and a video
-	// going fullscreen is not consent to be logged out of everything.
-	bool clear_between_sessions = false;
-};
 
 // Kiosk mode: a presentation mode plus a policy preset, not a new engine
 // (architecture doc sec 8).

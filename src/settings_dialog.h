@@ -5,7 +5,7 @@
 
 #include "ai_provider.h"
 
-#include "kiosk_controller.h"
+#include "kiosk_config.h"
 #include "theme.h"
 
 #include "subscription_updater.h"
@@ -154,7 +154,6 @@ private:
 	void build_clear_section(QVBoxLayout *v, QWidget *page);
 	void clear_browsing_data();
 	void build_appearance_page(QWidget *page);
-	void build_kiosk_page(QWidget *page);
 	void build_tabs_page(QWidget *page);
 	void build_filter_page(QWidget *page);
 	void rebuild_subscriptions();
@@ -178,8 +177,6 @@ private:
 	void rebuild_site_rules();
 	void index_pages(QWidget *page, int page_index);
 	void run_search(const QString &text);
-	void load_kiosk();
-	void apply_kiosk();
 	void build_player_page(QWidget *page);
 	void build_download_page(QWidget *page);
 	void build_ai_page(QWidget *page);
@@ -257,17 +254,8 @@ private:
 	// that it finds the setting nobody could remember the name of.
 	struct searchable { QString text; int page; QWidget *widget; };
 	QList<searchable>     m_index;
-	QLineEdit            *m_kiosk_home   = nullptr;
-	QSpinBox             *m_kiosk_w      = nullptr;
-	QSpinBox             *m_kiosk_h      = nullptr;
-	QComboBox            *m_kiosk_scale  = nullptr;
-	QComboBox            *m_kiosk_fit    = nullptr;
-	QComboBox            *m_kiosk_align  = nullptr;
-	QCheckBox            *m_kiosk_cursor = nullptr;
-	QSpinBox             *m_kiosk_idle   = nullptr;
-	QCheckBox            *m_kiosk_dog    = nullptr;
-	QCheckBox            *m_kiosk_escape = nullptr;
-	QCheckBox            *m_kiosk_clear  = nullptr;
+	// The kiosk component's page (kiosk.h), or null in a build without it.
+	QWidget              *m_kiosk_page   = nullptr;
 	QList<QComboBox *>    m_feature_combos;
 	QTreeWidget          *m_exceptions      = nullptr;
 	QPushButton          *m_exception_drop  = nullptr;

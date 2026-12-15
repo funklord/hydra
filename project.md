@@ -1422,6 +1422,7 @@ about a full build each, not part of `make test`.
 |---|---|---|---|
 | `MIRROR` | `depends on !ANDROID` | importing and following another browser's tabs | `mirror`, `session_import`, `session_mirror` |
 | `TORRENT` | `depends on HAVE_LIBTORRENT` | BitTorrent downloads through libtorrent | links libtorrent; `torrent_download_source` keeps its own no-library form |
+| `KIOSK` | -- | View > Kiosk Mode (F11) and its settings page | `kiosk`, `kiosk_controller`; `kiosk_config` and the stored settings stay in every build |
 
 **What the machine has is a symbol too, found, never chosen**: Linux tests
 the compiler (`$(cc-option ...)`); here `tool/genconfig.py` asks pkg-config
@@ -1433,15 +1434,36 @@ drivers do, and the rest of hydra asks it `available()`; the Android build
 no longer decides it in `hydra_android_torrent.h`, which now carries only the
 defines libtorrent's headers need.
 
+**Kiosk is a component** (holder, 2026-12-15: "make it a component"),
+once a page's fullscreen no longer went through its stage
+(#page-fullscreen-in-place). `kiosk.h` is its boundary: `kiosk_attach`
+adds the menu entry, `kiosk_settings_page` makes the settings page, and
+the window asks `kiosk_active` / `kiosk_presents` / `kiosk_back`, each a
+stub saying "no" when it is left out. The window's side of it
+(`kiosk_mode`) moves pages between the window's stack and the stage, so it
+is a friend of `main_window` rather than a public surface for one
+component. The settings dialog's row helpers moved to `settings_ui.h` so a
+component's page is built like the dialog's own. Settings saved for a
+kiosk stay in a build without it, unread.
+
 **The plan for the rest**, each moved under Kconfig as the mirror was --
 its own boundary header, its menus wired from inside, its sources under its
-symbol, smallest first: `KIOSK` -- after page fullscreen is taken off
-the kiosk stage it rides on today (`enter_page_fullscreen` goes through
-`toggle_kiosk`), or a build without kiosk would lose a video's fullscreen
-with it -- `KEEPASS`, `AI`, `MEDIA`, `SITE_APPS` (with `MESSENGER` and `FEED` under it,
-and `FEED_JUDGE` depending on `AI`), and Android's `NOTIFICATIONS`. The
-tree, the page view, the policy engine and the filters are the browser
-itself and are not options.
+symbol, smallest first: `KEEPASS`, `AI`, `MEDIA`, `SITE_APPS` (with
+`MESSENGER` and `FEED` under it, and `FEED_JUDGE` depending on `AI`), and
+Android's `NOTIFICATIONS`. The tree, the page view, the policy engine and
+the filters are the browser itself and are not options.
+
+### Desktop-only parts with no Android answer yet {#android-desktop-only}
+
+Status:  open
+Decides: android-desktop-only
+
+The holder (2026-12-15): "keepassxc only exists on desktop, we need to
+find a solution for this later, same as the scriptlet libraries etc.
+fuzznet? let's wait." So KeePassXC passwords (the browser-integration
+protocol speaks to a desktop KeePassXC) and the scriptlet libraries have
+no phone form, and a phone route -- fuzznet was named -- waits on the
+holder. Nothing is built for it until then.
 
 ## Build-verification state
 

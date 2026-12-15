@@ -42,7 +42,7 @@
 #include "scheme_rules.h"
 #include "scriptlets.h"
 #include "user_agent.h"
-#include "kiosk_controller.h"
+#include "kiosk.h"
 #include "reorganize_dialog.h"
 #include "ollama_provider.h"
 #include "claude_provider.h"
@@ -2320,10 +2320,8 @@ QMenuBar *main_window::build_menu_bar() {
 
 	view_menu->addSeparator();
 
-	m_kiosk_action = view_menu->addAction("&Kiosk Mode", QKeySequence(Qt::Key_F11),
-	                                       this, &main_window::toggle_kiosk);
-	m_kiosk_action->setCheckable(true);
-	refresh_kiosk_tip();
+	// View > Kiosk Mode (F11), when the build has it (Kconfig KIOSK).
+	m_kiosk = kiosk_attach(this, view_menu);
 
 	view_menu->addSeparator();
 	// **A sub-tab, not a window or a pane**, which costs nothing here because
@@ -2616,7 +2614,7 @@ void main_window::present_fullscreen(web_view_backend *view, bool on) {
 	}
 	if (m_fs_in_place)
 		return;   // already presenting; nothing to change
-	if (m_kiosk && m_kiosk->active()) {
+	if (kiosk_active(m_kiosk)) {
 		// The kiosk has the screen; the page keeps its place in it.
 		qInfo("fullscreen: refused while the kiosk has the screen");
 		view->exit_fullscreen();
@@ -2742,99 +2740,6 @@ void main_window::toggle_mute() {
 	// Refresh the checkmark from the view's own state, here and on every tab
 	// switch, so it is always this tab's answer rather than the last one's.
 	update_navigation();
-}
-
-void main_window::toggle_kiosk() {
-	if (m_fs_in_place) {
-		leave_page_fullscreen(true);
-		return;
-	}
-	if (!m_kiosk) {
-		m_kiosk = new kiosk_controller(this);
-		// Forgetting between kiosk sessions is profile-wide work, and the
-		// factory is what owns the profile. Without this the controller can
-		// only warn that it was asked to forget and had nothing to ask.
-		m_kiosk->set_view_factory(m_factory);
-		// Coming back from kiosk: put the view on screen again and resync the
-		// menu check, which also covers Esc exiting without going through here.
-		connect(m_kiosk, &kiosk_controller::session_forgotten, this,
-		         &main_window::forget_shell_caches);
-		connect(m_kiosk, &kiosk_controller::left, this, [this] {
-			// **Not `m_kiosk->view()`, which is already null here.** `exit()`
-			// clears its view before emitting this, so asking the controller
-			// what came back always answered nothing and the whole restore
-			// below was skipped: the widget never became a stack page again,
-			// and the page was never told its fullscreen had ended. That is
-			// the shape of all three symptoms -- a view the stack cannot find
-			// so the shown tab and the selected row disagree, a page still
-			// laid out for a screen it no longer has, and `requestFullscreen`
-			// doing nothing because the page thinks it is already there.
-			//
-			// So the shell remembers what it handed over. It is the only side
-			// that still knows.
-			web_view_backend *back = m_kiosk_view;
-			m_kiosk_view = nullptr;
-			if (back) {
-				// **addWidget, not the setParent() `exit()` already did.**
-				// Re-parenting to a QStackedWidget makes a widget its child
-				// and not one of its pages, so `currentWidget()` can never
-				// return it and `current_view()` cannot see it.
-				m_stack->addWidget(back->widget());
-			}
-			m_kiosk_action->setChecked(false);
-			show();
-			// The view that came back, not `current_view()` -- that reads the
-			// stack's current widget, so asking it here sets the current widget
-			// to itself and changes nothing.
-			if (back)
-				m_stack->setCurrentWidget(back->widget());
-			else if (web_view_backend *v = current_view())
-				m_stack->setCurrentWidget(v->widget());
-			sync_page_context();
-			update_navigation();
-			update_status();
-		});
-	}
-
-	if (m_kiosk->active()) {
-		m_kiosk->exit();
-		return;
-	}
-
-	web_view_backend *v = current_view();
-	if (!v) {
-		m_status->showMessage("Kiosk mode needs an open tab", 4000);
-		m_kiosk_action->setChecked(false);
-		return;
-	}
-
-	// Saved settings, not the controller's compiled-in defaults: this is the
-	// whole difference between the kiosk page existing and mattering.
-	kiosk_config c = settings_store::kiosk();
-	// A configured home wins, because someone who set one meant it for exactly
-	// this. With none, the tab you were on is the sensible thing to show and is
-	// what it has always done.
-	if (!c.home.isValid() || c.home.toString().isEmpty())
-		c.home = v->url();
-	m_kiosk->set_config(c);
-
-	// **The placeholder in front first, then the page out.** Taking the
-	// current page out of the stack makes the stack show another, so another
-	// tab's page was shown, and hidden again a moment later when the window
-	// went: on Android its WebView put up and taken down behind a video going
-	// fullscreen (hydra.view trace, emulator, 2026-12-12), and a page shown
-	// is a page whose paused media may play again.
-	m_stack->setCurrentWidget(m_placeholder);
-	m_stack->removeWidget(v->widget());   // the controller takes it from here
-	m_kiosk_view = v;                      // the only record of what to restore
-	if (m_kiosk->enter(v, m_stack)) {
-		m_kiosk_action->setChecked(true);
-		hide();                            // the stage is its own fullscreen window
-	} else {
-		m_stack->addWidget(v->widget());
-		m_stack->setCurrentWidget(v->widget());
-		m_kiosk_action->setChecked(false);
-	}
 }
 
 void main_window::open_reorganizer() {
@@ -3809,20 +3714,6 @@ void main_window::undo_reorganize() {
 	                       5000);
 }
 
-void main_window::refresh_kiosk_tip() {
-	if (!m_kiosk_action)
-		return;
-	// Read rather than remembered: the setting can change in the dialog while
-	// this window is open, and a second copy of it here would be a second
-	// thing to keep right.
-	m_kiosk_action->setStatusTip(
-	    settings_store::kiosk().allow_escape
-	      ? QStringLiteral("Fullscreen chrome-less presentation; Esc returns")
-	      : QStringLiteral("Fullscreen chrome-less presentation — Esc is "
-	                        "turned off for this screen, so there may be no "
-	                        "way out except ending the process"));
-}
-
 // The signals a per-view consent blocker raises, connected to the window: the
 // status line for what it did, and the aggregator plus the badge for a banner
 // it could not answer. The lambdas are what the constructor connected to the
@@ -4136,8 +4027,7 @@ main_window::~main_window() {
 	// presented view's widget back to the stack, and doing that after the
 	// stack has been destroyed is a use-after-free. Destructor bodies run
 	// before QObject tears down children, so here is the right place.
-	if (m_kiosk && m_kiosk->active())
-		m_kiosk->exit();
+	kiosk_leave(m_kiosk);
 	// Last, after anything above that might still suspend a tab into it.
 	// Never deleted before: one per window, LeakSanitizer in test_rotation.
 	delete m_state;
@@ -4988,11 +4878,8 @@ bool main_window::handle_back() {
 		leave_page_fullscreen(true);
 		return true;
 	}
-	if (m_kiosk && m_kiosk->active()) {
-		if (settings_store::kiosk().allow_escape)
-			toggle_kiosk();
+	if (kiosk_back(m_kiosk))
 		return true;
-	}
 	// **A popup first, because it is the thing in front of everything else.**
 	// `activePopupWidget` is any `Qt::Popup` -- every menu, every combo-box
 	// drop-down. Closing it is what Back means while one is open, and it was
@@ -7307,7 +7194,7 @@ void main_window::suspend_node(node *n) {
 
 	// Never tear down the view a kiosk session is presenting. Without this the
 	// live-view cap could suspend the tab that is currently fullscreen.
-	if (m_kiosk && m_kiosk->active() && m_kiosk->view() == view)
+	if (kiosk_presents(m_kiosk, view))
 		return;
 
 	// **Nor the one that is recording**, which is the same case and was not
@@ -9920,7 +9807,7 @@ void main_window::open_settings() {
 	// The kiosk lockdown setting may have moved, and the menu entry describes
 	// it. Refreshed here for the same reason the views are re-configured
 	// below: the dialog is the one place that can change it.
-	refresh_kiosk_tip();
+	kiosk_settings_changed(m_kiosk);
 	// The same shape: a live controller configured from the old value, and the
 	// dialog is the one place that can change it. Without this the setting
 	// would take effect on the next launch, which for a control about where a
@@ -10282,7 +10169,7 @@ void main_window::apply_policy(web_view_backend *view, const QString &host) {
 	// Asked rather than remembered: the controller owns the state and can
 	// answer, and a second copy of it here would be a second thing to keep
 	// right.
-	s.scrollbars = !(m_kiosk && m_kiosk->active());
+	s.scrollbars = !kiosk_active(m_kiosk);
 	view->apply_settings(s);
 
 	// **"Always ask as a desktop for this site", applied on arrival.**
@@ -10488,8 +10375,7 @@ void main_window::restore_view_state() {
 bool main_window::save_everything() {
 	// Leave kiosk first, so the presented view is back in the stack and can be
 	// suspended with the rest.
-	if (m_kiosk && m_kiosk->active())
-		m_kiosk->exit();
+	kiosk_leave(m_kiosk);
 
 	// Persist live tabs as suspended blobs so they restore next launch,
 	// then write the tree structure.
