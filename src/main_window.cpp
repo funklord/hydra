@@ -2337,6 +2337,7 @@ QMenuBar *main_window::build_menu_bar() {
 	                                        &main_window::learn_this_site);
 	learn->setStatusTip("Ask for a parser that finds this site's stream, and "
 	                     "check it against what the page really requested");
+	ai_only(learn);   // nothing to offer in a build without AI (Kconfig AI)
 
 	// Tools > Passwords (Kconfig KEEPASS).
 	keepass_add_menu(m_keepass, tools_menu);
@@ -2349,9 +2350,11 @@ QMenuBar *main_window::build_menu_bar() {
 	QAction *reorg = tools_menu->addAction("&Reorganize Tree with AI…", this,
 	                                        &main_window::open_reorganizer);
 	reorg->setStatusTip("Propose a new tree layout; nothing changes until you accept");
+	ai_only(reorg);   // nothing to offer in a build without AI (Kconfig AI)
 	QAction *eva = tools_menu->addAction("Evolve Ad &Filters…", this,
 	                                      &main_window::open_filter_evolution);
 	eva->setStatusTip("Propose filter rules for ads that slipped through here");
+	ai_only(eva);   // nothing to offer in a build without AI (Kconfig AI)
 	QAction *zap = tools_menu->addAction("&Zap an Element…", this,
 	                                      &main_window::start_element_picker);
 	zap->setStatusTip("Click a leaked ad; Escape cancels");

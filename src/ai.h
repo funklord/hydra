@@ -3,6 +3,8 @@
 #include "ai_provider.h"
 #include "config.h"
 
+#include <QAction>
+
 #include <functional>
 
 class QObject;
@@ -46,6 +48,8 @@ bool ai_model_check_passes(const ai_provider *provider, QString *why);
 QWidget *ai_settings_page(ai_providers *ai, QWidget **status);
 void ai_settings_apply(QWidget *page);
 void ai_settings_defaults(QWidget *page);
+// An entry that does nothing but ask a model: offered as it is.
+inline void ai_only(QAction *) {}
 #else
 inline ai_providers *ai_attach(QObject *) { return nullptr; }
 inline ai_provider *ai_choose(ai_providers *, ai_choice, QString *why) {
@@ -71,4 +75,10 @@ inline bool ai_model_check_passes(const ai_provider *, QString *why) {
 inline QWidget *ai_settings_page(ai_providers *, QWidget **) { return nullptr; }
 inline void ai_settings_apply(QWidget *) {}
 inline void ai_settings_defaults(QWidget *) {}
+// An entry that does nothing but ask a model has nothing to offer in this
+// build, so it is not shown.
+inline void ai_only(QAction *action) {
+	if (action)
+		action->setVisible(false);
+}
 #endif
