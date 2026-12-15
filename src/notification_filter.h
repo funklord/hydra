@@ -221,7 +221,7 @@ struct notification_rules {
 //
 // Marking one again replaces the mark on the same notifications, so a
 // highlight after a ban takes the ban away rather than sitting beside it.
-enum class notification_mark { highlight, strengthen, weaken, ban, audible };
+enum class notification_mark { highlight, strengthen, weaken, ban, audible, show };
 
 // What the person did without marking: training too, more weakly read.
 enum class notification_seen {
@@ -268,6 +268,12 @@ public:
 	// weaken were not kept, so this is as near to taking them back as the
 	// counts allow; before it, Unmark left a weakened one weakened.
 	QStringList marks() const { return m_marks; }
+	// One mark taken back, as it is written (the window's Remove).
+	void remove_mark(const QString &line) {
+		QStringList kept = m_marks;
+		kept.removeAll(line);
+		set_marks(kept);
+	}
 	void unmark(const notification_record &n);
 
 	// **Noise** (holder, 2026-12-13: "a separate list for pure noise

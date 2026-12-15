@@ -44903,6 +44903,41 @@ when scrolling and playing video.
 Tested: `test_settings` (untouched stores nothing, each choice is stored,
 Default takes the key away).
 
+### The notifications window, laid out by what each control is for (2026-12-15) {#notification-window-layout}
+
+Status:  settled 2026-12-15
+Decides: notification-window-layout
+
+**The holder**: "Can you fix the notification config UI? it is terrible."
+Seen in its own pictures (`HYDRA_SHOTS`): nine buttons of one weight in a
+row, the reach apart from them, a "Why" column in the log's words ("rule
+on line 2: hide app com.shop", "nothing says otherwise"), a column headed
+"×", query syntax as the search's placeholder; on the Rules tab a
+paragraph of syntax over the editor, the phone's effects on one unframed
+line, and marks that could not be taken back there.
+
+- **History**: a column *Tier, and why* -- the tier in bold (Highlighted,
+  Audible, Shown, Hidden) and whose word it is (Your mark: app com.shop;
+  Your rule on line 2; Learned from More like this; No rule or mark), the
+  verdict's own reason in the tooltip; the time, its day (Today,
+  Yesterday) and how many times it was posted in one cell. Under the list
+  a frame, *The chosen notification*: **Applies to** (the reach), **Make
+  it** -- Highlight, Audible, Shown, Hidden, Follow the rules -- **Teach**
+  -- More like this, Less like this -- and **Sort** -- Noise, Varies,
+  Group.... Strengthen and Weaken, Ban and Unmark kept their meaning
+  under these names. **Shown** is new: a `leave` mark of the person's own,
+  which wins over a hide rule.
+- **Rules**: three frames, the most used first -- *What Highlight does on
+  the phone*, *Your marks* in words with **Remove the mark**, and *Rules
+  you write*, one line of help and a Syntax... button for the rest.
+- **A phone held upright** (400 wide) still fits: every line of text in it
+  wraps, since one that did not made 620 the narrowest the window could
+  be.
+
+Tested: `test_notification_window` 65/0 -- the buttons by their names as
+before, a mark listed in words and removed, the restaurant case; its
+pictures at 1000 and 400 wide were looked at.
+
 ### Groups, in Hydra's window and not the shade (2026-12-15) {#notification-groups}
 
 Status:  settled 2026-12-15
@@ -44986,6 +45021,14 @@ and media keep theirs), and Hydra gives back sound to what deserves it:
   left, a weakened kind nothing decides is hidden. **Positive wins**: a
   kind both learners are sure of steps up. **A mark of the person's own
   is not moved** -- Highlight, Audible and Ban are their explicit word.
+- **A mark teaches nothing** (found the same day, by the test of the
+  holder's own case). Highlight and Ban had counted as evidence for the
+  learners too; with learning moving a kind a tier, highlighting one Too
+  Good To Go restaurant made the learner sure of the app, and the others
+  went up to audible -- the opposite of "highlight only certain
+  restaurants". A mark is the person's decision for its reach and nothing
+  else; only More like this and Less like this teach. What earlier marks
+  taught stays in a store until Follow the rules takes it back there.
 - **Swipes and taps order the list and move nothing a tier.** Swiping
   away is how a read notification is cleared, so a kind swiped often
   would otherwise be hidden by learning -- the thing the holder turned

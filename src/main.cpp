@@ -183,7 +183,7 @@ int main(int argc, char *argv[]) {
 		  "                 search the history, newest first: app:, from:,\n"
 		  "                 channel:, category:, is:, after:, before:, words,\n"
 		  "                 \"phrases\", and - to exclude\n"
-		  "  --mark-notification ID highlight|audible|strengthen|weaken|ban|unmark|noise|not-noise|varies|not-varies [REACH]\n"
+		  "  --mark-notification ID highlight|audible|show|strengthen|weaken|ban|unmark|noise|not-noise|varies|not-varies [REACH]\n"
 		  "                 mark one from the history, and its kind with it;\n"
 		  "                 REACH is app, channel, from, or words that make\n"
 		  "                 it the type. A highlight wins over a ban\n"

@@ -7,6 +7,7 @@
 #include "still_lists.h"
 
 #include <QApplication>
+#include <QTabWidget>
 #include <QTimer>
 #include <QInputDialog>
 #include <QPixmap>
@@ -154,8 +155,21 @@ int main(int argc, char **argv) {
 		highlight->click();
 		check(verdict_of(list, "shipped") == "loud" && verdict_of(list, "Shoes") == "hidden",
 		       "Highlight by its words: the shipping notice loud through the ban, the sale still hidden");
-		check(marks->count() == 2 && marks->item(1)->text() == "loud app \"com.shop\" text \"has shipped\"",
-		       "the marks are listed as the rules they are");
+		check(marks->count() == 2 &&
+		          marks->item(1)->data(Qt::UserRole).toString() == "loud app \"com.shop\" text \"has shipped\"" &&
+		          marks->item(1)->text().startsWith("Highlighted") && marks->item(1)->text().contains("has shipped"),
+		       QString("the marks are listed in words, each the rule it is (%1)").arg(marks->item(1)->text()));
+		// **Taken back from the list** (the redesign, 2026-12-15).
+		{
+			auto *remove = w.findChild<QPushButton *>("notification_mark_remove");
+			marks->setCurrentRow(1);
+			check(remove && remove->isEnabled(), "a chosen mark can be removed");
+			if (remove)
+				remove->click();
+			check(marks->count() == 1 && verdict_of(list, "shipped") == "hidden",
+			      "Remove takes it back: the shipping notice is hidden by the ban again");
+			highlight->click();   // as it was, for the checks after
+		}
 
 		notification_store again(dir.path());
 		check(again.load(&why) && again.filter.marks().size() == 2,
@@ -269,7 +283,10 @@ int main(int argc, char **argv) {
 		check(act("Sushi Yama") == notification_rule::action::loud &&
 		          act("Bageriet Kanel") != notification_rule::action::loud &&
 		          act("Cafe Lind") != notification_rule::action::loud,
-		      "Highlight, like this one, makes that restaurant's next one loud and no other's");
+		      QString("Highlight, like this one, makes that restaurant's next one loud and no other's (%1 | %2 | %3)")
+		        .arg(store.filter.judge(make(pkg, "Sushi Yama", "New Surprise Bags are available", "stores", 0)).reason,
+		             store.filter.judge(make(pkg, "Bageriet Kanel", "New Surprise Bags are available", "stores", 0)).reason,
+		             store.filter.marks().join(" / ")));
 		select(list, "Sushi Yama");
 		unmark->click();
 	}
@@ -452,6 +469,13 @@ int main(int argc, char **argv) {
 		w.resize(400, 760);
 		QTest::qWait(100);
 		w.grab().save(shots + QStringLiteral("/notification_window_phone.png"));
+		w.resize(1000, 640);
+		if (auto *tabs = w.findChild<QTabWidget *>())
+			tabs->setCurrentIndex(1);
+		QTest::qWait(100);
+		w.grab().save(shots + QStringLiteral("/notification_rules.png"));
+		if (auto *tabs = w.findChild<QTabWidget *>())
+			tabs->setCurrentIndex(0);
 	}
 
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

@@ -690,8 +690,9 @@ notification_verdict notification_filter::judge(const notification_record &n) co
 		if (v.act == action::loud)
 			v.alert = decides->alert >= 0 ? decides->alert : rules.alert;
 		v.reason = by_mark ? QStringLiteral("%1: %2")
-		                       .arg(decides->act == action::loud ? QStringLiteral("highlighted")
-		                                                        : QStringLiteral("banned"),
+		                       .arg(decides->act == action::loud  ? QStringLiteral("highlighted")
+		                            : decides->act == action::leave ? QStringLiteral("shown")
+		                                                            : QStringLiteral("banned"),
 		                            decides->source)
 		                   : QStringLiteral("rule on line %1: %2").arg(decides->line).arg(decides->source);
 	} else {
@@ -887,19 +888,28 @@ void notification_filter::mark(const notification_record &n, notification_mark w
 	switch (what) {
 	case notification_mark::highlight:
 	case notification_mark::audible:
+	case notification_mark::show:
 	case notification_mark::ban: {
 		const QString reach_text = scope.isEmpty() ? scope_of(n) : scope;
 		QStringList lines = without_reach(m_marks, reach_text);
 		const bool up = what != notification_mark::ban;
 		// A highlight follows the file's `alert` line; an audible one says so.
+		// Shown: a `leave` of the person's own, which wins over a hide rule
+		// and is not moved by what was learned (holder, 2026-12-15: the
+		// window's tiers as its buttons).
 		lines << (what == notification_mark::highlight ? QStringLiteral("loud ")
 		          : what == notification_mark::audible ? QStringLiteral("loud audible ")
+		          : what == notification_mark::show    ? QStringLiteral("leave ")
 		                                               : QStringLiteral("hide ")) +
 		           reach_text;
 		set_marks(lines);
-		// A decision is evidence as well, for notifications it does not reach.
-		(up ? m_up : m_down).teach(f, true);
-		(up ? m_down : m_up).teach(f, false);
+		// **A decision teaches nothing** (2026-12-15). It once counted as
+		// evidence for the kinds it does not reach; since what was learned
+		// moves a kind a tier (#notification-tiers), highlighting one
+		// restaurant made the learner sure of the app, and the others went
+		// up to audible -- the opposite of the holder's "highlight only
+		// certain restaurants". Only More and Less like this teach.
+		(void)up;
 		break;
 	}
 	case notification_mark::strengthen:
@@ -1508,8 +1518,9 @@ bool notification_query::matches(const notification_entry &e, const notification
 			} else if (s == QLatin1String("noise")) {
 				ok = f.is_noise(n);
 			} else if (s == QLatin1String("marked")) {
-				ok = f.judge(n).reason.startsWith(QLatin1String("highlighted")) ||
-				     f.judge(n).reason.startsWith(QLatin1String("banned"));
+				const QString why = f.judge(n).reason;
+				ok = why.startsWith(QLatin1String("highlighted")) || why.startsWith(QLatin1String("banned")) ||
+				     why.startsWith(QLatin1String("shown:"));
 			} else {
 				const notification_rule::action a = f.judge(n).act;
 				ok = (s == QLatin1String("loud") && a == notification_rule::action::loud) ||
@@ -1727,6 +1738,8 @@ bool notification_apply_mark(notification_filter &f, const notification_record &
 		f.mark(n, notification_mark::ban, scope);
 	else if (w == QLatin1String("audible"))
 		f.mark(n, notification_mark::audible, scope);
+	else if (w == QLatin1String("show"))
+		f.mark(n, notification_mark::show, scope);
 	else
 		return false;
 	return true;
@@ -1853,9 +1866,9 @@ int notification_command(const QStringList &args) {
 	if (command == QLatin1String("--mark-notification")) {
 		const notification_entry *e = h.find(rest.value(0));
 		const QString what = rest.value(1).toLower();
-		static const QStringList words{ "highlight", "audible", "strengthen", "weaken", "ban", "unmark", "noise", "not-noise", "varies", "not-varies" };
+		static const QStringList words{ "highlight", "audible", "show", "strengthen", "weaken", "ban", "unmark", "noise", "not-noise", "varies", "not-varies" };
 		if (!e || !words.contains(what)) {
-			std::fprintf(stderr, "usage: hydra --mark-notification ID highlight|audible|strengthen|weaken|ban|unmark|noise|not-noise|varies|not-varies "
+			std::fprintf(stderr, "usage: hydra --mark-notification ID highlight|audible|show|strengthen|weaken|ban|unmark|noise|not-noise|varies|not-varies "
 			                     "[app|channel|from|WORDS] (the ID from hydra --notifications)\n");
 			return 2;
 		}
