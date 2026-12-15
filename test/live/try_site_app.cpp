@@ -1347,6 +1347,25 @@ int main(int argc, char **argv) {
 		}, 10000);
 		check(layered, QString("a background on a layer that takes no pointer events is found (%1)")
 		                   .arg(messenger.looks_of("500").background.toString()));
+		// **A picture with no address** (the duck and the rabbit, still none
+		// found with the walk): 400's is a blob the page made; the page reads
+		// it and hands it over, under an address of the site's own.
+		{
+			QImage handed;
+			const QMetaObject::Connection got = QObject::connect(
+			  &messenger, &messenger_app::picture, [&handed](const QUrl &at, const QImage &image) {
+				  if (at.path().startsWith("/hydra-backdrop/"))
+					  handed = image;
+			  });
+			w.show_thread("400");
+			const bool blobbed = wait_for([&] {
+				return messenger.looks_of("400").background.path() == "/hydra-backdrop/400" && !handed.isNull();
+			}, 12000);
+			QObject::disconnect(got);
+			check(blobbed && handed.size() == QSize(64, 48) && QColor(handed.pixel(10, 10)).green() > 150,
+			      QString("a blob picture behind the log is read by the page and handed over (%1, %2x%3)")
+			        .arg(messenger.looks_of("400").background.toString()).arg(handed.width()).arg(handed.height()));
+		}
 		// **The top of a conversation says where its history stands**: 300,
 		// read only near its newest, says older lines are not loaded; 500,
 		// read to its start, shows the page's opening card.

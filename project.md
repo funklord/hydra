@@ -30665,6 +30665,18 @@ not, since the first look can come before the page has put its theme up.
 Whether Facebook's layer is of this kind is for the next reading of that
 conversation to say.
 
+**It was not** (0.72-032, 2026-12-15: "background none found" again with
+the walk). One kind the search could not take: a picture with no address
+to fetch, a `blob:` the page made or `data:`, which an encrypted chat's
+theme may be -- counted as "url-other" and passed over. The page now reads
+such a picture itself (an image of it, scaled to 1024 at most, JPEG) and
+hands it over as a `picture` record under an address of the site's own,
+`/hydra-backdrop/<conversation>`, which the window draws like any other.
+The stand-in's conversation 400 has one, on a layer that takes no pointer
+events. **And a miss now says why in the log**, at the third look:
+"no background picture; behind the log, by kind: url-other 1, gradient 2",
+so the next reading of the duck and the rabbit tells what is there.
+
 ### What works on a phone, action by action (2026-12-14) {#android-features}
 
 Status:  settled 2026-12-14

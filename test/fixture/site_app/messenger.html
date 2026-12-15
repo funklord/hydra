@@ -79,6 +79,26 @@ var load = function (as) {
     document.querySelector('main').prepend(layer);
   }
   layer.style.display = thread === '500' ? '' : 'none';
+  // Conversation 400's is a picture with no address: a `blob:` the page
+  // made, on a layer that takes no pointer events -- what an encrypted
+  // chat's theme may be (the duck and the rabbit, 2026-12-15).
+  var blob_layer = document.getElementById('theme-blob');
+  if (!blob_layer) {
+    var bc = document.createElement('canvas');
+    bc.width = 64; bc.height = 48;
+    var bg2 = bc.getContext('2d');
+    bg2.fillStyle = '#00aa44';
+    bg2.fillRect(0, 0, 64, 48);
+    var raw = atob(bc.toDataURL('image/png').split(',')[1]);
+    var bytes = new Uint8Array(raw.length);
+    for (var bi = 0; bi < raw.length; ++bi) bytes[bi] = raw.charCodeAt(bi);
+    blob_layer = document.createElement('div');
+    blob_layer.id = 'theme-blob';
+    blob_layer.style.cssText = 'position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:url(' +
+                               URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) + ')';
+    document.querySelector('main').prepend(blob_layer);
+  }
+  blob_layer.style.display = thread === '400' ? '' : 'none';
   // Conversation 400 takes no reply here, as the real account's conversation
   // with itself did (2026-12-04): its lines, a notice, a Continue button, and
   // no message box.

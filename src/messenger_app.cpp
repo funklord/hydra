@@ -686,7 +686,7 @@ const char k_capture[] = R"JS(
   // and a background picture where the theme has one: an element in the
   // conversation with a background image covering half of it or more.
   var said_looks = '';
-  var backdrop_tries = {}, walked_bg = {};
+  var backdrop_tries = {}, walked_bg = {}, backdrop_sent = {};
   var looks = function () {
     var thread = thread_of(location.pathname);
     var main = document.querySelector('[role="main"]');
@@ -719,6 +719,37 @@ const char k_capture[] = R"JS(
       return !bg || bg === 'none' ? 'none' : /url\(/.test(bg) ? (url_of(bg) ? 'url' : 'url-other')
            : /gradient/.test(bg) ? 'gradient' : 'other';
     };
+    // **A picture with no address to fetch** -- a `blob:` the page made, or
+    // `data:` -- read by the page itself, scaled down, and handed over
+    // under an address of the site's own that stands for this
+    // conversation's backdrop (the duck and the rabbit, 2026-12-15: still
+    // "none found" with the walk; an encrypted chat's theme may well be one).
+    var local_of = function (bg) {
+      var m = /url\("?([^")]+)"?\)/.exec(bg || '');
+      return m && /^(blob|data):/.test(m[1]) ? m[1] : '';
+    };
+    var from_local = function (local) {
+      var at = location.origin + '/hydra-backdrop/' + encodeURIComponent(thread);
+      if (!backdrop_sent[at]) {
+        backdrop_sent[at] = 1;
+        pic_sent[at] = 1;   // not fetched: it is no address of the site's
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+            var c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+            c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            var data = c.toDataURL('image/jpeg', 0.8);
+            if (data.length > 440000) data = c.toDataURL('image/jpeg', 0.5);
+            if (data.length <= 440000) send({ kind: 'picture', url: at, data: data });
+          } catch (e) {}
+        };
+        img.src = local;
+      }
+      return at;
+    };
     var stack = area > 0 && document.elementsFromPoint
       ? document.elementsFromPoint(lr.left + lr.width / 2, lr.top + lr.height / 2) : [];
     var backdrop = [];
@@ -737,6 +768,10 @@ const char k_capture[] = R"JS(
                       src: src ? src.split(':')[0] : '' });
       if (!background)
         background = url_of(own) || url_of(before) || url_of(after) || (/^https?:/.test(src) ? src.slice(0, 2000) : '');
+      if (!background) {
+        var lj = local_of(own) || local_of(before) || local_of(after) || (/^(blob|data):/.test(src) ? src : '');
+        if (lj) background = from_local(lj);
+      }
     }
     // **And what takes no pointer events**, which a hit test never returns
     // (the holder's conversation with a duck and a rabbit, 2026-12-15: five
@@ -763,6 +798,9 @@ const char k_capture[] = R"JS(
         var nsrc = ntag === 'img' ? (n.currentSrc || n.src || '')
                  : ntag === 'image' && n.href && n.href.baseVal ? new URL(n.href.baseVal, location.href).href : '';
         var found_here = url_of(nown) || url_of(nbefore) || url_of(nafter) || (/^https?:/.test(nsrc) ? nsrc.slice(0, 2000) : '');
+        var nlocal = found_here ? '' : local_of(nown) || local_of(nbefore) || local_of(nafter) ||
+                     (/^(blob|data):/.test(nsrc) ? nsrc : '');
+        if (nlocal) found_here = from_local(nlocal);
         if (!found_here && ntag !== 'canvas' && kind_of(nown) === 'none' && kind_of(nbefore) === 'none' &&
             kind_of(nafter) === 'none' && !nsrc)
           continue;
@@ -786,11 +824,24 @@ const char k_capture[] = R"JS(
       send({ kind: 'structure', thread: thread, id: 'backdrop', row: { stack: backdrop, found: !!background } });
     }
     if (background) want_picture(background);
-    var key = thread + '|' + presence + '|' + colour + '|' + background;
+    // **What lay behind when nothing was found**, said once, at the third
+    // look: the kinds of background seen, so the log says why next time.
+    var seen = '';
+    if (!background && tries === 3) {
+      var kinds = {};
+      for (var b = 0; b < backdrop.length; ++b) {
+        var e = backdrop[b];
+        var k = [e.own, e.before, e.after].filter(function (x) { return x !== 'none'; }).join('+') ||
+                (e.src ? 'img:' + e.src : e.t === 'canvas' ? 'canvas' : 'nothing');
+        kinds[k] = (kinds[k] || 0) + 1;
+      }
+      seen = Object.keys(kinds).map(function (k) { return k + ' ' + kinds[k]; }).join(', ') || 'nothing';
+    }
+    var key = thread + '|' + presence + '|' + colour + '|' + background + '|' + seen;
     if (key === said_looks) return;
     said_looks = key;
     send({ kind: 'looks', thread: thread, presence: presence, colour: colour.slice(0, 40),
-           background: background });
+           background: background, seen: seen.slice(0, 300) });
   };
 
   var scan = function () {
@@ -1409,6 +1460,10 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		if (picture_allowed(bg))
 			l.background = bg;
 		const QString thread = field(record, "thread");
+		const QString seen = field(record, "seen", 300);
+		if (bg.isEmpty() && !seen.isEmpty())
+			qInfo("messenger: looks of %s: no background picture; behind the log, by kind: %s",
+			      qPrintable(thread), qPrintable(seen));
 		qInfo("messenger: looks of %s: background %s", qPrintable(thread),
 		      bg.isEmpty() ? "none found"
 		      : l.background.isEmpty() ? qPrintable(QStringLiteral("refused, from ") + bg.host())
