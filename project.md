@@ -3617,6 +3617,33 @@ load guard is tested against a hand-written fixture of one done row and one
 running row -- only the done one loads -- and dropping the guard fails exactly
 that.
 
+**And now the queue persists too** (holder, 2026-12-15, after a hang in
+Qt WebEngine took Hydra down with downloads waiting: "this is very bad as
+I don't know how to find them again"). The rule above -- a job still
+going is never written -- was right about what it feared, a "running" row
+with no transfer behind it, and wrong about the cost: the person lost the
+list. So every job is written, from the moment it is asked for, and a
+job still going is saved as *waiting* (queued, resolving or running) or
+*paused*. On start one waiting comes back waiting and starts, through
+whichever source will take its address -- a page's own download and a
+capture were adopted running and their sources start nothing, so an
+engine download goes to the HTTP source -- under its own file name, so the
+`.part` beside it is resumed by Range; a paused one comes back paused; one
+nothing can start again comes back failed, saying to open its page. Each
+job now keeps **the page it was found on**, shown on the row and opened by
+the downloads window's Open Page, because a stream's address is a CDN's
+and expires within hours: the page is how it is found again. Credentials
+stay out -- `Cookie`, `Authorization` and `Proxy-Authorization` are dropped
+from the saved headers, the rest (Referer, Origin) kept, since a CDN checks
+them. A row in a status this build does not know, as the old fixture's
+"running" is, is skipped and said in the log. `test_settings` writes a
+waiting download through the automatic save and reads it back running,
+cookie gone, page and name kept, and one no source takes back failed.
+
+The lost queue of 2026-12-15 itself was read back out of the hung
+process's core (`strings -el`): 32 files not on disk, each with its page
+where the name carries the video's id.
+
 Rows are reconciled in place rather than rebuilt, and `changed()` is coalesced
 on a 200 ms timer: it fires on every chunk of every transfer, and clearing the
 tree at that rate would throw away the selection and scroll position several

@@ -251,11 +251,14 @@ downloads_dialog::downloads_dialog(download_manager *downloads,
 	m_folder = new QPushButton("Open &Folder", this);
 	m_watch  = new QPushButton("&Watch", this);
 	m_watch->setToolTip("Play this while it is still downloading");
+	m_page   = new QPushButton(tr("Open &Page"), this);
+	m_page->setToolTip(tr("Open the page this download was found on, where one "
+	                      "whose address has expired can be fetched again"));
 	m_remove = new QPushButton("Re&move", this);
 	m_remove->setToolTip("Remove a finished, failed or cancelled download from "
 	                      "this list");
 	for (QPushButton *b : { m_watch, m_pause, m_resume, m_cancel, m_folder,
-	                         m_remove }) {
+	                         m_page, m_remove }) {
 		b->setEnabled(false);
 		row->addWidget(b);
 	}
@@ -278,6 +281,7 @@ downloads_dialog::downloads_dialog(download_manager *downloads,
 	connect(m_resume, &QPushButton::clicked, this, &downloads_dialog::act_resume);
 	connect(m_cancel, &QPushButton::clicked, this, &downloads_dialog::act_cancel);
 	connect(m_folder, &QPushButton::clicked, this, &downloads_dialog::act_open_folder);
+	connect(m_page,   &QPushButton::clicked, this, &downloads_dialog::act_open_page);
 	connect(m_watch,  &QPushButton::clicked, this, &downloads_dialog::act_watch);
 	connect(m_remove, &QPushButton::clicked, this, &downloads_dialog::act_remove);
 	connect(m_clear,  &QPushButton::clicked, this,
@@ -406,7 +410,11 @@ void downloads_dialog::refresh() {
 		                   : !j.file_name.isEmpty() ? j.file_name
 		                                            : j.url.toString();
 		row->setText(col_name, name);
-		row->setToolTip(col_name, j.url.toString());
+		// The page it was found on first: the address of a stream is a CDN's
+		// and expires, and the page is how it is found again.
+		row->setToolTip(col_name, j.page.isEmpty()
+		                              ? j.url.toString()
+		                              : tr("From %1\n%2").arg(j.page.toString(), j.url.toString()));
 
 		// Source label comes from the source itself, never from a test on the
 		// URL -- the seam's rule (sec 11.4) applies to the UI as much as the model.
@@ -532,7 +540,7 @@ void downloads_dialog::update_buttons() {
 
 	if (!job) {
 		for (QPushButton *b : { m_watch, m_pause, m_resume, m_cancel, m_folder,
-		                         m_remove })
+		                         m_page, m_remove })
 			b->setEnabled(false);
 		return;
 	}
@@ -550,6 +558,7 @@ void downloads_dialog::update_buttons() {
 	// stopping it is exactly what a user would expect Cancel to do there.
 	m_cancel->setEnabled(!job->terminal());
 	m_folder->setEnabled(!job->path.isEmpty());
+	m_page->setEnabled(job->page.isValid() && !job->page.isEmpty());
 	// Removable once it has stopped -- done, failed or cancelled.
 	m_remove->setEnabled(job->terminal());
 
@@ -604,6 +613,15 @@ void downloads_dialog::act_pause() {
 void downloads_dialog::act_resume() {
 	if (const int id = selected_job())
 		m_downloads->unpause(id);
+}
+
+void downloads_dialog::act_open_page() {
+	const int id = selected_job();
+	for (const download_job &j : m_downloads->jobs())
+		if (j.id == id && j.page.isValid() && !j.page.isEmpty()) {
+			qInfo("downloads: opening the page of download %d", id);
+			emit open_page(j.page);
+		}
 }
 
 void downloads_dialog::act_cancel() {

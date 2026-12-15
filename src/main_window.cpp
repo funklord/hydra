@@ -581,6 +581,8 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 				node_id = m_views_by_id.key(v);
 			download_hints hints;
 			hints.known_media = true;   // the server said so, not the address
+			if (web_view_backend *v = current_view())
+				hints.page = v->url();
 			if (!m_downloads->enqueue(d.url, node_id, &error, d.headers, name, hints))
 				m_status->showMessage(error, 12000);
 			else
@@ -619,7 +621,9 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 						for (auto it = m_views_by_id.cbegin();
 						      it != m_views_by_id.cend(); ++it)
 							if (it.value() == v) { node_id = it.key(); break; }
-					job = m_downloads->adopt(m_engine_src, d.url, node_id);
+					const web_view_backend *front = current_view();
+					job = m_downloads->adopt(m_engine_src, d.url, node_id,
+					                         front ? front->url() : QUrl());
 					if (job)
 						m_engine_src->adopted(job, d.id);
 				}
@@ -8400,6 +8404,8 @@ void main_window::start_download(const QUrl &url,
 	const int before_jobs = int(m_downloads->jobs().size());
 	download_hints hints;
 	hints.known_media = vouched;
+	if (web_view_backend *v = current_view())
+		hints.page = v->url();
 	const int id = m_downloads->enqueue(url, node_id, &error, headers, file_name, hints);
 	if (!id) {
 		m_status->showMessage(error, 8000);
@@ -8697,7 +8703,7 @@ void main_window::toggle_capture() {
 	QString node_id;
 	for (auto it = m_views_by_id.cbegin(); it != m_views_by_id.cend(); ++it)
 		if (it.value() == v) { node_id = it.key(); break; }
-	m_capture_job = m_downloads->adopt(m_capture_src, v->url(), node_id);
+	m_capture_job = m_downloads->adopt(m_capture_src, v->url(), node_id, v->url());
 	m_capture_src->began(m_capture_job, m_capture_path);
 
 	m_capture_last   = 0;
@@ -9347,6 +9353,10 @@ void main_window::open_downloads() {
 			node *n = m_model ? m_model->node_by_id(id) : nullptr;
 			return n ? n->title : QString();
 		});
+		// Open Page: in a tab, where a download whose address has expired
+		// can be found and fetched again.
+		connect(m_downloads_ui, &downloads_dialog::open_page, this,
+		        [this](const QUrl &page) { open_url(page); });
 	}
 	m_downloads_ui->show();
 	m_downloads_ui->raise();

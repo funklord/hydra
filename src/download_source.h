@@ -163,6 +163,10 @@ struct download_hints {
 	bool    separate = false;
 	// What to leave beside the file (`media_sheet`, as JSON); empty for nothing.
 	QString sheet;
+	// The page it was found on, kept with the job so a download whose
+	// address has expired can be found again after a restart; empty when
+	// it came from nowhere in particular.
+	QUrl    page;
 };
 
 // A source's report on a job. Fields left at their defaults mean "unchanged",

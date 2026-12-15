@@ -105,6 +105,11 @@ public:
 	using tab_namer = std::function<QString(const QString &node_id)>;
 	void set_tab_namer(tab_namer fn) { m_tab_namer = std::move(fn); }
 
+signals:
+	// Open Page: the page the selected download was found on, to be opened
+	// in a tab -- where a download whose address expired is fetched again.
+	void open_page(const QUrl &page);
+
 protected:
 	// The widths come from the font, which is right and is not the whole
 	// story: it cannot know how wide the screen is. Re-decide on every
@@ -133,6 +138,7 @@ private:
 	void act_watch();
 	void act_remove();
 	void act_clear_finished();
+	void act_open_page();
 	// Watch cannot launch the moment it is pressed: the front of the chosen
 	// file is usually not there yet, especially when that file is not first in
 	// the torrent. This polls until enough has landed, then launches.
@@ -173,6 +179,7 @@ private:
 	QPushButton *m_cancel = nullptr;
 	QPushButton *m_folder = nullptr;
 	QPushButton *m_remove = nullptr;
+	QPushButton *m_page   = nullptr;
 	QPushButton *m_clear  = nullptr;
 	QPushButton *m_watch  = nullptr;
 	QTimer      *m_coalesce = nullptr;

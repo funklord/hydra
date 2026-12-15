@@ -25,6 +25,8 @@ struct download_job {
 	qint64      chunk_size = 0;       // as `download_request::chunk_size`
 	QString     chapters;             // as `download_hints::chapters`
 	QString     sheet;                // as `download_hints::sheet`
+	bool        known_media = false;  // as `download_hints::known_media`
+	QUrl        page;                 // as `download_hints::page`
 	QString     error;
 	download_state status = download_state::queued;
 
@@ -126,7 +128,8 @@ public:
 	//
 	// Concurrency and consent are deliberately not applied. Nothing is being
 	// queued, and the user began this by pressing the control that started it.
-	int adopt(download_source *source, const QUrl &url, const QString &node_id);
+	int adopt(download_source *source, const QUrl &url, const QString &node_id,
+	          const QUrl &page = QUrl());
 	void cancel(int id);
 	void pause(int id);
 	void unpause(int id);
@@ -140,13 +143,17 @@ public:
 	// only when that is non-zero, so clearing an already-clean list is silent.
 	int forget_finished();
 
-	// Keep finished downloads across a restart. The list is in memory, so a
-	// completed transfer vanished on exit; this writes the terminal rows to a
-	// small file and reads them back. Set the path once and the manager saves
-	// itself whenever the terminal set changes (a finish, a cancel, a remove).
-	// Never persisted: the per-request headers, which carry the page's cookies
-	// and auth, and any job still going -- only history is kept, never a fake
-	// "running" row that cannot resume.
+	// Keep the downloads across a restart, finished or not (holder,
+	// 2026-12-15: a hang lost a queue "and I don't know how to find them
+	// again"). The list is in memory; this writes every row to a small file
+	// and reads them back. Set the path once and the manager saves itself
+	// whenever a job is added, moves between waiting, paused and finished, or
+	// is removed. A job that was waiting or under way comes back waiting, and
+	// continues from what is on disk; one the user paused comes back paused;
+	// one no source can start again comes back failed, with its page.
+	// Never persisted: the credentials among its headers (Cookie,
+	// Authorization), which the profile holds and a file of downloads must
+	// not.
 	void set_history_path(const QString &path) { m_history_path = path; }
 	// Reports whether the write landed. It used to return void with
 	// `commit()`'s answer discarded, so a history that could not be written

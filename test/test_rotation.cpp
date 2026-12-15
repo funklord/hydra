@@ -6890,8 +6890,14 @@ int main(int argc, char **argv) {
 			check(w1.m_downloads->jobs().size() == 1 &&
 			         !w1.m_downloads->jobs().first().terminal(),
 			       "and it is not finished yet, so the window can show it");
-			check(!QFile::exists(hpath),
-			       "nothing is written while it is still running");
+			// **Written while it is still running** (holder, 2026-12-15: a
+			// hang lost the downloads list, which held finished ones only).
+			{
+				QFile f(hpath);
+				const QByteArray text = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+				check(text.contains("page.bin") && text.contains("\"waiting\""),
+				      "it is written while still running, as waiting");
+			}
 
 			d.received = 100;
 			d.finished = true;
@@ -6902,8 +6908,12 @@ int main(int argc, char **argv) {
 			         w1.m_downloads->jobs().first().status ==
 			             download_state::done,
 			       "the engine's finish retires the job as done");
-			check(QFile::exists(hpath),
-			       "and that is what writes the history");
+			{
+				QFile f(hpath);
+				const QByteArray text = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+				check(text.contains("\"done\"") && !text.contains("\"waiting\""),
+				      "and its finish is written as done");
+			}
 		}
 		{
 			main_window w2(&factory, &policy, &filter);

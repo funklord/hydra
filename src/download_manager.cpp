@@ -410,9 +410,14 @@ int download_manager::enqueue(const QUrl &url, const QString &node_id,
 	job.chunk_size           = hints.chunk_size;
 	job.chapters             = hints.chapters;
 	job.sheet                = hints.sheet;
+	job.known_media          = hints.known_media;
+	job.page                 = hints.page;
 
 	m_jobs.push_back(job);
 	emit changed();
+	// Kept from the moment it is asked for: a queue that lived only in
+	// memory was lost whole when Hydra hung (2026-12-15).
+	m_history_dirty = true;
 
 	// Ask before the first publicly-observable job of this source, not after.
 	if (caps.public_participation && !has_consent(job.source_id))
@@ -423,7 +428,7 @@ int download_manager::enqueue(const QUrl &url, const QString &node_id,
 }
 
 int download_manager::adopt(download_source *source, const QUrl &url,
-                             const QString &node_id) {
+                             const QString &node_id, const QUrl &page) {
 	if (!source)
 		return 0;
 	if (!m_sources.contains(source))
@@ -436,12 +441,14 @@ int download_manager::adopt(download_source *source, const QUrl &url,
 	job.source_id            = source->id();
 	job.status               = download_state::running;
 	job.public_participation = source->capabilities().public_participation;
+	job.page                 = page;
 
 	m_jobs.push_back(job);
 	// Live from the outset: the transport is running, so finished() must be
 	// able to retire it and sweep() must never try to start it.
 	m_live.insert(job.id);
 	emit changed();
+	persist_history();
 	return job.id;
 }
 
@@ -516,6 +523,11 @@ void download_manager::on_progress(int id, const download_progress &p) {
 	j->received = p.received;
 	if (p.total >= 0)
 		j->total = p.total;
+	// What the restored row needs: the file it is writing to, once known,
+	// and whether it is paused. Not every progress report, which comes
+	// many times a second.
+	const bool keep = (!p.path.isEmpty() && p.path != j->path) ||
+	                  ((p.state == download_state::paused) != (j->status == download_state::paused));
 	if (!p.path.isEmpty())
 		j->path = p.path;
 	if (!p.files.isEmpty())
@@ -523,6 +535,8 @@ void download_manager::on_progress(int id, const download_progress &p) {
 	j->detail = p.detail;
 	j->status = p.state;
 	emit changed();
+	if (keep)
+		persist_history();
 }
 
 void download_manager::on_finished(int id, bool ok, const QString &message) {
@@ -614,20 +628,40 @@ int download_manager::forget_finished() {
 	return removed;
 }
 
+// A job still going is kept as one of two words: waiting -- queued, being
+// resolved or transferring, all of which come back waiting -- or paused,
+// which the person chose and which comes back paused. Seeding is complete.
 static QString state_name(download_state s) {
 	switch (s) {
 	case download_state::done:      return QStringLiteral("done");
+	case download_state::seeding:   return QStringLiteral("done");
 	case download_state::failed:    return QStringLiteral("failed");
 	case download_state::cancelled: return QStringLiteral("cancelled");
-	default:                        return QString();
+	case download_state::paused:    return QStringLiteral("paused");
+	case download_state::queued:
+	case download_state::resolving:
+	case download_state::running:   return QStringLiteral("waiting");
 	}
+	return QStringLiteral("waiting");
 }
 
-static download_state state_from_name(const QString &n) {
+static download_state state_from_name(const QString &n, bool *known) {
+	*known = true;
 	if (n == QLatin1String("done"))      return download_state::done;
 	if (n == QLatin1String("failed"))    return download_state::failed;
 	if (n == QLatin1String("cancelled")) return download_state::cancelled;
-	return download_state::queued;   // a non-terminal sentinel, rejected on load
+	if (n == QLatin1String("paused"))    return download_state::paused;
+	if (n == QLatin1String("waiting"))   return download_state::queued;
+	*known = false;
+	return download_state::failed;
+}
+
+// The headers that are credentials: the profile holds them, and a file of
+// downloads must not. Matched without regard to case, as HTTP names are.
+static bool is_credential(const QString &name) {
+	return name.compare(QLatin1String("Cookie"), Qt::CaseInsensitive) == 0 ||
+	       name.compare(QLatin1String("Authorization"), Qt::CaseInsensitive) == 0 ||
+	       name.compare(QLatin1String("Proxy-Authorization"), Qt::CaseInsensitive) == 0;
 }
 
 void download_manager::persist_history() {
@@ -636,17 +670,27 @@ void download_manager::persist_history() {
 }
 
 bool download_manager::save_history(const QString &path) const {
+	// Every job still going, and the most recent finished ones: the
+	// finished are history and bounded, so a long-lived profile does not
+	// accumulate a record without limit; the unfinished are the queue, and
+	// none of it is dropped.
 	QList<const download_job *> hist;
+	int finished = 0;
 	for (const download_job &j : m_jobs)
 		if (j.terminal())
-			hist << &j;
-	// Bound the file: keep the most recent, so a long-lived profile does not
-	// accumulate a download record without limit.
+			++finished;
 	const int cap = 200;
-	const int from = hist.size() > cap ? hist.size() - cap : 0;
+	int skip = finished > cap ? finished - cap : 0;
+	for (const download_job &j : m_jobs) {
+		if (j.terminal() && skip > 0) {
+			--skip;
+			continue;
+		}
+		hist << &j;
+	}
 	QJsonArray arr;
-	for (int i = from; i < hist.size(); ++i) {
-		const download_job &j = *hist[i];
+	for (const download_job *jp : std::as_const(hist)) {
+		const download_job &j = *jp;
 		QJsonObject o;
 		o.insert("url",    j.url.toString());
 		o.insert("source", j.source_id);
@@ -658,6 +702,37 @@ bool download_manager::save_history(const QString &path) const {
 		if (!j.error.isEmpty())
 			o.insert("error", j.error);
 		o.insert("public", j.public_participation);
+		// What it takes to start it again, for a job still going; and the
+		// page it was found on, for any.
+		if (!j.page.isEmpty())
+			o.insert("page", j.page.toString());
+		if (!j.terminal()) {
+			if (!j.file_name.isEmpty())
+				o.insert("file_name", j.file_name);
+			if (j.chunk_size > 0)
+				o.insert("chunk_size", double(j.chunk_size));
+			if (!j.chapters.isEmpty())
+				o.insert("chapters", j.chapters);
+			if (!j.sheet.isEmpty())
+				o.insert("sheet", j.sheet);
+			if (j.known_media)
+				o.insert("known_media", true);
+			QJsonObject headers;
+			for (auto it = j.headers.cbegin(); it != j.headers.cend(); ++it)
+				if (!is_credential(it.key()))
+					headers.insert(it.key(), it.value());
+			if (!headers.isEmpty())
+				o.insert("headers", headers);
+			// A pair, linked by address, since ids are this run's.
+			if (j.sound_job)
+				for (const download_job &k : m_jobs)
+					if (k.id == j.sound_job) {
+						o.insert("sound_url", k.url.toString());
+						o.insert("combined_name", j.combined_name);
+					}
+			if (j.picture_job)
+				o.insert("sound_of_pair", true);
+		}
 		arr.append(o);
 	}
 	// Atomic, so a crash mid-write cannot leave a half-file that fails to parse
@@ -692,12 +767,18 @@ bool download_manager::load_history(const QString &path) {
 		return false;
 	}
 	const QJsonArray arr = doc.array();
+	int waiting = 0, paused = 0, stranded = 0;
+	QHash<int, QUrl> sound_of;   // picture job id -> its sound's address
 	for (const QJsonValue &v : arr) {
 		const QJsonObject o = v.toObject();
 		download_job j;
-		j.status = state_from_name(o.value("status").toString());
-		if (!j.terminal())
-			continue;   // only history is restored, never a fake running row
+		bool known = false;
+		j.status = state_from_name(o.value("status").toString(), &known);
+		if (!known) {
+			qWarning("downloads: a row with status \"%s\" in %s is not one this build knows; "
+			         "skipped", qPrintable(o.value("status").toString()), qPrintable(path));
+			continue;
+		}
 		j.id        = m_next_id++;
 		j.url       = QUrl(o.value("url").toString());
 		j.source_id = o.value("source").toString();
@@ -707,9 +788,84 @@ bool download_manager::load_history(const QString &path) {
 		j.total     = json_count(o.value("total"), -1);
 		j.error     = o.value("error").toString();
 		j.public_participation = o.value("public").toBool();
+		j.page        = QUrl(o.value("page").toString());
+		j.file_name   = o.value("file_name").toString();
+		j.chunk_size  = json_count(o.value("chunk_size"));
+		j.chapters    = o.value("chapters").toString();
+		j.sheet       = o.value("sheet").toString();
+		j.known_media = o.value("known_media").toBool();
+		const QJsonObject headers = o.value("headers").toObject();
+		for (auto it = headers.constBegin(); it != headers.constEnd(); ++it)
+			j.headers.insert(it.key(), it.value().toString());
+		if (!j.terminal()) {
+			// **Its own name, so the file it was writing is the one it goes
+			// on with**: a name the source worked out from the address
+			// becomes the job's, and the `.part` beside it is resumed.
+			if (j.file_name.isEmpty() && !j.path.isEmpty())
+				j.file_name = QFileInfo(j.path).fileName();
+			// To a source that can start it from its address: a page's own
+			// download and a capture were adopted running, and their sources
+			// start nothing, so the address goes to whichever source takes it.
+			download_source *keep = source_by_id(j.source_id);
+			QString why_not;
+			const auto takes = [&](download_source *src) {
+				return src && (j.known_media ? src->accepts_known_media(j.url, &why_not)
+				                             : src->accepts(j.url, &why_not));
+			};
+			if (!takes(keep)) {
+				keep = nullptr;
+				for (download_source *src : m_sources)
+					if (takes(src)) {
+						keep = src;
+						break;
+					}
+			}
+			if (!keep || !j.url.isValid()) {
+				j.status = download_state::failed;
+				j.error  = QStringLiteral("Hydra stopped while this was under way, and it "
+				                          "cannot be started again from its address; "
+				                          "open its page to fetch it again");
+				++stranded;
+				qInfo("downloads: %s cannot be started again (source %s); kept as failed",
+				      qPrintable(j.url.toString(QUrl::RemoveQuery)), qPrintable(j.source_id));
+			} else {
+				if (keep->id() != j.source_id)
+					qInfo("downloads: %s goes to the %s source on restart, not %s",
+					      qPrintable(j.url.toString(QUrl::RemoveQuery)), qPrintable(keep->id()),
+					      qPrintable(j.source_id));
+				j.source_id = keep->id();
+				j.public_participation = keep->capabilities().public_participation;
+				j.detail = j.status == download_state::paused
+				               ? QStringLiteral("paused before Hydra stopped")
+				               : QStringLiteral("continued after Hydra restarted");
+				(j.status == download_state::paused ? paused : waiting)++;
+			}
+			const QUrl sound(o.value("sound_url").toString());
+			if (sound.isValid() && !sound.isEmpty()) {
+				sound_of.insert(j.id, sound);
+				j.combined_name = o.value("combined_name").toString();
+			}
+		}
 		m_jobs.push_back(j);
 	}
+	// The pairs, linked again by address: a picture to the sound restored
+	// with it, both still going.
+	for (auto it = sound_of.cbegin(); it != sound_of.cend(); ++it) {
+		download_job *picture = find(it.key());
+		for (download_job &k : m_jobs)
+			if (picture && !k.terminal() && k.url == it.value() && k.id != picture->id &&
+			    !k.picture_job) {
+				picture->sound_job = k.id;
+				k.picture_job      = picture->id;
+				break;
+			}
+	}
+	qInfo("downloads: read %lld row(s) from %s: %d waiting, %d paused, %d that cannot "
+	      "be started again", qlonglong(arr.size()), qPrintable(path), waiting, paused, stranded);
 	emit changed();
+	// What was waiting starts now, as far as the limits allow.
+	if (waiting)
+		pump();
 	return true;
 }
 
@@ -734,6 +890,7 @@ void download_manager::unpause(int id) {
 		s->unpause(id);
 	} else if (j->status == download_state::paused) {
 		j->status = download_state::queued;
+		m_history_dirty = true;
 		pump();
 	}
 }

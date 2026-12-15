@@ -2617,6 +2617,93 @@ int main(int argc, char **argv) {
 		QFile::remove(hist);
 	}
 
+	section("the queue is kept across a restart, and goes on");
+	{
+		// **The holder, 2026-12-15**: Hydra hung with downloads waiting,
+		// and on restart "I don't know how to find them again" -- the file
+		// held finished downloads only. Every job is kept now; one still
+		// going comes back waiting and starts, with what it takes to start
+		// it and the page it was found on, and never a credential.
+		struct fussy_source : fake_download_source {
+			bool take = true;
+			QString id() const override { return "fussy"; }
+			bool accepts(const QUrl &, QString *why) const override {
+				if (!take && why)
+					*why = QStringLiteral("not any more");
+				return take;
+			}
+		};
+		const QString hist = QDir::temp().filePath("hydra-dl-queue.json");
+		QFile::remove(hist);
+		{
+			download_manager dm;
+			dm.set_history_path(hist);   // first: the automatic write is what is tested
+			auto *fs = new fake_download_source;
+			dm.add_source(fs);
+			QString err;
+			download_hints hints;
+			hints.page = QUrl("https://example.test/watch?v=1");
+			hints.known_media = true;
+			const int going = dm.enqueue(QUrl("http://cdn.test/v1.mp4"), "n1", &err,
+			                             { { "Cookie", "secret=1" }, { "Referer", "https://example.test/" } },
+			                             "v1.mp4", hints);
+			const int done = dm.enqueue(QUrl("http://cdn.test/v2.mp4"), "n2", &err);
+			fs->finish(done, true);
+			check(going && done, "one download still going and one finished");
+			// Nothing has finished since the first was asked for: the file
+			// must hold it already.
+			QFile f(hist);
+			const QByteArray text = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+			check(text.contains("v1.mp4") && text.contains("\"waiting\""),
+			      "the waiting download is in the file without anything finishing");
+			check(!text.contains("secret=1") && text.contains("Referer"),
+			      "with its headers, and never a cookie");
+		}
+		download_manager dm2;
+		auto *fs2 = new fake_download_source;
+		dm2.add_source(fs2);
+		check(dm2.load_history(hist), "the file is read");
+		const download_job *back = nullptr;
+		for (const download_job &j : dm2.jobs())
+			if (j.url == QUrl("http://cdn.test/v1.mp4"))
+				back = &j;
+		check(dm2.jobs().size() == 2 && back, "both come back");
+		check(back && !back->terminal() && back->status == download_state::running,
+		      QString("the one still going goes on (%1)")
+		          .arg(back ? int(back->status) : -1));
+		check(back && back->file_name == "v1.mp4" && back->known_media &&
+		          back->page == QUrl("https://example.test/watch?v=1") &&
+		          back->headers.value("Referer") == "https://example.test/" &&
+		          !back->headers.contains("Cookie"),
+		      "under its own name, from its page, with its headers but not the cookie");
+		QFile::remove(hist);
+
+		// One whose source will no longer take it, and nothing else will:
+		// failed, saying so, with its page to fetch it again from.
+		{
+			download_manager dm;
+			dm.set_history_path(hist);
+			auto *fussy = new fussy_source;
+			dm.add_source(fussy);
+			QString err;
+			download_hints hints;
+			hints.page = QUrl("https://example.test/watch?v=2");
+			check(dm.enqueue(QUrl("http://cdn.test/v3.mp4"), "n3", &err, {}, QString(), hints),
+			      "a download the fussy source takes");
+		}
+		download_manager dm3;
+		auto *fussy3 = new fussy_source;
+		fussy3->take = false;
+		dm3.add_source(fussy3);
+		dm3.load_history(hist);
+		check(dm3.jobs().size() == 1 && dm3.jobs().first().status == download_state::failed &&
+		          dm3.jobs().first().error.contains("open its page") &&
+		          dm3.jobs().first().page == QUrl("https://example.test/watch?v=2"),
+		      QString("one nothing can start again comes back failed, with its page (%1)")
+		          .arg(dm3.jobs().isEmpty() ? QString() : dm3.jobs().first().error));
+		QFile::remove(hist);
+	}
+
 	section("the automatic write fires, and a refused start is history too");
 	{
 		// **The section above proves the codec and not the trigger.** It sets
