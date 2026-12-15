@@ -3093,6 +3093,26 @@ int main(int argc, char **argv) {
 		check(settings_store::messenger_background(), "and on again");
 	}
 
+	section("pages put together in memory unless chosen, and the choice stored only when made");
+	{
+		// holder, 2026-12-15: two freezes in a day with the GPU compositing.
+		QSettings file = settings_store::settings_file();
+		check(settings_store::compositing_choice().isEmpty() && !settings_store::gpu_compositing() &&
+		          !file.contains("engine/compositing"),
+		      "untouched: the default, in memory, and nothing in the file");
+		settings_store::set_compositing_choice("gpu");
+		file.sync();
+		check(settings_store::gpu_compositing() && file.value("engine/compositing").toString() == "gpu",
+		      "the graphics card, once chosen, is stored as a choice");
+		settings_store::set_compositing_choice("software");
+		check(!settings_store::gpu_compositing() && settings_store::compositing_choice() == "software",
+		      "in memory chosen is a choice too, kept when the default moves");
+		settings_store::set_compositing_choice(QString());
+		file.sync();
+		check(settings_store::compositing_choice().isEmpty() && !file.contains("engine/compositing"),
+		      "Default takes the key away, to follow the build again");
+	}
+
 	section("locking the rule set neither deadlocks nor drops a write");
 	{
 		policy_engine eng;

@@ -274,6 +274,29 @@ void set_live_view_cap(int n) {
 	s.sync();
 }
 
+QString compositing_choice() {
+	QSettings s = open_settings();
+	const QString c = s.value("engine/compositing").toString();
+	return c == QLatin1String("gpu") || c == QLatin1String("software") ? c : QString();
+}
+
+void set_compositing_choice(const QString &choice) {
+	QSettings s = open_settings();
+	// **"Default" is the choice not to have one**: its absence, so a build
+	// that moves the default -- once Qt WebEngine is known not to freeze --
+	// reaches whoever never chose.
+	if (choice == QLatin1String("gpu") || choice == QLatin1String("software"))
+		s.setValue("engine/compositing", choice);
+	else
+		s.remove("engine/compositing");
+	s.sync();
+}
+
+bool gpu_compositing() {
+	const QString c = compositing_choice();
+	return c.isEmpty() ? k_gpu_compositing_default : c == QLatin1String("gpu");
+}
+
 bool ytdlp_auto_update() {
 	return open_settings().value("ytdlp/auto_update", true).toBool();
 }
@@ -2580,6 +2603,24 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	  "session, because that is usually a machine running short.",
 	  m_live_views, page));
 
+#if !defined(Q_OS_ANDROID)
+	m_compositing = new QComboBox(page);
+	m_compositing->setObjectName("compositing");
+	m_compositing->addItem(settings_store::k_gpu_compositing_default ? tr("Default (on the graphics card)")
+	                                                                 : tr("Default (in memory)"),
+	                       QString());
+	m_compositing->addItem(tr("On the graphics card"), QStringLiteral("gpu"));
+	m_compositing->addItem(tr("In memory"), QStringLiteral("software"));
+	v->addWidget(settings_row(
+	  tr("Put pages together"),
+	  tr("Where the finished picture of a page is put together before it is shown. On the graphics card "
+	     "is the engine's own way and the lightest, but with Qt WebEngine 6.10 it can freeze Hydra for good "
+	     "-- twice in one day here -- so the default puts it together in memory, which costs some processor "
+	     "time when scrolling and playing video. Pages are drawn on the graphics card either way. Takes "
+	     "effect when Hydra starts again."),
+	  m_compositing, page));
+#endif
+
 	m_preload_bg = new QCheckBox(page);
 	m_preload_bg->setObjectName("preload_background");
 	v->addWidget(settings_row(
@@ -2969,6 +3010,8 @@ void settings_dialog::load() {
 		m_push->setChecked(settings_store::push_messages());
 	if (m_live_views)
 		m_live_views->setValue(settings_store::live_view_cap());
+	if (m_compositing)
+		m_compositing->setCurrentIndex(qMax(0, m_compositing->findData(settings_store::compositing_choice())));
 	if (m_preload_bg)
 		m_preload_bg->setChecked(settings_store::preload_background_tabs());
 	if (m_ask_delete)
@@ -3073,6 +3116,8 @@ void settings_dialog::apply() {
 		settings_store::set_push_messages(m_push->isChecked());
 	if (m_live_views)
 		settings_store::set_live_view_cap(m_live_views->value());
+	if (m_compositing && m_compositing->currentData().toString() != settings_store::compositing_choice())
+		settings_store::set_compositing_choice(m_compositing->currentData().toString());
 	if (m_preload_bg)
 		settings_store::set_preload_background_tabs(m_preload_bg->isChecked());
 	if (m_ask_delete)

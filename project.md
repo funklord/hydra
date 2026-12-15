@@ -44846,6 +44846,42 @@ themselves.
   `app:` searches both. A summary past 280 characters is cut, the
   whole being the tooltip, with a variable's numbers, newest first.
 
+### Pages put together in memory: Qt WebEngine 6.10 froze Hydra (2026-12-15) {#engine-compositing}
+
+Status:  settled 2026-12-15
+Decides: engine-compositing
+
+**Hydra froze twice in one day** on the desktop (0.72-026 at 08:2x and
+0.72-032 at 14:41; NVIDIA RTX 3060, Debian's Qt WebEngine 6.10.2): the
+main thread waiting in `QBasicMutex::lockInternal` inside
+libQt6WebEngineCore -- the compositor's bindings, under
+`RenderWidgetHostViewQtDelegateItem::updatePaintNode` -- while the
+in-process GPU thread waited in `QtWebEngineCore::Compositor::bind` for it.
+Nothing but a kill ends it (cf. QTBUG-97598). **The holder chose the
+workaround** ("build 0.72-033 with the GPU setting"): Chromium's
+`--disable-gpu-compositing`, so the engine hands Qt frames put together in
+memory rather than GPU textures, a path that does not take that lock.
+Pages are still drawn on the graphics card; the cost is processor time
+when scrolling and playing video.
+
+- **A setting with a default**, Settings, Tabs: *Put pages together* --
+  Default (in memory), On the graphics card, In memory; `engine/compositing`
+  holds a choice only when one is made, so moving the default back once Qt
+  WebEngine is known not to freeze reaches whoever never chose. Read before
+  the engine starts: a change takes effect at the next start. Left alone
+  where the environment's own `QTWEBENGINE_CHROMIUM_FLAGS` already say
+  anything about GPU compositing. Desktop only; Android's pages are the
+  system WebView's.
+- **The log says which**, at start: `engine: pages put together in memory
+  (the default)`. Whether the freeze is gone is for the days after to say:
+  it came twice in about six hours of use.
+- **Not measured here**: on a virtual display there is no GPU, and
+  `chrome://gpu` says software compositing with the flag and without it;
+  on the real display, `chrome://gpu` in Hydra is where it shows.
+
+Tested: `test_settings` (untouched stores nothing, each choice is stored,
+Default takes the key away).
+
 ### Highlight, audible, silent, hidden: Hydra makes the noise (2026-12-15) {#notification-tiers}
 
 Status:  settled 2026-12-15

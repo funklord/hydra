@@ -287,6 +287,7 @@ private:
 	QCheckBox      *m_port_mapping = nullptr;
 
 	QSpinBox     *m_live_views   = nullptr;
+	QComboBox    *m_compositing  = nullptr;
 	QCheckBox    *m_preload_bg   = nullptr;
 	QCheckBox    *m_ask_delete   = nullptr;
 	QCheckBox    *m_messenger_wait = nullptr;
@@ -396,6 +397,18 @@ void set_push_messages(bool on);
 // which is the one that decides and which this is only the stored half of.
 int  live_view_cap();
 void set_live_view_cap(int n);
+
+// **How the engine composites a page** (holder, 2026-12-15, after Hydra
+// froze twice in a day in Qt WebEngine 6.10.2: the main thread waiting on
+// the compositor's bindings while the in-process GPU thread waited in
+// `Compositor::bind` for it). "" follows the build, "gpu" or "software" is
+// a choice; read before the engine starts, so a change takes effect at the
+// next start. Software compositing hands Qt frames drawn in memory, which
+// does not take that lock; pages are still painted on the GPU.
+QString compositing_choice();
+void set_compositing_choice(const QString &choice);
+constexpr bool k_gpu_compositing_default = false;
+bool gpu_compositing();
 
 // Whether a tab that opens in the background is loaded before it is clicked.
 // Bounded by `live_view_cap()` -- a preload never evicts a live view -- so

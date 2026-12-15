@@ -283,6 +283,28 @@ int main(int argc, char *argv[]) {
 		}
 	}
 
+#if !defined(Q_OS_ANDROID)
+	// **Compositing in memory unless chosen otherwise** (holder, 2026-12-15):
+	// with the GPU compositing, Qt WebEngine 6.10.2 froze Hydra twice in a
+	// day -- the main thread on the compositor's bindings, the in-process GPU
+	// thread in `Compositor::bind` waiting for it. Appended, and left alone
+	// where somebody's own flags already say how.
+	const bool gpu = settings_store::gpu_compositing();
+	{
+		QByteArray flags = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
+		if (!gpu && !flags.contains("gpu-compositing")) {
+			if (!flags.isEmpty())
+				flags += ' ';
+			flags += "--disable-gpu-compositing";
+			qputenv("QTWEBENGINE_CHROMIUM_FLAGS", flags);
+		}
+		qInfo("engine: pages put together %s (%s)%s",
+		      flags.contains("--disable-gpu-compositing") ? "in memory" : "on the graphics card",
+		      settings_store::compositing_choice().isEmpty() ? "the default" : "chosen",
+		      !gpu && !flags.contains("--disable-gpu-compositing") ? "; the environment's flags decide" : "");
+	}
+#endif
+
 	// Recommended for Qt WebEngine.
 	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 
