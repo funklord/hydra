@@ -821,6 +821,28 @@ int main(int argc, char **argv) {
 			check(there && foreign == 0 && shown_ana == 0,
 			      QString("choosing another conversation shows only its own lines "
 			              "(%1 of Ana's stored under Ben, %2 shown)").arg(foreign).arg(shown_ana));
+			// Ben's conversation is labelled "At <when>, <who>: ..." as the
+			// real page labels now, a dated one with its year among them.
+			{
+				int named = 0, timed = 0, total = 0;
+				QString dated, monday;
+				for (const site_line &l : store.lines("messenger", "200")) {
+					++total;
+					named += l.sender == (l.outgoing ? QStringLiteral("You") : QStringLiteral("Ben Ek"));
+					timed += l.when.how == site_time::precision::minute;
+					const QString at = l.when.when.toLocalTime().toString("yyyy-MM-dd HH:mm");
+					if (l.id == "mid.200.0")
+						dated = at;
+					if (l.id == "mid.200.2")
+						monday = l.when.when.toLocalTime().date().dayOfWeek() == 1
+						           ? l.when.when.toLocalTime().toString("HH:mm") : at;
+				}
+				check(total >= 8 && named == total && timed == total && dated == "2025-09-01 09:15" &&
+				          monday == "14:01",
+				      QString("the page's \"At ...\" labels give each line its sender and minute "
+				              "(%1 of %2 named, %3 to the minute, dated %4, Monday %5)")
+				        .arg(named).arg(total).arg(timed).arg(dated, monday));
+			}
 			w.show_thread("100");
 			check(wait_for([&] { return host.page_url().path() == "/messages/t/100/"; }, 15000),
 			      "and back to the first");

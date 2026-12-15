@@ -167,7 +167,17 @@ var load = function (as) {
         for (var k = 0; k < 15; ++k) text += '<img src="' + photo() + '" width="200" height="150" alt="">';
       }
       if (n === 37 && thread === '100') text += '<video src="' + video() + '" width="200" height="150"></video>';
-      items.push({ id: 'mid.' + thread + '.' + n, out: out, text: text, time: g[1], said: said });
+      // **Conversation 200 is labelled as the real page labels now**
+      // (the shape recording of 2026-12-14): "At <when>, <who>: <words>",
+      // a weekday and a clock within the week, a date with its year and a
+      // clock before it -- and no "Message sent" label at all.
+      var clock = g[1].replace(' ', '').toLowerCase();
+      var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      var at = thread !== '200' ? '' :
+               g[0] === 'Sep 1, 2025' ? 'September 1, 2025, 9:15\u202fAM' :
+               g[0] === 'Yesterday' ? days[(new Date().getDay() + 6) % 7] + ' ' + clock :
+               g[0] === 'Mon 2:01 PM' ? 'Monday ' + clock : g[1];
+      items.push({ id: 'mid.' + thread + '.' + n, out: out, text: text, time: g[1], said: said, at: at });
     }
   });
   var box = document.getElementById('scroll');
@@ -185,8 +195,9 @@ var load = function (as) {
               '<span>Messages and calls are secured with end-to-end encryption.</span></div></div>';
     items.slice(start, start + shown).forEach(function (it) {
       if (it.brk) { html += '<div role="row"><h4>' + it.brk + '</h4></div>'; return; }
-      var label = 'Enter, Message sent ' + it.time + ' by ' + (it.out ? 'You' : who) +
-                  ': ' + (it.said || plain(it.text));
+      var label = it.at ? 'At ' + it.at + ', ' + (it.out ? 'You' : who) + ': ' + (it.said || plain(it.text))
+                        : 'Enter, Message sent ' + it.time + ' by ' + (it.out ? 'You' : who) +
+                          ': ' + (it.said || plain(it.text));
       html += '<div role="row"><div aria-label="' + label.replace(/"/g, '&quot;') + '">' +
               '<div class="bubble ' + (it.out ? 'right' : 'left') + '" data-message-id="' + it.id + '">' +
               '<span>' + it.text + '</span></div></div></div>';

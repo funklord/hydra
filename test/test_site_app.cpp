@@ -10,6 +10,7 @@
 #include "feed_app.h"
 #include "console_log.h"
 #include "message_store.h"
+#include "messenger_app.h"
 #include "site_time.h"
 
 #include <QLocale>
@@ -124,6 +125,36 @@ int main(int argc, char **argv) {
 		          site_time::resolve("7:02 AM", k_read).how == precision::minute &&
 		          site_time::resolve("3h", k_read).how == precision::rough,
 		      "and each says how precise it is");
+	}
+
+	section("a line's label: its time, who sent it, and what it says");
+	{
+		// The forms measured on the real page (the shape recording of
+		// 2026-12-14, words masked): within the week a weekday and a clock,
+		// before it a date with its year and a clock, each comma-separated
+		// from the sender. A date's own commas are not the sender's: the
+		// year was read as the time and "4" as the sender.
+		const struct { const char *label, *when, *sender, *said; } cases[] = {
+			{ "At Sunday 5:34pm, Ana Lind: hello there", "Sunday 5:34pm", "Ana Lind", "hello there" },
+			{ "At December 9, 2026, 4:07 PM, Ana: Sent an attachment",
+			  "December 9, 2026, 4:07 PM", "Ana", "Sent an attachment" },
+			{ "At December 9, 2026, 4:07\u202fPM, You: ok", "December 9, 2026, 4:07 PM", "You", "ok" },
+			{ "Enter, At Friday 5:22pm, Ana: A", "Friday 5:22pm", "Ana", "A" },
+			{ "At 9:41 PM, Anna: hello", "9:41 PM", "Anna", "hello" },
+			{ "At December 9, 2026, 4:08 PM, Ana: one, two: three", "December 9, 2026, 4:08 PM", "Ana",
+			  "one, two: three" },
+			{ "Message sent at 7:02 AM by Ana: hi", "7:02 AM", "Ana", "hi" },
+		};
+		for (const auto &c : cases) {
+			const QString label = QString::fromUtf8(c.label);
+			const auto r = messenger_app::read_label(label);
+			check(r.when == QLatin1String(c.when) && r.sender == QString::fromUtf8(c.sender) &&
+			          r.said == QString::fromUtf8(c.said),
+			      QString("\"%1\": %2 / %3 / %4").arg(label, r.when, r.sender, r.said));
+		}
+		check(at(messenger_app::read_label(QStringLiteral("At December 9, 2026, 4:07 PM, Ana: x")).when) ==
+		          QLatin1String("2026-12-09 16:07"),
+		      "and the dated form's time resolves to its minute");
 	}
 
 	section("the start of a conversation is the page's word before a guess");

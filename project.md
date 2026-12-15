@@ -30505,13 +30505,33 @@ photo buttons, name headings and calls as text (#messenger-calls); the
 conversation's background (#messenger-download, found by what lies behind
 the log). Matched by the trial and needing nothing: every consumer line
 inside Hydra's span was in Hydra, plus six it had missed; reactions,
-"Edited", reply context and side agreed. **Still open**, each for the next
-`--structure` session to decide: `when_precision` is "minute" on every
-line, including the group-time case (a line given 14:52 that hovers as
-14:54) -- with the shape recorded, whether a label's time is the line's
-own can now be read; two lines with text "" and "?" read as outgoing,
-unverified on either side; and reactions say the emoji and how many, not
-who.
+"Edited", reply context and side agreed. **Read from the shape recording** of the duck-and-rabbit conversation
+(2026-12-14 20:09, 400 lines, words masked; 2026-12-15):
+
+- **A label's time is the line's own.** Every line carries one, and a run
+  by one sender has its own minutes in it (5:22, 5:23, 5:24, 5:27), so
+  `minute` is right; the trial's 14:52 against a hover of 14:54 is not a
+  group's time standing in. Settled.
+- **The page labels lines "At <when>, <who>: <words>"** and no line in the
+  recording had a "Message sent" label. Within the week `<when>` is a
+  weekday and a clock ("At Sunday 5:34pm"), before it a date with its
+  year ("At December 9, 2026, 4:07 PM", 326 of the 400). Two faults: the
+  capture took a label only if it said "sent", and the label reader split
+  the dated form at the date's comma -- the year read as the time, "4" as
+  the sender. Fixed: the capture takes an "At" label where it finds no
+  "sent" one, and the reader reads the time up to its clock. The store
+  for that conversation held senders and minutes all the same, so some
+  label the recording's row does not reach still says "sent" there; both
+  forms are read now, and a screenful with lines that have no readable
+  label says so in the log (debug). The stand-in's conversation 200 is
+  labelled the new way; `try_site_app` fails without either half (0 of 8
+  lines named), `test_site_app` without the reader's.
+- **The "?" line is the holder's**: its label says "At Tuesday 6:39pm,
+  You: ?". The "" one is not in this recording (every line has words).
+- **Who reacted is not in the page's markup**: a reaction's label is "1
+  reaction with ❤️; see who reacted to this." -- the names are on
+  Facebook's pop-up only, which the capture does not open. Left as the
+  emoji and the count.
 
 ### What a conversation holds, fetched with its window closed (2026-12-14) {#messenger-download}
 

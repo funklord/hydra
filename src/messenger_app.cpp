@@ -308,7 +308,12 @@ const char k_capture[] = R"JS(
   // The label carrying a line's own time sits a level or two above the
   // message element, in a subtree that holds no other message.
   var sent_label = /message sent|sent (at|on)\b/i;
+  // The page's other form, "At Sunday 5:34pm, Anna: ..." or "At December 9,
+  // 2026, 4:07 PM, Anna: ...": the only one in the shape recording of
+  // 2026-12-14, so it is taken where no "sent" label is found.
+  var at_label = /^(?:[^,]*,\s*)?At [^:]*\d{1,2}:\d{2}\s*(?:[ap]m)?, [^:,]+:/i;
   var label_of = function (el) {
+    var at = '';
     var up = el;
     for (var depth = 0; depth < 5 && up; ++depth, up = up.parentElement) {
       if (up.querySelectorAll('[data-message-id]').length > 1) break;
@@ -316,13 +321,15 @@ const char k_capture[] = R"JS(
       // and the first live try's own words said "sent" (2026-12-04).
       var own = up.getAttribute && up.getAttribute('aria-label');
       if (own && sent_label.test(own.split(':')[0])) return own;
+      if (own && !at && at_label.test(own)) at = own;
       var found = up.querySelectorAll('[aria-label]');
       for (var i = 0; i < found.length; ++i) {
         var l = found[i].getAttribute('aria-label');
         if (sent_label.test(l.split(':')[0])) return l;
+        if (!at && at_label.test(l)) at = l;
       }
     }
-    return '';
+    return at;
   };
 
   // **The address moves before the log does** (#messenger-misfiled). A click
@@ -1095,10 +1102,19 @@ messenger_app::label_reading messenger_app::read_label(const QString &label) {
 	  QStringLiteral("(?:^|[,.]\\s*)Message sent (?:at |on )?(.+?) by (.+?):\\s?"),
 	  QRegularExpression::CaseInsensitiveOption);
 	// The other form the page writes (measured 2026-12-12): "At 9:41 PM,
-	// Anna: hello".
+	// Anna: hello". Within the week it says "At Sunday 5:34pm, Anna:", and
+	// before it "At December 9, 2026, 4:07 PM, Anna:" (the shape recording
+	// of 2026-12-14: 326 of 400 lines). The date's own commas are not the
+	// sender's, so the time is read up to its clock first: without that the
+	// year was the time and "4" the sender.
+	static const QRegularExpression at_clock(
+	  QStringLiteral("^(?:[^,]*,\\s*)?At (.+?\\d{1,2}:\\d{2}(?:\\s*[ap]m)?), ([^:,]+?):\\s?"),
+	  QRegularExpression::CaseInsensitiveOption);
 	static const QRegularExpression at(QStringLiteral("^(?:[^,]*,\\s*)?At (.+?), ([^:,]+?):\\s?"),
 	                                   QRegularExpression::CaseInsensitiveOption);
 	auto m = re.match(s);
+	if (!m.hasMatch())
+		m = at_clock.match(s);
 	if (!m.hasMatch())
 		m = at.match(s);
 	if (!m.hasMatch())
@@ -1319,6 +1335,15 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			if (!l.id.isEmpty() && store()->thread_holding(id(), l.id, thread).isEmpty())
 				lines << l;
 		}
+		// A line whose label the reading could not parse has no sender
+		// and at best its day break's date: said, so a page that changed
+		// its labels again shows in the log rather than in wrong times.
+		int unlabelled = 0;
+		for (const site_line &l : std::as_const(lines))
+			unlabelled += l.sender.isEmpty();
+		if (unlabelled)
+			qDebug("messenger: %s: %d of %lld lines read with no label giving their sender and time",
+			       qPrintable(thread), unlabelled, qint64(lines.size()));
 		store()->take_lines(id(), thread, lines);
 		QStringList ids;
 		for (const site_line &l : std::as_const(lines)) {
