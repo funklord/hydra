@@ -30190,7 +30190,7 @@ videos to watch them"):
 
 Tested: `test_messenger_view` (the like, the count, the files and the
 video said); `try_site_app` 120/0 unchanged. The click and the viewer are
-not driven by a test yet.
+driven by `try_site_app`.
 
 ### A notification for a new message, when chosen (2026-12-03) {#site-app-notify}
 

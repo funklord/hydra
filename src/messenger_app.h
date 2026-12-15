@@ -134,6 +134,7 @@ public:
 	// data, as the store is (message_store::forget_*).
 	static QString photo_dir();
 	void set_photo_dir(const QString &dir) { m_photo_dir = dir; }   // for a suite
+	QString photo_folder() const { return m_photo_dir; }   // where this one keeps them
 	// A full-size photo is several megabytes as JPEG text.
 	int record_max() const override { return 16 << 20; }
 

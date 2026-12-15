@@ -261,7 +261,7 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 		if (!index.isValid())
 			return;
 		QList<QPair<QString, std::function<void()>>> acts;
-		const QDir dir(messenger_app::photo_dir());
+		const QDir dir(m_app->photo_folder());
 		const QStringList photo_files = index.data(messenger_cards::photo_files_role).toStringList();
 		const QString key = index.data(messenger_cards::line_key_role).toString();
 		const bool shows_photos = !index.data(messenger_cards::photos_role).isNull();

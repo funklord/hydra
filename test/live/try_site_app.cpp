@@ -25,6 +25,8 @@
 #include "web_view_backend.h"
 
 #include <QApplication>
+#include <QDialog>
+#include <QMenu>
 #include <QBuffer>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -1269,6 +1271,63 @@ int main(int argc, char **argv) {
 				vexported = QJsonDocument::fromJson(row).object().value("video_files").toArray()
 				              .at(0).toString() == video;
 		check(vexported, "and the export gives the video's full path");
+		// **A click opens what the line holds** (holder, 2026-12-15: "we
+		// can't click on photos to see full size, nor on videos to watch
+		// them"): line 37 has a photo and a video, so a menu of both.
+		{
+			QListView *rows = nullptr;
+			for (QListView *l : w.findChildren<QListView *>())
+				if (l->accessibleName() == "Messages")
+					rows = l;
+			QModelIndex line37;
+			for (int i = 0; rows && i < rows->model()->rowCount(); ++i)
+				if (rows->model()->index(i, 0).data(messenger_cards::line_key_role).toString() == "mid.100.37")
+					line37 = rows->model()->index(i, 0);
+			QStringList offered;
+			QString viewer_said;
+			QUrl played;
+			const QMetaObject::Connection watch =
+			  QObject::connect(&w, &messenger_window::open_link, [&played](const QUrl &u) { played = u; });
+			const auto pick = [&](const QString &which) {
+				QTimer::singleShot(800, [&, which] {
+					auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+					if (!menu)
+						return;
+					offered.clear();
+					QAction *chosen = nullptr;
+					for (QAction *a : menu->actions()) {
+						offered << a->text();
+						if (a->text().startsWith(which))
+							chosen = a;
+					}
+					QTimer::singleShot(800, [&] {
+						for (QWidget *top : QApplication::topLevelWidgets())
+							if (auto *d = qobject_cast<QDialog *>(top); d && d->isVisible() && d->windowTitle() == "Photos") {
+								for (QLabel *l : d->findChildren<QLabel *>())
+									if (l->text().contains(" of "))
+										viewer_said = l->text();
+								d->reject();
+							}
+					});
+					if (chosen)
+						chosen->trigger();
+					menu->close();
+				});
+				if (line37.isValid())
+					emit rows->clicked(line37);
+				spin(2500);
+			};
+			pick("View photos");
+			check(line37.isValid() && offered.size() >= 2 && offered.contains("View photos") &&
+			          offered.contains("Play the video"),
+			      QString("a click on a line with a photo and a video offers both (%1)").arg(offered.join(" | ")));
+			check(viewer_said.startsWith("1 of 1") && viewer_said.contains("200"),
+			      QString("and its photo opens large, at the size kept on disk (%1)").arg(viewer_said));
+			pick("Play the video");
+			check(played.isLocalFile() && played.toLocalFile() == video,
+			      QString("and its video plays from the kept file (%1)").arg(played.toString()));
+			QObject::disconnect(watch);
+		}
 		// And not encoded again when it is opened again: the page is told
 		// which are on disk.
 		const QDateTime written = QFileInfo(photo).lastModified();
