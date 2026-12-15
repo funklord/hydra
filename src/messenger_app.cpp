@@ -679,6 +679,7 @@ const char k_capture[] = R"JS(
   // and a background picture where the theme has one: an element in the
   // conversation with a background image covering half of it or more.
   var said_looks = '';
+  var backdrop_tries = {}, walked_bg = {};
   var looks = function () {
     var thread = thread_of(location.pathname);
     var main = document.querySelector('[role="main"]');
@@ -730,9 +731,50 @@ const char k_capture[] = R"JS(
       if (!background)
         background = url_of(own) || url_of(before) || url_of(after) || (/^https?:/.test(src) ? src.slice(0, 2000) : '');
     }
+    // **And what takes no pointer events**, which a hit test never returns
+    // (the holder's conversation with a duck and a rabbit, 2026-12-15: five
+    // readings found nothing at the log's middle): the page around the log,
+    // never inside it, walked at a conversation's first three looks, and only
+    // when the hit test found nothing, for an element as large as half the log.
+    var tries = (backdrop_tries[thread] || 0) + 1;
+    backdrop_tries[thread] = tries;
+    if (!background && walked_bg[thread]) background = walked_bg[thread];
+    if (!background && area > 0 && tries <= 3) {
+      var tw = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
+        acceptNode: function (n) { return n === log ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }
+      });
+      var looked = 0;
+      for (var n = tw.nextNode(); n && looked < 5000 && !background; n = tw.nextNode()) {
+        ++looked;
+        var nr = n.getBoundingClientRect();
+        if (nr.width * nr.height < area / 2) continue;
+        var ntag = n.tagName.toLowerCase();
+        var ncs = getComputedStyle(n);
+        var nown = ncs.backgroundImage;
+        var nbefore = getComputedStyle(n, '::before').backgroundImage;
+        var nafter = getComputedStyle(n, '::after').backgroundImage;
+        var nsrc = ntag === 'img' ? (n.currentSrc || n.src || '')
+                 : ntag === 'image' && n.href && n.href.baseVal ? new URL(n.href.baseVal, location.href).href : '';
+        var found_here = url_of(nown) || url_of(nbefore) || url_of(nafter) || (/^https?:/.test(nsrc) ? nsrc.slice(0, 2000) : '');
+        if (!found_here && ntag !== 'canvas' && kind_of(nown) === 'none' && kind_of(nbefore) === 'none' &&
+            kind_of(nafter) === 'none' && !nsrc)
+          continue;
+        backdrop.push({ t: ntag, role: n.getAttribute('role') || '', cover: Math.round(100 * nr.width * nr.height / area),
+                        own: kind_of(nown), before: kind_of(nbefore), after: kind_of(nafter),
+                        src: nsrc ? nsrc.split(':')[0] : '', walk: 1, pointer: ncs.pointerEvents });
+        background = found_here;
+      }
+      // Kept for the looks after: the walk is not repeated, and a look
+      // that did not walk must not say the picture went.
+      if (background) walked_bg[thread] = background;
+    }
     // What lay behind, its shape only, in the recording of the shape.
-    // Once a conversation, not once a page: one page shows many in turn.
-    if (structure_on && structure_on === thread && !structure_sent['backdrop:' + thread]) {
+    // Once a conversation, not once a page: one page shows many in turn;
+    // and not before its theme is drawn -- the first look can come before
+    // the page has put the picture up -- so at the look that finds one, or
+    // the third that does not.
+    if (structure_on && structure_on === thread && !structure_sent['backdrop:' + thread] &&
+        (background || tries >= 3)) {
       structure_sent['backdrop:' + thread] = 1;
       send({ kind: 'structure', thread: thread, id: 'backdrop', row: { stack: backdrop, found: !!background } });
     }

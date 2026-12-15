@@ -1478,9 +1478,12 @@ hiding their entries is a next step, not a need.
 
 **The plan for the rest**, each moved under Kconfig as the mirror was --
 its own boundary header, its menus wired from inside, its sources under its
-symbol: `MEDIA`, and Android's `NOTIFICATIONS` -- the last needs
-the manifest written per configuration, since the sorter is a service
-declared there. Splitting `SITE_APPS` into `MESSENGER` and `FEED`, with
+symbol: Android's `NOTIFICATIONS`, which needs the manifest written per
+configuration, since the sorter is a service declared there. **Media is
+not a component: it is in every build** (holder, 2026-12-15: "no, media
+stays in every build") -- it is one of the browser's stated aims, and the
+downloads window, HTTP and Android downloads and the players are built on
+it. Splitting `SITE_APPS` into `MESSENGER` and `FEED`, with
 `FEED_JUDGE` depending on `AI`, waits until a build wants one without the
 other. The tree, the page view, the policy engine and
 the filters are the browser itself and are not options.
@@ -30572,6 +30575,23 @@ Whether that is where Facebook draws it is not known; the recorded shape
 now holds a `backdrop` row -- each covering element's tag, role and the
 kind of each background (url, gradient, none), no address -- and the log
 says what was found, so the next trial says where the picture is.
+
+**The next trial said nowhere** (holder, 2026-12-15, through the
+consumer's inbox): the conversation both trials read has a picture -- a
+duck and a rabbit -- and all five readings logged "background none found".
+Its recorded `backdrop` row listed 35 `div`s under the log's middle, every
+one with no background of its own, before or after, and no image. The
+likeliest reason, and the one the stand-in now reproduces (conversation
+500): `elementsFromPoint` never returns an element with `pointer-events:
+none`, which is how a decorative layer is usually made. So when the hit
+test finds nothing, the page around the log -- never inside it -- is
+walked for an element covering half the log with a picture, at the
+conversation's first three looks, and what it found is kept for the looks
+after. The row now marks such an entry `walk` with its `pointer-events`,
+and is recorded at the look that finds a picture or the third that does
+not, since the first look can come before the page has put its theme up.
+Whether Facebook's layer is of this kind is for the next reading of that
+conversation to say.
 
 ### What works on a phone, action by action (2026-12-14) {#android-features}
 

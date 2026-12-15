@@ -1256,6 +1256,16 @@ int main(int argc, char **argv) {
 		spin(5000);
 		check(shown && QFileInfo(photo).lastModified() == written,
 		      "and one already written is not written again");
+		// **A picture on a layer that takes no pointer events** (the
+		// holder's conversation with a duck and a rabbit, 2026-12-15: five
+		// readings said "background none found"): a hit test never
+		// returns such a layer, so the search has to walk the page.
+		w.show_thread("500");
+		const bool layered = wait_for([&] {
+			return messenger.looks_of("500").background.path() == "/theme/leaves.png";
+		}, 10000);
+		check(layered, QString("a background on a layer that takes no pointer events is found (%1)")
+		                   .arg(messenger.looks_of("500").background.toString()));
 		// **The top of a conversation says where its history stands**: 300,
 		// read only near its newest, says older lines are not loaded; 500,
 		// read to its start, shows the page's opening card.

@@ -66,6 +66,19 @@ var load = function (as) {
   // Conversation 300's is drawn by a pseudo-element of the whole main
   // area, behind the log and outside it.
   document.querySelector('main').classList.toggle('themed', thread === '300');
+  // Conversation 500's is a layer of its own that takes no pointer events,
+  // as Messenger's own theme pictures are (the holder's conversation with
+  // a duck and a rabbit, 2026-12-15): a hit test at the log's middle never
+  // returns it.
+  var layer = document.getElementById('theme-layer');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'theme-layer';
+    layer.style.cssText = 'position:absolute;inset:0;z-index:-1;pointer-events:none;' +
+                          'background-image:url(/theme/leaves.png)';
+    document.querySelector('main').prepend(layer);
+  }
+  layer.style.display = thread === '500' ? '' : 'none';
   // Conversation 400 takes no reply here, as the real account's conversation
   // with itself did (2026-12-04): its lines, a notice, a Continue button, and
   // no message box.
