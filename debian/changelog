@@ -1,3 +1,13 @@
+hydra-browser (0.72-033) unstable; urgency=medium
+
+  * Pages are put together in memory unless chosen otherwise (Settings,
+    Tabs), after Qt WebEngine 6.10 froze Hydra twice in a day.
+  * Messenger: the big like shows as a thumbs up; a message's photos the
+    page held back are counted; a click opens a line's photos large, plays
+    its video, or opens its link; links are underlined.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Tue, 15 Dec 2026 15:26:43 +0100
+
 hydra-browser (0.72-032) unstable; urgency=medium
 
   * Notifications: on a phone, the window says when the phone's own
