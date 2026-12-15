@@ -8430,6 +8430,11 @@ ai_provider *main_window::choose_ai(QString *why) {
 }
 
 ai_provider *main_window::routine_ai(QObject *owner, QString *why) {
+	// Made here too: the media lookup asks for the routine model before
+	// anything else has, and with no providers made it was refused every
+	// time ("ai: no provider (setting: local only): ", with no reason).
+	if (!m_ai)
+		m_ai = ai_attach(this);
 	return ai_routine(m_ai, owner, why);
 }
 

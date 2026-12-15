@@ -38,6 +38,7 @@
 #include <functional>
 #include "downloads_dialog.h"
 #include "cosmetic_filters.h"
+#include "ai.h"
 #include "main_window.h"
 #include "memory_pressure.h"
 #include "torrent_download_source.h"
@@ -7126,6 +7127,21 @@ int main(int argc, char **argv) {
 		const node *opened = w.m_model->node_by_id(shown_id());
 		check(opened && QUrl(opened->url).host() == "c.invalid" && w.m_views_by_id.size() > before,
 		      QString("a site with no tab gets a new one (%1)").arg(opened ? opened->url : QString("none")));
+	}
+
+	// The holder's log, 2026-12-15: "ai: no provider (setting: local only): "
+	// with no reason, at every Find Media -- the routine model was asked for
+	// before anything had made the providers (since the AI component, 766a96a).
+	section("the media lookup's routine model is asked of providers that exist");
+	{
+		main_window w(&factory, &policy, &filter);
+		check(w.m_ai == nullptr, "a fresh window makes no providers");
+		QString why;
+		ai_provider *ai = w.routine_ai(&w, &why);
+		check(w.m_ai != nullptr && (ai != nullptr || (!why.isEmpty() && !why.contains("were made"))),
+		      QString("the first routine ask makes them, and a refusal says why (%1)").arg(why));
+		if (ai && !ai_is_shared(w.m_ai, ai))
+			delete ai;
 	}
 
 	section("push follows its setting, off unless chosen");

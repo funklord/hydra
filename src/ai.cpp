@@ -78,8 +78,11 @@ ai_providers *ai_attach(QObject *owner) {
 }
 
 static ai_provider *choose(ai_providers *ai, ai_choice mode, QString *why) {
-	if (!ai)
+	if (!ai) {
+		if (why)
+			*why = "No AI providers were made to choose from.";
 		return nullptr;
+	}
 	// Re-probe every time rather than trusting a cached answer. Ollama is
 	// started and stopped like any other local service, so a result from
 	// earlier in the session says nothing about now -- and the old code probed

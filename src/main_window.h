@@ -346,10 +346,6 @@ private slots:
 	// flight, so an investigation and a media reading together cancelled each
 	// other, and each one's reply reached the other's listener.
 	ai_provider *own_ai(ai_provider *chosen, QObject *owner);
-	// The backend for routine tasks (`settings_store::routine_ai_mode`), as a
-	// provider of its own owned by `owner`, with the routine local model where
-	// one is named. Null, with `why`, when that choice cannot be met.
-	ai_provider *routine_ai(QObject *owner, QString *why);
 	// `choose_ai` for a given choice rather than the main setting's.
 	ai_provider *choose_ai_for(ai_choice mode, QString *why);
 	void go_back();
@@ -731,6 +727,11 @@ private:
 	// Zero until a renderer dies; then the session's ceiling, never stored.
 	int m_crash_cap = 0;
 public:
+	// The backend for routine tasks (`settings_store::routine_ai_mode`), as a
+	// provider of its own owned by `owner`, with the routine local model where
+	// one is named. Null, with `why`, when that choice cannot be met. Makes
+	// the providers if nothing has yet.
+	ai_provider *routine_ai(QObject *owner, QString *why);
 
 	// Show the next or previous open tab (Ctrl+PageDown / Ctrl+PageUp), the
 	// browser-standard flip through the tab strip -- here the open tabs in tree
