@@ -44874,8 +44874,11 @@ and media keep theirs), and Hydra gives back sound to what deserves it:
   down that morning, and a call kept as theirs. They go to a learner of
   their own (`swiped` in the store, which a store written before simply
   lacks); a tap still counts against a weakening. Only Weaken hides.
-- **Not built yet**: a warning when the phone's own notification sound
-  or vibration is still on.
+- **The window says when the phone's own sound is still on**: on a phone,
+  above its tabs, while the notification volume (`STREAM_NOTIFICATION`)
+  is above nothing, with a button to the phone's sound settings; read again
+  on coming back from them. The notification vibration's setting is not
+  one an app can read, so the note names it and cannot check it.
 
 Tested: `test_notification_filter` (the tiers' words, a rule's, an audible
 mark replacing a highlight) and `test_notification_window` (the five boxes,

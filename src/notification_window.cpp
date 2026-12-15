@@ -37,6 +37,32 @@
 
 namespace {
 
+#ifdef Q_OS_ANDROID
+// The phone's notification volume, as AudioManager has it; -1 where it
+// cannot be read.
+int notification_volume() {
+	const QJniObject ctx(QNativeInterface::QAndroidApplication::context().object());
+	const QJniObject audio = ctx.callObjectMethod("getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;",
+	                                              QJniObject::fromString(QStringLiteral("audio")).object<jstring>());
+	if (!audio.isValid())
+		return -1;
+	const jint v = audio.callMethod<jint>("getStreamVolume", "(I)I", jint(5));   // STREAM_NOTIFICATION
+	if (QJniEnvironment().checkAndClearExceptions())
+		return -1;
+	return v;
+}
+
+void open_sound_settings() {
+	QJniObject intent("android/content/Intent", "(Ljava/lang/String;)V",
+	                  QJniObject::fromString(QStringLiteral("android.settings.SOUND_SETTINGS")).object<jstring>());
+	intent.callObjectMethod("addFlags", "(I)Landroid/content/Intent;", jint(0x10000000));   // NEW_TASK
+	QJniObject ctx(QNativeInterface::QAndroidApplication::context().object());
+	ctx.callMethod<void>("startActivity", "(Landroid/content/Intent;)V", intent.object());
+	if (QJniEnvironment().checkAndClearExceptions())
+		qWarning("notify: the phone's sound settings would not open");
+}
+#endif
+
 enum column { state, when, times, what, why };
 
 // The verdict's word, kept on the state column for tests and accessibility.
@@ -246,6 +272,33 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	setWindowTitle(QStringLiteral("Notifications"));
 	setObjectName(QStringLiteral("notification_window"));
 	auto *box = new QVBoxLayout(this);
+	// **The phone's own sound, when it is still on**: the tiers make Hydra
+	// the one that sounds, so a phone still sounding its notifications
+	// gives every one, left ones included (#notification-tiers).
+	m_sound_note = new QWidget(this);
+	m_sound_note->setObjectName(QStringLiteral("notification_sound_note"));
+	auto *note_row = new QHBoxLayout(m_sound_note);
+	note_row->setContentsMargins(0, 0, 0, 0);
+	auto *note = new QLabel(tr("The phone's own notification sound is on, so every notification still sounds, the "
+	                           "ones Hydra leaves silent included. Turn the Notifications volume down to nothing, "
+	                           "and Notification vibration off, in the phone's sound settings: Highlight and "
+	                           "Audible are then the only ones heard and felt."),
+	                        m_sound_note);
+	note->setWordWrap(true);
+	note_row->addWidget(note, 1);
+	auto *open_sound = new QPushButton(tr("Sound &Settings"), m_sound_note);
+	note_row->addWidget(open_sound);
+	box->addWidget(m_sound_note);
+	m_sound_note->hide();
+#ifdef Q_OS_ANDROID
+	connect(open_sound, &QPushButton::clicked, this, [] { open_sound_settings(); });
+	// Back from the settings, it is read again.
+	connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState st) {
+		if (st == Qt::ApplicationActive)
+			check_sound();
+	});
+	check_sound();
+#endif
 	auto *tabs = new QTabWidget(this);
 	box->addWidget(tabs, 1);
 
@@ -540,6 +593,15 @@ void notification_window::show_varies(QTreeWidgetItem *row) {
 	m_varies->setProperty("taking_back", marked);
 	m_varies->setText(marked ? QStringLiteral("Not &Varies") : QStringLiteral("&Varies"));
 	m_varies->setEnabled(e && !e->record.is_status() && !e->record.from_person());
+}
+
+void notification_window::check_sound() {
+#ifdef Q_OS_ANDROID
+	const int volume = notification_volume();
+	if (volume > 0)
+		qInfo("notify: the phone's notification volume is %d, so what Hydra leaves still sounds; said so", volume);
+	m_sound_note->setVisible(volume > 0);
+#endif
 }
 
 void notification_window::show_error(const QString &text) {

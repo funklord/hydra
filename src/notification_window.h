@@ -54,6 +54,10 @@ private:
 	// The `alert` line of the rules being edited, from the three boxes.
 	void write_alert();
 	void show_error(const QString &text);
+	// On a phone: says when the phone's own notification sound is still on,
+	// which the tiers expect off (#notification-tiers).
+	void check_sound();
+	QWidget        *m_sound_note = nullptr;
 
 	notification_store *m_store = nullptr;
 	QLineEdit      *m_search = nullptr;
