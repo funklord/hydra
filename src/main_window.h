@@ -1087,7 +1087,6 @@ public:
 	QAction            *m_save_page_action = nullptr;
 	QAction            *m_close_tab_action = nullptr;
 	QString             m_page_after_delete;
-	bool                m_page_fullscreen = false;
 	bool                m_warm_tabs = true;
 	QWidget            *m_shield_button = nullptr;   // where Site Controls drops from
 	web_view_backend   *m_kiosk_view      = nullptr;

@@ -2588,67 +2588,45 @@ QMenuBar *main_window::build_menu_bar() {
 	return menu;
 }
 
-// A page asking to fill the screen, granted through the same stage kiosk mode
-// uses. One mechanism rather than two: the stage already reparents a view into
-// a frameless fullscreen top-level and puts it back afterwards, and a second
-// way of doing that would be a second set of bugs.
-//
-// **The preset is not the kiosk one, though.** Kiosk is a presentation *policy*
-// -- it can reload on an idle timer and on a dead renderer, both aimed at an
-// unattended screen. Applied to somebody watching a video those are wrong in
-// the same way: the page reloads underneath them and playback restarts. So the
-// config here is the saved one with exactly those two disabled, and the home
-// set to the page being watched rather than a kiosk target.
+// A page asking to fill the screen (a video's fullscreen button), or saying
+// it is done with it.
 void main_window::present_fullscreen(web_view_backend *view, bool on) {
 	if (!view)
 		return;
-#ifndef Q_OS_ANDROID
-	// **On the desktop, in this window** (#page-fullscreen-in-place). The
-	// kiosk stage below moved the page into a window of its own, and moving
-	// a live Chromium view between windows is what Qt WebEngine handles
-	// worst: the holder's video drew wrongly, and after an Alt+Tab the stage
-	// came back over the screen with the keys nowhere, so the browser had to
-	// be killed (2026-12-11). Browsers make their own window fullscreen and
-	// hide their chrome; so does this. Android keeps the stage, measured on
-	// the handset.
+	// **In this window, on every platform, and never through kiosk mode**
+	// (#page-fullscreen-in-place; holder, 2026-12-15: "take kiosk off
+	// fullscreen"). On the desktop the kiosk stage moved the page into a
+	// window of its own, which Qt WebEngine handles worst: the holder's video
+	// drew wrongly, and after an Alt+Tab the stage came back over the screen
+	// with the keys nowhere (2026-12-11). On Android the WebView lays its own
+	// fullscreen view over everything and hides the system bars itself, so
+	// the stage only added a second fullscreen under it. A page's fullscreen
+	// is a page's; kiosk is a presentation policy, its own component.
 	if (!on) {
-		if (m_fs_in_place && view == m_fs_view)
+		if (m_fs_in_place && view == m_fs_view) {
+			qInfo("fullscreen: the page left fullscreen");
 			leave_page_fullscreen(false);
+		}
 		return;
 	}
-	if (view != current_view() || m_fs_in_place || (m_kiosk && m_kiosk->active()))
-		return;
-	enter_page_fullscreen(view);
-	return;
-#endif
-	if (!on) {
-		// **Keyed on which view the stage holds, never on `current_view()`.**
-		// Entering removes the view from the stack, so while the stage is up
-		// `current_view()` does not return it -- and the first version tested
-		// exactly that, so a page asking to leave fullscreen was not recognised
-		// as the presenting one and the stage stayed up. With F11 bound to a
-		// window that is hidden, that left no way out at all.
-		if (m_kiosk && m_kiosk->active() && m_kiosk->view() == view)
-			toggle_kiosk();          // shares the `left` handler, so one path back
-		return;
-	}
-	if (view != current_view())
-		return;                       // only the visible tab may take the screen
-	if (m_kiosk && m_kiosk->active())
-		return;                       // already presenting; nothing to change
-
-	m_page_fullscreen = true;
-	toggle_kiosk();
-	if (!m_kiosk || !m_kiosk->active()) {
-		// Presentation refused. Tell the page rather than leaving it laid out
-		// for a screen it never got.
-		m_page_fullscreen = false;
+	if (view != current_view()) {
+		qInfo("fullscreen: refused for a tab not in front");
 		view->exit_fullscreen();
+		return;
 	}
+	if (m_fs_in_place)
+		return;   // already presenting; nothing to change
+	if (m_kiosk && m_kiosk->active()) {
+		// The kiosk has the screen; the page keeps its place in it.
+		qInfo("fullscreen: refused while the kiosk has the screen");
+		view->exit_fullscreen();
+		return;
+	}
+	qInfo("fullscreen: the page asked for the screen");
+	enter_page_fullscreen(view);
 }
 
 void main_window::enter_page_fullscreen(web_view_backend *view) {
-	m_page_fullscreen = true;
 	m_fs_in_place = true;
 	m_fs_view = view;
 	m_fs_state = windowState();
@@ -2675,7 +2653,6 @@ void main_window::enter_page_fullscreen(web_view_backend *view) {
 	}
 	showFullScreen();
 	view->widget()->setFocus(Qt::OtherFocusReason);
-	m_kiosk_action->setChecked(true);
 	// On the application, for the way out: a key goes to the page first,
 	// and a page that kept Esc would leave nobody a way out.
 	qApp->installEventFilter(this);
@@ -2685,7 +2662,6 @@ void main_window::leave_page_fullscreen(bool tell_page) {
 	if (!m_fs_in_place)
 		return;
 	m_fs_in_place = false;
-	m_page_fullscreen = false;
 #ifndef Q_OS_ANDROID
 	qApp->removeEventFilter(this);   // Android's stays, for Back
 #endif
@@ -2698,7 +2674,6 @@ void main_window::leave_page_fullscreen(bool tell_page) {
 	m_fs_hidden.clear();
 	m_fs_margins.clear();
 	setWindowState(m_fs_state);
-	m_kiosk_action->setChecked(false);
 	// Esc or F, or anything else that ended it here: a page never told
 	// keeps its fullscreen layout and its own control stops working.
 	if (tell_page && m_fs_view)
@@ -2805,13 +2780,7 @@ void main_window::toggle_kiosk() {
 				// and not one of its pages, so `currentWidget()` can never
 				// return it and `current_view()` cannot see it.
 				m_stack->addWidget(back->widget());
-				// Esc, or anything else that ended the presentation. A page
-				// that asked for fullscreen and was never told it ended keeps
-				// its fullscreen layout and its own control stops working.
-				if (m_page_fullscreen)
-					back->exit_fullscreen();
 			}
-			m_page_fullscreen = false;
 			m_kiosk_action->setChecked(false);
 			show();
 			// The view that came back, not `current_view()` -- that reads the
@@ -2842,31 +2811,6 @@ void main_window::toggle_kiosk() {
 	// Saved settings, not the controller's compiled-in defaults: this is the
 	// whole difference between the kiosk page existing and mattering.
 	kiosk_config c = settings_store::kiosk();
-	if (m_page_fullscreen) {
-		// **A page may not borrow the lockdown.** `allow_escape=false` is a
-		// deliberate choice for an unattended screen somebody set up; applied
-		// to a website that asked for the screen it means the site decides you
-		// cannot leave, which is not a thing a page is allowed to decide. The
-		// two reloads are off for the same reason as below -- a video should
-		// not restart underneath whoever is watching it.
-		c.allow_escape = true;
-		// F as well, as in mplayer and most players -- a page's fullscreen
-		// only, never a kiosk somebody set up, where F is a letter.
-		c.exit_on_f = true;
-		// The pointer the page's own: a player hides it itself, and hidden
-		// for good it made a stage Alt+Tabbed back to look like it had
-		// taken the input (2026-12-11, the holder had to kill the browser).
-		c.hide_cursor = false;
-		c.watchdog = false;
-		c.idle_reset_seconds = 0;
-		// **Nor the forgetting.** Clearing between sessions is a decision
-		// about an unattended screen somebody set up, and it deletes the
-		// cookies and logins of whoever set it up. A video going fullscreen
-		// is not consent to be signed out of every site -- and this route is
-		// the same controller, so without this line the kiosk leak fix
-		// becomes a data-loss bug for anyone who turned it on.
-		c.clear_between_sessions = false;
-	}
 	// A configured home wins, because someone who set one meant it for exactly
 	// this. With none, the tab you were on is the sensible thing to show and is
 	// what it has always done.
@@ -5045,7 +4989,7 @@ bool main_window::handle_back() {
 		return true;
 	}
 	if (m_kiosk && m_kiosk->active()) {
-		if (m_page_fullscreen || settings_store::kiosk().allow_escape)
+		if (settings_store::kiosk().allow_escape)
 			toggle_kiosk();
 		return true;
 	}

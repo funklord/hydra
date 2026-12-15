@@ -677,9 +677,10 @@ int main(int argc, char *argv[]) {
 
 		// The engine's own signal, which is the line `qtwebengine_view` emits
 		// when a page calls requestFullscreen. Emitting it here exercises the
-		// connection in main_window, present_fullscreen, and the guard inside
-		// toggle_kiosk; what it does not exercise is Chromium deciding to emit
-		// it, which needs a user gesture no driver here can produce.
+		// connection in main_window and present_fullscreen, which since
+		// 2026-12-15 never goes through kiosk mode at all; what it does not
+		// exercise is Chromium deciding to emit it, which needs a user
+		// gesture no driver here can produce.
 		emit view->fullscreen_requested(true);
 		spin(5000);
 		// In this window, fullscreen (#page-fullscreen-in-place).

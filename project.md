@@ -1794,10 +1794,21 @@ the layouts' margins, all put back on leaving, with the window's state.
 Esc and F11 leave from anything in the window before the page sees them;
 F leaves when the page had no use for it. Nothing moves, so there is no
 second window to Alt+Tab back into, and a video on one screen stays
-fullscreen while another window is used. **Android keeps the stage**,
-measured on the handset, now without hiding the pointer. A kiosk somebody
-set up keeps the stage everywhere; the stage now gives the page the keys
-when it is active again.
+fullscreen while another window is used. A kiosk somebody set up keeps
+the stage everywhere; the stage now gives the page the keys when it is
+active again.
+
+**Kiosk is out of it everywhere** (holder, 2026-12-15: "take kiosk off
+fullscreen"; "kiosk mode is unrelated"). Android took the stage until
+then, and now goes in place like the desktop: the WebView lays its own
+fullscreen view over everything and hides the system bars itself, so the
+stage only added a second fullscreen under it. The Kiosk Mode entry is no
+longer ticked by a page's fullscreen, a page asking while a kiosk has the
+screen is told no (`exit_fullscreen`), and a page never borrows any of the
+kiosk's settings -- there were six overrides for that, gone with the route.
+`test/android/page_fullscreen.sh` taps a page's fullscreen button twice on
+a throwaway phone and leaves with Back each time; 0.72-023, which went
+through the stage, fails it.
 
 `try_fullscreen_keys` and `try_forget` assert the window fullscreen with
 the tree hidden, rather than the window hidden. The holder saw video draw
