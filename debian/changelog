@@ -1,3 +1,12 @@
+hydra-browser (0.72-030) unstable; urgency=medium
+
+  * Notifications: Highlight is the bells and whistles with vibration added
+    (the alarm tone, a repeating buzz, the torch and the frame); a new
+    Audible tier gives a normal notification's sound and buzz, for a phone
+    whose own notification sound and vibration are switched off.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Tue, 15 Dec 2026 13:12:24 +0100
+
 hydra-browser (0.72-029) unstable; urgency=medium
 
   * Notifications: "Like this one" reaches the notification's own title
