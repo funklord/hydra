@@ -44822,6 +44822,53 @@ themselves.
   `app:` searches both. A summary past 280 characters is cut, the
   whole being the tooltip, with a variable's numbers, newest first.
 
+### Highlight, audible, silent, hidden: Hydra makes the noise (2026-12-15) {#notification-tiers}
+
+Status:  settled 2026-12-15
+Decides: notification-tiers
+
+**Asked by the holder** (2026-12-15): "Strengthen and weaken don't seem to
+serve a purpose at the moment as they can't be silenced", then: "Is this
+possible? 1. highlight with our bells and whistles 2. Normal notification
+with all sound/vibration switched off 3. Remove notification", "we need to
+add vibration to our bells and whistles", and "highlight is the loud one,
+the other tier is for normal audible/vibrating notifications". A
+notification's own sound and buzz start before a listener hears of it, and
+only a system app may turn another app's down, so Hydra cannot quiet one.
+It can make noise, though. So **the phone's own notification sound and
+vibration are switched off** (Settings, Sounds and vibration: the
+Notifications volume to nothing, Notification vibration off; calls, alarms
+and media keep theirs), and Hydra gives back sound to what deserves it:
+
+| Tier | What it does | Set by |
+|---|---|---|
+| highlight | the alarm tone looping, the buzz repeating (700 ms every 1.2 s), the torch's strobe and the screen's frame, whatever the sound mode, until tapped, swiped or taken back, or five minutes | Highlight, `loud`, `loud highlight` |
+| audible | the notification sound once and a double buzz, as a normal notification: the buzz alone on vibrate, nothing on silent or in Do Not Disturb | Audible, `loud audible` |
+| left | shown, silent | nothing, `leave` |
+| hidden | removed | Ban, `hide` |
+
+- **Every sound and buzz is on the alarm stream** (`USAGE_ALARM`, the
+  vibration by `VibrationAttributes`), which is what the switched-off
+  notification volume and vibration do not reach; the audible tier reads the
+  sound mode itself to behave as a notification would.
+- **Effects stay words** -- `tone` (still `alarm`, its first name, so an
+  existing `loud alarm` rule means what it did), `chime`, `vibrate`,
+  `torch`, `screen`, `quiet` -- and the tiers are names for sets of them.
+  The `alert` line says what a plain Highlight does; its default moves from
+  torch and screen to the highlight tier, for a file that follows the
+  default. Without the tone an alert lasts a minute at most, ten seconds
+  for a chime or a buzz alone.
+- **An Audible mark replaces a highlight at the same reach**, and the other
+  way round: a mark's reach is read past the alert's words.
+- **Not built yet**: Strengthen and Weaken stepping through these tiers
+  once the learner is sure, and a warning when the phone's own
+  notification sound or vibration is still on.
+
+Tested: `test_notification_filter` (the tiers' words, a rule's, an audible
+mark replacing a highlight) and `test_notification_window` (the five boxes,
+the highlight's button, the Audible button). The phone's side --
+vibration, the chime, the sound mode -- is the Fold3's to show.
+
 **Weakened is shown, quietly** (holder, 2026-12-15: "notification that are
 weakened shouldn't sound an alarm/vibration, just pop up"). A kind the person
 weakened -- by Weaken, or by swiping it away often enough -- was hidden once

@@ -143,23 +143,42 @@ struct notification_forget {
 
 // **What a loud one does on the phone, beyond its own sound** (holder,
 // 2026-12-11: "loud should flash the torch and play an alarm as an option,
-// and screen"). Flags, written as words: `torch` blinks the camera's lamp,
-// `alarm` sounds the alarm tone on the alarm stream, which mute does not
-// silence, `screen` frames a locked phone's black screen in a pulsing band
-// of the app's colour (where Android allows it; else it wakes the screen
-// with the notification on it); `quiet`
-// is none of them. Each lasts until the notification is tapped, swiped or
-// taken back, or a minute has gone.
+// and screen"; 2026-12-15: "we need to add vibration ... multiple tiers, at
+// least one highlight and one that is similar to normal android alarms").
+// Effects, written as words: `torch` strobes the camera's lamp, `tone` (or
+// `alarm`, its first name) loops the alarm tone, `chime` plays the
+// notification sound once, `vibrate` buzzes (once, or over and over with
+// the tone), `screen` frames a locked phone's black screen in a pulsing
+// band of the app's colour (where Android allows it; else it wakes the
+// screen with the notification on it); `quiet` is none of them.
+//
+// **Two tiers** (holder, 2026-12-15: "highlight is the loud one, the other
+// tier is for normal audible/vibrating notifications"), for a phone whose
+// own notification sound and vibration are switched off, so that what
+// Hydra leaves is shown silently and only what it makes loud is heard:
+//   `highlight`  the bells and whistles: the tone looping, the buzz
+//                repeating, the torch and the frame, whatever the sound
+//                mode, until the notification is tapped, swiped or taken
+//                back, or five minutes have gone;
+//   `audible`    a normal notification's: the chime once and a buzz, as
+//                the sound mode allows -- the buzz alone on vibrate,
+//                nothing on silent or in Do Not Disturb.
+// Every sound and buzz is on the alarm stream, so the phone's notification
+// volume and vibration being off does not reach them (#notification-tiers).
 enum notification_alert : int {
 	notification_alert_torch = 1,
-	notification_alert_alarm = 2,
+	notification_alert_tone = 2,
 	notification_alert_screen = 4,
+	notification_alert_vibrate = 8,
+	notification_alert_chime = 16,
 };
-// Torch and screen unless the file says otherwise: the alarm is the option,
-// being the one that is heard by everybody in the room.
-constexpr int k_notification_alert_default = notification_alert_torch | notification_alert_screen;
-// "torch alarm screen", "quiet" for none; and back, false for a word that
-// is none of them.
+constexpr int k_notification_alert_highlight =
+  notification_alert_tone | notification_alert_vibrate | notification_alert_torch | notification_alert_screen;
+constexpr int k_notification_alert_audible = notification_alert_chime | notification_alert_vibrate;
+// What a plain Highlight does unless the file's `alert` line says otherwise.
+constexpr int k_notification_alert_default = k_notification_alert_highlight;
+// "highlight", "audible", "tone torch screen", "quiet" for none; and back:
+// the flags a word stands for, false for a word that is none of them.
 QString notification_alert_words(int alert);
 bool notification_alert_word(const QString &word, int *flag);
 
@@ -192,7 +211,7 @@ struct notification_rules {
 //
 // Marking one again replaces the mark on the same notifications, so a
 // highlight after a ban takes the ban away rather than sitting beside it.
-enum class notification_mark { highlight, strengthen, weaken, ban };
+enum class notification_mark { highlight, strengthen, weaken, ban, audible };
 
 // What the person did without marking: training too, more weakly read.
 enum class notification_seen {

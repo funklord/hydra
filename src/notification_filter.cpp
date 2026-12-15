@@ -386,11 +386,19 @@ bool forget_of(const QString &line, notification_forget *out, QString *problem) 
 }  // namespace
 
 QString notification_alert_words(int alert) {
+	if (alert == k_notification_alert_highlight)
+		return QStringLiteral("highlight");
+	if (alert == k_notification_alert_audible)
+		return QStringLiteral("audible");
 	QStringList w;
+	if (alert & notification_alert_tone)
+		w << QStringLiteral("tone");
+	if (alert & notification_alert_chime)
+		w << QStringLiteral("chime");
+	if (alert & notification_alert_vibrate)
+		w << QStringLiteral("vibrate");
 	if (alert & notification_alert_torch)
 		w << QStringLiteral("torch");
-	if (alert & notification_alert_alarm)
-		w << QStringLiteral("alarm");
 	if (alert & notification_alert_screen)
 		w << QStringLiteral("screen");
 	return w.isEmpty() ? QStringLiteral("quiet") : w.join(QLatin1Char(' '));
@@ -398,10 +406,18 @@ QString notification_alert_words(int alert) {
 
 bool notification_alert_word(const QString &word, int *flag) {
 	const QString w = word.toLower();
-	if (w == QLatin1String("torch"))
+	if (w == QLatin1String("highlight"))
+		*flag = k_notification_alert_highlight;
+	else if (w == QLatin1String("audible"))
+		*flag = k_notification_alert_audible;
+	else if (w == QLatin1String("torch"))
 		*flag = notification_alert_torch;
-	else if (w == QLatin1String("alarm"))
-		*flag = notification_alert_alarm;
+	else if (w == QLatin1String("tone") || w == QLatin1String("alarm"))
+		*flag = notification_alert_tone;
+	else if (w == QLatin1String("chime"))
+		*flag = notification_alert_chime;
+	else if (w == QLatin1String("vibrate"))
+		*flag = notification_alert_vibrate;
 	else if (w == QLatin1String("screen"))
 		*flag = notification_alert_screen;
 	else if (w == QLatin1String("quiet"))
@@ -435,14 +451,16 @@ notification_rules notification_rules::parse(const QString &text) {
 					break;
 				int flag = 0;
 				if (regex.at(k) || !notification_alert_word(tokens.at(k), &flag)) {
-					out.problems << QStringLiteral("line %1: \"%2\" is not torch, alarm, screen or quiet")
+					out.problems << QStringLiteral("line %1: \"%2\" is not highlight, audible, tone, chime, vibrate, torch, "
+					                                 "screen or quiet")
 					                  .arg(i + 1).arg(tokens.at(k));
 					good = false;
 				}
 				alert |= flag;
 			}
 			if (tokens.size() == 1)
-				out.problems << QStringLiteral("line %1: wants torch, alarm, screen or quiet after \"alert\"")
+				out.problems << QStringLiteral("line %1: wants highlight, audible or the effects (tone, chime, vibrate, "
+				                                 "torch, screen) after \"alert\"")
 				                  .arg(i + 1);
 			if (good) {
 				out.alert = alert;
@@ -451,7 +469,7 @@ notification_rules notification_rules::parse(const QString &text) {
 			continue;
 		}
 		// What a loud one does, right after the word: `loud alarm app ...`.
-		// No field is called torch, alarm, screen or quiet, so the words
+		// No field is called by any of the alert's words, so the words
 		// cannot be taken for one.
 		int alert = -1;
 		if (first == QLatin1String("loud"))
@@ -812,10 +830,22 @@ namespace {
 // new mark replaces one of the same reach, and leaves wider and narrower
 // ones alone -- a ban on the app and a highlight on one type of it are
 // meant to stand together.
+// A mark's reach: what follows its action and the alert's words, so a
+// highlight and an audible mark at the same reach replace each other.
+QString reach_of_mark(const QString &line) {
+	QStringList w = line.split(QLatin1Char(' '));
+	if (!w.isEmpty())
+		w.removeFirst();
+	int flag = 0;
+	while (!w.isEmpty() && notification_alert_word(w.first(), &flag))
+		w.removeFirst();
+	return w.join(QLatin1Char(' '));
+}
+
 QStringList without_reach(const QStringList &marks, const QString &scope) {
 	QStringList kept;
 	for (const QString &l : marks)
-		if (l.section(QLatin1Char(' '), 1) != scope)
+		if (reach_of_mark(l) != scope)
 			kept << l;
 	return kept;
 }
@@ -826,15 +856,20 @@ void notification_filter::mark(const notification_record &n, notification_mark w
 	const QStringList f = features(n);
 	switch (what) {
 	case notification_mark::highlight:
+	case notification_mark::audible:
 	case notification_mark::ban: {
 		const QString reach_text = scope.isEmpty() ? scope_of(n) : scope;
 		QStringList lines = without_reach(m_marks, reach_text);
-		lines << (what == notification_mark::highlight ? QStringLiteral("loud ") : QStringLiteral("hide ")) +
+		const bool up = what != notification_mark::ban;
+		// A highlight follows the file's `alert` line; an audible one says so.
+		lines << (what == notification_mark::highlight ? QStringLiteral("loud ")
+		          : what == notification_mark::audible ? QStringLiteral("loud audible ")
+		                                               : QStringLiteral("hide ")) +
 		           reach_text;
 		set_marks(lines);
 		// A decision is evidence as well, for notifications it does not reach.
-		(what == notification_mark::highlight ? m_up : m_down).teach(f, true);
-		(what == notification_mark::highlight ? m_down : m_up).teach(f, false);
+		(up ? m_up : m_down).teach(f, true);
+		(up ? m_down : m_up).teach(f, false);
 		break;
 	}
 	case notification_mark::strengthen:
@@ -1650,6 +1685,8 @@ bool notification_apply_mark(notification_filter &f, const notification_record &
 		f.mark(n, notification_mark::weaken, scope);
 	else if (w == QLatin1String("ban"))
 		f.mark(n, notification_mark::ban, scope);
+	else if (w == QLatin1String("audible"))
+		f.mark(n, notification_mark::audible, scope);
 	else
 		return false;
 	return true;
@@ -1776,9 +1813,9 @@ int notification_command(const QStringList &args) {
 	if (command == QLatin1String("--mark-notification")) {
 		const notification_entry *e = h.find(rest.value(0));
 		const QString what = rest.value(1).toLower();
-		static const QStringList words{ "highlight", "strengthen", "weaken", "ban", "unmark", "noise", "not-noise", "varies", "not-varies" };
+		static const QStringList words{ "highlight", "audible", "strengthen", "weaken", "ban", "unmark", "noise", "not-noise", "varies", "not-varies" };
 		if (!e || !words.contains(what)) {
-			std::fprintf(stderr, "usage: hydra --mark-notification ID highlight|strengthen|weaken|ban|unmark|noise|not-noise|varies|not-varies "
+			std::fprintf(stderr, "usage: hydra --mark-notification ID highlight|audible|strengthen|weaken|ban|unmark|noise|not-noise|varies|not-varies "
 			                     "[app|channel|from|WORDS] (the ID from hydra --notifications)\n");
 			return 2;
 		}

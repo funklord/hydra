@@ -72,9 +72,9 @@ private:
 	QListWidget    *m_rule_problems = nullptr;
 	QListWidget    *m_marks = nullptr;
 	QPushButton    *m_save = nullptr;
-	QCheckBox      *m_torch = nullptr;
-	QCheckBox      *m_alarm = nullptr;
-	QCheckBox      *m_screen = nullptr;
+	// Each effect a loud one may have, with its `notification_alert` flag.
+	QList<QPair<QCheckBox *, int>> m_effects;
+	int effects_ticked() const;
 	bool            m_showing_alert = false;   // the boxes set from the text, not by a click
 	QLabel         *m_error = nullptr;
 };

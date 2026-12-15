@@ -13,6 +13,7 @@ import android.graphics.Color;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
@@ -20,6 +21,10 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.VibrationAttributes;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -35,8 +40,22 @@ import android.util.Log;
  *           can we minimize the on time to a strobe?"). At full strength
  *           where the phone can set one, since a short flash is seen by
  *           how bright it is. Needs no permission.
- *   ALARM   the alarm tone, looping, on the alarm stream, which the ringer
+ *   TONE    the alarm tone, looping, on the alarm stream, which the ringer
  *           switch does not silence; its volume is the alarm volume.
+ *   CHIME   the notification sound, once, on the alarm stream too, so a
+ *           phone whose notification volume is down still sounds it.
+ *   VIBRATE a short double buzz; with TONE, a long buzz every 1.2 s, as an
+ *           alarm clock does. As an alarm vibrates (holder, 2026-12-15: "we
+ *           need to add vibration"), so it is felt with the phone's own
+ *           notification vibration switched off -- which is the point: the
+ *           phone's notifications can be silent, and only Hydra's loud ones
+ *           heard and felt (#notification-tiers).
+ *
+ * **Without the tone it is a normal notification's** -- the `audible` tier
+ * (holder, 2026-12-15: "the other tier is for normal audible/vibrating
+ * notifications"): the chime and the buzz follow the phone's sound mode,
+ * the buzz alone on vibrate, nothing on silent or in Do Not Disturb. With
+ * the tone it is a highlight's, and nothing quiets it but an answer.
  *   SCREEN  with the phone locked or its screen off, a black screen with a
  *           coloured frame pulsing round its edge, the notification's own
  *           colour (EdgeFrame; holder, 2026-12-13: "blink the oled display
@@ -47,7 +66,9 @@ import android.util.Log;
  *
  * **One at a time, until it is answered**: tapping, swiping or the app
  * taking back the notification that started it stops it (`stop(key)`), and
- * so does a minute passing -- nobody has to find a phone to make it quiet.
+ * so does time passing -- nobody has to find a phone to make it quiet:
+ * five minutes with the tone (an alarm), a minute with the torch or the
+ * frame, and ten seconds for a chime or a buzz alone.
  * A second loud one while one runs takes its place.
  *
  * **The original is not copied** (holder, 2026-12-11): the screen is woken,
@@ -59,8 +80,14 @@ import android.util.Log;
  */
 public final class LoudAlert {
 	static final String TAG = "hydra.notifications";
-	public static final int TORCH = 1, ALARM = 2, SCREEN = 4;
+	public static final int TORCH = 1, TONE = 2, SCREEN = 4, VIBRATE = 8, CHIME = 16;
 	static final long MOST_MS = 60_000;
+	static final long ALARM_MOST_MS = 5 * 60_000;
+	static final long BRIEF_MS = 10_000;
+	// Off, on, off, on: a highlight's buzz, once.
+	static final long[] HIGHLIGHT_BUZZ_MS = { 0, 180, 120, 180 };
+	// Off, on, repeated from the start: an alarm's, until it ends.
+	static final long[] ALARM_BUZZ_MS = { 0, 700, 500 };
 	// The strobe: lit, dark, lit, dark -- 80 ms of 1500.
 	static final long[] STROBE_MS = { 40, 90, 40, 1330 };
 	static final String FRAME_CHANNEL = "loud_frame";
@@ -72,6 +99,8 @@ public final class LoudAlert {
 	private static final Handler s_main = new Handler(Looper.getMainLooper());
 	private static String s_key;          // the notification it is for
 	private static Ringtone s_tone;
+	private static Ringtone s_chime;
+	private static Vibrator s_vibrator;
 	private static String s_torch;        // the camera whose lamp it blinks
 	private static int s_step;            // where in STROBE_MS
 	private static int s_strength;        // the torch's strongest level, 0 for plain on
@@ -103,7 +132,7 @@ public final class LoudAlert {
 		});
 	}
 
-	private static final Runnable s_timeout = () -> end("a minute passed");
+	private static final Runnable s_timeout = () -> end("its time ran out");
 
 	private static final Runnable s_blink = new Runnable() {
 		@Override
@@ -153,7 +182,7 @@ public final class LoudAlert {
 				did.append(" torch(strobe").append(s_strength > 1 ? ", level " + s_strength : "").append(")");
 			}
 		}
-		if ((alert & ALARM) != 0) {
+		if ((alert & TONE) != 0) {
 			final Uri uri = tone(app);
 			s_tone = uri == null ? null : RingtoneManager.getRingtone(app, uri);
 			if (s_tone == null) {
@@ -165,8 +194,23 @@ public final class LoudAlert {
 				  .build());
 				s_tone.setLooping(true);
 				s_tone.play();
-				did.append(" alarm");
+				did.append(" tone");
 			}
+		}
+		// The tone says all a chime would; both would be heard at once.
+		final boolean loud = (alert & TONE) != 0;
+		final int mode = loud ? AudioManager.RINGER_MODE_NORMAL : sound_mode(app, did);
+		if ((alert & CHIME) != 0 && s_tone == null) {
+			if (mode == AudioManager.RINGER_MODE_NORMAL)
+				chime(app, did);
+			else
+				did.append(" chime(the sound mode is ").append(mode_name(mode)).append(")");
+		}
+		if ((alert & VIBRATE) != 0) {
+			if (mode != AudioManager.RINGER_MODE_SILENT)
+				buzz(app, loud, did);
+			else
+				did.append(" vibrate(the sound mode is ").append(mode_name(mode)).append(")");
 		}
 		final boolean framed = (alert & SCREEN) != 0 && frame(app, key, color, label, did);
 		if ((alert & SCREEN) != 0 && !framed) {
@@ -181,8 +225,11 @@ public final class LoudAlert {
 			s_wake.acquire(MOST_MS);
 			did.append(" screen");
 		}
-		s_main.postDelayed(s_timeout, MOST_MS);
-		Log.i(TAG, "alerting:" + (did.length() == 0 ? " nothing" : did.toString()));
+		final long most = (alert & TONE) != 0 ? ALARM_MOST_MS
+		                : (alert & (TORCH | SCREEN)) != 0 ? MOST_MS : BRIEF_MS;
+		s_main.postDelayed(s_timeout, most);
+		Log.i(TAG, "alerting:" + (did.length() == 0 ? " nothing" : did.toString()) + ", for at most "
+		           + most / 1000 + " s");
 	}
 
 	// **The frame, where Android lets it be shown.** A listener running in
@@ -325,6 +372,14 @@ public final class LoudAlert {
 			s_tone.stop();
 			s_tone = null;
 		}
+		if (s_chime != null) {
+			s_chime.stop();
+			s_chime = null;
+		}
+		if (s_vibrator != null) {
+			s_vibrator.cancel();
+			s_vibrator = null;
+		}
 		if (s_wake != null) {
 			if (s_wake.isHeld())
 				s_wake.release();
@@ -332,6 +387,73 @@ public final class LoudAlert {
 		}
 		s_key = null;
 		Log.i(TAG, "alert stopped: " + why);
+	}
+
+	// The sound mode a normal notification would follow: Do Not Disturb as
+	// silent, else the ringer's.
+	private static int sound_mode(Context app, StringBuilder did) {
+		final NotificationManager nm = app.getSystemService(NotificationManager.class);
+		if (nm != null && nm.getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL) {
+			did.append(" (do not disturb)");
+			return AudioManager.RINGER_MODE_SILENT;
+		}
+		final AudioManager am = app.getSystemService(AudioManager.class);
+		return am == null ? AudioManager.RINGER_MODE_NORMAL : am.getRingerMode();
+	}
+
+	private static String mode_name(int mode) {
+		return mode == AudioManager.RINGER_MODE_SILENT ? "silent"
+		     : mode == AudioManager.RINGER_MODE_VIBRATE ? "vibrate" : "normal";
+	}
+
+	// The notification sound, once, as an alarm sounds: heard at the alarm
+	// volume, whatever the notification volume or the ringer switch says.
+	private static void chime(Context app, StringBuilder did) {
+		Uri uri = RingtoneManager.getActualDefaultRingtoneUri(app, RingtoneManager.TYPE_NOTIFICATION);
+		if (uri == null)
+			uri = tone(app);
+		s_chime = uri == null ? null : RingtoneManager.getRingtone(app, uri);
+		if (s_chime == null) {
+			did.append(" chime(none)");
+			return;
+		}
+		s_chime.setAudioAttributes(new AudioAttributes.Builder()
+		  .setUsage(AudioAttributes.USAGE_ALARM)
+		  .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+		  .build());
+		s_chime.setLooping(false);
+		s_chime.play();
+		did.append(" chime");
+	}
+
+	// The buzz, as an alarm's: its own intensity setting, which turning the
+	// notification vibration off leaves alone. VibrationAttributes from
+	// Android 13; before it the audio usage says the same.
+	private static void buzz(Context app, boolean repeat, StringBuilder did) {
+		final Vibrator v;
+		if (Build.VERSION.SDK_INT >= 31) {
+			final VibratorManager vm = app.getSystemService(VibratorManager.class);
+			v = vm == null ? null : vm.getDefaultVibrator();
+		} else {
+			v = app.getSystemService(Vibrator.class);
+		}
+		if (v == null || !v.hasVibrator()) {
+			did.append(" vibrate(none)");
+			return;
+		}
+		final VibrationEffect effect = repeat ? VibrationEffect.createWaveform(ALARM_BUZZ_MS, 0)
+		                                      : VibrationEffect.createWaveform(HIGHLIGHT_BUZZ_MS, -1);
+		try {
+			if (Build.VERSION.SDK_INT >= 33)
+				v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));
+			else
+				v.vibrate(effect, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+			s_vibrator = v;
+			did.append(repeat ? " vibrate(repeating)" : " vibrate");
+		} catch (Exception e) {
+			Log.w(TAG, "loud: the vibrator refused: " + e);
+			did.append(" vibrate(refused)");
+		}
 	}
 
 	// The alarm tone the person chose, else the ringtone, else the first

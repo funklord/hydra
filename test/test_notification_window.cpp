@@ -343,36 +343,45 @@ int main(int argc, char **argv) {
 		check(f.open(QIODevice::ReadOnly) && f.readAll().contains("forget 90d"), "the rules file holds them");
 	}
 
-	section("what a loud one does, ticked, is the alert line");
+	section("what a highlight does, ticked, is the alert line");
 	{
 		auto *torch = w.findChild<QCheckBox *>("notification_alert_torch");
-		auto *alarm = w.findChild<QCheckBox *>("notification_alert_alarm");
+		auto *tone = w.findChild<QCheckBox *>("notification_alert_tone");
 		auto *screen = w.findChild<QCheckBox *>("notification_alert_screen");
-		check(torch && alarm && screen, "three boxes");
-		if (!torch || !alarm || !screen)
+		auto *vibrate = w.findChild<QCheckBox *>("notification_alert_vibrate");
+		auto *chime = w.findChild<QCheckBox *>("notification_alert_chime");
+		auto *as_highlight = w.findChild<QPushButton *>("notification_alert_tier_highlight");
+		check(torch && tone && screen && vibrate && chime && as_highlight, "five boxes and the highlight's button");
+		if (!torch || !tone || !screen || !vibrate || !chime || !as_highlight)
 			return 1;
-		check(torch->isChecked() && !alarm->isChecked() && screen->isChecked() &&
-		          !rules->toPlainText().contains("alert"),
-		      "with no alert line, they show the default and write nothing");
-		alarm->click();
-		check(rules->toPlainText().endsWith("forget 90d\nalert torch alarm screen\n"),
-		      QString("a click adds the line (%1)").arg(rules->toPlainText()));
+		check(torch->isChecked() && tone->isChecked() && screen->isChecked() && vibrate->isChecked() &&
+		          !chime->isChecked() && !rules->toPlainText().contains("alert"),
+		      "with no alert line, they show the highlight's and write nothing");
 		torch->click();
+		check(rules->toPlainText().endsWith("forget 90d\nalert tone vibrate screen\n"),
+		      QString("a click adds the line (%1)").arg(rules->toPlainText()));
+		tone->click();
 		screen->click();
-		alarm->click();
+		vibrate->click();
 		check(rules->toPlainText().count("alert") == 1 && rules->toPlainText().contains("alert quiet\n"),
 		      "later clicks change that line rather than adding more");
-		rules->setPlainText("alert alarm # at night\nhide app com.shop\n");
-		check(!torch->isChecked() && alarm->isChecked() && !screen->isChecked(), "typed, the boxes follow");
+		as_highlight->click();
+		check(rules->toPlainText().count("alert") == 1 && rules->toPlainText().contains("alert highlight\n") &&
+		          torch->isChecked() && tone->isChecked(),
+		      QString("the highlight's button puts its own back (%1)").arg(rules->toPlainText()));
+		rules->setPlainText("alert tone # at night\nhide app com.shop\n");
+		check(!torch->isChecked() && tone->isChecked() && !screen->isChecked(), "typed, the boxes follow");
 		screen->click();
-		check(rules->toPlainText() == "alert alarm screen\nhide app com.shop\n",
+		check(rules->toPlainText() == "alert tone screen\nhide app com.shop\n",
 		      QString("the line written where it was (%1)").arg(rules->toPlainText()));
 		check(save->isEnabled(), "and saved as any edit is");
 		save->click();
 		QString why;
 		notification_store again(dir.path());
-		check(again.load(&why) && again.filter.rules.alert == (notification_alert_alarm | notification_alert_screen),
+		check(again.load(&why) && again.filter.rules.alert == (notification_alert_tone | notification_alert_screen),
 		      "a store loaded afresh reads it");
+		auto *audible = w.findChild<QPushButton *>("mark_audible");
+		check(audible && !audible->toolTip().isEmpty(), "an Audible button beside Highlight");
 	}
 
 	// A picture to look at, where the caller asked for one (HYDRA_SHOTS, as

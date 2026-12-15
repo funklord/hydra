@@ -330,6 +330,7 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	auto *buttons = new flow_layout;
 	const QList<QPair<QString, QString>> actions{
 		{ QStringLiteral("&Highlight"), QStringLiteral("highlight") },
+		{ tr("A&udible"), QStringLiteral("audible") },
 		{ QStringLiteral("&Strengthen"), QStringLiteral("strengthen") },
 		{ QStringLiteral("&Weaken"), QStringLiteral("weaken") },
 		{ QStringLiteral("&Ban"), QStringLiteral("ban") },
@@ -338,7 +339,12 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		{ QStringLiteral("&Varies"), QStringLiteral("varies") },
 	};
 	const QStringList tips{
-		QStringLiteral("Always loud, as far as the reach goes. A highlight wins over a ban."),
+		tr("Always loud, as far as the reach goes, as the Rules tab's boxes say: unless changed the alarm tone "
+		   "and the buzz over and over, the torch and the screen's frame, until it is answered. A highlight wins "
+		   "over a ban."),
+		tr("Heard as a normal notification, as far as the reach goes: its sound once and a buzz, as the phone's "
+		   "sound mode allows. For a phone whose own notification sound and vibration are off, where whatever "
+		   "is not marked is shown silently."),
 		QStringLiteral("More like this; once sure, never hidden."),
 		QStringLiteral("Less like this; once sure, shown without Hydra's alert, even where a rule makes "
 		               "it loud. Its app's own sound is the app's: Android lets no other app silence it."),
@@ -383,7 +389,8 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	  QStringLiteral("One a line: loud, leave or hide, then fields and patterns -- app, channel, category, "
 	                 "from, text; a word, a \"phrase\" or a /pattern/. The stronger wins: loud over leave "
 	                 "over hide. And forget lines: forget 90d, forget 2GB, each with a search after it. "
-	                 "A loud rule may say what it does on the phone first: loud alarm app com.door."),
+	                 "A loud rule may say what it does on the phone first: loud audible app com.chat is a normal "
+	                 "notification's sound and buzz, loud highlight app com.door the bells and whistles."),
 	  rules);
 	rules_help->setWordWrap(true);
 	rv->addWidget(rules_help);
@@ -400,18 +407,45 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	// the words of: a click writes the `alert` line into the text above,
 	// saved with the rest, and the text sets the boxes as it is typed.
 	auto *alert_row = new flow_layout;
-	alert_row->addWidget(new QLabel(QStringLiteral("A loud one, on the phone:"), rules));
-	m_torch = new QCheckBox(QStringLiteral("Flash the &torch"), rules);
-	m_torch->setObjectName(QStringLiteral("notification_alert_torch"));
-	m_alarm = new QCheckBox(QStringLiteral("Sound an &alarm"), rules);
-	m_alarm->setObjectName(QStringLiteral("notification_alert_alarm"));
-	m_alarm->setToolTip(QStringLiteral("On the alarm stream, which silent mode does not quiet"));
-	m_screen = new QCheckBox(QStringLiteral("Frame the scr&een"), rules);
-	m_screen->setObjectName(QStringLiteral("notification_alert_screen"));
-	m_screen->setToolTip(QStringLiteral("On a locked phone, a black screen with a band of the app's colour "
-	                                    "pulsing round its edge; a tap on it shows the notification"));
-	m_torch->setToolTip(QStringLiteral("Two short flashes every second and a half"));
-	for (QCheckBox *c : { m_torch, m_alarm, m_screen }) {
+	alert_row->addWidget(new QLabel(tr("What Highlight does, on the phone:"), rules));
+	// What a plain Highlight does: the `alert` line. The button puts back
+	// the highlight's own.
+	auto *tier_highlight = new QPushButton(tr("As a hi&ghlight"), rules);
+	tier_highlight->setObjectName(QStringLiteral("notification_alert_tier_highlight"));
+	tier_highlight->setToolTip(tr("The alarm tone and the buzz over and over, the torch and the frame, until it "
+	                              "is answered or five minutes have gone"));
+	alert_row->addWidget(tier_highlight);
+	const struct { const char *name, *text, *tip; int flag; } effects[] = {
+		{ "notification_alert_chime", QT_TR_NOOP("&Chime"),
+		  QT_TR_NOOP("The notification sound, once, at the alarm volume"), notification_alert_chime },
+		{ "notification_alert_vibrate", QT_TR_NOOP("Vi&brate"),
+		  QT_TR_NOOP("A short buzz; with the tone, over and over. As an alarm vibrates, so it is felt with the "
+		             "phone's notification vibration off"), notification_alert_vibrate },
+		{ "notification_alert_tone", QT_TR_NOOP("Alarm t&one"),
+		  QT_TR_NOOP("The alarm tone, looping, on the alarm stream, which silent mode does not quiet"),
+		  notification_alert_tone },
+		{ "notification_alert_torch", QT_TR_NOOP("Flash the &torch"),
+		  QT_TR_NOOP("Two short flashes every second and a half"), notification_alert_torch },
+		{ "notification_alert_screen", QT_TR_NOOP("Frame the scr&een"),
+		  QT_TR_NOOP("On a locked phone, a black screen with a band of the app's colour pulsing round its edge; "
+		             "a tap on it shows the notification"), notification_alert_screen },
+	};
+	for (const auto &e : effects) {
+		auto *c = new QCheckBox(tr(e.text), rules);
+		c->setObjectName(QLatin1String(e.name));
+		c->setToolTip(tr(e.tip));
+		m_effects << qMakePair(c, e.flag);
+	}
+	const auto set_tier = [this](int alert) {
+		m_showing_alert = true;
+		for (const auto &e : std::as_const(m_effects))
+			e.first->setChecked(alert & e.second);
+		m_showing_alert = false;
+		write_alert();
+	};
+	connect(tier_highlight, &QPushButton::clicked, this, [set_tier] { set_tier(k_notification_alert_highlight); });
+	for (const auto &e : std::as_const(m_effects)) {
+		QCheckBox *c = e.first;
 		alert_row->addWidget(c);
 		connect(c, &QCheckBox::toggled, this, &notification_window::write_alert);
 	}
@@ -419,9 +453,7 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	// Tried as ticked, for five seconds: the same code a loud one runs.
 	auto *try_alert = new QPushButton(QStringLiteral("Tr&y"), rules);
 	connect(try_alert, &QPushButton::clicked, this, [this] {
-		const int alert = (m_torch->isChecked() ? notification_alert_torch : 0)
-		                | (m_alarm->isChecked() ? notification_alert_alarm : 0)
-		                | (m_screen->isChecked() ? notification_alert_screen : 0);
+		const int alert = effects_ticked();
 		const char *cls = "se/vibes/hydra/LoudAlert";
 		QJniObject::callStaticMethod<void>(cls, "start", "(Landroid/content/Context;Ljava/lang/String;I)V",
 		                                   QNativeInterface::QAndroidApplication::context().object(),
@@ -673,10 +705,17 @@ void notification_window::check_rules() {
 	m_rule_problems->setVisible(!r.problems.isEmpty());
 	m_save->setEnabled(m_rules->toPlainText() != m_store->rules_text);
 	m_showing_alert = true;
-	m_torch->setChecked(r.alert & notification_alert_torch);
-	m_alarm->setChecked(r.alert & notification_alert_alarm);
-	m_screen->setChecked(r.alert & notification_alert_screen);
+	for (const auto &e : std::as_const(m_effects))
+		e.first->setChecked(r.alert & e.second);
 	m_showing_alert = false;
+}
+
+int notification_window::effects_ticked() const {
+	int alert = 0;
+	for (const auto &e : m_effects)
+		if (e.first->isChecked())
+			alert |= e.second;
+	return alert;
 }
 
 // Replaces the `alert` line that counts, or adds one at the end: a file
@@ -684,9 +723,7 @@ void notification_window::check_rules() {
 void notification_window::write_alert() {
 	if (m_showing_alert)
 		return;
-	const int alert = (m_torch->isChecked() ? notification_alert_torch : 0)
-	                | (m_alarm->isChecked() ? notification_alert_alarm : 0)
-	                | (m_screen->isChecked() ? notification_alert_screen : 0);
+	const int alert = effects_ticked();
 	const QString line = QStringLiteral("alert ") + notification_alert_words(alert);
 	QString text = m_rules->toPlainText();
 	const int at = notification_rules::parse(text).alert_line;
