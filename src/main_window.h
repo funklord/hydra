@@ -91,8 +91,7 @@ class filter_list;
 class cosmetic_filters;
 class request_filter;
 struct stream_context;
-class keepass_bridge;
-class autofill_controller;
+class keepass_window;
 class consent_blocker;
 class antiadblock_watch;
 class local_proxy;
@@ -121,11 +120,13 @@ bool scheme_is_insecure(const QUrl &url);
 // (sec 19.3) both need to rearrange later.
 class main_window : public QWidget {
 	Q_OBJECT
-	// The kiosk component (Kconfig KIOSK) moves the page between this
-	// window's stack and its stage, which needs the stack, the placeholder
-	// and the page's own fullscreen; a friend rather than a public surface
-	// that would exist for one component.
+	// Components that need the window's insides: kiosk mode (Kconfig KIOSK)
+	// moves the page between this window's stack and its stage, and
+	// KeePassXC (KEEPASS) uses the status bar, the view in front and the
+	// policy. Friends rather than a public surface that would exist for one
+	// component each.
 	friend class kiosk_mode;
+	friend class keepass_window;
 public:
 	// The factory and policy engine are injected rather than constructed here:
 	// that is what keeps this class free of any engine-specific type, and it
@@ -275,7 +276,6 @@ private slots:
 	void forget_subtree(node *n);
 	// Put the password key back to its resting state: present, greyed, and
 	// saying why. Shared by creation and by every navigation.
-	void reset_key_action();
 	void save_tree_soon();
 	// The view state's equivalent, on a timer of its own. See the definition
 	// for why it is not the same timer as the tree's.
@@ -380,14 +380,6 @@ private slots:
 	void open_reorganizer();
 	void open_media();
 	void open_filter_evolution();
-	void toggle_password_manager();
-	void ask_to_pair();
-	void link_keepass(bool ask, std::function<void()> then);
-	void keepass_settled();
-	bool keepass_link_for_form(std::function<void()> then);
-	void forget_keepass_pairing();
-	// The Passwords menu's first and last entries, from the live state.
-	void refresh_keepass_menu();
 	void start_element_picker();
 	void open_site_rules();
 	// One click, at the moment something got through. See annoyance_log.h for
@@ -446,11 +438,6 @@ private:
 	void refresh_banner_affordance();
 	// Connect a per-view consent blocker's signals to the window.
 	void wire_consent(consent_blocker *c);
-	// The autofill controller of the view in front, or null. The toolbar key
-	// and the generate action act on the current page.
-	autofill_controller *current_autofill() const;
-	// Connect a per-view autofill controller's window-level signals.
-	void wire_autofill(autofill_controller *c);
 	// **Give up the path to a file that is there and would not load.**
 	//
 	// Every store in this window loads a file at startup and saves it back
@@ -1030,21 +1017,8 @@ public:
 	// to the address it was shown for (`blocked_page`). Made here so a page
 	// cannot forge one; used once.
 	QHash<QString, QUrl> m_page_block_tokens;
-	keepass_bridge     *m_keepass       = nullptr;
-	std::function<void()> m_keepass_then;     // set while a link is under way
-	bool                  m_keepass_ask = false;
-	// **Whether this run is paired and KeePassXC said so**, set by its answer
-	// to a test or a pairing and cleared by an error, so the Passwords menu
-	// can say what state it is in rather than always offering to connect.
-	bool                  m_keepass_verified = false;
-	QAction              *m_keepass_action   = nullptr;
-	QAction              *m_keepass_forget   = nullptr;
-	QElapsedTimer         m_keepass_failed;
-	// One autofill controller per view now, parented to the view and found
-	// through it -- see `current_autofill` and the per-view creation in
-	// `open_node`. There is no shared one: it delivered a filled credential to
-	// every open tab (project.md, confirmed on device), because its
-	// `credentials_ready` signal was registered in every view's QWebChannel.
+	// Passwords from KeePassXC (keepass.h), or null in a build without them.
+	keepass_window     *m_keepass       = nullptr;
 	consent_blocker     *m_consent      = nullptr;
 	antiadblock_watch   *m_antiadblock  = nullptr;
 	// Sites already fixed this session, so a page that keeps checking cannot
@@ -1097,7 +1071,6 @@ public:
 	Qt::WindowStates    m_fs_state;
 	void enter_page_fullscreen(web_view_backend *view);
 	void leave_page_fullscreen(bool tell_page);
-	QAction            *m_key_action    = nullptr;
 	QString             m_filters_path;
 	QString             m_subs_index;      // filters-subscribed.json
 	QString             m_subs_dir;        // filters-subscribed/, the bodies
@@ -1202,10 +1175,6 @@ public:
 	// default to unchecked without condemning anyone to answering forever.
 	QHash<QString, bool> m_session_permissions;
 
-	// The page's autofill controller a person just asked something of, by
-	// the key or Generate Password; its next refusal is said on the status
-	// bar, and the page's own asking on load is not.
-	QPointer<autofill_controller> m_autofill_asked;
 
 	// **Which refusals have already been said out loud**, keyed the same way as
 	// the answers above and for the same reason: a page may ask in a loop, and a

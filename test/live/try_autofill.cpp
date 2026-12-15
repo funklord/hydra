@@ -171,6 +171,14 @@ static QLineEdit *address_bar(QWidget *w) {
 // is no object name to use; by position would break the moment another action
 // is added, which is exactly how a harness in this project once reported the
 // wrong pane for weeks.
+// Tools > Passwords > Connect to KeePassXC, the way a person reaches it.
+static void connect_keepass(QWidget &w) {
+	if (auto *a = w.findChild<QAction *>("keepass_connect"))
+		a->trigger();
+	else
+		qWarning("try_autofill: the window has no keepass_connect action");
+}
+
 static QAction *key_action(QWidget *w) {
 	for (QToolBar *bar : w->findChildren<QToolBar *>())
 		for (QAction *a : bar->actions())
@@ -753,7 +761,7 @@ int main(int argc, char *argv[]) {
 			const QString stale_key = QString::fromLatin1(QByteArray(32, 'k').toBase64());
 			credential_store::save(stale, stale_key);
 			bridge->set_association(stale, stale_key);
-			QMetaObject::invokeMethod(&w, "toggle_password_manager");
+			connect_keepass(w);
 			const bool again = wait_for([&] {
 				return bridge->association_id() != stale;
 			}, 40000);
@@ -767,7 +775,7 @@ int main(int argc, char *argv[]) {
 			QObject scope;
 			QObject::connect(bridge, &keepass_bridge::associated_changed, &scope,
 			                 [&accepted](bool ok, const QString &) { accepted = ok; });
-			QMetaObject::invokeMethod(&w, "toggle_password_manager");
+			connect_keepass(w);
 			check(wait_for([&] { return accepted; }, 15000),
 			      "and Connect after that finds it accepted, asking nobody");
 		}

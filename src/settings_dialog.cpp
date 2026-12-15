@@ -5,7 +5,6 @@
 #include "download_manager.h"
 #include "download_route.h"
 #include "flow_layout.h"
-#include "autofill_controller.h"
 #include "main_window.h"
 #include "model_picker_dialog.h"
 #include "ollama_provider.h"
@@ -55,6 +54,7 @@
 #include "settings_bundle.h"
 #include "settings_ui.h"
 #include "kiosk.h"
+#include "keepass.h"
 #include "theme.h"
 #include <QHBoxLayout>
 #include <QScreen>
@@ -414,12 +414,12 @@ void set_feed_acting(bool on) {
 bool autofill_https_only() {
 	QSettings s = open_settings();
 	return s.value("autofill/httpsOnly",
-	                autofill_controller::k_https_only_default).toBool();
+	                k_autofill_https_only_default).toBool();
 }
 
 void set_autofill_https_only(bool on) {
 	QSettings s = open_settings();
-	store_choice(s, "autofill/httpsOnly", on, autofill_controller::k_https_only_default);
+	store_choice(s, "autofill/httpsOnly", on, k_autofill_https_only_default);
 	s.sync();
 }
 
@@ -1679,26 +1679,9 @@ void settings_dialog::build_privacy_page(QWidget *page) {
 	connect(m_search_engine, &QLineEdit::textChanged, this, say_if_broken);
 	say_if_broken();
 
-	// **The switch the autofill feature's own description already promised.**
-	// `policy.cpp` says autofill is "limited to HTTPS pages unless that
-	// requirement is turned off", and until this there was nothing to turn it
-	// off with: `autofill_controller::set_https_only` existed and its only
-	// caller in the tree was a test.
-	//
-	// On this page rather than beside the permission tri-states, because it is
-	// not a per-site answer -- it is one rule about where a password may be
-	// typed at all, and the tri-state for autofill governs *whether*, not
-	// *where*.
-	v->addWidget(section_heading("Autofill", page));
-	m_autofill_https = new QCheckBox(page);
-	m_autofill_https->setObjectName("autofill_https_only");
-	v->addWidget(settings_row(
-	  "Only fill passwords on HTTPS pages",
-	  "Filling a saved password into a page served over plain HTTP puts it on "
-	  "the wire, where anything between you and the site can read it. Turn "
-	  "this off only for something like a printer or a router on your own "
-	  "network that offers no HTTPS at all.",
-	  m_autofill_https, page));
+	// Autofill's rows, where the build has KeePassXC (Kconfig KEEPASS).
+	if (QWidget *rows = keepass_settings_rows(page, &m_autofill_https))
+		v->addWidget(rows);
 
 	v->addWidget(section_heading("Push messages", page));
 	m_push = new QCheckBox(page);
@@ -1878,12 +1861,10 @@ void settings_dialog::restore_page_defaults(int page) {
 		// have pressed that button to undo.
 		if (m_search_engine)
 			put_value(m_search_engine, settings_store::default_search_engine());
-		// The controller's own default, named on the class rather than
-		// retyped here -- the same rule as the fresh objects the pages below
-		// read, without constructing one that needs a bridge and a policy.
+		// The stored setting's own default, named rather than retyped.
 		if (m_autofill_https)
 			m_autofill_https->setChecked(
-			  autofill_controller::k_https_only_default);
+			  settings_store::k_autofill_https_only_default);
 		if (m_push)
 			m_push->setChecked(false);
 		// Site exceptions are deliberately left alone. They are decisions about

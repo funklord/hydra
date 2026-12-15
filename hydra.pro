@@ -150,6 +150,11 @@ MIRROR_SOURCES = src/mirror.cpp src/session_import.cpp src/session_mirror.cpp
 MIRROR_HEADERS = src/session_import.h src/session_mirror.h
 KIOSK_SOURCES = src/kiosk.cpp src/kiosk_controller.cpp
 KIOSK_HEADERS = src/kiosk_mode.h src/kiosk_controller.h
+HYDRA_COMPONENTS += KEEPASS
+KEEPASS_SOURCES = src/keepass.cpp src/keepass_bridge.cpp src/keepass_protocol.cpp \
+                  src/autofill_controller.cpp
+KEEPASS_HEADERS = src/keepass_window.h src/keepass_bridge.h src/keepass_protocol.h \
+                  src/autofill_controller.h src/autofill_script.h
 for(c, HYDRA_COMPONENTS) {
 	!equals(CONFIG_$${c}, y) {
 		SOURCES -= $$eval($${c}_SOURCES)

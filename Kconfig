@@ -44,6 +44,19 @@ config KIOSK
 	  was never kiosk mode (project.md #page-fullscreen-in-place). Saved
 	  kiosk settings are kept, unread.
 
+config KEEPASS
+	bool "Passwords from KeePassXC"
+	depends on !ANDROID
+	default y
+	help
+	  Pairing with a running KeePassXC, the toolbar's key that fills a
+	  login, Tools > Passwords (connect, generate, forget the pairing),
+	  saving a new login to the vault, and the setting that keeps
+	  passwords to HTTPS pages.
+
+	  Not on Android: KeePassXC's browser protocol reaches a desktop
+	  program over a local socket (project.md #android-desktop-only).
+
 config TORRENT
 	bool "BitTorrent downloads"
 	depends on HAVE_LIBTORRENT

@@ -399,6 +399,10 @@ QString default_search_engine();
 //
 // Defaults to true, which is what the controller's own member defaults to:
 // filling a password over plain HTTP puts it on the wire.
+// Where a saved password may be typed: HTTPS pages only, unless turned off.
+// The default lives here because the setting is stored in every build;
+// autofill_controller agrees with it (keepass.cpp asserts so).
+constexpr bool k_autofill_https_only_default = true;
 bool autofill_https_only();
 void set_autofill_https_only(bool on);
 // Whether sites may be woken by their own servers -- the Push API, through

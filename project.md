@@ -1423,6 +1423,7 @@ about a full build each, not part of `make test`.
 | `MIRROR` | `depends on !ANDROID` | importing and following another browser's tabs | `mirror`, `session_import`, `session_mirror` |
 | `TORRENT` | `depends on HAVE_LIBTORRENT` | BitTorrent downloads through libtorrent | links libtorrent; `torrent_download_source` keeps its own no-library form |
 | `KIOSK` | -- | View > Kiosk Mode (F11) and its settings page | `kiosk`, `kiosk_controller`; `kiosk_config` and the stored settings stay in every build |
+| `KEEPASS` | `depends on !ANDROID` | passwords from KeePassXC: the key, Tools > Passwords, autofill and saving | `keepass`, `keepass_bridge`, `keepass_protocol`, `autofill_controller`; the keyring (`credential_store`) and `box_crypto` stay, as the message store uses them |
 
 **What the machine has is a symbol too, found, never chosen**: Linux tests
 the compiler (`$(cc-option ...)`); here `tool/genconfig.py` asks pkg-config
@@ -1446,9 +1447,17 @@ component. The settings dialog's row helpers moved to `settings_ui.h` so a
 component's page is built like the dialog's own. Settings saved for a
 kiosk stay in a build without it, unread.
 
+**KeePassXC is one too** (`keepass.h`, the same shape): the window's
+pairing state, the toolbar's key, Tools > Passwords and each view's
+autofill controller moved into `keepass_window`, and the privacy page's
+Autofill rows come from the component. Desktop only, so the Android build
+no longer carries a password manager it hid -- the holder's "keepassxc
+only exists on desktop" (#android-desktop-only). The per-site Passwords
+permission stays in the policy, which is the browser's own.
+
 **The plan for the rest**, each moved under Kconfig as the mirror was --
 its own boundary header, its menus wired from inside, its sources under its
-symbol, smallest first: `KEEPASS`, `AI`, `MEDIA`, `SITE_APPS` (with
+symbol, smallest first: `AI`, `MEDIA`, `SITE_APPS` (with
 `MESSENGER` and `FEED` under it, and `FEED_JUDGE` depending on `AI`), and
 Android's `NOTIFICATIONS`. The tree, the page view, the policy engine and
 the filters are the browser itself and are not options.
@@ -30565,7 +30574,8 @@ size and Android version (API 35). Where a row says *checked*, it was.
 | Go: Back, Forward, Reload, Next/Previous Tab | work |
 | Go: Reload Ignoring Cache | **was a plain reload; works now** (checked: the page's picture fetched again, the cache used again after) |
 | Tools: Downloads, Notifications, Cookie Banners We Missed, Something Got Through Here, Site Controls, Settings | work |
-| Tools: Messenger, Facebook Feed; Passwords (KeePassXC); the toolbar key | hidden (desktop only, as before) |
+| Tools: Messenger, Facebook Feed | hidden (desktop only, as before) |
+| Tools: Passwords (KeePassXC); the toolbar key | not built (Kconfig KEEPASS is desktop only, #android-desktop-only) |
 | Tools: Follow Other Browsers | **hidden** -- see below |
 | Tools > Media: Find Media | works for what the page plays; the yt-dlp lookup is the desktop's, and now says so instead of "clone with --recurse-submodules" |
 | Tools > Media: Recent Readings | empty: readings come from yt-dlp lookups |
