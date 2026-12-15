@@ -245,11 +245,11 @@ int main(int argc, char **argv) {
 			       notification_seen::opened);
 		}
 		const notification_verdict v = f.judge(promo);
-		// **Shown, quietly** (holder, 2026-12-15: weakened ones "shouldn't
-		// sound an alarm/vibration, just pop up"): not hidden, no alert.
-		check(v.act == act::leave && v.alert == 0 && v.reason.startsWith("weakened, shown without an alert") &&
+		// **A tier down** (holder, 2026-12-15: "build strengthen and weaken
+		// stepping through the tiers"): from left, nothing deciding, hidden.
+		check(v.act == act::hide && v.alert == 0 && v.reason.startsWith("weakened, so hidden") &&
 		          v.reason.contains("com.game"),
-		       QString("weakened four times, the game's promotions are shown without an alert (%1)").arg(v.reason));
+		       QString("weakened four times, the game's promotions go a tier down, to hidden (%1)").arg(v.reason));
 		check(f.judge(friend_msg).act == act::leave, "a friend's message is not");
 		check(f.judge(friend_msg).rank > v.rank, "and ranks above it");
 
@@ -257,14 +257,29 @@ int main(int argc, char **argv) {
 			f.mark(make("com.game", "Your build", QString("Building finished in %1 min").arg(i + 2), "status"),
 			       notification_mark::strengthen);
 		const notification_verdict built = f.judge(make("com.game", "Your build", "Building finished in 9 min", "status"));
-		check(built.act == act::leave && built.reason.startsWith("strengthened"),
-		       QString("strengthened, one kind from that app is kept, though the app was weakened (%1)")
-		         .arg(built.reason));
+		const notification_record build9_early = make("com.game", "Your build", "Building finished in 9 min", "status");
+		check(built.act == act::loud && built.alert == k_notification_alert_audible &&
+		          built.reason.startsWith("strengthened, so audible"),
+		       QString("strengthened, one kind from that app goes a tier up to audible, though the app was "
+		               "weakened: positive wins (%1)").arg(built.reason));
 
-		notification_filter rules_win = f;
-		rules_win.rules = notification_rules::parse(QStringLiteral("leave app com.game\n"));
-		check(rules_win.judge(promo).act == act::leave && rules_win.judge(promo).reason.contains("line 1"),
-		       "a rule that keeps it overrides a weakening");
+		notification_filter steps_rule = f;
+		steps_rule.rules = notification_rules::parse(QStringLiteral("loud audible app com.game\n"));
+		check(steps_rule.judge(promo).act == act::leave && steps_rule.judge(promo).reason.contains("line 1"),
+		       QString("a rule's tier is stepped too: audible, weakened, is shown silently (%1)")
+		         .arg(steps_rule.judge(promo).reason));
+		notification_filter hide_rule = f;
+		hide_rule.rules = notification_rules::parse(QStringLiteral("hide app com.game\n"));
+		const notification_verdict kept = hide_rule.judge(build9_early);
+		check(kept.act == act::leave && kept.reason.startsWith("strengthened, so left silent"),
+		       QString("a hide rule, strengthened, is a tier up: shown (%1)").arg(kept.reason));
+		check(hide_rule.judge(promo).act == act::hide, "and the weakened kind stays hidden at the bottom");
+		notification_filter mark_wins = f;
+		mark_wins.mark(promo, notification_mark::audible,
+		               notification_filter::scope_of(promo, notification_filter::reach::channel));
+		check(mark_wins.judge(promo).act == act::loud &&
+		          mark_wins.judge(promo).alert == k_notification_alert_audible,
+		       "a mark of the person's own is not moved by what was learned");
 
 		notification_filter again;
 		again.from_json(f.to_json());
@@ -274,8 +289,9 @@ int main(int argc, char **argv) {
 		notification_filter loud_rule = f;
 		loud_rule.rules = notification_rules::parse(QStringLiteral("loud alarm app com.game\n"));
 		const notification_verdict quiet = loud_rule.judge(promo);
-		check(quiet.act == act::leave && quiet.alert == 0 && quiet.reason.startsWith("weakened, so shown without the alert"),
-		       QString("a loud rule sounds no alarm for a kind the person weakened (%1)").arg(quiet.reason));
+		check(quiet.act == act::loud && quiet.alert == k_notification_alert_audible &&
+		          quiet.reason.startsWith("weakened, so audible"),
+		       QString("a loud rule's alarm, weakened, is a tier down: audible, no tone (%1)").arg(quiet.reason));
 		check(loud_rule.judge(make("com.game", "Raid", "Your raid starts now", "alerts")).act == act::loud,
 		       "and still does for the app's other kinds");
 
@@ -293,6 +309,23 @@ int main(int argc, char **argv) {
 		       "but not the strengthening of another kind from the same app");
 		undone.unmark(build9);
 		check(!undone.judge(build9).reason.startsWith("strengthened"), "which its own Unmark takes back");
+
+		// Swiping away is how a read one is cleared: it orders the list and
+		// moves nothing a tier, however often (#notification-tiers).
+		notification_filter swiper;
+		for (int i = 0; i < 60; ++i)
+			swiper.observe(make(apps.at(i % apps.size()), QString("Note %1").arg(i), words.at(i % words.size())));
+		const notification_record news = make("com.paper", "Headline", "Parliament votes on the budget", "news");
+		const double rank_before = swiper.judge(news).rank;
+		for (int i = 0; i < 8; ++i)
+			swiper.seen(make("com.paper", QString("Headline %1").arg(i), "Parliament votes again", "news"),
+			            notification_seen::dismissed);
+		check(swiper.judge(news).act == act::leave && swiper.judge(news).rank < rank_before,
+		       QString("swiped away eight times: not hidden, only lower in the list (%1)")
+		         .arg(swiper.judge(news).reason));
+		notification_filter saved;
+		saved.from_json(swiper.to_json());
+		check(saved.judge(news).rank < rank_before, "and the swipes survive a save");
 
 		const QStringList feats = notification_filter::features(make("com.bank", "Code", "Your code is 482913"));
 		check(feats.contains("w:#6") && feats.contains("p:com.bank") && !feats.contains("w:is"),

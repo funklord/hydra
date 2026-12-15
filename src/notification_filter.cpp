@@ -658,7 +658,8 @@ notification_verdict notification_filter::judge(const notification_record &n) co
 	QStringList why_up, why_down;
 	const double up = m_up.belief(f, m_background, m_background_total, &why_up);
 	const double down = m_down.belief(f, m_background, m_background_total, &why_down);
-	const double learned = (up < 0 ? 0 : up) - (down < 0 ? 0 : down);
+	const double swiped = m_swiped.belief(f, m_background, m_background_total);
+	const double learned = (up < 0 ? 0 : up) - (down < 0 ? 0 : down) - (swiped < 0 ? 0 : swiped) / 2;
 
 	if (decides) {
 		v.act = decides->act;
@@ -669,32 +670,37 @@ notification_verdict notification_filter::judge(const notification_record &n) co
 		                                                        : QStringLiteral("banned"),
 		                            decides->source)
 		                   : QStringLiteral("rule on line %1: %2").arg(decides->line).arg(decides->source);
-	} else if (up >= k_sure) {
-		// **Positive wins**: a kind the person strengthened is never hidden,
-		// whatever else was learned about it.
-		v.reason = QStringLiteral("strengthened: ") + why_up.join(QStringLiteral(", "));
-	} else if (down >= k_sure) {
-		// **Weakened is shown, quietly** (holder, 2026-12-15: "notification
-		// that are weakened shouldn't sound an alarm/vibration, just pop
-		// up"): left as the app posted it, never hidden by what was learned
-		// and never given Hydra's alert. Hiding is a rule's or a ban's.
-		v.reason = QStringLiteral("weakened, shown without an alert: ") + why_down.join(QStringLiteral(", "));
 	} else {
 		v.reason = QStringLiteral("nothing says otherwise");
 	}
-	// **A loud rule gives way to a weakening** the learner is sure of (the
-	// same word): a kind the person turned down sounds no alarm, whatever
-	// a broader rule says. A loud mark of their own is the newer word, and
-	// marking replaces marks, so only a rule is overruled here.
-	if (v.act == action::loud && decides && !by_mark && down >= k_sure && up < k_sure) {
-		v.act = action::leave;
-		v.alert = 0;
-		v.reason = QStringLiteral("weakened, so shown without the alert of ") + v.reason;
-	}
-	// A rule's hide still loses to a strengthening the learner is sure of.
-	if (v.act == action::hide && decides && !by_mark && up >= k_sure) {
-		v.act = action::leave;
-		v.reason = QStringLiteral("strengthened, over ") + v.reason;
+	// **What was learned moves it a tier, once sure** (holder, 2026-12-15:
+	// "build strengthen and weaken stepping through the tiers"). The tiers,
+	// lowest first: hidden, left (shown silently, on a phone whose own
+	// notification sound is off), audible, highlight (#notification-tiers).
+	// Strengthen steps one up and Weaken one down, from what a rule
+	// decides, or from left where nothing does; **positive wins**, so a
+	// kind both learners are sure of steps up. A mark of the person's own is
+	// their explicit word, and is not moved.
+	if (!by_mark && (up >= k_sure || down >= k_sure)) {
+		const bool raise = up >= k_sure;
+		// A loud one with any of the highlight's effects is a highlight; a
+		// chime and a buzz, or nothing at all on the phone, is audible.
+		const int highlight_effects = notification_alert_tone | notification_alert_torch | notification_alert_screen;
+		const int was = v.act == action::hide ? 0
+		              : v.act == action::leave ? 1
+		              : (v.alert & highlight_effects) ? 3 : 2;
+		const int now = qBound(0, was + (raise ? 1 : -1), 3);
+		if (now != was) {
+			static const char *const names[] = { "hidden", "left silent", "audible", "highlighted" };
+			const QString over = decides ? QStringLiteral(" (over ") + v.reason + QLatin1Char(')') : QString();
+			v.act = now == 0 ? action::hide : now == 1 ? action::leave : action::loud;
+			v.alert = now == 3 ? (decides && was == 3 ? v.alert : rules.alert)
+			        : now == 2 ? k_notification_alert_audible : 0;
+			v.reason = QStringLiteral("%1, so %2: %3%4")
+			             .arg(raise ? QStringLiteral("strengthened") : QStringLiteral("weakened"),
+			                  QLatin1String(names[now]),
+			                  (raise ? why_up : why_down).join(QStringLiteral(", ")), over);
+		}
 	}
 	// **What cannot be dismissed cannot be hidden**: an ongoing notification
 	// or a foreground service's stays in the shade whatever is decided, so
@@ -761,7 +767,7 @@ void notification_filter::unmark(const notification_record &n) {
 	unmark_noise(n);
 	unmark_varies(n);
 	const QStringList f = features(n);
-	for (feed_learner *l : { &m_up, &m_down }) {
+	for (feed_learner *l : { &m_up, &m_down, &m_swiped }) {
 		// Bounded by the examples it holds: each pass takes one away.
 		for (int left = l->examples(true); left > 0; --left) {
 			if (l->belief(f, m_background, m_background_total) < k_sure)
@@ -885,10 +891,12 @@ void notification_filter::mark(const notification_record &n, notification_mark w
 
 void notification_filter::seen(const notification_record &n, notification_seen what) {
 	const QStringList f = features(n);
-	if (what == notification_seen::opened)
+	if (what == notification_seen::opened) {
 		m_down.teach(f, false);
-	else
-		m_down.teach(f, true);
+		m_swiped.teach(f, false);
+	} else {
+		m_swiped.teach(f, true);
+	}
 }
 
 QJsonObject notification_filter::to_json() const {
@@ -898,7 +906,8 @@ QJsonObject notification_filter::to_json() const {
 	return QJsonObject{ { "marks", QJsonArray::fromStringList(m_marks) },
 		                { "noise", QJsonArray::fromStringList(m_noise) },
 		                { "varies", QJsonArray::fromStringList(m_varies) },
-		                { "down", m_down.to_json() }, { "up", m_up.to_json() }, { "seen", bg } };
+		                { "down", m_down.to_json() }, { "up", m_up.to_json() },
+		                { "swiped", m_swiped.to_json() }, { "seen", bg } };
 }
 
 void notification_filter::from_json(const QJsonObject &o) {
@@ -915,6 +924,7 @@ void notification_filter::from_json(const QJsonObject &o) {
 		m_varies << v.toString();
 	m_down = feed_learner::from_json(o.value("down").toObject());
 	m_up = feed_learner::from_json(o.value("up").toObject());
+	m_swiped = feed_learner::from_json(o.value("swiped").toObject());
 	m_background.clear();
 	m_background_total = 0;
 	const QJsonObject bg = o.value("seen").toObject();

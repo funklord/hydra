@@ -345,9 +345,10 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		tr("Heard as a normal notification, as far as the reach goes: its sound once and a buzz, as the phone's "
 		   "sound mode allows. For a phone whose own notification sound and vibration are off, where whatever "
 		   "is not marked is shown silently."),
-		QStringLiteral("More like this; once sure, never hidden."),
-		QStringLiteral("Less like this; once sure, shown without Hydra's alert, even where a rule makes "
-		               "it loud. Its app's own sound is the app's: Android lets no other app silence it."),
+		tr("More like this: once Hydra is sure, from three or more, a tier up -- hidden to shown, shown to "
+		   "audible, audible to highlighted. Your own Highlight, Audible and Ban are not moved."),
+		tr("Less like this: once Hydra is sure, from three or more, a tier down -- highlighted to audible, "
+		   "audible to shown silently, shown to hidden. Your own Highlight, Audible and Ban are not moved."),
 		QStringLiteral("Always hidden, as far as the reach goes, unless something highlights or keeps it."),
 		QStringLiteral("Take back every mark that reaches this one: highlight, ban, noise, and what was "
 		               "learned from Strengthen and Weaken."),

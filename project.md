@@ -44597,9 +44597,8 @@ The pieces:
   - **Highlight and ban are decisions.** Each writes a rule, `loud` or
     `hide`, that the person can read.
   - **Strengthen and weaken are nudges** to the learners. Once a learner is
-    0.9 sure, a weakened kind is hidden, and a strengthened kind is never
-    hidden, even over a rule's `hide`.
-  - **A tap and an unopened swipe train as well**, more weakly.
+    0.9 sure, the kind moves a tier (#notification-tiers).
+  - **A tap and an unopened swipe train as well**, the list's order only.
   - **Features:** the app, app/channel, category, each sender, and each
     word of three letters or more. A number counts by its length (`w:#6`,
     a code), so "a six-digit code from the bank" can be learned without
@@ -44860,16 +44859,32 @@ and media keep theirs), and Hydra gives back sound to what deserves it:
   for a chime or a buzz alone.
 - **An Audible mark replaces a highlight at the same reach**, and the other
   way round: a mark's reach is read past the alert's words.
-- **Not built yet**: Strengthen and Weaken stepping through these tiers
-  once the learner is sure, and a warning when the phone's own
-  notification sound or vibration is still on.
+- **Strengthen and Weaken step through the tiers** (holder, 2026-12-15:
+  "build strengthen and weaken stepping through the tiers"). Once the
+  learner is sure (0.9, from three examples at least), Strengthen moves a
+  kind one tier up and Weaken one down, from what a rule in the file
+  decides, or from left where nothing does: a weakened `loud` rule is
+  audible, a weakened `loud audible` is left, a strengthened `hide` is
+  left, a weakened kind nothing decides is hidden. **Positive wins**: a
+  kind both learners are sure of steps up. **A mark of the person's own
+  is not moved** -- Highlight, Audible and Ban are their explicit word.
+- **Swipes and taps order the list and move nothing a tier.** Swiping
+  away is how a read notification is cleared, so a kind swiped often
+  would otherwise be hidden by learning -- the thing the holder turned
+  down that morning, and a call kept as theirs. They go to a learner of
+  their own (`swiped` in the store, which a store written before simply
+  lacks); a tap still counts against a weakening. Only Weaken hides.
+- **Not built yet**: a warning when the phone's own notification sound
+  or vibration is still on.
 
 Tested: `test_notification_filter` (the tiers' words, a rule's, an audible
 mark replacing a highlight) and `test_notification_window` (the five boxes,
 the highlight's button, the Audible button). The phone's side --
 vibration, the chime, the sound mode -- is the Fold3's to show.
 
-**Weakened is shown, quietly** (holder, 2026-12-15: "notification that are
+**Superseded the same day by the tiers above**, which put a weakened kind
+a tier down (hidden from left) by Weaken only. What follows is the step
+before. **Weakened is shown, quietly** (holder, 2026-12-15: "notification that are
 weakened shouldn't sound an alarm/vibration, just pop up"). A kind the person
 weakened -- by Weaken, or by swiping it away often enough -- was hidden once
 the learner was sure, and a `loud` rule covering it still set off Hydra's

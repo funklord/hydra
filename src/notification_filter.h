@@ -317,8 +317,12 @@ private:
 	QStringList        m_noise;        // reaches, as `app "P" channel "P/C"`
 	notification_rules m_noise_rules;  // the same, each read as `leave REACH`
 	QStringList        m_varies;       // reaches, as the noise's
-	feed_learner m_down;    // marked: weakened, banned, dismissed
+	feed_learner m_down;    // marked: weakened, banned; a tap teaches against it
 	feed_learner m_up;      // marked: strengthened, highlighted
+	// Swiped away unopened, or tapped: the order of the list only. Swiping
+	// is how a read notification is cleared, so it moves nothing a tier
+	// (#notification-tiers); a kind is hidden by learning only from Weaken.
+	feed_learner m_swiped;
 	QHash<QString, int> m_background;
 	int m_background_total = 0;
 };
