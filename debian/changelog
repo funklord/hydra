@@ -1,3 +1,14 @@
+hydra-browser (0.72-025) unstable; urgency=medium
+
+  * Notifications (Android): a kind the learner has weakened pops up
+    without Hydra's alarm, torch or vibration.
+  * Fullscreen: a page's own fullscreen is the page's, in Hydra's window,
+    on Android too; kiosk mode takes no part in it.
+  * Build: kiosk mode is a component (Kconfig KIOSK); BitTorrent is a
+    component offered where libtorrent is found.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Tue, 15 Dec 2026 04:24:17 +0100
+
 hydra-browser (0.72-024) unstable; urgency=medium
 
   * Build: which components a build has is chosen by Kconfig, as Linux
