@@ -102,7 +102,18 @@ int emoji_text(QPainter *p, const QPoint &at, const QString &text, const QFont &
 	QTextOption option;
 	option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
 	layout.setTextOption(option);
-	layout.setFormats(emoji_runs(text, font));
+	// **A link looks like one** (holder, 2026-12-15: "video links I sent
+	// that look like messages"): underlined, so the address and the
+	// preview's title under it read as a link a click opens.
+	QList<QTextLayout::FormatRange> runs = emoji_runs(text, font);
+	static const QRegularExpression address(QStringLiteral("https?://\\S+"));
+	for (auto it = address.globalMatch(text); it.hasNext();) {
+		const QRegularExpressionMatch m = it.next();
+		QTextCharFormat link;
+		link.setFontUnderline(true);
+		runs.append({ int(m.capturedStart()), int(m.capturedLength()), link });
+	}
+	layout.setFormats(runs);
 	layout.beginLayout();
 	qreal y = 0;
 	const qreal leading = QFontMetricsF(font).leading();
@@ -370,16 +381,26 @@ QString without_edited(const QString &text, bool *edited) {
 // lines read "Open photo" once or four times, under "<name> sent 7
 // photos"): each a line of its own in the kept text, and no word of the
 // message. Taken out wherever they are.
+//
+// **The big like, by its name** (holder, 2026-12-15: "it says 'Thumbs up
+// sign'"): Messenger's thumbs-up sent on its own is a picture whose alt is
+// the character's Unicode name, kept as words; a line that is only that
+// name is the thumbs-up emoji it shows.
 QString without_buttons(const QString &text) {
 	static const QRegularExpression button(
 	  QStringLiteral("^(?:Open (?:photo|video|attachment|GIF|sticker))$"),
 	  QRegularExpression::CaseInsensitiveOption);
-	if (!text.contains(QLatin1String("Open "), Qt::CaseInsensitive))
+	static const QRegularExpression like(QStringLiteral("^thumbs up sign$"), QRegularExpression::CaseInsensitiveOption);
+	const bool buttons = text.contains(QLatin1String("Open "), Qt::CaseInsensitive);
+	const bool likes = text.contains(QLatin1String("humbs up"), Qt::CaseInsensitive);
+	if (!buttons && !likes)
 		return text;
 	QStringList kept;
-	for (const QString &part : text.split(QLatin1Char('\n')))
-		if (!button.match(part.trimmed()).hasMatch())
-			kept << part;
+	for (const QString &part : text.split(QLatin1Char('\n'))) {
+		if (button.match(part.trimmed()).hasMatch())
+			continue;
+		kept << (like.match(part.trimmed()).hasMatch() ? QStringLiteral("\U0001F44D") : part);
+	}
 	return kept.join(QLatin1Char('\n')).trimmed();
 }
 

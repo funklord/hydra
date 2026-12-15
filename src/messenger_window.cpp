@@ -7,6 +7,8 @@
 #include "site_pictures.h"
 #include "web_view_backend.h"
 
+#include <QDialog>
+#include <QDir>
 #include <QMenu>
 #include <QCursor>
 #include <QEvent>
@@ -26,10 +28,13 @@
 #include <QLocale>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QShortcut>
+#include <QCoreApplication>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QVBoxLayout>
 
+#include <functional>
 #include <utility>
 
 namespace {
@@ -60,6 +65,82 @@ const char k_seen_source[] = R"JS((function () {
 
 QString when_text(const site_time::stamp &s) {
 	return site_time::shown(s);
+}
+
+}  // namespace
+
+namespace {
+
+// **A message's photos, large** (holder, 2026-12-15: "we can't click on
+// photos to see full size"): one at a time, fitted to the window, Left and
+// Right or the buttons for the others, Escape to close.
+class photo_view : public QWidget {
+public:
+	explicit photo_view(QWidget *parent) : QWidget(parent) {
+		setMinimumSize(200, 150);
+		setAutoFillBackground(true);
+		QPalette pal = palette();
+		pal.setColor(QPalette::Window, Qt::black);
+		setPalette(pal);
+	}
+	void show_image(const QImage &image) {
+		m_image = image;
+		update();
+	}
+
+protected:
+	void paintEvent(QPaintEvent *) override {
+		if (m_image.isNull())
+			return;
+		QPainter p(this);
+		p.setRenderHint(QPainter::SmoothPixmapTransform);
+		const QSize fit = m_image.size().scaled(size(), Qt::KeepAspectRatio);
+		const QRect at(QPoint((width() - fit.width()) / 2, (height() - fit.height()) / 2), fit);
+		p.drawImage(at, m_image);
+	}
+
+private:
+	QImage m_image;
+};
+
+void show_photos(QWidget *parent, const QList<QImage> &pictures, const QString &title) {
+	if (pictures.isEmpty())
+		return;
+	QDialog dlg(parent);
+	dlg.setWindowTitle(title);
+	auto *box = new QVBoxLayout(&dlg);
+	auto *view = new photo_view(&dlg);
+	box->addWidget(view, 1);
+	auto *row = new QHBoxLayout;
+	auto *back = new QPushButton(QCoreApplication::translate("messenger_window", "\u2190 &Previous"), &dlg);
+	auto *where = new QLabel(&dlg);
+	auto *next = new QPushButton(QCoreApplication::translate("messenger_window", "&Next \u2192"), &dlg);
+	row->addWidget(back);
+	row->addStretch(1);
+	row->addWidget(where);
+	row->addStretch(1);
+	row->addWidget(next);
+	box->addLayout(row);
+	int at = 0;
+	const auto show_at = [&](int i) {
+		at = (i + int(pictures.size())) % int(pictures.size());
+		view->show_image(pictures.at(at));
+		where->setText(QCoreApplication::translate("messenger_window", "%1 of %2  (%3 \u00d7 %4)")
+		                 .arg(at + 1).arg(pictures.size())
+		                 .arg(pictures.at(at).width()).arg(pictures.at(at).height()));
+	};
+	QObject::connect(back, &QPushButton::clicked, &dlg, [&] { show_at(at - 1); });
+	QObject::connect(next, &QPushButton::clicked, &dlg, [&] { show_at(at + 1); });
+	back->setEnabled(pictures.size() > 1);
+	next->setEnabled(pictures.size() > 1);
+	auto *left = new QShortcut(QKeySequence(Qt::Key_Left), &dlg);
+	auto *right = new QShortcut(QKeySequence(Qt::Key_Right), &dlg);
+	QObject::connect(left, &QShortcut::activated, &dlg, [&] { show_at(at - 1); });
+	QObject::connect(right, &QShortcut::activated, &dlg, [&] { show_at(at + 1); });
+	show_at(0);
+	const QSize room = parent ? parent->window()->size() : QSize(1000, 750);
+	dlg.resize(room.width() * 9 / 10, room.height() * 9 / 10);
+	dlg.exec();
 }
 
 }  // namespace
@@ -171,34 +252,70 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	m_lines->setResizeMode(QListView::Adjust);
 	// **A message's links open** (holder, 2026-12-14): a click on a line
 	// with one link opens it, with several a menu of them; the same menu
-	// on the context click.
+	// on the context click. **And its photos and videos** (holder,
+	// 2026-12-15: "we can't click on photos to see full size, nor on videos
+	// to watch them"): a line with photos opens them large, a video plays
+	// in a tab; where a line has more than one of these, a menu.
 	m_lines->setContextMenuPolicy(Qt::CustomContextMenu);
-	const auto links_menu = [this](const QModelIndex &index, const QPoint &at, bool one_opens) {
+	const auto line_menu = [this](const QModelIndex &index, const QPoint &at, bool one_opens) {
 		if (!index.isValid())
 			return;
-		const QList<QUrl> links = messenger_cards::links_in(index.data(messenger_cards::text_role).toString());
-		if (links.isEmpty())
-			return;
-		if (one_opens && links.size() == 1) {
-			emit open_link(links.first());
-			return;
+		QList<QPair<QString, std::function<void()>>> acts;
+		const QDir dir(messenger_app::photo_dir());
+		const QStringList photo_files = index.data(messenger_cards::photo_files_role).toStringList();
+		const QString key = index.data(messenger_cards::line_key_role).toString();
+		const bool shows_photos = !index.data(messenger_cards::photos_role).isNull();
+		if (!photo_files.isEmpty() || shows_photos) {
+			const QString thread = m_thread;
+			acts << qMakePair(tr("View photos"), std::function<void()>([this, dir, photo_files, thread, key] {
+				QList<QImage> pictures;
+				for (const QString &f : photo_files) {
+					const QImage image(dir.filePath(f));
+					if (!image.isNull())
+						pictures << image;
+				}
+				if (pictures.isEmpty())
+					pictures = m_app->photos(thread, key);
+				qInfo("messenger: showing %lld photo(s) of a line of %s (%lld on disk)",
+				      qint64(pictures.size()), qPrintable(thread), qint64(photo_files.size()));
+				show_photos(this, pictures, tr("Photos"));
+			}));
 		}
-		QMenu menu(this);
-		for (const QUrl &u : links) {
+		const QStringList videos = index.data(messenger_cards::video_files_role).toStringList();
+		for (int i = 0; i < videos.size(); ++i) {
+			const QUrl file = QUrl::fromLocalFile(dir.filePath(videos.at(i)));
+			acts << qMakePair(videos.size() == 1 ? tr("Play the video") : tr("Play video %1").arg(i + 1),
+			                  std::function<void()>([this, file] {
+				                  qInfo("messenger: playing a kept video, %s", qPrintable(file.fileName()));
+				                  emit open_link(file);
+			                  }));
+		}
+		for (const QUrl &u : messenger_cards::links_in(index.data(messenger_cards::text_role).toString())) {
 			QString shown = u.toDisplayString();
 			if (shown.size() > 80)
 				shown = shown.left(77) + QStringLiteral("…");
-			QAction *a = menu.addAction(messenger_cards::facebook_video(u) ? QStringLiteral("Watch ") + shown
-			                                                               : QStringLiteral("Open ") + shown);
-			connect(a, &QAction::triggered, this, [this, u] { emit open_link(u); });
+			acts << qMakePair(messenger_cards::facebook_video(u) ? tr("Watch %1").arg(shown) : tr("Open %1").arg(shown),
+			                  std::function<void()>([this, u] { emit open_link(u); }));
+		}
+		if (acts.isEmpty())
+			return;
+		if (one_opens && acts.size() == 1) {
+			acts.first().second();
+			return;
+		}
+		QMenu menu(this);
+		for (const auto &a : std::as_const(acts)) {
+			QAction *act = menu.addAction(a.first);
+			const std::function<void()> run = a.second;
+			connect(act, &QAction::triggered, this, [run] { run(); });
 		}
 		menu.exec(at);
 	};
-	connect(m_lines, &QListView::clicked, this, [this, links_menu](const QModelIndex &index) {
-		links_menu(index, QCursor::pos(), true);
+	connect(m_lines, &QListView::clicked, this, [line_menu](const QModelIndex &index) {
+		line_menu(index, QCursor::pos(), true);
 	});
-	connect(m_lines, &QWidget::customContextMenuRequested, this, [this, links_menu](const QPoint &pos) {
-		links_menu(m_lines->indexAt(pos), m_lines->viewport()->mapToGlobal(pos), false);
+	connect(m_lines, &QWidget::customContextMenuRequested, this, [this, line_menu](const QPoint &pos) {
+		line_menu(m_lines->indexAt(pos), m_lines->viewport()->mapToGlobal(pos), false);
 	});
 	rv->addWidget(m_lines, 1);
 	m_note = new QLabel(QStringLiteral("Read-only here: reply with Open in a Tab."), right);

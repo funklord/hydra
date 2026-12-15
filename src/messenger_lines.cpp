@@ -17,7 +17,8 @@ bool messenger_lines::row::same(const row &o) const {
 	       outgoing == o.outgoing && failed == o.failed && run_start == o.run_start &&
 	       run_end == o.run_end && name_shown == o.name_shown && call.is == o.call.is &&
 	       photo_keys == o.photo_keys && art == o.art && art_sizes == o.art_sizes &&
-	       reactions == o.reactions && face == o.face && context == o.context;
+	       reactions == o.reactions && face == o.face && context == o.context &&
+	       photo_files == o.photo_files && video_files == o.video_files;
 }
 
 QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lines,
@@ -194,6 +195,29 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 					r.photos << p;
 					r.photo_keys << p.cacheKey();
 				}
+		// What is on disk at full size: photos to look at, videos to play
+		// (holder, 2026-12-15: "we can't click on photos to see full size,
+		// nor on videos to watch them").
+		for (const char *key : { "photos", "videos" })
+			for (const QJsonValue &v : l.extra.value(QLatin1String(key)).toArray()) {
+				const QString file = v.toObject().value(QLatin1String("file")).toString();
+				if (!file.isEmpty())
+					(key[0] == 'v' ? r.video_files : r.photo_files) << file;
+			}
+		if (!r.video_files.isEmpty()) {
+			const QString play = tr("\u25B6 %n video(s), click to play", nullptr, int(r.video_files.size()));
+			r.text = r.text.trimmed().isEmpty() ? play : r.text + QLatin1Char('\n') + play;
+			r.bare = false;
+		}
+		// **More than the page drew**: Messenger shows four tiles of a
+		// message's photos and keeps the rest behind its own viewer, which
+		// a reading does not open; the count is the page's heading's.
+		const int held = l.extra.value(QLatin1String("photo_count")).toInt();
+		if (!r.photos.isEmpty() && held > r.photos.size()) {
+			const QString more = tr("+%n more only on Messenger's page (Open in a Tab)", nullptr,
+			                        held - int(r.photos.size()));
+			r.text = r.text.trimmed().isEmpty() ? more : r.text + QLatin1Char('\n') + more;
+		}
 		// The whole line as text, for a screen reader and the drivers.
 		const QString said = r.photos.isEmpty() || !r.text.trimmed().isEmpty()
 		                         ? r.text
@@ -396,6 +420,12 @@ QVariant messenger_lines::data(const QModelIndex &index, int role) const {
 		return r.bare;
 	case reactions_role:
 		return r.reactions;
+	case line_key_role:
+		return r.key;
+	case photo_files_role:
+		return r.photo_files;
+	case video_files_role:
+		return r.video_files;
 	case context_role:
 		return r.context;
 	case avatar_role: {

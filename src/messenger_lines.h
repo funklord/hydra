@@ -87,6 +87,8 @@ private:
 		messenger_cards::call_reading call;
 		QList<QImage> photos;
 		QList<qint64> photo_keys;   // to tell a row's photos changed
+		QStringList photo_files;    // full size, on disk, relative to the photo folder
+		QStringList video_files;
 		QList<QUrl> art;
 		QList<QSize> art_sizes;
 		bool bare = false;          // art only: no words of its own

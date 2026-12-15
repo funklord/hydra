@@ -1204,6 +1204,14 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			site_line l;
 			l.id   = field(o, "id");
 			l.text = field(o, "text", message_store::k_text_max);
+			// **How many photos the message holds**, from the page's heading
+			// ("Madelene sent 6 photos"), read before the heading goes as a
+			// name: Messenger draws four tiles and puts the rest behind its
+			// own viewer (holder, 2026-12-15: "the 6 photos she just sent are
+			// only 4").
+			static const QRegularExpression sent_n(QStringLiteral("\\bsent (\\d{1,3}) (photos|videos|attachments)\\b"));
+			if (const QRegularExpressionMatch m = sent_n.match(l.text); m.hasMatch())
+				l.extra.insert(QStringLiteral("photo_count"), m.captured(1).toInt());
 			const label_reading r = read_label(field(o, "label", 600));
 			l.sender   = r.sender;
 			// **What the label quotes is the message; what comes before it in

@@ -30167,6 +30167,31 @@ an encrypted chat does: it arrives red as drawn, the window shows it with
 the message, nothing fetched; with the copying step removed, both checks
 fail.
 
+**Madelene's conversation, 2026-12-15** (holder: "Thumbs up sign" on a
+message, "video links I sent that look like messages", "the 6 photos she
+just sent are only 4", "we can't click on photos to see full size, nor on
+videos to watch them"):
+
+- **The big like** is a picture whose alt is the character's Unicode name;
+  a line that is only "Thumbs up sign" is drawn, and exported, as 👍.
+- **Four of six**: Messenger draws four tiles of a message's photos and
+  keeps the rest behind its own viewer, which a reading does not open (the
+  shape recording: an `h4` "<name> sent 6 photos" over four empty tiles).
+  The count was in that heading, which the reading drops as a name; it is
+  read first now (`photo_count`), and the window says "+2 more only on
+  Messenger's page". Fetching the rest would mean opening Facebook's
+  viewer on the hidden page; not built.
+- **A click opens what a line holds**: its photos large, from the full
+  size kept on disk (one at a time, Left and Right), a kept video in a tab,
+  a link; with several, a menu. A kept video is said under the line
+  ("▶ 1 video, click to play"), where nothing showed it before.
+- **A link is underlined**, so a sent link and its preview's title read as
+  a link and not as words.
+
+Tested: `test_messenger_view` (the like, the count, the files and the
+video said); `try_site_app` 120/0 unchanged. The click and the viewer are
+not driven by a test yet.
+
 ### A notification for a new message, when chosen (2026-12-03) {#site-app-notify}
 
 Status:  settled 2026-12-03

@@ -191,6 +191,43 @@ int main(int argc, char **argv) {
 		      "reactions are drawn with their counts, and said to a reader");
 	}
 
+	// The holder, 2026-12-15, on Madelene's conversation: "Thumbs up sign"
+	// on a message, "the 6 photos she just sent are only 4", and "we can't
+	// click on photos to see full size, nor on videos to watch them".
+	section("a like, the photos not drawn, and what a click can open");
+	{
+		messenger_lines m;
+		QList<site_line> ls = span(0, 3);
+		ls[0].text = "Ana Lind\nThumbs up sign";
+		ls[1].text = "";
+		ls[1].extra.insert("photo_count", 6);
+		QJsonArray photos;
+		for (int i = 0; i < 4; ++i)
+			photos.append(QJsonObject{ { "file", QString("t/mid.1-%1.jpg").arg(i) }, { "n", i } });
+		ls[1].extra.insert("photos", photos);
+		ls[2].extra.insert("videos", QJsonArray{ QJsonObject{ { "file", "t/mid.2-v0.mp4" }, { "n", 0 } } });
+		QImage tile(40, 30, QImage::Format_RGB32);
+		tile.fill(Qt::red);
+		m.set_lines(ls, [&tile](const QString &id) {
+			return id == "mid.000001" ? QList<QImage>{ tile, tile, tile, tile } : QList<QImage>{};
+		});
+		const QModelIndex like = m.index(1), shots = m.index(2), film = m.index(3);
+		check(like.data(messenger_cards::text_role).toString() == QString::fromUtf8("\xF0\x9F\x91\x8D"),
+		      QString("the big like is the thumbs up, its name heading gone (%1)")
+		        .arg(like.data(messenger_cards::text_role).toString()));
+		check(shots.data(messenger_cards::text_role).toString().contains("+2 more") &&
+		          shots.data(messenger_cards::photo_files_role).toStringList().size() == 4 &&
+		          shots.data(messenger_cards::line_key_role).toString() == "mid.000001",
+		      QString("four of six photos: the two the page did not draw are said (%1)")
+		        .arg(shots.data(messenger_cards::text_role).toString()));
+		check(film.data(messenger_cards::video_files_role).toStringList() == QStringList{ "t/mid.2-v0.mp4" } &&
+		          film.data(messenger_cards::text_role).toString().contains("video"),
+		      QString("a kept video is said, to be played (%1)").arg(film.data(messenger_cards::text_role).toString()));
+		check(messenger_cards::without_buttons("Thumbs up sign") == QString::fromUtf8("\xF0\x9F\x91\x8D") &&
+		          messenger_cards::without_buttons("thumbs up signs everywhere") == "thumbs up signs everywhere",
+		      "only a line that is the name alone");
+	}
+
 	section("the name over a group's message is not its words (holder: \"a name in the text\")");
 	{
 		using messenger_cards::without_name;

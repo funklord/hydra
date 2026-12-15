@@ -46,6 +46,9 @@ enum role {
 	bare_role,                  // art and nothing else: drawn with no bubble behind it
 	context_role,               // a reply's heading and the message it quotes
 	reactions_role,             // "<emoji> 2 <emoji>": the reactions, drawn on the bubble's edge
+	line_key_role,              // the line's id in the store
+	photo_files_role,           // QStringList: its photos at full size, under messenger_app::photo_dir()
+	video_files_role,           // QStringList: its videos, the same
 };
 
 // A person's picture in a circle of `size`, or their initials on their
