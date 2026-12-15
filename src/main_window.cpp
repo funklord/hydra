@@ -8429,6 +8429,32 @@ ai_provider *main_window::choose_ai(QString *why) {
 	return choose_ai_for(settings_store::ai_mode(), why);
 }
 
+void main_window::turn_on_facebook_push() {
+	const bool was = settings_store::push_messages();
+	settings_store::set_push_messages(true);
+	if (m_factory)
+		m_factory->set_push_enabled(true);
+	QStringList allowed;
+	for (const char *host : { "www.facebook.com", "www.messenger.com" }) {
+		const QString h = QString::fromLatin1(host);
+		if (m_policy->setting_for(h, policy::feature::notifications) != policy::setting::allow) {
+			m_policy->set_setting(h, policy::feature::notifications, policy::setting::allow);
+			allowed << h;
+		}
+	}
+	if (!allowed.isEmpty())
+		saved_or_said(m_policy->save(m_policy_path), QStringLiteral("notifications for Facebook"));
+	qInfo("push: Facebook's push asked for from the Messenger window: the push service %s; notifications "
+	      "allowed for %s; Facebook's notification settings opened",
+	      was ? "was on already" : "turned on",
+	      allowed.isEmpty() ? "nothing new" : qPrintable(allowed.join(QStringLiteral(", "))));
+	open_url(QUrl(QStringLiteral("https://www.facebook.com/settings/?tab=notifications")));
+	if (m_status)
+		m_status->showMessage(tr("Push is on in Hydra. On Facebook's page, under Browser, switch on push "
+		                         "notifications for this browser, and allow them if Facebook asks."),
+		                      20000);
+}
+
 ai_provider *main_window::routine_ai(QObject *owner, QString *why) {
 	// Made here too: the media lookup asks for the routine model before
 	// anything else has, and with no providers made it was refused every

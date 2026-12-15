@@ -263,6 +263,7 @@ void site_apps::open_messenger() {
 		if (messenger_cards::facebook_video(url))
 			m_window->open_media();
 	});
+	connect(w, &messenger_window::turn_on_push, this, [this] { m_window->turn_on_facebook_push(); });
 	keep_store_with(w, QStringLiteral("Messenger"));
 	m_messenger_window = w;
 	// Queued, so the window is gone -- `m_messenger_window` null -- by the

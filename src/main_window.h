@@ -732,6 +732,12 @@ public:
 	// one is named. Null, with `why`, when that choice cannot be met. Makes
 	// the providers if nothing has yet.
 	ai_provider *routine_ai(QObject *owner, QString *why);
+	// **Facebook's push, in one step** (holder, 2026-12-15: "activate
+	// facebook push, I don't know where to do it"): Hydra's push service on,
+	// facebook.com and messenger.com allowed notifications, and Facebook's
+	// own notification settings opened in a tab -- its switch for this
+	// browser is the one step left, and Facebook's (#web-push).
+	void turn_on_facebook_push();
 
 	// Show the next or previous open tab (Ctrl+PageDown / Ctrl+PageUp), the
 	// browser-standard flip through the tab strip -- here the open tabs in tree

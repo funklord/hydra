@@ -90,6 +90,10 @@ signals:
 	// A link in a message, chosen: a Facebook video's page is opened with
 	// Find Media, to be watched (main_window).
 	void open_link(const QUrl &url);
+	// Facebook's push, asked for (holder, 2026-12-15: "activate facebook
+	// push, I don't know where to do it"): main_window turns on Hydra's
+	// part and opens Facebook's own (#web-push).
+	void turn_on_push();
 
 	// What arrived is `messenger_watch`'s to say (#site-app-background),
 	// since the page can outlive this window.

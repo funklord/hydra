@@ -7144,6 +7144,37 @@ int main(int argc, char **argv) {
 			delete ai;
 	}
 
+	// The holder, 2026-12-15: "activate facebook push, I don't know where
+	// to do it" -- three places, now one button.
+	section("Facebook's push turned on in one step");
+	{
+		const bool was = settings_store::push_messages();
+		settings_store::set_push_messages(false);
+		factory.push = false;
+		main_window w(&factory, &policy, &filter);
+		const int tabs_before = w.m_model->root()->children.size();
+		w.turn_on_facebook_push();
+		bool opened = false;
+		std::function<void(node *)> walk = [&](node *n) {
+			if (QUrl(n->url).host() == "www.facebook.com" && n->url.contains("tab=notifications"))
+				opened = true;
+			for (node *c : n->children)
+				walk(c);
+		};
+		walk(w.m_model->root());
+		check(settings_store::push_messages() && factory.push,
+		      "the push service is on, and stored as chosen");
+		check(policy.setting_for("www.facebook.com", policy::feature::notifications) == policy::setting::allow &&
+		          policy.setting_for("www.messenger.com", policy::feature::notifications) == policy::setting::allow,
+		      "facebook.com and messenger.com may show notifications");
+		check(opened, QString("and Facebook's notification settings are open in a tab (%1 tabs before)")
+		                .arg(tabs_before));
+		policy.set_setting("www.facebook.com", policy::feature::notifications, policy::setting::unset);
+		policy.set_setting("www.messenger.com", policy::feature::notifications, policy::setting::unset);
+		settings_store::set_push_messages(was);
+		factory.push = false;
+	}
+
 	section("push follows its setting, off unless chosen");
 	{
 		const bool was = settings_store::push_messages();

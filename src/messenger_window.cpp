@@ -186,7 +186,17 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	auto *outer = new QVBoxLayout(this);
 	m_status = new QLabel(this);
 	m_status->setWordWrap(true);
-	outer->addWidget(m_status);
+	auto *status_row = new QHBoxLayout;
+	status_row->addWidget(m_status, 1);
+	auto *push = new QPushButton(tr("Facebook &Push..."), this);
+	push->setObjectName(QStringLiteral("messenger_push"));
+	push->setFlat(true);
+	push->setToolTip(tr("Hear of a message the moment it is sent, with no Facebook page open: turns on "
+	                    "Hydra's push service, lets facebook.com show notifications, and opens Facebook's "
+	                    "notification settings, where its own push for this browser is switched on"));
+	connect(push, &QPushButton::clicked, this, &messenger_window::turn_on_push);
+	status_row->addWidget(push);
+	outer->addLayout(status_row);
 
 	auto *split = new QSplitter(this);
 	m_threads = new QListWidget(split);

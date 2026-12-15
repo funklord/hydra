@@ -31038,6 +31038,15 @@ uses Facebook on the phone reaches a subscribed desktop Hydra like any other --
 whether Facebook holds a desktop push back while a phone is active was not
 measured.
 
+**One button for it** (holder, 2026-12-15: "activate facebook push, I don't
+know where to do it" -- the three steps were in three places). *Facebook
+Push...* at the top of the Messenger window turns on the push service
+(stored as chosen), allows notifications for www.facebook.com and
+www.messenger.com in the site rules, saved at once, and opens Facebook's
+notification settings in a tab: switching on push for this browser there
+is Facebook's step and the person's, since it registers this browser with
+the account. `test_rotation` checks the three.
+
 **What the log says while it is tried** (holder, 2026-12-15: "log to see
 it's working"): `push: the push service is on` (or off) when the setting
 changes the profile; `permission: https://www.facebook.com asked for
