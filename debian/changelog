@@ -1,3 +1,12 @@
+hydra-browser (0.72-026) unstable; urgency=medium
+
+  * Messenger: a conversation's background picture on a layer that takes
+    no pointer events is found and drawn, and the shape record says where.
+  * Build: Messenger and the feed, KeePassXC and the AI backends are
+    components; a build without AI offers no entry that only asks a model.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Tue, 15 Dec 2026 07:33:23 +0100
+
 hydra-browser (0.72-025) unstable; urgency=medium
 
   * Notifications (Android): a kind the learner has weakened pops up
