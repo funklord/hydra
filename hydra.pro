@@ -150,6 +150,19 @@ MIRROR_SOURCES = src/mirror.cpp src/session_import.cpp src/session_mirror.cpp
 MIRROR_HEADERS = src/session_import.h src/session_mirror.h
 KIOSK_SOURCES = src/kiosk.cpp src/kiosk_controller.cpp
 KIOSK_HEADERS = src/kiosk_mode.h src/kiosk_controller.h
+HYDRA_COMPONENTS += SITE_APPS
+SITE_APPS_SOURCES = src/site_apps.cpp src/site_app.cpp src/site_app_command.cpp \
+                    src/site_pictures.cpp src/site_time.cpp src/message_store.cpp \
+                    src/messenger_app.cpp src/messenger_cards.cpp src/messenger_download.cpp \
+                    src/messenger_fetch.cpp src/messenger_lines.cpp src/messenger_watch.cpp \
+                    src/messenger_window.cpp src/feed_app.cpp src/feed_cards.cpp \
+                    src/feed_window.cpp src/feed_filter_dialog.cpp src/feed_judge.cpp
+SITE_APPS_HEADERS = src/site_apps_window.h src/site_app.h src/site_pictures.h \
+                    src/site_time.h src/site_typing.h src/message_store.h \
+                    src/messenger_app.h src/messenger_cards.h src/messenger_download.h \
+                    src/messenger_fetch.h src/messenger_lines.h src/messenger_watch.h \
+                    src/messenger_window.h src/feed_app.h src/feed_cards.h \
+                    src/feed_window.h src/feed_filter_dialog.h src/feed_judge.h
 HYDRA_COMPONENTS += KEEPASS
 KEEPASS_SOURCES = src/keepass.cpp src/keepass_bridge.cpp src/keepass_protocol.cpp \
                   src/autofill_controller.cpp

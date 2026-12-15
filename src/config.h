@@ -20,6 +20,7 @@
 #define CONFIG_MIRROR 1
 #define CONFIG_KIOSK 1
 #define CONFIG_KEEPASS 1
+#define CONFIG_SITE_APPS 1
 // Where the library is: fmake and the test builds define this when
 // pkg-config finds libtorrent-rasterbar.
 #ifdef HYDRA_HAVE_LIBTORRENT

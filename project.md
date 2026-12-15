@@ -1424,6 +1424,7 @@ about a full build each, not part of `make test`.
 | `TORRENT` | `depends on HAVE_LIBTORRENT` | BitTorrent downloads through libtorrent | links libtorrent; `torrent_download_source` keeps its own no-library form |
 | `KIOSK` | -- | View > Kiosk Mode (F11) and its settings page | `kiosk`, `kiosk_controller`; `kiosk_config` and the stored settings stay in every build |
 | `KEEPASS` | `depends on !ANDROID` | passwords from KeePassXC: the key, Tools > Passwords, autofill and saving | `keepass`, `keepass_bridge`, `keepass_protocol`, `autofill_controller`; the keyring (`credential_store`) and `box_crypto` stay, as the message store uses them |
+| `SITE_APPS` | -- | Messenger and the Facebook feed, their store, `hydra --messages` | `site_apps`, `site_app*`, `site_pictures`, `site_time`, `message_store`, `messenger_*`, `feed_app`, `feed_cards`, `feed_window`, `feed_filter_dialog`, `feed_judge`; `feed_filter` and `feed_ties` stay, as the notification filter learns with them |
 
 **What the machine has is a symbol too, found, never chosen**: Linux tests
 the compiler (`$(cc-option ...)`); here `tool/genconfig.py` asks pkg-config
@@ -1455,11 +1456,22 @@ no longer carries a password manager it hid -- the holder's "keepassxc
 only exists on desktop" (#android-desktop-only). The per-site Passwords
 permission stays in the policy, which is the browser's own.
 
+**The site apps are one too** (holder, 2026-12-15: "site apps first"):
+`site_apps.h`, the same shape. The store, both hidden pages, both windows,
+Messenger's background reading and notifier moved from the window into
+`site_apps`; the Tabs page's six rows come from the component; and the
+window keeps the four methods `main()` answers `hydra --messages` with,
+as forwards, so a build without them answers "this build has no site
+apps" rather than a missing symbol. `site_app_command.h` stubs the
+command line's side the same way.
+
 **The plan for the rest**, each moved under Kconfig as the mirror was --
 its own boundary header, its menus wired from inside, its sources under its
-symbol, smallest first: `AI`, `MEDIA`, `SITE_APPS` (with
-`MESSENGER` and `FEED` under it, and `FEED_JUDGE` depending on `AI`), and
-Android's `NOTIFICATIONS`. The tree, the page view, the policy engine and
+symbol: `AI`, `MEDIA`, and Android's `NOTIFICATIONS` -- the last needs
+the manifest written per configuration, since the sorter is a service
+declared there. Splitting `SITE_APPS` into `MESSENGER` and `FEED`, with
+`FEED_JUDGE` depending on `AI`, waits until a build wants one without the
+other. The tree, the page view, the policy engine and
 the filters are the browser itself and are not options.
 
 ### Desktop-only parts with no Android answer yet {#android-desktop-only}

@@ -55,6 +55,7 @@
 #include "settings_ui.h"
 #include "kiosk.h"
 #include "keepass.h"
+#include "site_apps.h"
 #include "theme.h"
 #include <QHBoxLayout>
 #include <QScreen>
@@ -2643,77 +2644,18 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	  "never costs you a page you were reading.",
 	  m_preload_bg, page));
 
-	m_messenger_wait = new QCheckBox(page);
-	m_messenger_wait->setObjectName("messenger_let_wait");
-	v->addWidget(settings_row(
-	  "Let Messenger messages wait in the background",
-	  "Tools → Messenger keeps Facebook's own page running behind its window, "
-	  "and that page costs nearly a gigabyte. On, once the window has been in "
-	  "the background for ten minutes the page is let go, and loaded again "
-	  "every five minutes to look for new messages — so a message can show "
-	  "up to five minutes late. Coming back to the window loads it at once.",
-	  m_messenger_wait, page));
-
-	m_messenger_notify = new QCheckBox(page);
-	m_messenger_notify->setObjectName("messenger_notify");
-	v->addWidget(settings_row(
-	  "Tell me when a Messenger message comes in",
-	  "When nobody is reading the Tools → Messenger window, a "
-	  "new message puts up a desktop notification with the name of the "
-	  "conversation and its last line, as Messenger's list shows them. "
-	  "Nothing is marked read. Clicking it opens the conversation. Your "
-	  "desktop may show notifications over other windows or on the lock "
-	  "screen, where anyone at the screen can read them.",
-	  m_messenger_notify, page));
-
-	m_messenger_background = new QCheckBox(page);
-	m_messenger_background->setObjectName("messenger_background");
-	v->addWidget(settings_row(
-	  "Keep reading Messenger when its window is closed",
-	  "From when Hydra starts, whether or not Tools → Messenger has been "
-	  "opened, Facebook's page is loaded to read its list of conversations "
-	  "-- at once when Facebook's own notification arrives (Privacy), "
-	  "otherwise every five minutes, or every half hour with those "
-	  "notifications on -- and let go again, so a new message can be told "
-	  "to you (the setting above). A conversation with new lines is opened "
-	  "and its lines, photos and videos kept. Reading here marks nothing "
-	  "seen on Facebook; the Messenger window's Mark as Seen does. Between "
-	  "looks the page costs no memory.",
-	  m_messenger_background, page));
-
-	m_messenger_send = new QCheckBox(page);
-	m_messenger_send->setObjectName("messenger_sending");
-	v->addWidget(settings_row(
-	  "Reply from the Messenger window (not yet tried)",
-	  "Puts a reply box under the open conversation. What you write is typed "
-	  "into Messenger's own page, which encrypts and sends it, and the window "
-	  "says Sent only once the message shows in the conversation. It has been "
-	  "tried against a stand-in for Messenger and not yet against the real "
-	  "one, so check the conversation in a tab the first few times.",
-	  m_messenger_send, page));
-
-	m_messenger_keep_unsent = new QCheckBox(page);
-	m_messenger_keep_unsent->setObjectName("messenger_keep_unsent");
-	v->addWidget(settings_row(
-	  "Keep Messenger messages that are later unsent or edited",
-	  "When a message Hydra has already read is unsent or edited on Messenger, "
-	  "keep the earlier wording and show it under the message in the window, "
-	  "marked as earlier text. It only keeps what Hydra had already read — a "
-	  "message in a conversation you opened here, or the last line of a "
-	  "conversation — so one sent and unsent while Hydra was not watching is "
-	  "never kept. The kept text is held with the rest of Messenger's data, "
-	  "in Hydra's profile, and Clear browsing data removes it.",
-	  m_messenger_keep_unsent, page));
-
-	m_feed_act = new QCheckBox(page);
-	m_feed_act->setObjectName("feed_acting");
-	v->addWidget(settings_row(
-	  "Like and comment from the Facebook Feed window (not yet tried)",
-	  "Adds Like and Comment to a story's right-click menu. The hidden page "
-	  "goes to the story, presses Facebook's own Like or writes in its own "
-	  "comment box, and the window says it is done only once Facebook's page "
-	  "has sent it. Tried against a stand-in and not yet against Facebook.",
-	  m_feed_act, page));
+	// The site apps' rows, where the build has them (Kconfig SITE_APPS).
+	{
+		site_apps_boxes boxes;
+		if (QWidget *rows = site_apps_settings_rows(page, &boxes))
+			v->addWidget(rows);
+		m_messenger_wait        = boxes.messenger_wait;
+		m_messenger_notify      = boxes.messenger_notify;
+		m_messenger_background  = boxes.messenger_background;
+		m_messenger_send        = boxes.messenger_send;
+		m_messenger_keep_unsent = boxes.messenger_keep_unsent;
+		m_feed_act              = boxes.feed_act;
+	}
 
 	m_ask_delete = new QCheckBox(page);
 	m_ask_delete->setObjectName("ask_before_delete");

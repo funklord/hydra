@@ -74,14 +74,7 @@ class media_dialog;
 class torrent_download_source;
 class ytdlp_resolver;
 class mse_tap;
-class message_store;
-class feed_app;
-class feed_window;
-class messenger_app;
-class messenger_window;
-class messenger_watch;
-class qtkit_desktop_notifier;
-class site_app_host;
+class site_apps;
 class stream_assembly;
 class capture_source;
 class engine_download_source;
@@ -123,10 +116,12 @@ class main_window : public QWidget {
 	// Components that need the window's insides: kiosk mode (Kconfig KIOSK)
 	// moves the page between this window's stack and its stage, and
 	// KeePassXC (KEEPASS) uses the status bar, the view in front and the
-	// policy. Friends rather than a public surface that would exist for one
-	// component each.
+	// policy, and the site apps (SITE_APPS) the view factory, the AI queue,
+	// the players and a tab opened. Friends rather than a public surface
+	// that would exist for one component each.
 	friend class kiosk_mode;
 	friend class keepass_window;
+	friend class site_apps;
 public:
 	// The factory and policy engine are injected rather than constructed here:
 	// that is what keeps this class free of any engine-specific type, and it
@@ -221,7 +216,7 @@ public:
 	// another program reads is current. True when the file is current --
 	// written, or nothing read this session; `why` says what went wrong.
 	bool save_site_store(QString *why);
-	// `hydra --messages --read THREAD --force` (#site-app-export): read a
+	// `hydra --messages --read THREAD` (#site-app-export): read a
 	// conversation on Messenger's hidden page now, `older` pages back. The
 	// answer is "reading" or why not; read_status then says "reading",
 	// "done N" or "failed: ...". Refused while the Messenger window is open,
@@ -231,7 +226,6 @@ public:
 	// opens in the Messenger window has its shape recorded. Kept until the
 	// window exists if it does not yet.
 	QString record_structure_next();
-	bool    m_structure_next = false;
 	QString read_status(const QString &thread) const;
 
 	// Bring a node that is already in the tree to the front. `open_node` does
@@ -326,17 +320,6 @@ private slots:
 	void open_ai_jobs();
 	void apply_ai_load(int percent);
 	void refresh_ai_jobs_button();
-	void open_messenger();
-	// The hidden page's host, the watch on what arrives and the notifier,
-	// made once and shared by the window and the background watch.
-	void make_messenger();
-	// Whether Messenger is read with its window closed (#site-app-background):
-	// started, on its conversation list and looked at now and then, or
-	// stopped -- as the setting now says, unless the window is open.
-	void apply_messenger_background();
-	void open_feed();
-	void keep_site_store(const QString &what);
-	void keep_site_store_with(QWidget *w, const QString &what);
 	// Look the current page up with yt-dlp, unless a good answer for it is
 	// already cached (`media_lookups`). `forced` is Refresh: the cached one is
 	// dropped first, and a reason it cannot run is said rather than skipped.
@@ -922,22 +905,8 @@ public:
 	QString m_media_bound;   // the tab and address it is showing
 	void bind_media_ui();
 	mse_tap            *m_mse            = nullptr;
-	// Site apps (project.md, *Site apps*): what they read, and Messenger's
-	// hidden page, which exists only while its window is open.
-	message_store      *m_messages       = nullptr;
-	// Whether a site app has loaded the store this session: until then the
-	// one in memory is empty, and saving it would write over the file.
-	bool                m_messages_loaded = false;
-	class messenger_fetch *m_messenger_fetch = nullptr;
-	class messenger_download *m_messenger_download = nullptr;
-	messenger_app      *m_messenger      = nullptr;
-	site_app_host      *m_messenger_host = nullptr;
-	QPointer<messenger_window> m_messenger_window;
-	qtkit_desktop_notifier *m_messenger_notifier = nullptr;
-	messenger_watch    *m_messenger_watch    = nullptr;
-	feed_app           *m_feed           = nullptr;
-	site_app_host      *m_feed_host      = nullptr;
-	QPointer<feed_window> m_feed_window;
+	// Messenger and the feed (site_apps.h), or null in a build without them.
+	site_apps          *m_site_apps      = nullptr;
 	bool                m_said_local_scripts = false;
 	// HLS assembly, held here because it outlives the dialog that starts it.
 	stream_assembly    *m_assembly       = nullptr;

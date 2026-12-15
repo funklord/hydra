@@ -54,10 +54,6 @@
 #include "stream_assembly.h"
 #include "player_launcher.h"
 #include "remote_images.h"
-#include "qtkit/qtkit_desktop_notifier.h"
-#include "messenger_cards.h"
-#include "messenger_download.h"
-#include "messenger_fetch.h"
 #include "download_manager.h"
 #include "download_route.h"
 #include "engine_download_source.h"
@@ -66,21 +62,12 @@
 #include "downloads_dialog.h"
 #include "ai_job.h"
 #include "ai_jobs_dialog.h"
-#include "feed_judge.h"
 #include "notification_filter.h"
 #include "notification_window.h"
 #include "settings_dialog.h"
 #include "ytdlp_resolver.h"
 #include "ytdlp_updater.h"
 #include "mse_tap.h"
-#include "message_store.h"
-#include "feed_app.h"
-#include "feed_window.h"
-#include "messenger_app.h"
-#include "messenger_window.h"
-#include "messenger_watch.h"
-#include "site_app.h"
-#include "site_pictures.h"
 #include "capture_source.h"
 #include "extractor_signals.h"
 #include "extractor_dialog.h"
@@ -108,6 +95,7 @@
 #include "annoyed_dialog.h"
 #include "filter_dialog.h"
 #include "keepass.h"
+#include "site_apps.h"
 #ifdef Q_OS_ANDROID
 #include "android_intents.h"
 #endif
@@ -398,10 +386,9 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// The sec 11.6 tap: what a page is actually feeding its <video>, for the sites
 	// where watching request URLs finds nothing.
 	m_mse = new mse_tap(this);
-	m_messages  = new message_store(this);
-	m_messenger = new messenger_app(m_messages, QUrl(QStringLiteral("https://www.facebook.com/")),
-	                                this);
-	m_feed      = new feed_app(m_messages, QUrl(QStringLiteral("https://www.facebook.com/")), this);
+	// Messenger and the Facebook feed, where the build has them (Kconfig
+	// SITE_APPS).
+	m_site_apps = site_apps_attach(this);
 	connect(m_mse, &mse_tap::site_updated, this, [this](const QString &host) {
 		refresh_media_affordance(host);
 	});
@@ -1915,10 +1902,6 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// again until a page opened -- which left the three buttons enabled over an
 	// empty window, the exact state this exists to prevent.
 	page_changed();
-	// Messenger read with its window closed, when chosen
-	// (#site-app-background): after the first window is up and its tabs have
-	// started, so Facebook's page is not what the start waits on.
-	QTimer::singleShot(10000, this, &main_window::apply_messenger_background);
 	// Whether sites may be woken by their servers (#web-push), off unless chosen.
 	if (m_factory)
 		m_factory->set_push_enabled(settings_store::push_messages());
@@ -2329,17 +2312,8 @@ QMenuBar *main_window::build_menu_bar() {
 	QAction *dl = tools_menu->addAction("&Downloads…", QKeySequence("Ctrl+J"),
 	                                     this, &main_window::open_downloads);
 	dl->setStatusTip("Show transfers in progress and finished");
-#ifndef Q_OS_ANDROID
-	// **Not on Android yet.** There the native WebView is shown whenever its
-	// placeholder widget counts as visible, and the site app's page is shown
-	// off screen while it works -- so on a phone it would appear over the
-	// browser. A hidden-page holder for Android is that phase's first step
-	// (project.md, *Site apps*).
-	QAction *msgr = tools_menu->addAction("M&essenger…", this, &main_window::open_messenger);
-	msgr->setStatusTip("Your Messenger conversations, without Facebook's page");
-	QAction *feed = tools_menu->addAction("Faceboo&k Feed…", this, &main_window::open_feed);
-	feed->setStatusTip("Facebook's feed, newest first and without ads, without Facebook's page");
-#endif
+	// Tools > Messenger and Facebook Feed (Kconfig SITE_APPS).
+	site_apps_add_menu(m_site_apps, tools_menu);
 	// The notification filter's viewer and rules (project.md,
 	// #notification-filter): on the phone the listener keeps its history,
 	// on a desktop phone dumps kept with `hydra --sort-notifications --keep`.
@@ -7138,19 +7112,9 @@ void main_window::forget_shell_caches() {
 	if (m_factory)
 		m_factory->forget_cookies();
 	// What the site apps read is a browsing record too, and the most private
-	// one this browser keeps.
-	if (m_messages)
-		m_messages->forget_all();
-	// And the pictures fetched for them: whose faces were in the list
-	// (#messenger-pictures). The directory is named, and only its files go.
-	site_pictures::forget_disk(site_pictures::disk_dir());
-	// And the photos written for another program (#site-app-export): the
-	// directory is named and constant, and is Hydra's own.
-	{
-		const QString photos = messenger_app::photo_dir();
-		if (!photos.isEmpty() && photos.endsWith(QLatin1String("/site-app-photos")))
-			QDir(photos).removeRecursively();
-	}
+	// one this browser keeps: the store, its pictures and photos (Kconfig
+	// SITE_APPS).
+	site_apps_forget(m_site_apps);
 
 	// **The allowance goes with the record of it, or the two disagree.**
 	// `m_antiadblock_fixed` is only the note that a host has been dealt with;
@@ -9389,18 +9353,11 @@ void main_window::open_settings() {
 	update_status();
 	// And whether a delete asks first, which the tree holds.
 	m_tree->set_ask_before_delete(settings_store::ask_before_delete());
-	// And whether Messenger's page may go in the background.
-	if (m_messenger_window)
-		m_messenger_window->set_let_wait(settings_store::messenger_let_wait());
-	if (m_messenger_window)
-		m_messenger_window->set_sending(settings_store::messenger_sending());
-	// And whether it is watched with its window closed, and announced
-	// (which also sets whether an unsent message keeps its earlier text).
-	apply_messenger_background();
+	// And the site apps' settings: Messenger's page in the background, its
+	// reading with the window closed (Kconfig SITE_APPS).
+	site_apps_settings_changed(m_site_apps);
 	if (m_factory)
 		m_factory->set_push_enabled(settings_store::push_messages());
-	if (m_feed_window)
-		m_feed_window->set_acting(settings_store::feed_acting());
 }
 
 void main_window::apply_ai_load(int percent) {
@@ -10003,125 +9960,8 @@ void main_window::open_readings() {
 }
 
 
-// **Messenger, natively** (project.md, *Site apps*). The hidden page is
-// started when the window opens and, unless the person chose to have it read
-// with the window closed (#site-app-background), stopped when it closes: a
-// page Facebook's size held for a window nobody has open is the memory the
-// holder asked to be rid of. What was read stays in the store until a clear.
-void main_window::make_messenger() {
-	if (m_messenger_host)
-		return;
-	keep_site_store(QStringLiteral("Messenger"));
-	m_messenger_host = new site_app_host(m_factory, m_messenger, this);
-	m_messenger_watch = new messenger_watch(m_messenger_host, m_messenger, m_messages, this);
-	m_messenger_watch->set_notify(settings_store::messenger_notify());
-	m_messenger_watch->set_looking([this] {
-		return m_messenger_window && m_messenger_window->isActiveWindow();
-	});
-	// One reading at a time, whoever asks: another program (`--read`) or
-	// the background download (#messenger-download).
-	m_messenger_fetch = new messenger_fetch(m_messenger_host, m_messenger, m_messages, this);
-	connect(m_messenger_fetch, &messenger_fetch::finished, this, [this] {
-		QString why;
-		m_messages->save_to_disk(&why);
-		// The page as the settings leave it: on the list and away when
-		// read in the background, stopped otherwise.
-		apply_messenger_background();
-	});
-	m_messenger_download = new messenger_download(m_messenger_host, m_messenger, m_messages,
-	                                              m_messenger_fetch, this);
-	// Not let go while it reads: a look's plan would throw the page away.
-	connect(m_messenger_download, &messenger_download::busy_changed, this, [this](bool busy) {
-		if (busy)
-			m_messenger_host->set_away({});
-		else if (!m_messenger_window && settings_store::messenger_background())
-			m_messenger_host->set_away(settings_store::push_messages() ? messenger_app::k_watch_pushed
-			                                                           : messenger_app::k_watch);
-	});
-	// The notifier outlives the window, so a notification still up after
-	// the window closed opens it again when clicked.
-	m_messenger_notifier = new qtkit_desktop_notifier(QStringLiteral("Hydra"),
-	                                                  QStringLiteral("se.vibes.hydra"), this);
-	connect(m_messenger_notifier, &qtkit_desktop_notifier::acted, this,
-	        [this](const QString &thread, const QString &action) {
-		if (action != QLatin1String("default"))
-			return;
-		open_messenger();
-		if (m_messenger_window)
-			m_messenger_window->show_thread(thread);
-	});
-	connect(m_messenger_watch, &messenger_watch::arrived, m_messenger_notifier,
-	        [this](const QString &thread, const QString &name, const QString &line) {
-		// As Facebook's own notification does: who, and what they wrote, as
-		// the list shows it (#site-app-notify).
-		qtkit_notification n;
-		n.summary = name.left(100);
-		n.body = line.isEmpty() ? QStringLiteral("New message on Messenger") : line.left(300);
-		n.actions = QStringList{ QStringLiteral("default"), QStringLiteral("Open") };
-		n.category = QStringLiteral("im.received");
-		m_messenger_notifier->show(thread, n);
-	});
-	// Read with no window open, the list is kept as it is read, as the
-	// window's own autosave keeps its lines.
-	auto *autosave = new QTimer(this);
-	autosave->setSingleShot(true);
-	autosave->setInterval(60000);
-	connect(autosave, &QTimer::timeout, this, [this] {
-		if (m_messages && !m_messenger_window)
-			m_messages->save_to_disk();
-	});
-	connect(m_messages, &message_store::threads_changed, autosave, [this, autosave] {
-		if (!m_messenger_window && !autosave->isActive())
-			autosave->start();
-	});
-}
-
-void main_window::apply_messenger_background() {
-	// Whether an unsent or edited message keeps its earlier text. Set here
-	// so it holds whether the reading is the window's or the background
-	// watch's, and from the first start, not only after the dialog.
-	if (m_messages)
-		m_messages->set_keep_replaced(QStringLiteral("messenger"),
-		                              settings_store::messenger_keep_unsent());
-	if (m_messenger_watch)
-		m_messenger_watch->set_notify(settings_store::messenger_notify());
-	// The download only while nobody else has the page.
-	if (m_messenger_download)
-		m_messenger_download->set_on(!m_messenger_window && settings_store::messenger_background());
-	if (m_messenger_window)
-		return;   // the window has the page; its closing asks again
-	if (!settings_store::messenger_background()) {
-		if (m_messenger_host)
-			m_messenger_host->stop();
-		return;
-	}
-	make_messenger();
-	m_messenger_host->start();
-	// On the list, never in a conversation: opening one marks it seen for
-	// the sender (#site-app-unread), and nobody is reading.
-	m_messenger_host->command(QStringLiteral("list"));
-	m_messenger_host->set_away(settings_store::push_messages() ? messenger_app::k_watch_pushed
-	                                                           : messenger_app::k_watch);
-}
-
 void main_window::site_notified(const QUrl &origin) {
-	const QString host = origin.host().toLower();
-	const auto under = [&host](const char *domain) {
-		const QString d = QString::fromLatin1(domain);
-		return host == d || host.endsWith(QLatin1Char('.') + d);
-	};
-	if (!under("facebook.com") && !under("messenger.com"))
-		return;
-	// The window has the live page, which reads what arrives as it comes.
-	if (m_messenger_window || !settings_store::messenger_background() || !m_messenger_host)
-		return;
-	if (m_messenger_fetch && m_messenger_fetch->status().startsWith(QLatin1String("reading")))
-		return;
-	qInfo("messenger: Facebook's notification arrived; looking now");
-	if (m_messenger_download)
-		m_messenger_download->new_look();
-	m_messenger_host->start();
-	m_messenger_host->retry();
+	site_apps_notified(m_site_apps, origin);
 }
 
 void main_window::notification_clicked(const QUrl &origin) {
@@ -10129,15 +9969,10 @@ void main_window::notification_clicked(const QUrl &origin) {
 		showNormal();
 	raise();
 	activateWindow();
-	const QString host = origin.host().toLower();
-	const auto under = [&host](const char *domain) {
-		const QString d = QString::fromLatin1(domain);
-		return host == d || host.endsWith(QLatin1Char('.') + d);
-	};
-	if (under("facebook.com") || under("messenger.com")) {
-		open_messenger();
+	// Facebook's: Messenger's window, where the build has it.
+	if (site_apps_open_for(m_site_apps, origin))
 		return;
-	}
+	const QString host = origin.host().toLower();
 	if (host.isEmpty() || !m_model)
 		return;
 	node *best = nullptr;
@@ -10158,172 +9993,22 @@ void main_window::notification_clicked(const QUrl &origin) {
 		open_url(origin);
 }
 
-void main_window::open_messenger() {
-	if (m_messenger_window) {
-		m_messenger_window->show();
-		m_messenger_window->raise();
-		m_messenger_window->activateWindow();
-		return;
-	}
-	make_messenger();
-	// The window takes the page: a background reading ends here, so the
-	// conversation is not switched under the person.
-	m_messenger_download->set_on(false);
-	m_messenger_fetch->cancel(QStringLiteral("the Messenger window opened"));
-	m_messenger_host->start();
-	m_messenger_host->retry();
-	auto *w = new messenger_window(m_messenger_host, m_messenger, m_messages, this);
-	w->setAttribute(Qt::WA_DeleteOnClose);
-	connect(w, &messenger_window::open_in_tab, this, [this](const QUrl &url) { open_url(url); });
-	connect(w, &messenger_window::open_link, this, [this](const QUrl &url) {
-		open_url(url);
-		// A Facebook video: Find Media opens over its tab and looks it up
-		// with yt-dlp, which is where it is watched (#messenger-links).
-		if (messenger_cards::facebook_video(url))
-			open_media();
-	});
-	keep_site_store_with(w, QStringLiteral("Messenger"));
-	m_messenger_window = w;
-	// Queued, so the window is gone -- `m_messenger_window` null -- by the
-	// time the background is asked about.
-	connect(w, &QObject::destroyed, this, &main_window::apply_messenger_background,
-	        Qt::QueuedConnection);
-	w->set_let_wait(settings_store::messenger_let_wait());
-	w->set_sending(settings_store::messenger_sending());
-	if (m_structure_next) {
-		m_structure_next = false;
-		w->record_structure_next();
-	}
-	connect(w, &messenger_window::seen, m_messenger_notifier, &qtkit_desktop_notifier::withdraw_all);
-	w->show();
-}
-
-// **The feed, natively** (project.md, *Site apps*, #site-app-feed-live): the
-// same hidden-page mechanism as Messenger, on Facebook's newest-first feed
-// addresses, with every story the page's data marks as paid for left out.
-// Started with its window and stopped with it, for the same reason.
-void main_window::open_feed() {
-	if (m_feed_window) {
-		m_feed_window->show();
-		m_feed_window->raise();
-		m_feed_window->activateWindow();
-		return;
-	}
-	if (!m_feed_host)
-		m_feed_host = new site_app_host(m_factory, m_feed, this);
-	keep_site_store(QStringLiteral("Feed"));
-	m_feed_host->start();
-	auto *w = new feed_window(m_feed_host, m_feed, m_messages, this);
-	// Judging waits its turn with the other background AI work (#ai-jobs).
-	w->judge()->set_queue(m_ai_jobs);
-	w->setAttribute(Qt::WA_DeleteOnClose);
-	connect(w, &feed_window::open_in_tab, this, [this](const QUrl &url) {
-		open_url(url);
-		// A post's link to a Facebook video: watched through Find Media.
-		if (messenger_cards::facebook_video(url))
-			open_media();
-	});
-	// A story's video by the person's own player, as Watch hands one over.
-	connect(w, &feed_window::play_video, this, [this](const QUrl &file, const QUrl &page) {
-		media_item item;
-		item.kind = media_kind::direct;
-		item.url = file;
-		item.page = page;
-		item.site_host = page.host();
-		item.label = QStringLiteral("Facebook video");
-		QString error;
-		if (!m_players || !m_players->play(item, &error))
-			m_status->showMessage(QStringLiteral("Could not play the video: %1").arg(error), 8000);
-	});
-	connect(w, &QObject::destroyed, this, [this] {
-		if (m_feed_host)
-			m_feed_host->stop();
-	});
-	w->images()->set_user_agent(m_factory->user_agent());
-	w->set_acting(settings_store::feed_acting());
-	// **A local model of its own, or none** (#feed-judge): the routine model,
-	// asked in the background; one that is not on this machine is refused
-	// by the judge itself, whatever the AI setting says for other jobs.
-	{
-		auto *local = new ollama_provider(w);
-		settings_store::load_into(nullptr, nullptr, nullptr, local, nullptr);
-		const QString model = settings_store::routine_ollama_model();
-		if (!model.isEmpty()) {
-			local->set_model(model);
-			local->set_model_chosen(true);
-		}
-		local->set_load(settings_store::ai_load());
-		connect(local, &ollama_provider::probe_finished, w, [w, local](bool) { w->set_ai(local); });
-		local->probe();
-	}
-	keep_site_store_with(w, QStringLiteral("Feed"));
-	m_feed_window = w;
-	w->show();
-}
-
 // What earlier sessions kept, before a page starts adding to it. The store is
 // plaintext now (#site-app-plaintext); only a one-time migration of a sealing
 // build's file needs the keyring, and if it cannot answer the status says so.
 bool main_window::save_site_store(QString *why) {
-	if (!m_messages || !m_messages_loaded)
-		return true;
-	return m_messages->save_to_disk(why);
+	return site_apps_save(m_site_apps, why);
 }
 
 QString main_window::read_conversation(const QString &thread, int older, bool structure) {
-	if (m_messenger_window)
-		return QStringLiteral("refused: the Messenger window is open; read the conversation there");
-	make_messenger();
-	// Not away while reading: a look's plan would throw the page away.
-	m_messenger_host->set_away({});
-	QString why;
-	if (!m_messenger_fetch->start(thread, older, &why, structure))
-		return QStringLiteral("refused: ") + why;
-	return QStringLiteral("reading");
+	return site_apps_read(m_site_apps, thread, older, structure);
 }
 
 QString main_window::record_structure_next() {
-	if (m_messenger_window)
-		m_messenger_window->record_structure_next();
-	else
-		m_structure_next = true;
-	return QStringLiteral("armed");
+	return site_apps_structure_next(m_site_apps);
 }
 
 QString main_window::read_status(const QString &thread) const {
-	if (!m_messenger_fetch || m_messenger_fetch->thread() != thread)
-		return QStringLiteral("failed: not being read");
-	return m_messenger_fetch->status();
+	return site_apps_read_status(m_site_apps, thread);
 }
 
-void main_window::keep_site_store(const QString &what) {
-	m_messages_loaded = true;
-	QString why;
-	if (!m_messages->load_from_disk(&why))
-		m_status->showMessage(what + QStringLiteral(": what was read before is not loaded. ") + why,
-		                      8000);
-}
-
-// **Kept as it is read, not only on close**: a crash otherwise loses a whole
-// session of reading, and reading a site back is the slow part. At most once
-// a minute, and only while a site app's window is open; and once more when
-// it closes.
-void main_window::keep_site_store_with(QWidget *w, const QString &what) {
-	connect(w, &QObject::destroyed, this, [this, what] {
-		QString why;
-		if (m_messages && !m_messages->save_to_disk(&why))
-			m_status->showMessage(what + QStringLiteral(": what was read is not kept. ") + why,
-			                      8000);
-	});
-	auto *autosave = new QTimer(w);
-	autosave->setSingleShot(true);
-	autosave->setInterval(60000);
-	connect(autosave, &QTimer::timeout, this, [this] {
-		if (m_messages)
-			m_messages->save_to_disk();
-	});
-	connect(m_messages, &message_store::lines_changed, autosave, [autosave] {
-		if (!autosave->isActive())
-			autosave->start();
-	});
-}
