@@ -7,6 +7,8 @@
 #include "still_lists.h"
 
 #include <QApplication>
+#include <QTimer>
+#include <QInputDialog>
 #include <QPixmap>
 #include <QCheckBox>
 #include <QComboBox>
@@ -341,6 +343,60 @@ int main(int argc, char **argv) {
 		       "saved, and the list judged by the new rules at once");
 		QFile f(store.rules_path);
 		check(f.open(QIODevice::ReadOnly) && f.readAll().contains("forget 90d"), "the rules file holds them");
+	}
+
+	// The holder, 2026-12-15: "What about reordering or categorizing
+	// notifications under menus".
+	section("groups to choose from, the order to show them in, and Group... to file one");
+	{
+		auto *group = w.findChild<QComboBox *>("notification_group");
+		auto *order = w.findChild<QComboBox *>("notification_order");
+		auto *file = w.findChild<QPushButton *>("mark_group");
+		check(group && order && file, "a group chooser, an order and a Group... button");
+		if (!group || !order || !file)
+			return 1;
+		w.refresh();
+		const QString rules_before = store.rules_text;
+		check(!group->isVisible() || group->count() == 1, "with no group lines, nothing to choose");
+		search->clear();
+		select(list, "Shoes");
+		reach->setCurrentIndex(reach->findData("app"));
+		QTimer::singleShot(300, [] {
+			for (QWidget *top : QApplication::topLevelWidgets())
+				if (auto *d = qobject_cast<QInputDialog *>(top); d && d->isVisible()) {
+					d->setTextValue("Shopping");
+					d->accept();
+				}
+		});
+		file->click();
+		check(store.rules_text.contains("group \"Shopping\" app \"com.shop\""),
+		      QString("Group... writes a group line with the reach, and saves it (%1)").arg(store.rules_text));
+		const int all = list->topLevelItemCount();
+		int shopping = -1;
+		for (int i = 0; i < group->count(); ++i)
+			if (group->itemData(i).toString() == "Shopping")
+				shopping = i;
+		check(shopping > 0 && group->itemText(shopping).startsWith("Shopping (") &&
+		          group->itemText(group->count() - 1).startsWith("In no group"),
+		      QString("the chooser lists it with its count, and those in none (%1)").arg(group->itemText(qMax(0, shopping))));
+		group->setCurrentIndex(shopping);
+		w.refresh();
+		bool only = list->topLevelItemCount() > 0 && list->topLevelItemCount() < all;
+		for (int i = 0; only && i < list->topLevelItemCount(); ++i)
+			only = list->topLevelItem(i)->text(4).startsWith("Shopping");
+		check(only, QString("chosen, the list shows that group alone, its name before the reason (%1 of %2)")
+		              .arg(list->topLevelItemCount()).arg(all));
+		group->setCurrentIndex(0);
+		order->setCurrentIndex(order->findData("loudest"));
+		w.refresh();
+		check(list->topLevelItemCount() == all, "all groups again");
+		order->setCurrentIndex(0);
+		// The rules as they were, for the sections after.
+		QString why;
+		store.save_rules(rules_before, &why);
+		rules->setPlainText(rules_before);
+		save->setEnabled(false);
+		w.refresh();
 	}
 
 	section("what a highlight does, ticked, is the alert line");

@@ -118,6 +118,8 @@ struct notification_rule {
 	QList<test> tests;
 	int line = 0;                  // where it was written, from 1
 	QString source;                // as written
+	// A `group` line's name; empty for every other rule.
+	QString group;
 
 	bool matches(const notification_record &n) const;
 };
@@ -185,6 +187,14 @@ bool notification_alert_word(const QString &word, int *flag);
 struct notification_rules {
 	QList<notification_rule> rules;
 	QList<notification_forget> forgets;   // the `forget` lines
+	// **Groups** (holder, 2026-12-15: "reordering or categorizing
+	// notifications under menus"): `group "Deliveries" app com.post* text
+	// shipped` files what matches under a name, for the window to list by;
+	// the first line that matches decides, and a group changes nothing about
+	// whether a notification is loud, left or hidden.
+	QList<notification_rule> groups;
+	QString group_of(const notification_record &n) const;
+	QStringList group_names() const;      // in the file's order, each once
 	// The `alert` line -- `alert torch alarm` -- what a loud one does when
 	// its rule does not say; the last such line, or the default when none.
 	int alert = k_notification_alert_default;

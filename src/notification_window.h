@@ -61,6 +61,11 @@ private:
 
 	notification_store *m_store = nullptr;
 	QLineEdit      *m_search = nullptr;
+	// **Groups and order** (holder, 2026-12-15): which group the list shows,
+	// and whether it is newest first or loudest first.
+	QComboBox      *m_group = nullptr;
+	QComboBox      *m_order = nullptr;
+	void group_this();
 	QLabel         *m_search_problems = nullptr;
 	QTabBar        *m_which = nullptr;     // to sort, or noise
 	QTreeWidget    *m_list = nullptr;

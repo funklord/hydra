@@ -15,6 +15,9 @@
 #include <QEvent>
 #include <QHash>
 #include <QHeaderView>
+#include <QInputDialog>
+#include <QLockFile>
+#include <QSignalBlocker>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -323,7 +326,22 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	m_which->addTab(state_icon(QStringLiteral("noise")), QStringLiteral("Noise"));
 	m_which->setExpanding(false);
 	m_which->setDrawBase(false);
-	hv->addWidget(m_which);
+	auto *which_row = new QHBoxLayout;
+	which_row->addWidget(m_which);
+	which_row->addStretch(1);
+	m_group = new QComboBox(history);
+	m_group->setObjectName(QStringLiteral("notification_group"));
+	m_group->setToolTip(tr("Show one group, as the Rules tab's group lines file them"));
+	m_group->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+	which_row->addWidget(m_group);
+	m_order = new QComboBox(history);
+	m_order->setObjectName(QStringLiteral("notification_order"));
+	m_order->addItem(tr("Newest first"), QStringLiteral("newest"));
+	m_order->addItem(tr("Loudest first"), QStringLiteral("loudest"));
+	m_order->setToolTip(tr("Loudest first: highlighted, then audible, shown and hidden, each by what was "
+	                       "learned, then by time"));
+	which_row->addWidget(m_order);
+	hv->addLayout(which_row);
 
 	m_list = new QTreeWidget(history);
 	m_list->setObjectName(QStringLiteral("notification_list"));
@@ -390,6 +408,7 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		{ QStringLiteral("&Unmark"), QStringLiteral("unmark") },
 		{ QStringLiteral("&Noise"), QStringLiteral("noise") },
 		{ QStringLiteral("&Varies"), QStringLiteral("varies") },
+		{ tr("&Group..."), QStringLiteral("group") },
 	};
 	const QStringList tips{
 		tr("Always loud, as far as the reach goes, as the Rules tab's boxes say: unless changed the alarm tone "
@@ -409,6 +428,8 @@ notification_window::notification_window(notification_store *store, QWidget *par
 		               "hidden as before: noise only keeps it out of the way of sorting."),
 		QStringLiteral("As far as the reach goes, one notification whose words change -- a song, a file, a "
 		               "count -- kept as one row with each copy's words. What a person sent stays its own."),
+		tr("File it under a group, as far as the reach goes: a group line in the rules, which the list can "
+		   "then show alone. It changes nothing about whether it is loud, shown or hidden."),
 	};
 	for (int i = 0; i < actions.size(); ++i) {
 		auto *b = new QPushButton(actions.at(i).first, history);
@@ -423,6 +444,8 @@ notification_window::notification_window(notification_store *store, QWidget *par
 			// On the noise tab the same button takes it back.
 			connect(b, &QPushButton::clicked, this,
 			        [this] { mark(m_which->currentIndex() == 1 ? QStringLiteral("not-noise") : QStringLiteral("noise")); });
+		} else if (word == QLatin1String("group")) {
+			connect(b, &QPushButton::clicked, this, &notification_window::group_this);
 		} else if (word == QLatin1String("varies")) {
 			m_varies = b;
 			connect(b, &QPushButton::clicked, this, [this] {
@@ -546,6 +569,8 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	box->addWidget(bb);
 
 	connect(m_search, &QLineEdit::textChanged, this, &notification_window::refresh);
+	connect(m_group, &QComboBox::activated, this, [this] { refresh(); });
+	connect(m_order, &QComboBox::activated, this, [this] { refresh(); });
 	connect(m_which, &QTabBar::currentChanged, this, [this](int i) {
 		m_noise->setText(i == 1 ? QStringLiteral("Not &Noise") : QStringLiteral("&Noise"));
 		m_list->setCurrentItem(nullptr);
@@ -621,15 +646,50 @@ void notification_window::refresh() {
 	const QList<notification_entry> &all = m_store->history.entries();
 	QList<const notification_entry *> rows;
 	int other = 0;   // matching, on the other list
+	// The group shown: none chosen is all of them; "\x01" is those in none.
+	const QString group = m_group->currentData().toString();
+	QHash<QString, int> in_group;
+	int in_none = 0, before_group = 0;
 	for (const notification_entry &e : all)
 		if (q.problems.isEmpty() && q.matches(e, f)) {
-			if (f.is_noise(e.record) == noise_list)
-				rows << &e;
-			else
+			if (f.is_noise(e.record) != noise_list) {
 				++other;
+				continue;
+			}
+			++before_group;
+			const QString g = f.rules.group_of(e.record);
+			if (g.isEmpty())
+				++in_none;
+			else
+				++in_group[g];
+			if (group.isEmpty() || (group == QLatin1String("\x01") ? g.isEmpty() : g == group))
+				rows << &e;
 		}
-	std::sort(rows.begin(), rows.end(),
-	          [](const notification_entry *a, const notification_entry *b) { return a->last() > b->last(); });
+	{
+		const QSignalBlocker quiet(m_group);
+		m_group->clear();
+		m_group->addItem(tr("All groups (%1)").arg(before_group), QString());
+		for (const QString &g : f.rules.group_names())
+			m_group->addItem(QStringLiteral("%1 (%2)").arg(g).arg(in_group.value(g)), g);
+		if (!f.rules.group_names().isEmpty())
+			m_group->addItem(tr("In no group (%1)").arg(in_none), QStringLiteral("\x01"));
+		const int at = m_group->findData(group);
+		m_group->setCurrentIndex(at < 0 ? 0 : at);
+		m_group->setVisible(m_group->count() > 1);
+	}
+	if (m_order->currentData().toString() == QLatin1String("loudest")) {
+		// The verdict's rank is its tier and what was learned (`judge`).
+		QHash<const notification_entry *, double> rank;
+		for (const notification_entry *e : std::as_const(rows))
+			rank.insert(e, f.judge(e->record).rank);
+		std::stable_sort(rows.begin(), rows.end(), [&rank](const notification_entry *a, const notification_entry *b) {
+			const double ra = rank.value(a), rb = rank.value(b);
+			return ra != rb ? ra > rb : a->last() > b->last();
+		});
+	} else {
+		std::sort(rows.begin(), rows.end(),
+		          [](const notification_entry *a, const notification_entry *b) { return a->last() > b->last(); });
+	}
 	QList<QTreeWidgetItem *> items;
 	QTreeWidgetItem *current = nullptr;
 	for (const notification_entry *e : std::as_const(rows)) {
@@ -670,8 +730,10 @@ void notification_window::refresh() {
 			tip += QStringLiteral("\n\nIts numbers, newest first: ") + seen.join(QStringLiteral(", "));
 		}
 		item->setToolTip(column::what, tip);
-		item->setText(column::why, v.reason);
-		item->setToolTip(column::why, v.reason);
+		const QString filed = f.rules.group_of(e->record);
+		const QString why = filed.isEmpty() ? v.reason : filed + QStringLiteral(" \u00b7 ") + v.reason;
+		item->setText(column::why, why);
+		item->setToolTip(column::why, why);
 		items << item;
 		if (e->id == keep_id)
 			current = item;
@@ -758,6 +820,61 @@ void notification_window::mark(const QString &what) {
 			m_list->currentItem()->setData(column::state, Qt::UserRole, m_store->history.id_of(record));
 	}
 	show_error(ok ? QString() : why);
+	refresh();
+}
+
+// **Filed under a group**: a group line written into the rules, with the
+// reach the row of boxes says, and saved as the rules are.
+void notification_window::group_this() {
+	QTreeWidgetItem *item = m_list->currentItem();
+	if (!item)
+		return;
+	const notification_entry *e = m_store->history.find(item->data(column::state, Qt::UserRole).toString());
+	if (!e)
+		return;
+	const QString how = m_reach->currentData().toString();
+	using r = notification_filter::reach;
+	QString scope;
+	if (how == QLatin1String("words")) {
+		if (m_words->text().trimmed().isEmpty()) {
+			show_error(tr("Say which words make it this type, or choose another reach."));
+			return;
+		}
+		scope = notification_filter::scope_of(e->record, r::words, m_words->text());
+	} else {
+		scope = notification_filter::scope_of(e->record, how == QLatin1String("app") ? r::app
+		                                                : how == QLatin1String("channel") ? r::channel
+		                                                : how == QLatin1String("from") ? r::from
+		                                                                               : r::narrowest);
+	}
+	bool ok = false;
+	const QString name = QInputDialog::getItem(this, tr("Group"), tr("File it under the group:"),
+	                                           m_store->filter.rules.group_names(), 0, true, &ok)
+	                       .trimmed();
+	if (!ok || name.isEmpty())
+		return;
+	QString n = name;
+	n.remove(QLatin1Char('"'));
+	// What another process wrote since comes in first, then the line is
+	// added to it (notification_store::lock).
+	QString why;
+	const std::unique_ptr<QLockFile> held = m_store->lock(&why);
+	if (!held || !m_store->refresh(&why)) {
+		show_error(tr("Not filed: %1").arg(why));
+		return;
+	}
+	QString text = m_store->rules_text;
+	if (!text.isEmpty() && !text.endsWith(QLatin1Char('\n')))
+		text += QLatin1Char('\n');
+	text += QStringLiteral("group \"%1\" %2\n").arg(n, scope);
+	if (!m_store->save_rules(text, &why)) {
+		show_error(tr("Not filed: %1").arg(why));
+		return;
+	}
+	qInfo("notify: filed under the group \"%s\": %s", qPrintable(n), qPrintable(scope));
+	show_error(QString());
+	m_rules->setPlainText(m_store->rules_text);
+	m_save->setEnabled(false);
 	refresh();
 }
 

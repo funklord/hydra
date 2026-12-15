@@ -650,6 +650,41 @@ int main(int argc, char **argv) {
 		      QString("the words and back (%1)").arg(notification_alert_words(7)));
 	}
 
+	section("groups: a name for what a line matches, the first line deciding");
+	{
+		notification_filter f;
+		f.rules = notification_rules::parse(QStringLiteral(
+		  "group \"Deliveries\" app com.post* text shipped\n"
+		  "group Shopping app com.shop\n"
+		  "group Deliveries app com.dhl\n"
+		  "group\n"
+		  "hide app com.shop text spam\n"));
+		check(f.rules.groups.size() == 3 && f.rules.rules.size() == 1 && f.rules.problems.size() == 1 &&
+		          f.rules.problems.value(0).contains("name"),
+		      QString("three group lines, one rule, a nameless group said (%1)").arg(f.rules.problems.join(" | ")));
+		check(f.rules.group_names() == QStringList({ "Deliveries", "Shopping" }), "each name once, in the file's order");
+		check(f.rules.group_of(make("com.postnord", "Parcel", "Your parcel has shipped")) == "Deliveries" &&
+		          f.rules.group_of(make("com.dhl", "DHL", "On its way")) == "Deliveries" &&
+		          f.rules.group_of(make("com.shop", "Deals", "Shoes")) == "Shopping" &&
+		          f.rules.group_of(make("com.chat", "Lisa", "hi")).isEmpty(),
+		      "filed by the first line that matches, nothing for what none does");
+		check(f.judge(make("com.shop", "Deals", "Shoes")).act == act::leave &&
+		          f.judge(make("com.shop", "Deals", "spam spam")).act == act::hide,
+		      "a group decides nothing about loud, left or hidden");
+		notification_history h;
+		h.add(make("com.dhl", "DHL", "On its way"), 1000);
+		h.add(make("com.chat", "Lisa", "hi"), 2000);
+		const auto found = [&](const char *search) {
+			int n = 0;
+			const notification_query q = notification_query::parse(QString::fromUtf8(search));
+			for (const notification_entry &e : h.entries())
+				n += q.matches(e, f);
+			return n;
+		};
+		check(found("group:deliveries") == 1 && found("group:none") == 1 && found("-group:none") == 1,
+		      "and searched by group:NAME or group:none");
+	}
+
 	section("a number is a variable: one entry, every value kept");
 	{
 		QTemporaryDir dir;

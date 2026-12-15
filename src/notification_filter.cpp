@@ -505,14 +505,23 @@ notification_rules notification_rules::parse(const QString &text) {
 		r.source = trimmed;
 		r.alert = alert;
 		const QString act = tokens.value(0).toLower();
-		if (act == QLatin1String("loud"))
+		if (act == QLatin1String("group")) {
+			// `group NAME tests...`: the name, then a rule's tests.
+			if (tokens.size() < 2 || regex.value(1) || tokens.at(1).trimmed().isEmpty()) {
+				out.problems << QStringLiteral("line %1: wants a name after \"group\"").arg(i + 1);
+				continue;
+			}
+			r.group = tokens.at(1).trimmed();
+			tokens.removeAt(1);
+			regex.removeAt(1);
+		} else if (act == QLatin1String("loud"))
 			r.act = notification_rule::action::loud;
 		else if (act == QLatin1String("leave"))
 			r.act = notification_rule::action::leave;
 		else if (act == QLatin1String("hide"))
 			r.act = notification_rule::action::hide;
 		else {
-			out.problems << QStringLiteral("line %1: begins with \"%2\", not loud, leave, hide, alert or forget")
+			out.problems << QStringLiteral("line %1: begins with \"%2\", not loud, leave, hide, group, alert or forget")
 			                  .arg(i + 1).arg(tokens.value(0));
 			continue;
 		}
@@ -556,8 +565,23 @@ notification_rules notification_rules::parse(const QString &text) {
 			r.tests << t;
 		}
 		if (good)
-			out.rules << r;
+			(r.group.isEmpty() ? out.rules : out.groups) << r;
 	}
+	return out;
+}
+
+QString notification_rules::group_of(const notification_record &n) const {
+	for (const notification_rule &g : groups)
+		if (g.matches(n))
+			return g.group;
+	return QString();
+}
+
+QStringList notification_rules::group_names() const {
+	QStringList out;
+	for (const notification_rule &g : groups)
+		if (!out.contains(g.group))
+			out << g.group;
 	return out;
 }
 
@@ -1390,7 +1414,7 @@ void notification_history::forget_ids(const QStringList &ids) {
 
 notification_query notification_query::parse(const QString &text) {
 	notification_query q;
-	static const QStringList fields{ "app", "channel", "category", "from", "is", "after", "before" };
+	static const QStringList fields{ "app", "channel", "category", "from", "is", "after", "before", "group" };
 	int i = 0;
 	const int n = int(text.size());
 	while (i < n) {
@@ -1466,6 +1490,12 @@ bool notification_query::matches(const notification_entry &e, const notification
 		} else if (t.field == QLatin1String("from")) {
 			for (const QString &s : n.senders())
 				ok = ok || has(s);
+		} else if (t.field == QLatin1String("group")) {
+			// group:Deliveries, the name whole; group:none, in no group.
+			const QString g = f.rules.group_of(n);
+			ok = t.value.compare(QLatin1String("none"), Qt::CaseInsensitive) == 0
+			       ? g.isEmpty()
+			       : g.compare(t.value, Qt::CaseInsensitive) == 0;
 		} else if (t.field == QLatin1String("after") || t.field == QLatin1String("before")) {
 			// Posted on or after the day, at any of its times; or before it.
 			ok = t.field == QLatin1String("after")

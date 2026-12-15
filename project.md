@@ -44882,6 +44882,42 @@ when scrolling and playing video.
 Tested: `test_settings` (untouched stores nothing, each choice is stored,
 Default takes the key away).
 
+### Groups, in Hydra's window and not the shade (2026-12-15) {#notification-groups}
+
+Status:  settled 2026-12-15
+Decides: notification-groups
+
+**Asked by the holder**: "What about reordering or categorizing
+notifications under menus, any of that possible?" -- then "yes".
+**Android's shade cannot be reordered or regrouped from here**: its order
+and its bundles are the system's, and only the system's notification
+assistant may re-rank or regroup another app's notification -- the wall
+that keeps Hydra from silencing one (#notification-tiers). So the groups
+are Hydra's window's.
+
+- **A group is a line of the rules**: `group "Deliveries" app com.post*
+  text shipped` -- a name, then a rule's tests. The first group line that
+  matches files a notification; a group changes nothing about whether it
+  is loud, left or hidden. Kept in the rules file so the person reads and
+  edits groups as they do rules.
+- **Group... among the marks** writes such a line for the chosen row,
+  with the reach the boxes say and a name picked from the groups or typed,
+  and saves it at once.
+- **The list**: a chooser above it -- All groups, each group with its
+  count, In no group -- and the group's name before the reason; `group:NAME`
+  and `group:none` in the search. **Loudest first** orders by the verdict's
+  rank (its tier, then what was learned), then by time; Newest first is
+  the default.
+- **Not built, and the holder's call**: one notification of Hydra's own,
+  a digest with a line per group, standing in for the ones it filed. It
+  moves them out of the shade into Hydra's, which is close to the copies
+  the holder turned down (2026-12-10).
+
+Tested: `test_notification_filter` (the lines, the first deciding, a
+nameless group refused, nothing changed about the verdict, the search) and
+`test_notification_window` (Group... writes and saves the line, the
+chooser and its counts, a group shown alone, the order).
+
 ### Highlight, audible, silent, hidden: Hydra makes the noise (2026-12-15) {#notification-tiers}
 
 Status:  settled 2026-12-15
