@@ -1,3 +1,10 @@
+hydra-browser (0.72-034) unstable; urgency=medium
+
+  * Find Media's reading of what a download is uses the AI model again
+    (its routine model had no providers since 0.72-025).
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Tue, 15 Dec 2026 16:45:55 +0100
+
 hydra-browser (0.72-033) unstable; urgency=medium
 
   * Pages are put together in memory unless chosen otherwise (Settings,
