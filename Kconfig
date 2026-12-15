@@ -44,6 +44,20 @@ config KIOSK
 	  was never kiosk mode (project.md #page-fullscreen-in-place). Saved
 	  kiosk settings are kept, unread.
 
+config AI
+	bool "AI backends: a local model through Ollama, and Claude"
+	default y
+	help
+	  The two backends the AI features ask -- the tree reorganizer,
+	  ad-filter proposals, Learn This Site, the Annoyed investigation,
+	  Find Media's reading of what it found, and the feed's judge --
+	  with the check a local model must pass and Settings > AI.
+
+	  Without it those features have no model and say so, as they do
+	  when none is running; the ones with a way that needs no model
+	  (Zap's selector, Find Media's rules) keep it. Nothing is sent to a
+	  model from such a build.
+
 config KEEPASS
 	bool "Passwords from KeePassXC"
 	depends on !ANDROID

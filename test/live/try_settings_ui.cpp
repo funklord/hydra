@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
 	download_manager downloads;
 
 	section("the window is a list of categories, not a tab strip");
-	settings_dialog dlg(&players, &downloads, nullptr, nullptr, nullptr, &policy);
+	settings_dialog dlg(&players, &downloads, nullptr, nullptr, &policy);
 	dlg.resize(920, 740);
 	dlg.show();
 
@@ -286,7 +286,7 @@ int main(int argc, char **argv) {
 	// the previous section's leftovers.
 	section("the search engine, and the one way to get it wrong");
 	{
-		settings_dialog d3(&players, &downloads, nullptr, nullptr, nullptr, &policy);
+		settings_dialog d3(&players, &downloads, nullptr, nullptr, &policy);
 		d3.show();
 		auto *field = d3.findChild<QLineEdit *>("search_engine");
 		check(field != nullptr, "there is a control for it, not just a stored key");
@@ -327,7 +327,7 @@ int main(int argc, char **argv) {
 
 	section("cancelling does not");
 	{
-		settings_dialog d2(&players, &downloads, nullptr, nullptr, nullptr, &policy);
+		settings_dialog d2(&players, &downloads, nullptr, nullptr, &policy);
 		d2.show();
 		auto *js = d2.findChild<QComboBox *>("feature_javascript");
 		js->setCurrentIndex(js->findData(int(policy::setting::block)));
@@ -350,7 +350,7 @@ int main(int argc, char **argv) {
 		filters.add(b);
 		filters.save(fpath);
 
-		settings_dialog df(&players, &downloads, nullptr, nullptr, nullptr,
+		settings_dialog df(&players, &downloads, nullptr, nullptr,
 		                    &policy, &filters, fpath);
 		df.show();
 		auto *view = df.findChild<QTreeWidget *>("filters");
@@ -394,7 +394,7 @@ int main(int argc, char **argv) {
 		rules.add(host_only);
 		blocker.set_rules(rules);
 
-		settings_dialog dr(&players, &downloads, nullptr, nullptr, nullptr,
+		settings_dialog dr(&players, &downloads, nullptr, nullptr,
 		                    &policy, nullptr, QString(), &blocker, rpath);
 		dr.show();
 		auto *view = dr.findChild<QTreeWidget *>("site_rules");
@@ -447,7 +447,7 @@ int main(int argc, char **argv) {
 
 	section("kiosk, which had no way to be configured at all");
 	{
-		settings_dialog d3(&players, &downloads, nullptr, nullptr, nullptr, &policy);
+		settings_dialog d3(&players, &downloads, nullptr, nullptr, &policy);
 		d3.show();
 		auto *cats3 = d3.findChild<QListWidget *>("categories");
 		bool has_kiosk = false;
@@ -471,7 +471,7 @@ int main(int argc, char **argv) {
 		check(saved.scale == scale_mode::geometric, "the scaling path is saved");
 		check(!saved.allow_escape, "and so is the lockdown flag");
 
-		settings_dialog d4(&players, &downloads, nullptr, nullptr, nullptr, &policy);
+		settings_dialog d4(&players, &downloads, nullptr, nullptr, &policy);
 		d4.show();
 		auto *esc4 = d4.findChild<QCheckBox *>("kiosk_escape");
 		check(esc4 && !esc4->isChecked(),
@@ -506,7 +506,7 @@ int main(int argc, char **argv) {
 		                         policy::setting::allow);
 		shot_policy.set_setting("*.tracker.example", policy::feature::ads,
 		                         policy::setting::block);
-		settings_dialog shot(&players, &downloads, nullptr, nullptr, nullptr,
+		settings_dialog shot(&players, &downloads, nullptr, nullptr,
 		                      &shot_policy);
 		shot.resize(920, 740);
 		shot.show();
@@ -634,7 +634,7 @@ int main(int argc, char **argv) {
 				theme::apply(built_under);
 				policy_engine   probe_policy;
 				settings_dialog probe(&players, &downloads, nullptr, nullptr,
-				                       nullptr, &probe_policy);
+				                       &probe_policy);
 				probe.show();
 				spin(200);
 				theme::apply(then);
@@ -683,7 +683,7 @@ int main(int argc, char **argv) {
 		p.set_setting("empty.example", policy::feature::popups,
 		               policy::setting::unset);
 
-		settings_dialog d(&players, &downloads, nullptr, nullptr, nullptr, &p);
+		settings_dialog d(&players, &downloads, nullptr, nullptr, &p);
 		d.show();
 		auto *list = d.findChild<QTreeWidget *>("site_exceptions");
 		auto *drop = d.findChild<QPushButton *>("drop_exception");
@@ -739,7 +739,7 @@ int main(int argc, char **argv) {
 		p.set_setting("news.example", policy::feature::javascript,
 		               policy::setting::block);
 
-		settings_dialog d(&players, &downloads, nullptr, nullptr, nullptr, &p);
+		settings_dialog d(&players, &downloads, nullptr, nullptr, &p);
 		d.show();
 		auto *cats2 = d.findChild<QListWidget *>("categories");
 		auto *restore = d.findChild<QPushButton *>("restore_defaults");
@@ -787,7 +787,7 @@ int main(int argc, char **argv) {
 		// "Restore defaults" there would mean deleting them, which is not what
 		// the button means anywhere else -- so it is off, and says why.
 		policy_engine p;
-		settings_dialog d(&players, &downloads, nullptr, nullptr, nullptr, &p);
+		settings_dialog d(&players, &downloads, nullptr, nullptr, &p);
 		d.show();
 		auto *cats3 = d.findChild<QListWidget *>("categories");
 		auto *restore = d.findChild<QPushButton *>("restore_defaults");
@@ -820,7 +820,7 @@ int main(int argc, char **argv) {
 		policy_engine p;
 		p.set_setting("news.example", policy::feature::javascript,
 		               policy::setting::block);
-		settings_dialog d(&players, &downloads, nullptr, nullptr, nullptr, &p);
+		settings_dialog d(&players, &downloads, nullptr, nullptr, &p);
 		d.show();
 		check(d.findChild<QPushButton *>("settings_export") &&
 		          d.findChild<QPushButton *>("settings_import"),
@@ -861,7 +861,7 @@ int main(int argc, char **argv) {
 		theme::apply(theme::choice::light);
 
 		policy_engine p;
-		settings_dialog d(&players, &downloads, nullptr, nullptr, nullptr, &p);
+		settings_dialog d(&players, &downloads, nullptr, nullptr, &p);
 		d.show();
 		auto *pick = d.findChild<QComboBox *>("appearance");
 		check(pick != nullptr, "there is a colour-scheme control");
@@ -884,7 +884,7 @@ int main(int argc, char **argv) {
 		check(settings_store::appearance() == theme::choice::light,
 		      "with nothing stored");
 
-		settings_dialog d2(&players, &downloads, nullptr, nullptr, nullptr, &p);
+		settings_dialog d2(&players, &downloads, nullptr, nullptr, &p);
 		d2.show();
 		auto *pick2 = d2.findChild<QComboBox *>("appearance");
 		pick2->setCurrentIndex(pick2->findData(int(theme::choice::dark)));

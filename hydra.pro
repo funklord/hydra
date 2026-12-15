@@ -150,6 +150,11 @@ MIRROR_SOURCES = src/mirror.cpp src/session_import.cpp src/session_mirror.cpp
 MIRROR_HEADERS = src/session_import.h src/session_mirror.h
 KIOSK_SOURCES = src/kiosk.cpp src/kiosk_controller.cpp
 KIOSK_HEADERS = src/kiosk_mode.h src/kiosk_controller.h
+HYDRA_COMPONENTS += AI
+AI_SOURCES = src/ai.cpp src/ollama_provider.cpp src/claude_provider.cpp \
+             src/model_check.cpp src/model_picker_dialog.cpp
+AI_HEADERS = src/ollama_provider.h src/claude_provider.h src/model_check.h \
+             src/model_picker_dialog.h
 HYDRA_COMPONENTS += SITE_APPS
 SITE_APPS_SOURCES = src/site_apps.cpp src/site_app.cpp src/site_app_command.cpp \
                     src/site_pictures.cpp src/site_time.cpp src/message_store.cpp \

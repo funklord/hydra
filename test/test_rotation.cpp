@@ -2253,7 +2253,7 @@ int main(int argc, char **argv) {
 
 			main_window w(&factory, &policy, &filter);
 			settings_dialog dlg(w.m_players, w.m_downloads, w.m_torrents,
-			                     w.m_local_ai, w.m_external_ai, w.m_policy,
+			                     w.m_ai, w.m_policy,
 			                     w.m_filters, w.m_filters_path, w.m_consent,
 			                     w.m_site_rules_path, &w, w.m_factory,
 			                     w.m_annoyances);
@@ -3328,7 +3328,7 @@ int main(int argc, char **argv) {
 		// Built exactly as main_window::open_settings does.
 		auto forget_imported_via_dialog = [](main_window *w) {
 			settings_dialog dlg(w->m_players, w->m_downloads, w->m_torrents,
-			                     w->m_local_ai, w->m_external_ai, w->m_policy,
+			                     w->m_ai, w->m_policy,
 			                     w->m_filters, w->m_filters_path,
 			                     w->m_consent, w->m_site_rules_path, w,
 			                     w->m_factory);
@@ -3785,7 +3785,7 @@ int main(int argc, char **argv) {
 		// Built exactly as `open_settings` builds it, so what is under test is
 		// the dialog the person actually gets.
 		settings_dialog dlg(w7.m_players, w7.m_downloads, w7.m_torrents,
-		                     w7.m_local_ai, w7.m_external_ai, w7.m_policy,
+		                     w7.m_ai, w7.m_policy,
 		                     w7.m_filters, w7.m_filters_path, w7.m_consent,
 		                     w7.m_site_rules_path, &w7, w7.m_factory,
 		                     w7.m_annoyances);
@@ -3838,7 +3838,7 @@ int main(int argc, char **argv) {
 		// to clear, so the checkbox must not be offered at all rather than
 		// sitting there doing nothing.
 		settings_dialog bare(w7.m_players, w7.m_downloads, w7.m_torrents,
-		                      w7.m_local_ai, w7.m_external_ai, w7.m_policy,
+		                      w7.m_ai, w7.m_policy,
 		                      w7.m_filters, w7.m_filters_path, w7.m_consent,
 		                      w7.m_site_rules_path, &w7, w7.m_factory,
 		                      nullptr);
@@ -5145,7 +5145,7 @@ int main(int argc, char **argv) {
 			       "an opened tab's autofill controller is on");
 
 			settings_dialog dlg(w13.m_players, w13.m_downloads, w13.m_torrents,
-			                     w13.m_local_ai, w13.m_external_ai, w13.m_policy,
+			                     w13.m_ai, w13.m_policy,
 			                     w13.m_filters, w13.m_filters_path, w13.m_consent,
 			                     w13.m_site_rules_path, &w13, w13.m_factory,
 			                     w13.m_annoyances);
@@ -5171,7 +5171,7 @@ int main(int argc, char **argv) {
 		{
 			main_window w15(&factory, &policy, &filter);
 			settings_dialog dlg(w15.m_players, w15.m_downloads, w15.m_torrents,
-			                     w15.m_local_ai, w15.m_external_ai, w15.m_policy,
+			                     w15.m_ai, w15.m_policy,
 			                     w15.m_filters, w15.m_filters_path, w15.m_consent,
 			                     w15.m_site_rules_path, &w15, w15.m_factory,
 			                     w15.m_annoyances);
@@ -5200,7 +5200,7 @@ int main(int argc, char **argv) {
 		// not touch.
 		main_window w12(&factory, &policy, &filter);
 		settings_dialog dlg(w12.m_players, w12.m_downloads, w12.m_torrents,
-		                     w12.m_local_ai, w12.m_external_ai, w12.m_policy,
+		                     w12.m_ai, w12.m_policy,
 		                     w12.m_filters, w12.m_filters_path, w12.m_consent,
 		                     w12.m_site_rules_path, &w12, w12.m_factory,
 		                     w12.m_annoyances);
@@ -5232,7 +5232,7 @@ int main(int argc, char **argv) {
 		// enough to read in one glance.
 		main_window w8(&factory, &policy, &filter);
 		settings_dialog dlg(w8.m_players, w8.m_downloads, w8.m_torrents,
-		                     w8.m_local_ai, w8.m_external_ai, w8.m_policy,
+		                     w8.m_ai, w8.m_policy,
 		                     w8.m_filters, w8.m_filters_path, w8.m_consent,
 		                     w8.m_site_rules_path, &w8, w8.m_factory,
 		                     w8.m_annoyances);

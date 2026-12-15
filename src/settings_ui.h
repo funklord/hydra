@@ -1,5 +1,6 @@
 #pragma once
 
+class QLabel;
 class QLineEdit;
 class QString;
 class QWidget;
@@ -8,6 +9,8 @@ class QWidget;
 // component brings of its own (kiosk.cpp). Defined in settings_dialog.cpp.
 namespace settings_ui {
 
+// A description: dimmed and one step smaller, "context, not a setting".
+QLabel *dim_label(const QString &text, QWidget *parent);
 // A section heading: bold, with a hairline under it.
 QWidget *section_heading(const QString &text, QWidget *parent);
 // A row: the title and its description on the left, the control on the

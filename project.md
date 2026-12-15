@@ -1425,6 +1425,7 @@ about a full build each, not part of `make test`.
 | `KIOSK` | -- | View > Kiosk Mode (F11) and its settings page | `kiosk`, `kiosk_controller`; `kiosk_config` and the stored settings stay in every build |
 | `KEEPASS` | `depends on !ANDROID` | passwords from KeePassXC: the key, Tools > Passwords, autofill and saving | `keepass`, `keepass_bridge`, `keepass_protocol`, `autofill_controller`; the keyring (`credential_store`) and `box_crypto` stay, as the message store uses them |
 | `SITE_APPS` | -- | Messenger and the Facebook feed, their store, `hydra --messages` | `site_apps`, `site_app*`, `site_pictures`, `site_time`, `message_store`, `messenger_*`, `feed_app`, `feed_cards`, `feed_window`, `feed_filter_dialog`, `feed_judge`; `feed_filter` and `feed_ties` stay, as the notification filter learns with them |
+| `AI` | -- | the backends: Ollama and Claude, which is used, the model check, Settings > AI | `ai`, `ollama_provider`, `claude_provider`, `model_check`, `model_picker_dialog`; the features that ask a model keep their own no-model path and stay |
 
 **What the machine has is a symbol too, found, never chosen**: Linux tests
 the compiler (`$(cc-option ...)`); here `tool/genconfig.py` asks pkg-config
@@ -1465,9 +1466,19 @@ as forwards, so a build without them answers "this build has no site
 apps" rather than a missing symbol. `site_app_command.h` stubs the
 command line's side the same way.
 
+**AI is one too**, cut at the backends: `ai.h` makes the providers,
+chooses between them, copies one for a long job and gives the feed its
+routine local model, and carries Settings > AI. Every feature that asks
+a model already took an `ai_provider` and said why when it got none, so
+a build without AI gives none, with "this build has no AI" as the
+reason, and nothing in such a build can send anything to a model. The
+features themselves -- the reorganizer, filter evolution, Learn This
+Site, the investigation -- still compile there and say so when asked;
+hiding their entries is a next step, not a need.
+
 **The plan for the rest**, each moved under Kconfig as the mirror was --
 its own boundary header, its menus wired from inside, its sources under its
-symbol: `AI`, `MEDIA`, and Android's `NOTIFICATIONS` -- the last needs
+symbol: `MEDIA`, and Android's `NOTIFICATIONS` -- the last needs
 the manifest written per configuration, since the sorter is a service
 declared there. Splitting `SITE_APPS` into `MESSENGER` and `FEED`, with
 `FEED_JUDGE` depending on `AI`, waits until a build wants one without the

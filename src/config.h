@@ -18,6 +18,7 @@
 // has every component, as allyesconfig on the desktop gives it. Kept equal to
 // Kconfig by `tool/genconfig.py check-fallback`, which `make style` runs.
 #define CONFIG_MIRROR 1
+#define CONFIG_AI 1
 #define CONFIG_KIOSK 1
 #define CONFIG_KEEPASS 1
 #define CONFIG_SITE_APPS 1

@@ -1,7 +1,6 @@
 #include "feed_judge.h"
 
-#include "model_check.h"
-#include "ollama_provider.h"
+#include "ai.h"
 
 #include "ai_provider.h"
 #include "ai_job.h"
@@ -78,9 +77,8 @@ bool feed_judge::usable(QString *why) const {
 	// **No taint accepted by default** (holder, 2026-12-05, #model-check):
 	// a local model reads the feed only once it has passed Hydra's check
 	// for the parties the person counts.
-	if (const auto *local = qobject_cast<const ollama_provider *>(m_ai.data()))
-		if (!model_check_passes(local->model(), why))
-			return false;
+	if (!ai_model_check_passes(m_ai.data(), why))
+		return false;
 	return m_ai->ready(why);
 }
 

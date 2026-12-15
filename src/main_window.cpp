@@ -44,8 +44,6 @@
 #include "user_agent.h"
 #include "kiosk.h"
 #include "reorganize_dialog.h"
-#include "ollama_provider.h"
-#include "claude_provider.h"
 #include "media_detector.h"
 #include "reader_extract.h"
 #include "reader_page.h"
@@ -96,6 +94,7 @@
 #include "filter_dialog.h"
 #include "keepass.h"
 #include "site_apps.h"
+#include "ai.h"
 #ifdef Q_OS_ANDROID
 #include "android_intents.h"
 #endif
@@ -713,7 +712,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// Saved settings are applied here rather than by the settings dialog, so
 	// they take effect on a run where that dialog is never opened -- otherwise
 	// "settings persist" quietly means "settings persist if you go and look".
-	settings_store::load_into(m_players, m_downloads, m_torrents, nullptr, nullptr);
+	settings_store::load_into(m_players, m_downloads, m_torrents);
 	connect(m_media, &media_detector::site_updated,
 	         this, &main_window::on_media_found, Qt::QueuedConnection);
 	// **The badge follows the switch, from wherever the switch was moved.**
@@ -8414,25 +8413,7 @@ void main_window::start_download(const QUrl &url,
 }
 
 ai_provider *main_window::own_ai(ai_provider *chosen, QObject *owner) {
-	if (!chosen)
-		return nullptr;
-	ai_provider *copy = nullptr;
-	if (chosen == m_local_ai) {
-		auto *local = new ollama_provider(owner);
-		settings_store::load_into(nullptr, nullptr, nullptr, local, nullptr);
-		// Probed itself, since readiness is per instance; chosen was just
-		// found answering, so this is the same quick question again.
-		local->probe_now();
-		copy = local;
-	} else if (chosen == m_external_ai) {
-		auto *external = new claude_provider(owner);
-		settings_store::load_into(nullptr, nullptr, nullptr, nullptr, external);
-		copy = external;
-	} else {
-		return chosen;   // a backend this does not know how to copy
-	}
-	copy->set_load(settings_store::ai_load());
-	return copy;
+	return ai_own(m_ai, chosen, owner);
 }
 
 ai_provider *main_window::choose_ai(QString *why) {
@@ -8440,77 +8421,15 @@ ai_provider *main_window::choose_ai(QString *why) {
 }
 
 ai_provider *main_window::routine_ai(QObject *owner, QString *why) {
-	ai_provider *ai = own_ai(choose_ai_for(settings_store::routine_ai_mode(), why), owner);
-	// The routine model, where one is named, on the copy alone: the main
-	// local model stays what the larger jobs asked for.
-	if (auto *local = qobject_cast<ollama_provider *>(ai)) {
-		const QString model = settings_store::routine_ollama_model();
-		if (!model.isEmpty()) {
-			local->set_model(model);
-			local->set_model_chosen(true);
-		}
-	}
-	return ai;
+	return ai_routine(m_ai, owner, why);
 }
 
 ai_provider *main_window::choose_ai_for(ai_choice mode, QString *why) {
-	if (!m_local_ai) {
-		m_local_ai    = new ollama_provider(this);
-		m_external_ai = new claude_provider(this);
-		settings_store::load_into(nullptr, nullptr, nullptr, m_local_ai,
-		                           m_external_ai);
-	}
-
-	// Re-probe every time rather than trusting a cached answer. Ollama is
-	// started and stopped like any other local service, so a result from
-	// earlier in the session says nothing about now -- and the old code probed
-	// asynchronously then read the answer immediately, which meant the first
-	// use of the day *never* saw a running local model and quietly used the
-	// external one instead.
-	// The load knob reaches every AI tool, not only the investigation that
-	// carries the slider: it is a statement about this machine.
-	m_local_ai->set_load(settings_store::ai_load());
-	m_external_ai->set_load(settings_store::ai_load());
-
-	QApplication::setOverrideCursor(Qt::WaitCursor);
-	const bool local_ok = m_local_ai->probe_now();
-	QApplication::restoreOverrideCursor();
-	const bool ext_ok   = m_external_ai->available();
-
-	switch (mode) {
-		case ai_choice::local_only:
-			// Deliberately does *not* fall back. The whole value of this
-			// setting is that "nothing leaves this machine" keeps meaning that
-			// on the day the local model is not running (sec 1, sec 9.1).
-			if (local_ok)
-				return m_local_ai;
-			if (why)
-				*why = "No local model is answering, and the AI backend is set "
-				       "to local only. Start Ollama, or change it in Settings.";
-			return nullptr;
-
-		case ai_choice::external:
-			if (ext_ok)
-				return m_external_ai;
-			if (why)
-				*why = "Claude is selected but has no API key. Set one in "
-				       "Settings, or ANTHROPIC_API_KEY.";
-			return nullptr;
-
-		case ai_choice::automatic:
-			break;
-	}
-
-	// Local-first: a reachable local model handles everything and nothing
-	// leaves the machine; the external one is the fallback, still gated behind
-	// review-before-send by the dialogs.
-	if (local_ok)
-		return m_local_ai;
-	if (ext_ok)
-		return m_external_ai;
-	if (why)
-		*why = "No AI provider: start Ollama locally, or set ANTHROPIC_API_KEY.";
-	return nullptr;
+	// Made the first time anything asks, not with the window: a session that
+	// never uses a model never makes the providers (Kconfig AI).
+	if (!m_ai)
+		m_ai = ai_attach(this);
+	return ai_choose(m_ai, mode, why);
 }
 
 int main_window::apply_extractor(const QString &host, const QUrl &page) {
@@ -8918,7 +8837,7 @@ void main_window::look_up_media(bool forced) {
 		ai_provider *ai = routine_ai(this, &no_ai);
 		auto *step = new media_interpretation(ai, media_evidence::from_json(m.json),
 		                                      this);
-		if (ai && ai != m_local_ai && ai != m_external_ai)
+		if (ai && !ai_is_shared(m_ai, ai))
 			connect(step, &QObject::destroyed, ai, &QObject::deleteLater);
 		if (m_media_ui)
 			m_media_ui->set_lookup_note(ai ? QString("Reading what it is with %1…")
@@ -9005,9 +8924,7 @@ QUrl main_window::current_page() const {
 
 // The tally's name for a model: what was asked, not how its state is shown.
 static QString model_id(ai_provider *ai) {
-	if (auto *o = qobject_cast<ollama_provider *>(ai))
-		return "Ollama " + o->model();
-	return ai ? ai->name() : QString();
+	return ai_model_id(ai);
 }
 
 void main_window::list_resolved_media(const QString &host, const QUrl &page,
@@ -9288,8 +9205,8 @@ void main_window::list_resolved_media(const QString &host, const QUrl &page,
 void main_window::open_settings() {
 	QString ignored;
 	choose_ai(&ignored);          // make sure the providers exist to configure
-	settings_dialog dlg(m_players, m_downloads, m_torrents, m_local_ai,
-	                     m_external_ai, m_policy, m_filters, m_filters_path,
+	settings_dialog dlg(m_players, m_downloads, m_torrents, m_ai,
+	                     m_policy, m_filters, m_filters_path,
 	                     m_consent, m_site_rules_path, this, m_factory,
 	                     m_annoyances);
 	connect(&dlg, &settings_dialog::browsing_data_cleared, this,
@@ -9362,10 +9279,7 @@ void main_window::open_settings() {
 
 void main_window::apply_ai_load(int percent) {
 	settings_store::set_ai_load(percent);
-	if (m_local_ai)
-		m_local_ai->set_load(percent);
-	if (m_external_ai)
-		m_external_ai->set_load(percent);
+	ai_set_load(m_ai, percent);
 	if (m_investigation)
 		m_investigation->set_load(percent);
 	if (m_ai_jobs_ui)

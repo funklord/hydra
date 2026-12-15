@@ -13,7 +13,7 @@
 #include "messenger_watch.h"
 #include "messenger_window.h"
 #include "ai_job.h"
-#include "ollama_provider.h"
+#include "ai.h"
 #include "player_launcher.h"
 #include "settings_dialog.h"
 #include "settings_ui.h"
@@ -317,18 +317,9 @@ void site_apps::open_feed() {
 	// **A local model of its own, or none** (#feed-judge): the routine model,
 	// asked in the background; one that is not on this machine is refused
 	// by the judge itself, whatever the AI setting says for other jobs.
-	{
-		auto *local = new ollama_provider(w);
-		settings_store::load_into(nullptr, nullptr, nullptr, local, nullptr);
-		const QString model = settings_store::routine_ollama_model();
-		if (!model.isEmpty()) {
-			local->set_model(model);
-			local->set_model_chosen(true);
-		}
-		local->set_load(settings_store::ai_load());
-		connect(local, &ollama_provider::probe_finished, w, [w, local](bool) { w->set_ai(local); });
-		local->probe();
-	}
+	// Through the AI component (Kconfig AI): none at all in a build without
+	// it, and the judge says so.
+	ai_routine_local(w, [w](ai_provider *local) { w->set_ai(local); });
 	keep_store_with(w, QStringLiteral("Feed"));
 	m_feed_window = w;
 	w->show();

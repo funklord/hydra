@@ -1,13 +1,10 @@
 #include "model_tally.h"
 #include "touch_scroll.h"
 #include "settings_dialog.h"
-#include "claude_provider.h"
 #include "download_manager.h"
 #include "download_route.h"
 #include "flow_layout.h"
 #include "main_window.h"
-#include "model_picker_dialog.h"
-#include "ollama_provider.h"
 #include "player_launcher.h"
 #include "ytdlp_resolver.h"
 #include "ytdlp_updater.h"
@@ -56,6 +53,7 @@
 #include "kiosk.h"
 #include "keepass.h"
 #include "site_apps.h"
+#include "ai.h"
 #include "theme.h"
 #include <QHBoxLayout>
 #include <QScreen>
@@ -128,6 +126,10 @@ void migrate_kiosk_group(QSettings &to) {
 // --------------------------------------------------------------- the store --
 
 namespace settings_store {
+
+QSettings settings_file() {
+	return open_settings();
+}
 
 // **A key in this file is a choice, and its absence is the choice to follow.**
 // Everything here is stored through this. A value that did not change writes
@@ -518,8 +520,7 @@ void save_tally(const model_tally &tally) {
 }
 
 void load_into(player_launcher *players, download_manager *downloads,
-                torrent_download_source *torrents, ollama_provider *local_ai,
-                claude_provider *external_ai) {
+                torrent_download_source *torrents) {
 	QSettings s = open_settings();
 
 	if (players) {
@@ -556,28 +557,10 @@ void load_into(player_launcher *players, download_manager *downloads,
 		torrents->set_port_mapping(s.value("torrent/port_mapping", true).toBool());
 	}
 
-	if (local_ai) {
-		local_ai->set_endpoint(QUrl(s.value("ai/ollama_endpoint",
-		                                     "http://localhost:11434").toString()));
-		local_ai->set_model(s.value("ai/ollama_model", "llama3").toString());
-		local_ai->set_model_chosen(s.contains("ai/ollama_model"));
-		local_ai->set_probe_timeout(
-		  s.value("ai/probe_timeout_ms", 2500).toInt());
-	}
-	if (external_ai) {
-		const QString model = s.value("ai/claude_model").toString();
-		if (!model.isEmpty())
-			external_ai->set_model(model);
-		// The API key is deliberately absent: this file is plain INI, and
-		// claude_provider states the key is held in memory only. Writing it
-		// here would quietly break that, so the key comes from the environment
-		// or is typed for one session.
-	}
 }
 
 void save_from(player_launcher *players, download_manager *downloads,
-                torrent_download_source *torrents, ollama_provider *local_ai,
-                claude_provider *external_ai) {
+                torrent_download_source *torrents) {
 	QSettings s = open_settings();
 
 	if (players) {
@@ -605,16 +588,6 @@ void save_from(player_launcher *players, download_manager *downloads,
 		             fresh.listen_interfaces());
 		store_choice(s, "torrent/sequential", torrents->sequential(), false);
 		store_choice(s, "torrent/port_mapping", torrents->port_mapping(), true);
-	}
-	if (local_ai) {
-		store_choice(s, "ai/ollama_endpoint", local_ai->endpoint().toString(),
-		             QStringLiteral("http://localhost:11434"));
-		store_choice(s, "ai/ollama_model", local_ai->model(), QStringLiteral("llama3"));
-		store_choice(s, "ai/probe_timeout_ms", local_ai->probe_timeout(), 2500);
-	}
-	if (external_ai) {
-		claude_provider fresh;
-		store_choice(s, "ai/claude_model", external_ai->model(), fresh.model());
 	}
 	s.sync();
 }
@@ -760,8 +733,7 @@ static_assert(privacy_layout_is_complete(),
 settings_dialog::settings_dialog(player_launcher *players,
                                   download_manager *downloads,
                                   torrent_download_source *torrents,
-                                  ollama_provider *local_ai,
-                                  claude_provider *external_ai,
+                                  ai_providers *ai,
                                   policy_engine *policy, filter_list *filters,
                                   const QString &filters_path,
                                   consent_blocker *consent,
@@ -772,8 +744,7 @@ settings_dialog::settings_dialog(player_launcher *players,
     m_filters_path(filters_path), m_consent(consent), m_views(views),
     m_annoyances(annoyances),
     m_rules_path(rules_path), m_players(players),
-    m_downloads(downloads), m_torrents(torrents), m_local_ai(local_ai),
-    m_external_ai(external_ai) {
+    m_downloads(downloads), m_torrents(torrents) {
 	setWindowTitle("Settings");
 	// **Room for the explanations**, which are most of what is here: at
 	// 660 wide they wrapped into a narrow column beside each control
@@ -860,20 +831,17 @@ settings_dialog::settings_dialog(player_launcher *players,
 	auto *filter_page = new QWidget;
 	auto *player_page = new QWidget;
 	auto *dl_page     = new QWidget;
-	auto *ai_page     = new QWidget;
 	privacy_page->setObjectName("page_privacy");
 	appearance_page->setObjectName("page_appearance");
 	filter_page->setObjectName("page_filters");
 	player_page->setObjectName("page_players");
 	dl_page->setObjectName("page_downloads");
-	ai_page->setObjectName("page_ai");
 	build_privacy_page(privacy_page);
 	build_appearance_page(appearance_page);
 	build_tabs_page(tabs_page);
 	build_filter_page(filter_page);
 	build_player_page(player_page);
 	build_download_page(dl_page);
-	build_ai_page(ai_page);
 
 	// Each page scrolls. These pages carry explanatory text, and text height
 	// depends on the system font and the user's scaling -- any fixed dialog
@@ -927,12 +895,17 @@ settings_dialog::settings_dialog(player_launcher *players,
 	// the button directly above it, and a result that has scrolled out of
 	// sight is the same as no result -- pressing Check now would appear to do
 	// nothing at all.
-	auto *ai_tab = new QWidget(stack);
-	auto *ai_col = new QVBoxLayout(ai_tab);
-	ai_col->setContentsMargins(0, 0, 0, 0);
-	ai_col->addWidget(wrap(ai_page), 1);
-	ai_col->addWidget(m_ai_status);
-	add_page(ai_tab, "AI");
+	// Offered by the AI component when the build has it (Kconfig AI).
+	QWidget *ai_status = nullptr;
+	m_ai_page = ai_settings_page(ai, &ai_status);
+	if (m_ai_page) {
+		auto *ai_tab = new QWidget(stack);
+		auto *ai_col = new QVBoxLayout(ai_tab);
+		ai_col->setContentsMargins(0, 0, 0, 0);
+		ai_col->addWidget(wrap(m_ai_page), 1);
+		ai_col->addWidget(ai_status);
+		add_page(ai_tab, "AI");
+	}
 	m_categories->setCurrentRow(0);
 
 	// Indexed after the pages are built, so what is searchable is whatever was
@@ -1023,18 +996,6 @@ settings_dialog::settings_dialog(player_launcher *players,
 	}
 	outer->addWidget(buttons);
 
-	// Opening a settings window must not reach out to the network by itself:
-	// the endpoint may be remote, may be wrong, and may be mid-edit. The probe
-	// is a button, and until it is pressed nothing is claimed either way.
-	if (m_local_ai) {
-		connect(m_local_ai, &ollama_provider::probe_finished, this,
-		         [this](bool reachable) {
-			m_probe_state = reachable ? probe_state::reachable
-			                          : probe_state::unreachable;
-			m_check_local->setEnabled(true);
-			update_ai_state();
-		});
-	}
 
 	load();
 }
@@ -1918,22 +1879,10 @@ void settings_dialog::restore_page_defaults(int page) {
 	} else if (name.startsWith("Kiosk")) {
 		kiosk_settings_defaults(m_kiosk_page);
 	} else if (name.startsWith("AI")) {
-		ollama_provider fresh_local;
-		claude_provider fresh_remote;
-		put_value(m_ollama_url, fresh_local.endpoint().toString());
-		put_value(m_ollama_model, fresh_local.model());
-		m_probe_timeout->setValue(fresh_local.probe_timeout());
-		put_value(m_claude_model, fresh_remote.model());
-		m_ai_auto->setChecked(true);
-		m_routine_ai->setCurrentIndex(m_routine_ai->findData(int(ai_choice::local_only)));
-		m_routine_model->clear();
-		// The API key is not touched: it was never stored, so it has no default
-		// to go back to, and clearing it would throw away something the user
-		// typed this session for no gain.
+		ai_settings_defaults(m_ai_page);
 	}
 
 	update_custom_state();
-	update_ai_state();
 }
 
 void settings_dialog::export_settings() {
@@ -2983,265 +2932,6 @@ void settings_dialog::rescan_players() {
 	update_custom_state();
 }
 
-void settings_dialog::check_local_model() {
-	if (!m_local_ai || m_probe_state == probe_state::checking)
-		return;
-	m_probe_state = probe_state::checking;
-	m_check_local->setEnabled(false);
-	// Apply what is currently in the fields first, or the button would test
-	// the old endpoint while showing the new one.
-	const QString url = m_ollama_url->text().trimmed();
-	m_local_ai->set_endpoint(QUrl(url.isEmpty() ? "http://localhost:11434" : url));
-	m_local_ai->set_probe_timeout(m_probe_timeout->value());
-	update_ai_state();
-	m_local_ai->probe();          // asynchronous: the window stays usable
-}
-
-void settings_dialog::build_ai_page(QWidget *page) {
-	auto *v = new QVBoxLayout(page);
-
-	auto *intro = new QLabel(
-	  "The tree reorganizer and the ad-filter proposals ask a model. Only "
-	  "metadata is ever sent — titles, URLs and structure — and nothing "
-	  "leaves until you review it and press Send.", page);
-	intro->setWordWrap(true);
-	v->addWidget(intro);
-
-	v->addWidget(section_heading("Which backend", page));
-
-	// A radio group stays a radio group: three mutually exclusive answers to
-	// one question, which is exactly what radios are for.
-	auto *group = new QWidget(page);
-	auto *gv    = new QVBoxLayout(group);
-	gv->setContentsMargins(0, 0, 0, 0);
-
-	// **A short label with the explanation under it, which is what every other
-	// setting on these pages does.** These three carried their qualifier in the
-	// label -- "Automatic -- use the local model when it is running" -- and a
-	// QRadioButton does not wrap, so that one line held this page at 309 pixels
-	// and would not give any of it back.
-	//
-	// The explanations were tooltips, and a tooltip needs a pointer to hover.
-	// On the Android build there is none, so the reasoning behind the one
-	// setting on these pages that decides whether anything leaves the machine
-	// was reachable on a desktop and invisible on a phone. Putting it under the
-	// button costs three lines and is legible everywhere.
-	m_ai_auto     = new QRadioButton("Automatic", group);
-	m_ai_local    = new QRadioButton("Local only", group);
-	m_ai_external = new QRadioButton("Claude", group);
-
-	// The point of the middle one: sec 1's "data stays on the machine" should be
-	// something you can hold the app to, not a default that silently lapses the
-	// first time Ollama is not running.
-	const char *why[] = {
-		"Uses the local model when it is running, and falls back to Claude "
-		"only when none answers.",
-		"Never uses an external service. If the local model is not running "
-		"the AI features are simply unavailable, rather than quietly "
-		"switching.",
-		"An external service. Everything sent is reviewed first, on every "
-		"feature that sends anything.",
-	};
-	int which = 0;
-	for (QRadioButton *b : { m_ai_auto, m_ai_local, m_ai_external }) {
-		gv->addWidget(b);
-		QLabel *note = dim_label(why[which], group);
-		// Indented under its button rather than against the margin, so it reads
-		// as belonging to the one above it and not to the one below.
-		note->setContentsMargins(22, 0, 0, 6);
-		gv->addWidget(note);
-		// The middle one is the only claim on this page that a field further
-		// down can falsify, so it is kept rather than written once.
-		if (b == m_ai_local) {
-			m_ai_local_note = note;
-			// Named so a test can read the sentence a person reads, rather
-			// than the field it is derived from.
-			note->setObjectName("ai_local_note");
-		}
-		connect(b, &QRadioButton::toggled, this, &settings_dialog::update_ai_state);
-		++which;
-	}
-	v->addWidget(group);
-
-	v->addWidget(section_heading("Routine tasks", page));
-	m_routine_ai = new QComboBox(page);
-	m_routine_ai->setObjectName("routine_ai");
-	m_routine_ai->addItem("Local only", int(ai_choice::local_only));
-	m_routine_ai->addItem("Automatic", int(ai_choice::automatic));
-	m_routine_ai->addItem("Claude", int(ai_choice::external));
-	v->addWidget(settings_row(
-	  "Backend",
-	  "For small jobs that run often, such as reading what a video is each "
-	  "time Find Media looks one up. Separate from the choice above, so "
-	  "those can stay on this machine whatever the larger jobs use.",
-	  m_routine_ai, page));
-	m_routine_model = new QLineEdit(page);
-	m_routine_model->setObjectName("routine_model");
-	m_routine_model->setPlaceholderText("the local model below");
-	v->addWidget(settings_row(
-	  "Local model",
-	  "A smaller, faster model is usually enough for these.",
-	  m_routine_model, page, /*wide=*/true));
-	// The paragraph that used to sit here said what "Local only" means, which
-	// is now written under the button it is about. Two statements of one fact,
-	// four lines apart, read as two facts and send the reader back to compare
-	// them.
-
-	v->addWidget(section_heading("Local model (Ollama)", page));
-	m_ollama_url = new QLineEdit(page);
-	m_ollama_url->setObjectName("ollama_url");
-	m_ollama_url->setPlaceholderText("http://localhost:11434");
-	// **"Local only" is a promise this field can break**, and the two are four
-	// lines apart on one page. Rechecked as it is typed, so the description
-	// above describes what is in the box rather than what was in it when the
-	// dialog opened.
-	connect(m_ollama_url, &QLineEdit::textChanged, this,
-	         &settings_dialog::update_ai_state);
-	v->addWidget(settings_row("Endpoint", "Where Ollama is listening.",
-	                           m_ollama_url, page, /*wide=*/true));
-	m_ollama_model = new QLineEdit(page);
-	m_ollama_model->setObjectName("ollama_model");
-	m_ollama_model->setPlaceholderText("llama3");
-	// **Chosen from a list that says who made each and whether its training
-	// data is published, downloaded when asked, and checked** (#model-check).
-	auto *model_box = new QWidget(page);
-	auto *model_row = new QHBoxLayout(model_box);
-	model_row->setContentsMargins(0, 0, 0, 0);
-	model_row->addWidget(m_ollama_model, 1);
-	auto *choose = new QPushButton("C&hoose…", model_box);
-	choose->setObjectName("choose_model");
-	model_row->addWidget(choose);
-	connect(choose, &QPushButton::clicked, this, [this] {
-		const QString url = m_ollama_url->text().trimmed();
-		model_picker_dialog d(QUrl(url.isEmpty() ? QStringLiteral("http://localhost:11434") : url),
-		                      m_ollama_model->text().trimmed().isEmpty() ? QStringLiteral("llama3")
-		                                                                 : m_ollama_model->text().trimmed(),
-		                      this);
-		if (d.exec() == QDialog::Accepted && !d.chosen().isEmpty())
-			m_ollama_model->setText(d.chosen());
-	});
-	v->addWidget(settings_row("Model", "Which model to ask for. Choose shows who made each, "
-	                           "downloads one when asked, and checks what it will and will not say.",
-	                           model_box, page, /*wide=*/true));
-
-	m_probe_timeout = new QSpinBox(page);
-	m_probe_timeout->setRange(100, 15000);
-	m_probe_timeout->setSingleStep(250);
-	m_probe_timeout->setSuffix(" ms");
-	// Why anyone would touch this: the cost is only paid when the endpoint
-	// stops being local, and then it is paid every time.
-	v->addWidget(settings_row(
-	  "Reachability timeout",
-	  "Rechecked whenever a backend is needed, since Ollama is started and "
-	  "stopped like any service. Loopback answers in about a millisecond; a "
-	  "remote host that drops packets never answers at all and costs this "
-	  "whole timeout each time — so lower it if the endpoint is not on this "
-	  "machine.",
-	  m_probe_timeout, page));
-
-	m_check_local = new QPushButton("&Check now", page);
-	m_check_local->setObjectName("check_local");
-	connect(m_check_local, &QPushButton::clicked, this,
-	         &settings_dialog::check_local_model);
-	v->addWidget(settings_row("Check the local model",
-	                           "Ask the endpoint above whether it is there.",
-	                           m_check_local, page));
-
-	v->addWidget(section_heading("Claude", page));
-	m_claude_model = new QLineEdit(page);
-	m_claude_model->setObjectName("claude_model");
-	m_claude_model->setPlaceholderText("claude-opus-5");
-	v->addWidget(settings_row("Model", "Which Claude model to send to.",
-	                           m_claude_model, page, /*wide=*/true));
-
-	m_claude_key = new QLineEdit(page);
-	m_claude_key->setEchoMode(QLineEdit::Password);
-	m_claude_key->setPlaceholderText("from ANTHROPIC_API_KEY");
-	// Not persisted, and it says so rather than letting someone find out. The
-	// settings file is plain INI and an API key does not belong in one; the
-	// same reasoning that keeps it out of the tree and policy files applies
-	// here, and writing it anywhere readable would be security theatre.
-	v->addWidget(settings_row(
-	  "API key",
-	  "Not saved — kept in memory for this session only. Set "
-	  "ANTHROPIC_API_KEY in your environment for it to persist; this settings "
-	  "file is plain text and a credential does not belong in one.",
-	  m_claude_key, page, /*wide=*/true));
-
-	// Created here but *not* added to this layout: the constructor pins it
-	// below the scroll area so it is always visible.
-	m_ai_status = new QLabel;
-	m_ai_status->setObjectName("ai_status");
-	m_ai_status->setWordWrap(true);
-	m_ai_status->setContentsMargins(6, 4, 6, 4);
-	v->addStretch(1);
-}
-
-void settings_dialog::update_ai_state() {
-	if (!m_ai_status)
-		return;
-
-	// **The endpoint decides what "Local only" is able to promise.** It said
-	// "Never uses an external service" unconditionally, while the field below
-	// it takes any URL -- so pointing Ollama at a box on the LAN left the page
-	// stating the opposite of what it would then do. Read from the field and
-	// not from the saved value: the person changing it is looking at it now.
-	if (m_ai_local_note && m_ollama_url) {
-		const QString typed = m_ollama_url->text().trimmed();
-		const QUrl endpoint(typed.isEmpty() ? m_ollama_url->placeholderText()
-		                                     : typed);
-		m_ai_local_note->setText(
-		  ollama_provider::endpoint_is_local(endpoint)
-		    ? QStringLiteral("Never uses an external service. If the local "
-		                      "model is not running the AI features are simply "
-		                      "unavailable, rather than quietly switching.")
-		    : QString("Never uses Claude — but the endpoint below is %1, "
-		               "which is not this machine, so what is sent still "
-		               "leaves it. If it does not answer the AI features are "
-		               "simply unavailable, rather than quietly switching.")
-		          .arg(endpoint.host().isEmpty() ? typed : endpoint.host()));
-	}
-
-	const bool ext_ok = m_external_ai &&
-	                     (m_external_ai->has_api_key() ||
-	                      !m_claude_key->text().trimmed().isEmpty());
-
-	// Report only what has been established. Before the button is pressed the
-	// honest answer is "not checked", not "unavailable" -- the latter would be
-	// a claim about the user's machine that nothing here has verified.
-	if (m_probe_state == probe_state::checking) {
-		m_ai_status->setText("Checking the local model…");
-		return;
-	}
-
-	QString msg;
-	if (m_ai_external->isChecked() && !ext_ok) {
-		msg = "<b>No API key.</b> Set one above for this session, or "
-		      "<tt>ANTHROPIC_API_KEY</tt> in your environment.";
-	} else if (m_probe_state == probe_state::unknown) {
-		msg = m_ai_local->isChecked() || m_ai_auto->isChecked()
-		          ? "Local model not checked yet — press <b>Check now</b> to see "
-		            "whether it is running."
-		          : QString();
-	} else if (m_probe_state == probe_state::reachable) {
-		msg = m_ai_external->isChecked()
-		          ? "Local model is reachable, but Claude is selected — requests "
-		            "will leave this machine."
-		          : "Local model is reachable — nothing will leave this machine.";
-	} else {   // unreachable
-		if (m_ai_local->isChecked())
-			msg = "<b>The local model did not answer.</b> With <i>Local only</i> "
-			      "set, the reorganizer and filter proposals stay unavailable "
-			      "rather than falling back — which is what that setting is for.";
-		else if (m_ai_auto->isChecked())
-			msg = ext_ok ? "<b>The local model did not answer</b>, so Claude "
-			                "would be used — with review before anything is sent."
-			             : "<b>Neither backend is available.</b> Start Ollama, or "
-			                "set an API key.";
-	}
-	m_ai_status->setText(msg);
-}
-
 void settings_dialog::load() {
 	const QString sel = m_players ? m_players->selected() : QString();
 	for (QRadioButton *b : m_player_buttons) {
@@ -3272,13 +2962,6 @@ void settings_dialog::load() {
 		m_sequential->setChecked(m_torrents->sequential());
 		m_port_mapping->setChecked(m_torrents->port_mapping());
 	}
-	if (m_local_ai) {
-		put_value(m_ollama_url, m_local_ai->endpoint().toString());
-		put_value(m_ollama_model, m_local_ai->model());
-		m_probe_timeout->setValue(m_local_ai->probe_timeout());
-	}
-	if (m_external_ai)
-		put_value(m_claude_model, m_external_ai->model());
 
 	if (m_autofill_https)
 		m_autofill_https->setChecked(settings_store::autofill_https_only());
@@ -3303,19 +2986,8 @@ void settings_dialog::load() {
 	if (m_feed_act)
 		m_feed_act->setChecked(settings_store::feed_acting());
 
-	if (m_routine_ai) {
-		m_routine_ai->setCurrentIndex(
-		  m_routine_ai->findData(int(settings_store::routine_ai_mode())));
-		put_value(m_routine_model, settings_store::routine_ollama_model());
-	}
-	switch (settings_store::ai_mode()) {
-		case ai_choice::local_only: m_ai_local->setChecked(true); break;
-		case ai_choice::external:   m_ai_external->setChecked(true); break;
-		case ai_choice::automatic:  m_ai_auto->setChecked(true); break;
-	}
 
 	update_custom_state();
-	update_ai_state();
 }
 
 void settings_dialog::update_custom_state() {
@@ -3491,37 +3163,8 @@ void settings_dialog::apply() {
 			m_torrents->route_changed();
 	}
 
-	if (m_local_ai) {
-		const QString url = m_ollama_url->text().trimmed();
-		m_local_ai->set_endpoint(QUrl(url.isEmpty() ? "http://localhost:11434"
-		                                            : url));
-		const QString model = m_ollama_model->text().trimmed();
-		// An empty field follows the default, which resolves to a model
-		// Ollama has (ollama_provider::default_among).
-		m_local_ai->set_model(model.isEmpty() ? QStringLiteral("llama3") : model);
-		m_local_ai->set_model_chosen(!model.isEmpty());
-		m_local_ai->set_probe_timeout(m_probe_timeout->value());
-		// No probe here. Pressing OK is not a request to contact anything, and
-		// whatever needs a backend re-probes when it needs one anyway.
-	}
-	if (m_external_ai) {
-		const QString model = m_claude_model->text().trimmed();
-		if (!model.isEmpty())
-			m_external_ai->set_model(model);
-		const QString key = m_claude_key->text().trimmed();
-		if (!key.isEmpty())
-			m_external_ai->set_api_key(key);   // memory only, never stored
-	}
+	// The AI page's own settings (Kconfig AI).
+	ai_settings_apply(m_ai_page);
 
-	settings_store::set_ai_mode(m_ai_local->isChecked()    ? ai_choice::local_only
-	                            : m_ai_external->isChecked() ? ai_choice::external
-	                                                         : ai_choice::automatic);
-	if (m_routine_ai) {
-		settings_store::set_routine_ai_mode(
-		  static_cast<ai_choice>(m_routine_ai->currentData().toInt()));
-		settings_store::set_routine_ollama_model(m_routine_model->text());
-	}
-
-	settings_store::save_from(m_players, m_downloads, m_torrents,
-	                           m_local_ai, m_external_ai);
+	settings_store::save_from(m_players, m_downloads, m_torrents);
 }

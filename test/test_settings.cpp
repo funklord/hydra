@@ -1,5 +1,6 @@
 // Settings persistence and the custom-player command template.
 #include "settings_dialog.h"
+#include "ai_providers.h"
 
 #include <atomic>
 #include <thread>
@@ -103,7 +104,7 @@ int main(int argc, char **argv) {
 		auto *tor = new torrent_download_source;
 		m.add_source(tor);
 		player_launcher p;
-		settings_store::load_into(&p, &m, tor, nullptr, nullptr);
+		settings_store::load_into(&p, &m, tor);
 		check(tor->connection_limit_global() == 800,
 		      QString("global cap defaults high (%1)").arg(tor->connection_limit_global()));
 		check(tor->connection_limit_per_torrent() == 200,
@@ -141,7 +142,7 @@ int main(int argc, char **argv) {
 		p.set_terminal_command("xterm -e");
 		p.set_custom_in_terminal(true);
 		download_route::shared().set_interface_name("hydra-vpn0");
-		settings_store::save_from(&p, &m, tor, nullptr, nullptr);
+		settings_store::save_from(&p, &m, tor);
 		download_route::shared().set_interface_name(QString());
 	}
 	{
@@ -149,7 +150,7 @@ int main(int argc, char **argv) {
 		auto *tor2 = new torrent_download_source;
 		m2.add_source(tor2);
 		player_launcher p2;
-		settings_store::load_into(&p2, &m2, tor2, nullptr, nullptr);
+		settings_store::load_into(&p2, &m2, tor2);
 
 		check(m2.directory() == tmp + "/dl", "download directory persists");
 		check(tor2->connection_limit_global() == 3000,
@@ -178,7 +179,7 @@ int main(int argc, char **argv) {
 		s.sync();
 
 		player_launcher p3;
-		settings_store::load_into(&p3, nullptr, nullptr, nullptr, nullptr);
+		settings_store::load_into(&p3, nullptr, nullptr);
 		check(p3.selected() != "definitely-not-a-real-player",
 		      QString("falls back rather than keeping a dead choice (%1)")
 		          .arg(p3.selected()));
@@ -420,11 +421,11 @@ int main(int argc, char **argv) {
 		local_ai.set_model("mistral");
 		local_ai.set_probe_timeout(750);
 		external_ai.set_model("claude-sonnet-5");
-		settings_store::save_from(nullptr, nullptr, nullptr, &local_ai, &external_ai);
+		ai_save_settings(&local_ai, &external_ai);
 
 		ollama_provider local2;
 		claude_provider external2;
-		settings_store::load_into(nullptr, nullptr, nullptr, &local2, &external2);
+		ai_load_settings(&local2, &external2);
 		check(local2.endpoint() == QUrl("http://192.168.1.9:11434"),
 		      QString("the Ollama endpoint persists (%1)")
 		          .arg(local2.endpoint().toString()));
@@ -444,7 +445,7 @@ int main(int argc, char **argv) {
 		claude_provider ext;
 		ext.set_api_key(secret);
 		check(ext.has_api_key(), "the key is held in memory");
-		settings_store::save_from(nullptr, nullptr, nullptr, nullptr, &ext);
+		ai_save_settings(nullptr, &ext);
 
 		QSettings probe(QSettings::IniFormat, QSettings::UserScope, "hydra", "hydra");
 		probe.sync();
@@ -480,7 +481,7 @@ int main(int argc, char **argv) {
 		      QString("nor present anywhere in %1").arg(probe.fileName()));
 
 		claude_provider reloaded;
-		settings_store::load_into(nullptr, nullptr, nullptr, nullptr, &reloaded);
+		ai_load_settings(nullptr, &reloaded);
 		check(!reloaded.has_api_key() ||
 		          !qEnvironmentVariableIsEmpty("ANTHROPIC_API_KEY"),
 		      "and a fresh provider does not get it back from storage");

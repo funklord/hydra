@@ -25,9 +25,8 @@ class QRadioButton;
 class QSpinBox;
 class QTimer;
 class QVBoxLayout;
-class claude_provider;
 class download_manager;
-class ollama_provider;
+class ai_providers;
 class player_launcher;
 class torrent_download_source;
 
@@ -59,8 +58,8 @@ public:
 	static constexpr int k_narrow_screen = 620;
 
 	settings_dialog(player_launcher *players, download_manager *downloads,
-	                 torrent_download_source *torrents, ollama_provider *local_ai,
-	                 claude_provider *external_ai, policy_engine *policy = nullptr,
+	                 torrent_download_source *torrents, ai_providers *ai,
+	                 policy_engine *policy = nullptr,
 	                 filter_list *filters = nullptr,
 	                 const QString &filters_path = QString(),
 	                 consent_blocker *consent = nullptr,
@@ -179,14 +178,11 @@ private:
 	void run_search(const QString &text);
 	void build_player_page(QWidget *page);
 	void build_download_page(QWidget *page);
-	void build_ai_page(QWidget *page);
-	void update_ai_state();
 	// The connections on offer now, with `current` chosen. A name that is not
 	// up stays listed: a VPN that is down is still what downloads are set to.
 	void fill_route_choices(const QString &current);
 	// Probing in a settings window is an explicit act, never something that
 	// happens because the window opened. Both of these are wired to a button.
-	void check_local_model();
 	void rescan_players();
 	// What yt-dlp is in use, and what the last check said.
 	void show_ytdlp_state(const QString &last);
@@ -237,8 +233,8 @@ private:
 	player_launcher         *m_players  = nullptr;
 	download_manager        *m_downloads = nullptr;
 	torrent_download_source *m_torrents = nullptr;
-	ollama_provider         *m_local_ai = nullptr;
-	claude_provider         *m_external_ai = nullptr;
+	// The AI component's page (ai.h), or null in a build without it.
+	QWidget                 *m_ai_page = nullptr;
 
 	// One combo per policy feature, indexed by the enum, so a feature added to
 	// the model turns up here without anyone remembering to add a row.
@@ -290,22 +286,6 @@ private:
 	QCheckBox      *m_sequential   = nullptr;
 	QCheckBox      *m_port_mapping = nullptr;
 
-	QRadioButton *m_ai_auto     = nullptr;
-	// The "Local only" description, kept because the Ollama endpoint field
-	// below it can make that description false. See `update_ai_state`.
-	QLabel       *m_ai_local_note = nullptr;
-	QRadioButton *m_ai_local    = nullptr;
-	QRadioButton *m_ai_external = nullptr;
-	QLineEdit    *m_ollama_url   = nullptr;
-	QLineEdit    *m_ollama_model = nullptr;
-	QComboBox    *m_routine_ai   = nullptr;
-	QLineEdit    *m_routine_model = nullptr;
-	QSpinBox     *m_probe_timeout = nullptr;
-	QPushButton  *m_check_local   = nullptr;
-	// Nothing is claimed about the local model until it has been checked.
-	enum class probe_state { unknown, checking, reachable, unreachable };
-	probe_state   m_probe_state = probe_state::unknown;
-	QLineEdit    *m_claude_model = nullptr;
 	QSpinBox     *m_live_views   = nullptr;
 	QCheckBox    *m_preload_bg   = nullptr;
 	QCheckBox    *m_ask_delete   = nullptr;
@@ -315,8 +295,6 @@ private:
 	QCheckBox    *m_messenger_send = nullptr;
 	QCheckBox    *m_messenger_keep_unsent = nullptr;
 	QCheckBox    *m_feed_act = nullptr;
-	QLineEdit    *m_claude_key   = nullptr;
-	QLabel       *m_ai_status    = nullptr;
 };
 
 // Where settings live between runs, and the one place that pushes them into the
@@ -327,6 +305,10 @@ private:
 // you open the dialog", which is the usual way this goes wrong.
 namespace settings_store {
 
+// The settings file, for a component that keeps settings of its own in it
+// (the AI providers, ai.cpp).
+QSettings settings_file();
+
 // See the definition: every setting in the file goes through this.
 void store_choice(QSettings &s, const QString &key, const QVariant &value,
                   const QVariant &fallback);
@@ -336,12 +318,10 @@ bool save_mix_files();
 void set_save_mix_files(bool on);
 
 void load_into(player_launcher *players, download_manager *downloads,
-                torrent_download_source *torrents, ollama_provider *local_ai,
-                claude_provider *external_ai);
+                torrent_download_source *torrents);
 
 void save_from(player_launcher *players, download_manager *downloads,
-                torrent_download_source *torrents, ollama_provider *local_ai,
-                claude_provider *external_ai);
+                torrent_download_source *torrents);
 
 // Which backend the user picked. Read straight from storage rather than held
 // on any one object, because it is a preference *about* providers rather than

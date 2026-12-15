@@ -37,6 +37,16 @@
 #include <QComboBox>
 #include <QTimer>
 #include <cstdio>
+#include "ai_providers.h"
+
+// The dialog takes the AI component's providers (ai_providers.h); these
+// tests bring their own. The dialog's page copies the two pointers when it
+// is made, so one struct reused between dialogs is enough.
+static ai_providers *ai_of(ollama_provider *local, claude_provider *external) {
+	static ai_providers p;
+	p = ai_providers{ local, external };
+	return &p;
+}
 
 static int g_pass = 0, g_fail = 0;
 static void check(bool ok, const QString &w) {
@@ -78,7 +88,7 @@ int main(int argc, char **argv) {
 
 	QSignalSpy probes(&local_ai, &ollama_provider::probe_finished);
 
-	settings_dialog dlg(&players, &downloads, tor, &local_ai, &external_ai);
+	settings_dialog dlg(&players, &downloads, tor, ai_of(&local_ai, &external_ai));
 	dlg.show();
 	spin(1200);
 
@@ -176,7 +186,7 @@ int main(int argc, char **argv) {
 		// check.
 		filter_list bad_list;
 		with_one_rule(&bad_list);
-		settings_dialog bad(&players, &downloads, tor, &local_ai, &external_ai,
+		settings_dialog bad(&players, &downloads, tor, ai_of(&local_ai, &external_ai),
 		                     nullptr, &bad_list,
 		                     QDir(tmp).filePath("no-such-dir/filters.txt"));
 		const QString said = remove_first(&bad);
@@ -190,7 +200,7 @@ int main(int argc, char **argv) {
 		const QString fine = QDir(tmp).filePath("filters.txt");
 		filter_list good_list;
 		with_one_rule(&good_list);
-		settings_dialog good(&players, &downloads, tor, &local_ai, &external_ai,
+		settings_dialog good(&players, &downloads, tor, ai_of(&local_ai, &external_ai),
 		                      nullptr, &good_list, fine);
 		const QString ok_said = remove_first(&good);
 		check(!ok_said.isEmpty() && !ok_said.contains("could not be saved"),
@@ -220,7 +230,7 @@ int main(int argc, char **argv) {
 		download_manager dm;
 		dm.set_directory(good_dir);
 		QDir().mkpath(good_dir);
-		settings_dialog d(&players, &dm, nullptr, &local_ai, &external_ai);
+		settings_dialog d(&players, &dm, nullptr, ai_of(&local_ai, &external_ai));
 		QSignalSpy refused(&d, &settings_dialog::could_not_apply);
 
 		auto *box = d.findChild<QLineEdit *>("download_dir");
@@ -272,7 +282,7 @@ int main(int argc, char **argv) {
 		{
 			ollama_provider fresh_local;
 			claude_provider fresh_external;
-			settings_dialog d(&players, &dm, nullptr, &fresh_local, &fresh_external, &untouched);
+			settings_dialog d(&players, &dm, nullptr, ai_of(&fresh_local, &fresh_external), &untouched);
 			d.accept();
 		}
 		QSettings written(ini, QSettings::IniFormat);
@@ -295,7 +305,7 @@ int main(int argc, char **argv) {
 			return d.findChild<QComboBox *>("download_route");
 		};
 		{
-			settings_dialog d(&players, &dm, nullptr, &local_ai, &external_ai);
+			settings_dialog d(&players, &dm, nullptr, ai_of(&local_ai, &external_ai));
 			QComboBox *box = box_of(d);
 			check(box && box->itemData(0).toString().isEmpty(),
 			      "any connection comes first, and names no device");
@@ -307,13 +317,13 @@ int main(int argc, char **argv) {
 			check(route.interface_name() == "hydra-gone0", "cancelling changes nothing");
 		}
 		{
-			settings_dialog d(&players, &dm, nullptr, &local_ai, &external_ai);
+			settings_dialog d(&players, &dm, nullptr, ai_of(&local_ai, &external_ai));
 			d.accept();
 			check(route.interface_name() == "hydra-gone0",
 			      "OK with it untouched keeps a device that is down");
 		}
 		{
-			settings_dialog d(&players, &dm, nullptr, &local_ai, &external_ai);
+			settings_dialog d(&players, &dm, nullptr, ai_of(&local_ai, &external_ai));
 			auto *categories = d.findChild<QListWidget *>();
 			const auto found = categories->findItems("Downloads", Qt::MatchStartsWith);
 			check(!found.isEmpty(), "the Downloads page is listed");
@@ -326,7 +336,7 @@ int main(int argc, char **argv) {
 		}
 		{
 			route.set_interface_name("hydra-gone0");
-			settings_dialog d(&players, &dm, nullptr, &local_ai, &external_ai);
+			settings_dialog d(&players, &dm, nullptr, ai_of(&local_ai, &external_ai));
 			box_of(d)->setCurrentIndex(0);
 			d.accept();
 			check(!route.bound(), "choosing any connection by hand does the same");
@@ -365,7 +375,7 @@ int main(int argc, char **argv) {
 		subscription_updater up(index, subs_dir);
 		check(up.set_subscriptions({ one }), "the index saves");
 
-		settings_dialog d(&players, &downloads, tor, &local_ai, &external_ai);
+		settings_dialog d(&players, &downloads, tor, ai_of(&local_ai, &external_ai));
 		d.set_subscription_updater(&up);
 		auto *view = d.findChild<QTreeWidget *>("subscriptions");
 		check(view && view->topLevelItemCount() == 1,

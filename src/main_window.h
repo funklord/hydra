@@ -89,8 +89,7 @@ class consent_blocker;
 class antiadblock_watch;
 class local_proxy;
 class element_picker;
-class ollama_provider;
-class claude_provider;
+class ai_providers;
 struct node;
 
 // True for a page loaded over a plaintext connection, where what the user
@@ -887,8 +886,9 @@ public:
 	site_policy_dialog *m_policy_dialog = nullptr;
 	// Kiosk mode (kiosk.h), or null in a build without it.
 	kiosk_mode         *m_kiosk         = nullptr;
-	ollama_provider    *m_local_ai      = nullptr;
-	claude_provider    *m_external_ai   = nullptr;
+	// The AI backends (ai.h): made the first time a model is asked for, and
+	// null for ever in a build without them.
+	ai_providers       *m_ai            = nullptr;
 	media_detector     *m_media         = nullptr;
 	player_launcher    *m_players       = nullptr;
 	download_manager   *m_downloads     = nullptr;
