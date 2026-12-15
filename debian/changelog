@@ -1,3 +1,13 @@
+hydra-browser (0.72-037) unstable; urgency=medium
+
+  * Notifications: the window laid out by what each control is for -- a
+    tier and why for each, Make it / Teach / Sort under the list, marks in
+    words with Remove; a Shown mark; a mark no longer teaches the learners.
+  * Messenger: the big like drawn big; a shared video's link kept to watch;
+    the photos past Messenger's four tiles taken through its viewer.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Tue, 15 Dec 2026 22:14:07 +0100
+
 hydra-browser (0.72-036) unstable; urgency=medium
 
   * Messenger: a Facebook Push... button turns on Hydra's push service and
