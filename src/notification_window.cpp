@@ -340,7 +340,8 @@ notification_window::notification_window(notification_store *store, QWidget *par
 	const QStringList tips{
 		QStringLiteral("Always loud, as far as the reach goes. A highlight wins over a ban."),
 		QStringLiteral("More like this; once sure, never hidden."),
-		QStringLiteral("Less like this; once sure, hidden."),
+		QStringLiteral("Less like this; once sure, shown without Hydra's alert, even where a rule makes "
+		               "it loud. Its app's own sound is the app's: Android lets no other app silence it."),
 		QStringLiteral("Always hidden, as far as the reach goes, unless something highlights or keeps it."),
 		QStringLiteral("Take back every mark that reaches this one: highlight, ban, noise, and what was "
 		               "learned from Strengthen and Weaken."),

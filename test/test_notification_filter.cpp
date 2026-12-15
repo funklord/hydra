@@ -245,8 +245,11 @@ int main(int argc, char **argv) {
 			       notification_seen::opened);
 		}
 		const notification_verdict v = f.judge(promo);
-		check(v.act == act::hide && v.reason.startsWith("weakened:") && v.reason.contains("com.game"),
-		       QString("weakened four times, the game's promotions are hidden (%1)").arg(v.reason));
+		// **Shown, quietly** (holder, 2026-12-15: weakened ones "shouldn't
+		// sound an alarm/vibration, just pop up"): not hidden, no alert.
+		check(v.act == act::leave && v.alert == 0 && v.reason.startsWith("weakened, shown without an alert") &&
+		          v.reason.contains("com.game"),
+		       QString("weakened four times, the game's promotions are shown without an alert (%1)").arg(v.reason));
 		check(f.judge(friend_msg).act == act::leave, "a friend's message is not");
 		check(f.judge(friend_msg).rank > v.rank, "and ranks above it");
 
@@ -265,7 +268,16 @@ int main(int argc, char **argv) {
 
 		notification_filter again;
 		again.from_json(f.to_json());
-		check(again.judge(promo).act == act::hide, "what was learned survives a save");
+		check(again.judge(promo).reason.startsWith("weakened"), "what was learned survives a save");
+		// A loud rule over the app gives way for the kind the person
+		// weakened, and only for it.
+		notification_filter loud_rule = f;
+		loud_rule.rules = notification_rules::parse(QStringLiteral("loud alarm app com.game\n"));
+		const notification_verdict quiet = loud_rule.judge(promo);
+		check(quiet.act == act::leave && quiet.alert == 0 && quiet.reason.startsWith("weakened, so shown without the alert"),
+		       QString("a loud rule sounds no alarm for a kind the person weakened (%1)").arg(quiet.reason));
+		check(loud_rule.judge(make("com.game", "Raid", "Your raid starts now", "alerts")).act == act::loud,
+		       "and still does for the app's other kinds");
 
 		// The holder, 2026-12-13: "unmark doesn't seem to work". It took
 		// back highlights and bans only, so a weakened one stayed hidden.

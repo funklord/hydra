@@ -44672,6 +44672,20 @@ themselves.
   `app:` searches both. A summary past 280 characters is cut, the
   whole being the tooltip, with a variable's numbers, newest first.
 
+**Weakened is shown, quietly** (holder, 2026-12-15: "notification that are
+weakened shouldn't sound an alarm/vibration, just pop up"). A kind the person
+weakened -- by Weaken, or by swiping it away often enough -- was hidden once
+the learner was sure, and a `loud` rule covering it still set off Hydra's
+alert. Now it is left as the app posted it, popped up, never hidden by what
+was learned and never given Hydra's alert (torch, screen, alarm), a loud
+rule over the app included; hiding is a rule's or a Ban's, the explicit
+decisions. **What Hydra cannot do**: the app's own sound and vibration
+play before any listener is told of the notification, and only a system
+app may lower another's importance (the assistant route above, closed);
+the person silences that kind in Android's own settings for the app's
+channel. `test_notification_filter` checks both; with the loud rule not
+giving way, its check fails.
+
 ### On the phone: buttons on other apps' notifications, and loud alerts {#notification-android}
 
 Status:  settled 2026-12-10

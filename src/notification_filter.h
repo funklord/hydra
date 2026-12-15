@@ -186,7 +186,9 @@ struct notification_rules {
 //     The rule is written out as text, so the person can read and change it.
 //   - `strengthen` and `weaken` are nudges: they rank notifications like this
 //     one up or down by what was learned, and once the learner is sure, a
-//     weakened kind is hidden and a strengthened one is never hidden.
+//     strengthened kind is never hidden, and a weakened one is shown
+//     without Hydra's alert -- popped up, not hidden, no alarm or torch
+//     even where a loud rule covers it (holder, 2026-12-15).
 //
 // Marking one again replaces the mark on the same notifications, so a
 // highlight after a ban takes the ban away rather than sitting beside it.

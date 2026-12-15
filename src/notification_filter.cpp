@@ -656,10 +656,22 @@ notification_verdict notification_filter::judge(const notification_record &n) co
 		// whatever else was learned about it.
 		v.reason = QStringLiteral("strengthened: ") + why_up.join(QStringLiteral(", "));
 	} else if (down >= k_sure) {
-		v.act = action::hide;
-		v.reason = QStringLiteral("weakened: ") + why_down.join(QStringLiteral(", "));
+		// **Weakened is shown, quietly** (holder, 2026-12-15: "notification
+		// that are weakened shouldn't sound an alarm/vibration, just pop
+		// up"): left as the app posted it, never hidden by what was learned
+		// and never given Hydra's alert. Hiding is a rule's or a ban's.
+		v.reason = QStringLiteral("weakened, shown without an alert: ") + why_down.join(QStringLiteral(", "));
 	} else {
 		v.reason = QStringLiteral("nothing says otherwise");
+	}
+	// **A loud rule gives way to a weakening** the learner is sure of (the
+	// same word): a kind the person turned down sounds no alarm, whatever
+	// a broader rule says. A loud mark of their own is the newer word, and
+	// marking replaces marks, so only a rule is overruled here.
+	if (v.act == action::loud && decides && !by_mark && down >= k_sure && up < k_sure) {
+		v.act = action::leave;
+		v.alert = 0;
+		v.reason = QStringLiteral("weakened, so shown without the alert of ") + v.reason;
 	}
 	// A rule's hide still loses to a strengthening the learner is sure of.
 	if (v.act == action::hide && decides && !by_mark && up >= k_sure) {
