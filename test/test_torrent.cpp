@@ -4,6 +4,7 @@
 #include "download_manager.h"
 #include "http_download_source.h"
 #include "torrent_download_source.h"
+#include "scratch_home.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -785,6 +786,7 @@ static void test_named_torrent() {
 }
 
 int main(int argc, char **argv) {
+	scratch_home();
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	QCoreApplication app(argc, argv);
 

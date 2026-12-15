@@ -9,6 +9,7 @@
 #include "download_manager.h"
 #include "http_download_source.h"
 #include "echo_server.h"
+#include "scratch_home.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -36,6 +37,7 @@ static const download_job *job_of(const download_manager &m, int id) {
 
 
 int main(int argc, char **argv) {
+	scratch_home();
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	QCoreApplication app(argc, argv);
 

@@ -3,6 +3,7 @@
 #include "download_manager.h"
 #include "local_proxy.h"
 #include "torrent_download_source.h"
+#include "scratch_home.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -61,6 +62,7 @@ static QByteArray fetch(QNetworkAccessManager &net, const QUrl &url,
 }
 
 int main(int argc, char **argv) {
+	scratch_home();
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	QCoreApplication app(argc, argv);
 

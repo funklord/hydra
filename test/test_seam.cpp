@@ -2,6 +2,7 @@
 #include "http_download_source.h"
 #include "fake_sources.h"
 #include "media_remux.h"
+#include "scratch_home.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -894,6 +895,7 @@ static void test_http_against_server(const QString &base, const QString &tmp) {
 }
 
 int main(int argc, char **argv) {
+	scratch_home();
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	QCoreApplication app(argc, argv);
 

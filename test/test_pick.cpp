@@ -5,6 +5,7 @@
 #include "fake_sources.h"
 #include "local_proxy.h"
 #include "player_launcher.h"
+#include "scratch_home.h"
 
 #include <QApplication>
 #include <QEventLoop>
@@ -32,6 +33,7 @@ static QString marked(QTreeWidget *tree, int row) {
 }
 
 int main(int argc, char **argv) {
+	scratch_home();
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	QApplication app(argc, argv);
 
