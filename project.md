@@ -30187,6 +30187,16 @@ videos to watch them"):
   ("▶ 1 video, click to play"), where nothing showed it before.
 - **A link is underlined**, so a sent link and its preview's title read as
   a link and not as words.
+- **A shared video's link is kept** (later the same day: "facebook
+  messages don't fetch ... videos"). Of the conversation's lines that spoke
+  of a video and had none kept, three were calls and two were videos the
+  holder had shared -- a card, its picture kept as a photo, and the link
+  to the video itself nowhere. The capture now keeps a message's links
+  as the page holds them (`links`, eight at most), Facebook's
+  `l.facebook.com/l.php?u=` unwrapped, a person's profile left out; the
+  window says "A shared video, click to watch" and a click opens it as a
+  link is opened. A video sent as a file is the one that is downloaded
+  (#messenger-download); a shared one stays where it is.
 
 Tested: `test_messenger_view` (the like, the count, the files and the
 video said); `try_site_app` 120/0 unchanged. The click and the viewer are

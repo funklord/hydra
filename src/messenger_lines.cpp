@@ -18,7 +18,8 @@ bool messenger_lines::row::same(const row &o) const {
 	       run_end == o.run_end && name_shown == o.name_shown && call.is == o.call.is &&
 	       photo_keys == o.photo_keys && art == o.art && art_sizes == o.art_sizes &&
 	       reactions == o.reactions && face == o.face && context == o.context &&
-	       photo_files == o.photo_files && video_files == o.video_files && big == o.big;
+	       photo_files == o.photo_files && video_files == o.video_files && big == o.big &&
+	       links == o.links;
 }
 
 QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lines,
@@ -207,6 +208,16 @@ QList<messenger_lines::row> messenger_lines::rows_of(const QList<site_line> &lin
 				const QString file = v.toObject().value(QLatin1String("file")).toString();
 				if (!file.isEmpty())
 					(key[0] == 'v' ? r.video_files : r.photo_files) << file;
+			}
+		for (const QJsonValue &v : l.extra.value(QLatin1String("links")).toArray())
+			r.links << v.toString();
+		// A shared video's card says what it is: its picture alone looks
+		// like a photo (holder: "video links I sent that look like messages").
+		for (const QString &u : std::as_const(r.links))
+			if (messenger_cards::facebook_video(QUrl(u)) && !r.text.contains(u)) {
+				const QString watch = tr("\u25B6 A shared video, click to watch");
+				r.text = r.text.trimmed().isEmpty() ? watch : r.text + QLatin1Char('\n') + watch;
+				break;
 			}
 		if (!r.video_files.isEmpty()) {
 			const QString play = tr("\u25B6 %n video(s), click to play", nullptr, int(r.video_files.size()));
@@ -426,6 +437,8 @@ QVariant messenger_lines::data(const QModelIndex &index, int role) const {
 		return r.reactions;
 	case big_role:
 		return r.big;
+	case links_role:
+		return r.links;
 	case line_key_role:
 		return r.key;
 	case photo_files_role:

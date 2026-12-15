@@ -300,7 +300,11 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 				                  emit open_link(file);
 			                  }));
 		}
-		for (const QUrl &u : messenger_cards::links_in(index.data(messenger_cards::text_role).toString())) {
+		QList<QUrl> links = messenger_cards::links_in(index.data(messenger_cards::text_role).toString());
+		for (const QString &held : index.data(messenger_cards::links_role).toStringList())
+			if (!links.contains(QUrl(held)))
+				links << QUrl(held);
+		for (const QUrl &u : std::as_const(links)) {
 			QString shown = u.toDisplayString();
 			if (shown.size() > 80)
 				shown = shown.left(77) + QStringLiteral("…");

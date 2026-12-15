@@ -93,6 +93,33 @@ const char k_capture[] = R"JS(
   var face_width = function (img) {
     return parseInt(img.getAttribute('width'), 10) || img.getBoundingClientRect().width;
   };
+  // **A message's links, as the page holds them** (holder, 2026-12-15:
+  // "facebook messages don't fetch ... videos" -- a shared reel or video is
+  // a card with a picture and a title, and the link to the video itself
+  // was not kept, so there was nothing to watch). Facebook's redirect,
+  // l.facebook.com/l.php?u=, is unwrapped; at most eight.
+  var links_of = function (el) {
+    var out = [], seen = {};
+    var found = el.querySelectorAll('a[href]');
+    for (var i = 0; i < found.length && out.length < 8; ++i) {
+      var href = found[i].href || '';
+      try {
+        var u = new URL(href);
+        if (/^l\.(facebook|messenger)\.com$/.test(u.hostname) && u.searchParams.get('u'))
+          u = new URL(u.searchParams.get('u'));
+        if (!/^https?:$/.test(u.protocol)) continue;
+        // A person's name links to their profile: not something they sent.
+        if (/(^|\.)(facebook|messenger)\.com$/.test(u.hostname) &&
+            !/^\/(watch|reel|share|[^\/]+\/videos|video\.php|story\.php|[^\/]+\/posts|photo)/.test(u.pathname))
+          continue;
+        href = u.href.slice(0, 2000);
+      } catch (e) { continue; }
+      if (seen[href]) continue;
+      seen[href] = 1;
+      out.push(href);
+    }
+    return out;
+  };
   var face_of = function (el) {
     var pics = el.querySelectorAll('img');
     for (var i = 0; i < pics.length; ++i) {
@@ -429,7 +456,7 @@ const char k_capture[] = R"JS(
       photos(thread, id.slice(0, 300), n);
       structure(thread, id.slice(0, 300), n);
       items.push({ id: id.slice(0, 300), text: text_of(n), failed: failed_of(n), edited: edited_of(n), art: art_of(n),
-                   reactions: reactions_of(n), face: face_of(n),
+                   reactions: reactions_of(n), face: face_of(n), links: links_of(n),
                    side: (r.left + r.width / 2) > middle ? 'right' : 'left',
                    label: label_of(n).slice(0, 600), brk: brk.slice(0, 60) });
     }
@@ -1347,6 +1374,19 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			} else if (brk.valid()) {
 				l.when.when = QDateTime(brk.when.date(), QTime(0, 0), read_at.timeZone());
 				l.when.how  = site_time::precision::day;
+			}
+			// Its links, as the page holds them: what a shared video's card
+			// points at, kept to be opened (#messenger-links).
+			{
+				QJsonArray links;
+				for (const QJsonValue &lv : o.value(QLatin1String("links")).toArray()) {
+					const QUrl u(lv.toString().left(2000));
+					if (u.isValid() && (u.scheme() == QLatin1String("https") || u.scheme() == QLatin1String("http")) &&
+					    links.size() < 8)
+						links.append(u.toString());
+				}
+				if (!links.isEmpty())
+					l.extra.insert(QStringLiteral("links"), links);
 			}
 			// Messenger said under it that it could not send it.
 			if (o.value(QLatin1String("failed")).toBool())

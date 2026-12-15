@@ -1271,6 +1271,14 @@ int main(int argc, char **argv) {
 				vexported = QJsonDocument::fromJson(row).object().value("video_files").toArray()
 				              .at(0).toString() == video;
 		check(vexported, "and the export gives the video's full path");
+		// **A shared video's link is kept** (holder, 2026-12-15): line 39
+		// is a card through Facebook's redirect, beside a profile link.
+		{
+			const QJsonArray held = store.line_extra("messenger", "100", "mid.100.39", "links").toArray();
+			check(held.size() == 1 && held.at(0).toString() == "https://www.facebook.com/reel/1234567890",
+			      QString("a shared video's link is kept, unwrapped, a profile's not (%1)")
+			        .arg(QString::fromUtf8(QJsonDocument(held).toJson(QJsonDocument::Compact))));
+		}
 		// **A click opens what the line holds** (holder, 2026-12-15: "we
 		// can't click on photos to see full size, nor on videos to watch
 		// them"): line 37 has a photo and a video, so a menu of both.
