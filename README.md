@@ -250,6 +250,8 @@ not do them, or does something adjacent that is not the same thing.
   with your settings, site rules and filter lists, and no tabs or logins, and
   nothing of it is on disk afterwards but what you downloaded. Cookies are not
   shared between two of them.
+- **Spelling checked as you type**, on this machine and with the system's own
+  dictionaries, and the engine's developer tools on F12.
 - **Kiosk mode** in the browser, with an unattended-running page in settings.
 - **Every setting exports and imports as one INI file** — the whole
   configuration, portable, diffable, and readable by a person.

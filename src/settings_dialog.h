@@ -291,6 +291,8 @@ private:
 
 	QSpinBox     *m_live_views   = nullptr;
 	QComboBox    *m_compositing  = nullptr;
+	QComboBox    *m_spelling      = nullptr;   // absent on Android
+	QListWidget  *m_spelling_list = nullptr;
 	QCheckBox    *m_preload_bg   = nullptr;
 	QCheckBox    *m_ask_delete   = nullptr;
 	QCheckBox    *m_messenger_wait = nullptr;
@@ -409,6 +411,18 @@ void set_live_view_cap(int n);
 // next start. Software compositing hands Qt frames drawn in memory, which
 // does not take that lock; pages are still painted on the GPU.
 QString compositing_choice();
+
+// **What is typed into pages, checked for spelling** (project.md #spelling).
+// Following the system is the default and is kept as no key at all; off is a
+// choice with no languages.
+struct spelling_choice {
+	bool        follow = true;
+	QStringList languages;   // dictionaries, where not following
+};
+spelling_choice spelling();
+void            set_spelling(const spelling_choice &c);
+// What that comes to on this machine: the dictionaries to check with.
+QStringList     spelling_dictionaries();
 void set_compositing_choice(const QString &choice);
 constexpr bool k_gpu_compositing_default = false;
 bool gpu_compositing();

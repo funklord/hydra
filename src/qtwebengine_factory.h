@@ -37,6 +37,7 @@ public:
 	void set_download_divert(download_divert fn) override;
 	bool cancel_engine_download(quint64 id) override;
 	void set_push_enabled(bool on) override;
+	void set_spelling(const QStringList &dictionaries) override;
 	bool push_enabled() const override;
 	void clear_browsing_data(const browsing_data &what,
 	                          clear_note done) override;

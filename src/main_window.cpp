@@ -160,6 +160,7 @@
 #include <QTimer>
 #include <QUrl>
 #include <QDir>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QDateTime>
 #include <QLocale>
@@ -1913,8 +1914,10 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// empty window, the exact state this exists to prevent.
 	page_changed();
 	// Whether sites may be woken by their servers (#web-push), off unless chosen.
-	if (m_factory)
+	if (m_factory) {
 		m_factory->set_push_enabled(settings_store::push_messages());
+		m_factory->set_spelling(settings_store::spelling_dictionaries());
+	}
 }
 
 QMenuBar *main_window::build_menu_bar() {
@@ -1974,6 +1977,20 @@ QMenuBar *main_window::build_menu_bar() {
 		}
 	});
 	loc_act->setStatusTip("Type an address");
+#ifndef Q_OS_ANDROID
+	// A page, a picture or a PDF from this computer; until this, only an
+	// address typed by hand or the command line could open one.
+	QAction *file_act = file_menu->addAction(tr("&Open File..."), QKeySequence::Open, this, [this] {
+		const QUrl file = QFileDialog::getOpenFileUrl(
+		  this, tr("Open a file"), QUrl(),
+		  tr("Pages, pictures and PDFs (*.html *.htm *.xhtml *.mhtml *.svg *.pdf *.txt *.png *.jpg *.jpeg *.gif "
+		     "*.webp *.avif);;All files (*)"));
+		if (!file.isEmpty())
+			open_argument(file);
+	});
+	file_act->setObjectName("open_file");
+	file_act->setStatusTip(tr("Open a page, a picture or a PDF from this computer in a new tab"));
+#endif
 	QAction *ext = file_menu->addAction("Open in &Another App…", this, [this] {
 		if (web_view_backend *v = current_view())
 			open_url_externally(v->url());
@@ -2261,11 +2278,26 @@ QMenuBar *main_window::build_menu_bar() {
 	// not work. `try_menus` caught it; nothing about the code says it.
 	// Alt+U also agrees with the Ctrl+U accelerator, so the letter is the same
 	// one either way in.
-	m_source_action = view_menu->addAction("View Page So&urce",
+#ifdef Q_OS_ANDROID
+	QMenu *source_menu = view_menu;
+#else
+	QMenu *source_menu = view_menu->addMenu(tr("De&veloper"));
+#endif
+	m_source_action = source_menu->addAction("View Page So&urce",
 	                                        QKeySequence("Ctrl+U"), this,
 	                                        [this] { view_page_source(); });
 	m_source_action->setStatusTip("Open this page's HTML as a sub-tab");
 	m_source_action->setEnabled(false);
+#ifndef Q_OS_ANDROID
+	// **F12, and Ctrl+Shift+I beside it**: every browser answers to both.
+	m_inspect_action = source_menu->addAction(tr("Developer Too&ls"), this, [this] {
+		if (web_view_backend *v = current_view())
+			v->inspect();
+	});
+	m_inspect_action->setShortcuts({ QKeySequence(Qt::Key_F12), QKeySequence("Ctrl+Shift+I") });
+	m_inspect_action->setStatusTip(tr("The engine's own tools for this page: its elements, console and network"));
+	m_inspect_action->setEnabled(false);
+#endif
 
 	// **Request desktop site**, which is the only thing that opens a site that
 	// refuses phones outright. `teams.microsoft.com` is the measured case: it
@@ -5732,6 +5764,8 @@ void main_window::update_navigation() {
 	// already showing.
 	if (m_print_action)
 		m_print_action->setEnabled(v && v->can_print());
+	if (m_inspect_action)
+		m_inspect_action->setEnabled(v && v->can_inspect());
 	refresh_reader_action();
 	if (m_source_action)
 		m_source_action->setEnabled(v && has_viewable_source(v->url()));
@@ -9044,6 +9078,8 @@ void main_window::look_up_media(bool forced, bool with_login, bool updated) {
 				return;
 			}
 		}
+#else
+		Q_UNUSED(updated)
 #endif
 		lookup_failed(page, e, bot, with_login);
 	}, Qt::SingleShotConnection);
@@ -9491,8 +9527,10 @@ void main_window::open_settings() {
 	// And the site apps' settings: Messenger's page in the background, its
 	// reading with the window closed (Kconfig SITE_APPS).
 	site_apps_settings_changed(m_site_apps);
-	if (m_factory)
+	if (m_factory) {
 		m_factory->set_push_enabled(settings_store::push_messages());
+		m_factory->set_spelling(settings_store::spelling_dictionaries());
+	}
 }
 
 void main_window::apply_ai_load(int percent) {

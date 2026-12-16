@@ -184,8 +184,8 @@ const char *permission_type_name(QWebEnginePermission::PermissionType type) {
 // The engine's own page menu, with the one entry it cannot know of.
 class page_widget : public QWebEngineView {
 public:
-	page_widget(QWidget *parent, std::function<void(const QUrl &)> open_privately)
-	  : QWebEngineView(parent), m_open_privately(std::move(open_privately)) {}
+	page_widget(QWidget *parent, std::function<void(const QUrl &)> open_privately, std::function<void()> inspect)
+	  : QWebEngineView(parent), m_open_privately(std::move(open_privately)), m_inspect(std::move(inspect)) {}
 
 protected:
 	void contextMenuEvent(QContextMenuEvent *e) override {
@@ -204,11 +204,20 @@ protected:
 			QAction *before = at < 0 ? nullptr : all.value(at + 1);
 			menu->insertAction(before, act);
 		}
+		// The engine offers this only with the tools open, which is too late.
+		if (asked && !menu->actions().contains(pageAction(QWebEnginePage::InspectElement))) {
+			menu->addSeparator();
+			menu->addAction(qtwebengine_view::tr("Inspect"), this, [this] {
+				m_inspect();
+				triggerPageAction(QWebEnginePage::InspectElement);
+			});
+		}
 		menu->popup(e->globalPos());
 	}
 
 private:
 	std::function<void(const QUrl &)> m_open_privately;
+	std::function<void()>             m_inspect;
 };
 
 // The one place a navigation can be refused before it happens.
@@ -296,7 +305,8 @@ protected:
 
 qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
   : web_view_backend(nullptr) {
-	m_view = new page_widget(parent, [this](const QUrl &link) { emit private_window_requested(link); });
+	m_view = new page_widget(parent, [this](const QUrl &link) { emit private_window_requested(link); },
+	                         [this] { inspect(); });
 	navigating_page *page = new navigating_page(profile, m_view);
 	m_nav_page = page;
 	m_page = page;
@@ -1485,6 +1495,35 @@ void qtwebengine_view::stop() {
 void qtwebengine_view::exit_fullscreen() {
 	if (m_page)
 		m_page->triggerAction(QWebEnginePage::ExitFullScreen);
+}
+
+void qtwebengine_view::inspect() {
+	if (m_inspector) {
+		m_inspector->raise();
+		m_inspector->activateWindow();
+		return;
+	}
+	// The tab's child, so that they end together, and a window all the same.
+	// **On the engine's default profile, which keeps nothing**: the tools are
+	// a page of the engine's own, and the site rules of ours are not for it.
+	auto *tools = new QWebEngineView(m_view);
+	tools->setWindowFlag(Qt::Window);
+	tools->setAttribute(Qt::WA_DeleteOnClose);
+	tools->setObjectName("developer_tools");
+	tools->setPage(new QWebEnginePage(QWebEngineProfile::defaultProfile(), tools));
+	tools->resize(1000, 640);
+	const auto name = [this, tools] {
+		const QString page = m_view->title().isEmpty() ? m_view->url().host() : m_view->title();
+		tools->setWindowTitle(tr("Developer tools: %1").arg(page));
+	};
+	name();
+	connect(m_view, &QWebEngineView::titleChanged, tools, name);
+	tools->page()->setInspectedPage(m_view->page());
+	// The close button the tools draw themselves.
+	connect(tools->page(), &QWebEnginePage::windowCloseRequested, tools, &QWidget::close);
+	m_inspector = tools;
+	qInfo("developer tools: opened for %s", qPrintable(m_view->url().host()));
+	tools->show();
 }
 
 bool qtwebengine_view::can_print() const {

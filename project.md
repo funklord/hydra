@@ -1693,6 +1693,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | Desktop backend | `qtwebengine_{view,factory,interceptor}.{h,cpp}` | the only files that name Qt WebEngine |
 | Kiosk | `kiosk_controller.{h,cpp}` | fullscreen stage, 3 scale paths, fit modes, idle-reset, watchdog |
 | Private window | `private_session.{h,cpp}`, `data_dirs.{h,cpp}` | a Hydra of its own whose files go when it closes; where everything is kept, asked in one place |
+| Spelling | `spelling.{h,cpp}` | which installed dictionaries what is typed into a page is checked with |
 | AI provider | `ai_provider.h`, `ollama_provider.{h,cpp}`, `claude_provider.{h,cpp}` | local-first seam; Ollama local, Claude external |
 | AI reorganizer | `tree_serializer.{h,cpp}`, `tree_diff.{h,cpp}`, `reorganize_dialog.{h,cpp}` | metadata-only payload, invariant check, diff/accept |
 | Media detector | `media_detector.{h,cpp}`, `media_dialog.{h,cpp}` | URL-shaped classification, segment attribution, Watch/Download list |
@@ -30833,6 +30834,46 @@ in the home is the same after as before, where an ordinary Hydra's visit to
 the same page is found in seven. The first run found the graphics driver's
 shader cache and Qt's, in the person's `~/.cache`, which would keep a page's
 WebGL programs; both are off in a private window.
+
+### What is typed is checked for spelling (2026-12-16) {#spelling}
+
+Status:  settled 2026-12-16
+Decides: spelling
+
+The engine checks spelling on this machine and had never been told to. It is
+on by default now, in the languages the system is in, as Chromium and
+Firefox have it; Settings > Appearance > Spelling follows the system, is
+off, or checks the languages ticked there. The default and the two choices
+are kept apart in the file: following is no key at all.
+
+- **The dictionaries are the system's**, `.bdic` files, which Debian's
+  hunspell packages put in `/usr/share/hunspell-bdic` where its engine looks.
+  A language the system is in and no dictionary checks is named in Settings.
+- **One dictionary a language** (`spelling::following`): the person's region
+  where there is one, else the usual one. A Swede is checked in Swedish and
+  not in English as well, unless the system lists both; ticking both is the
+  answer there.
+- The engine's own menu offers up to four corrections once this is on, so
+  nothing was added to it. **Not there**: adding a word to the dictionary,
+  which Qt WebEngine has no call for.
+- A phone's keyboard does it there.
+
+`test_spelling` has the choosing and the keeping; `try_spelling` types a
+misspelled word into the real engine and picks the right one.
+
+### Developer tools (2026-12-16) {#developer-tools}
+
+Status:  settled 2026-12-16
+Decides: developer-tools
+
+The engine's own, in a window of the tab's: View > Developer > Developer Tools (F12,
+Ctrl+Shift+I) and *Inspect* on the page's menu, which opens them on that
+element. A site rule, a cosmetic filter or an extractor is written by looking
+at the page's elements and requests, and Hydra could show neither. They run
+on the engine's default profile, which keeps nothing and which our filters
+do not see. A page can tell that they are open, as in any Chromium; closed,
+there is nothing to tell. Desktop only: a WebView's are another computer's.
+`try_inspect` reads the clicked element out of the tools' own page.
 
 ### A number clicked on the desktop, called by the phone (2026-12-16) {#phone-call-link}
 

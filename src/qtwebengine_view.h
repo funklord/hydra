@@ -50,6 +50,8 @@ public:
 	void exit_fullscreen() override;
 	void print() override;
 	bool can_print() const override;
+	void inspect() override;
+	bool can_inspect() const override { return true; }
 	void set_muted(bool muted) override;
 	bool is_muted() const override;
 	bool can_mute() const override;
@@ -121,6 +123,7 @@ private:
 	proxy_authenticator m_proxy_authenticator;
 	certificate_chooser m_certificate_chooser;
 	QWebEngineView *m_view = nullptr;
+	QPointer<QWebEngineView> m_inspector;
 	QElapsedTimer m_handed_out;   // a link just given to another app
 	bool          m_load_stopped = false;   // the last load stopped, not failed
 	QWebEnginePage *m_page = nullptr;

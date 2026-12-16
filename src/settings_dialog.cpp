@@ -50,6 +50,7 @@
 #include "policy_engine.h"
 #include "settings_bundle.h"
 #include "settings_ui.h"
+#include "spelling.h"
 #include "kiosk.h"
 #include "phone_link.h"
 #include "keepass.h"
@@ -67,6 +68,7 @@
 #include <QRadioButton>
 #include <QScrollArea>
 #include <QSettings>
+#include <QSet>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QVBoxLayout>
@@ -273,6 +275,37 @@ void set_live_view_cap(int n) {
 	QSettings s = open_settings();
 	store_choice(s, "tabs/liveViews", qBound(1, n, 64), main_window::k_default_live_views);
 	s.sync();
+}
+
+spelling_choice spelling() {
+	const QVariant kept = open_settings().value("spelling/languages");
+	spelling_choice c;
+	c.follow = !kept.isValid();
+	c.languages = kept.toString().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+	return c;
+}
+
+void set_spelling(const spelling_choice &c) {
+	QSettings s = open_settings();
+	// One text, not a list: an empty list is written as no value, and reads
+	// back as nothing chosen.
+	if (c.follow)
+		s.remove("spelling/languages");
+	else
+		s.setValue("spelling/languages", c.languages.join(QLatin1Char(' ')));
+	s.sync();
+}
+
+QStringList spelling_dictionaries() {
+	const spelling_choice c = spelling();
+	const QStringList installed = ::spelling::installed();
+	if (c.follow)
+		return ::spelling::following(QLocale::system().uiLanguages(), installed);
+	QStringList out;
+	for (const QString &d : c.languages)
+		if (installed.contains(d))
+			out << d;
+	return out;
 }
 
 QString compositing_choice() {
@@ -1338,6 +1371,52 @@ void settings_dialog::build_appearance_page(QWidget *page) {
 	  "Hydra next starts — the engine reads it once, at launch.",
 	  m_appearance, page));
 
+#ifndef Q_OS_ANDROID
+	v->addWidget(section_heading(tr("Spelling"), page));
+	const QStringList installed = spelling::installed(), system = QLocale::system().uiLanguages();
+	const QStringList followed = spelling::following(system, installed);
+	m_spelling = new QComboBox(page);
+	m_spelling->setObjectName("spelling");
+	m_spelling->addItem(followed.isEmpty() ? tr("Default (nothing to check with)")
+	                                       : tr("Default (%1)").arg(spelling::names_of(followed)), QStringLiteral("follow"));
+	m_spelling->addItem(tr("Off"), QStringLiteral("off"));
+	if (!installed.isEmpty())
+		m_spelling->addItem(tr("The languages ticked below"), QStringLiteral("chosen"));
+	const QStringList missing = spelling::unchecked(system, installed);
+	v->addWidget(settings_row(
+	  tr("Check what I type"),
+	  tr("A misspelled word in a page is underlined, and a right-click on it offers others. It is checked on "
+	     "this computer and sent nowhere. The default is your system's languages.") +
+	    (missing.isEmpty() ? QString()
+	                       : QLatin1Char(' ') + tr("No dictionary is installed for %1: on Debian, the hunspell packages "
+	                                               "have them.").arg(missing.join(QStringLiteral(", ")))),
+	  m_spelling, page));
+	m_spelling_list = new QListWidget(page);
+	m_spelling_list->setObjectName("spelling_list");
+	m_spelling_list->setAccessibleName(tr("Languages to check"));
+	for (const QString &d : installed) {
+		auto *item = new QListWidgetItem(spelling::name_of(d), m_spelling_list);
+		item->setData(Qt::UserRole, d);
+		item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
+		item->setCheckState(Qt::Unchecked);
+	}
+	m_spelling_list->setMaximumHeight(qBound(2, int(installed.size()), 7) *
+	                                  (m_spelling_list->sizeHintForRow(0) + 1) + 8);
+	m_spelling_list->hide();
+	connect(m_spelling, &QComboBox::currentIndexChanged, this, [this, followed] {
+		const bool chosen = m_spelling->currentData() == QLatin1String("chosen");
+		m_spelling_list->setVisible(chosen);
+		// Begun from what was checked until now, rather than from nothing.
+		bool any = false;
+		for (int i = 0; i < m_spelling_list->count(); ++i)
+			any = any || m_spelling_list->item(i)->checkState() == Qt::Checked;
+		for (int i = 0; chosen && !any && i < m_spelling_list->count(); ++i)
+			if (followed.contains(m_spelling_list->item(i)->data(Qt::UserRole).toString()))
+				m_spelling_list->item(i)->setCheckState(Qt::Checked);
+	});
+	v->addWidget(m_spelling_list);
+#endif
+
 	v->addStretch(1);
 }
 
@@ -1877,6 +1956,8 @@ void settings_dialog::restore_page_defaults(int page) {
 		if (m_appearance)
 			m_appearance->setCurrentIndex(
 			  m_appearance->findData(int(theme::choice::system)));
+		if (m_spelling)
+			m_spelling->setCurrentIndex(m_spelling->findData(QStringLiteral("follow")));
 	} else if (name.startsWith("Media")) {
 		player_launcher fresh;
 		m_custom_cmd->clear();
@@ -3038,6 +3119,15 @@ void settings_dialog::load() {
 		m_push->setChecked(settings_store::push_messages());
 	if (m_live_views)
 		m_live_views->setValue(settings_store::live_view_cap());
+	if (m_spelling) {
+		const settings_store::spelling_choice c = settings_store::spelling();
+		for (int i = 0; i < m_spelling_list->count(); ++i) {
+			QListWidgetItem *item = m_spelling_list->item(i);
+			item->setCheckState(c.languages.contains(item->data(Qt::UserRole).toString()) ? Qt::Checked : Qt::Unchecked);
+		}
+		const char *word = c.follow ? "follow" : c.languages.isEmpty() ? "off" : "chosen";
+		m_spelling->setCurrentIndex(qMax(0, m_spelling->findData(QLatin1String(word))));
+	}
 	if (m_compositing)
 		m_compositing->setCurrentIndex(qMax(0, m_compositing->findData(settings_store::compositing_choice())));
 	if (m_preload_bg)
@@ -3144,6 +3234,24 @@ void settings_dialog::apply() {
 		settings_store::set_push_messages(m_push->isChecked());
 	if (m_live_views)
 		settings_store::set_live_view_cap(m_live_views->value());
+	if (m_spelling) {
+		const QString word = m_spelling->currentData().toString();
+		settings_store::spelling_choice c{ word == QLatin1String("follow"), {} };
+		const settings_store::spelling_choice was = settings_store::spelling();
+		if (word == QLatin1String("chosen")) {
+			for (int i = 0; i < m_spelling_list->count(); ++i)
+				if (m_spelling_list->item(i)->checkState() == Qt::Checked)
+					c.languages << m_spelling_list->item(i)->data(Qt::UserRole).toString();
+			// One chosen and not installed just now is still chosen.
+			const QStringList here = spelling::installed();
+			for (const QString &d : was.languages)
+				if (!here.contains(d))
+					c.languages << d;
+		}
+		if (c.follow != was.follow || QSet<QString>(c.languages.begin(), c.languages.end()) !=
+		                                QSet<QString>(was.languages.begin(), was.languages.end()))
+			settings_store::set_spelling(c);
+	}
 	if (m_compositing && m_compositing->currentData().toString() != settings_store::compositing_choice())
 		settings_store::set_compositing_choice(m_compositing->currentData().toString());
 	if (m_preload_bg)

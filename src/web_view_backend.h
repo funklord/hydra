@@ -130,6 +130,10 @@ public:
 	// second Stop button that silently fails -- the failure this seam already
 	// records once. `can_print()` is what the shell greys the action on.
 	virtual void print() {}
+	// The engine's developer tools for this page, in a window of their own
+	// (project.md #developer-tools); to the front if they are open already.
+	virtual void inspect() {}
+	virtual bool can_inspect() const { return false; }
 	virtual bool can_print() const { return false; }
 
 	// Silence this page's audio, per tab.

@@ -80,6 +80,10 @@ public:
 	// long as the browser runs (measured: none at all while nothing has
 	// subscribed). A backend with no push service ignores it.
 	virtual void set_push_enabled(bool) {}
+
+	// **Check what is typed into pages, in these dictionaries** (project.md
+	// #spelling); none is off. A phone's keyboard does it there.
+	virtual void set_spelling(const QStringList &) {}
 	virtual bool push_enabled() const { return false; }
 
 	// Called when the engine is handed a URL it will not render as a page --

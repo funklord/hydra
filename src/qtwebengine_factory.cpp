@@ -726,6 +726,16 @@ void qtwebengine_factory::set_push_enabled(bool on) {
 	                                         : "off: no site is woken while none of its pages is open");
 }
 
+void qtwebengine_factory::set_spelling(const QStringList &dictionaries) {
+	if (!m_profile || (m_profile->isSpellCheckEnabled() == !dictionaries.isEmpty() &&
+	                   m_profile->spellCheckLanguages() == dictionaries))
+		return;
+	m_profile->setSpellCheckLanguages(dictionaries);
+	m_profile->setSpellCheckEnabled(!dictionaries.isEmpty());
+	qInfo("spelling: %s", dictionaries.isEmpty() ? "not checked"
+	                                             : qPrintable("checked with " + dictionaries.join(", ")));
+}
+
 bool qtwebengine_factory::push_enabled() const {
 	return m_profile && m_profile->isPushServiceEnabled();
 }

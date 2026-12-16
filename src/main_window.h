@@ -1027,6 +1027,7 @@ public:
 	QAction            *m_hard_reload_action = nullptr;
 	QAction            *m_insecure_action = nullptr;
 	QAction            *m_print_action  = nullptr;
+	QAction            *m_inspect_action = nullptr;   // absent on Android
 	QAction            *m_source_action = nullptr;
 	QAction            *m_desktop_site_action = nullptr;
 	QAction            *m_mute_action  = nullptr;
