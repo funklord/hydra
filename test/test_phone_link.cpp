@@ -130,7 +130,27 @@ int main(int argc, char **argv) {
 			phone.waitForFinished(5000);
 			desk.dial("+4681234567");
 			check(until(60000, [&] { return trouble; }) && last.contains("does not answer"), "a phone that is off is said: " + last);
+			// Two clicked while it is off, and then it comes on: the older one,
+			// tried again, must not be what the phone ends up asking about.
+			desk.dial("+46111111");
+			until(300, [] { return false; });
+			desk.dial("+46222222");
+			// Past the call to it that hydra-link itself still has under way.
+			until(8000, [] { return false; });
+			QProcess again;
+			again.setStandardErrorFile(QProcess::nullDevice());
+			again.start(helper, { "--fuzznet-dir=" + store, "--socket=" + store + "/s", "--udp-port=" + port,
+			                      "--fuzznet-service=1", "--fuzznet-product=6" });
+			until(45000, [&] { return last.contains("Tap Call"); });
+			until(9000, [] { return false; });
+			const QByteArray told = again.readAllStandardOutput();
+			check(told.contains("dial +46222222\n") && !told.contains("+46111111"),
+			      "two clicked while it was off: it is told the last, and only that: " + QString::fromUtf8(told).simplified());
+			again.terminate();
+			again.waitForFinished(5000);
+			desk.dial("+46333333");
 			desk.forget();
+			until(2500, [] { return false; });
 			check(!desk.paired() && !QFileInfo::exists(dir.filePath("link")), "forgotten, its keys are gone too");
 		}
 		phone.closeWriteChannel();

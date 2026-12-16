@@ -177,14 +177,20 @@ void phone_link::ask(const QString &line, std::function<void(const QString &)> d
 
 void phone_link::when_serving(std::function<void()> then, int tries) {
 	start();
-	ask("get prekey", [this, then, tries](const QString &answer) {
+	ask("get prekey", [this, then, tries, kept = m_forgotten](const QString &answer) {
+		// Forgotten since: asking on would start it again, with new keys.
+		if (kept != m_forgotten)
+			return;
 		// `ok` and the prekey, the host's key 64 digits from its fifth.
 		const QString prekey = answer.section(QLatin1Char(' '), 1, 1);
 		if (answer.startsWith(QLatin1String("ok ")) && prekey.size() >= 68) {
 			emit own_fingerprint(prekey.mid(4, 16));
 			then();
 		} else if (tries > 0) {
-			QTimer::singleShot(200, this, [this, then, tries] { when_serving(then, tries - 1); });
+			QTimer::singleShot(200, this, [this, then, tries, kept] {
+				if (kept == m_forgotten)
+					when_serving(then, tries - 1);
+			});
 		} else {
 			qCWarning(lc_link, "hydra-link does not answer at %s: \"%s\"", qPrintable(m_dir), qPrintable(answer));
 #ifdef Q_OS_ANDROID
@@ -277,6 +283,8 @@ void phone_link::stop_joining() {
 
 void phone_link::forget() {
 	++m_turn;
+	++m_dialled;
+	++m_forgotten;
 	QSettings s = settings();
 	s.remove(k_host);
 	s.remove(k_name);
@@ -302,12 +310,21 @@ void phone_link::dial(const QString &number) {
 	if (!paired())
 		return;
 	emit said(tr("Asking %1 to call %2...").arg(phone_name(), number), false);
-	when_serving([this, number] { try_dial(number, 5); });
+	// The last number clicked is the one wanted: an earlier one still being
+	// tried would reach the phone after it and take its place there.
+	const int dialled = ++m_dialled;
+	when_serving([this, number, dialled] { try_dial(number, dialled, 5); });
 }
 
-void phone_link::try_dial(const QString &number, int left) {
+void phone_link::try_dial(const QString &number, int dialled, int left) {
+	if (dialled != m_dialled) {
+		qCInfo(lc_link, "a number not yet through to the phone is dropped: another was clicked, or the phone forgotten");
+		return;
+	}
 	const QString host = settings().value(k_host).toString();
-	ask("rrpc hydradial at " + host + ' ' + number, [this, number, left](const QString &answer) {
+	ask("rrpc hydradial at " + host + ' ' + number, [this, number, dialled, left](const QString &answer) {
+		if (dialled != m_dialled)
+			return;
 		if (answer == QLatin1String("ok asked")) {
 			qCInfo(lc_link, "%s is asking whether to call", qPrintable(phone_name()));
 			emit said(tr("Tap Call on %1 to call %2.").arg(phone_name(), number), false);
@@ -323,8 +340,8 @@ void phone_link::try_dial(const QString &number, int left) {
 		// Its address may be another than it was: looked for by its key on
 		// this network, and asked again.
 		qCDebug(lc_link, "no answer yet (\"%s\"); looking for the phone on this network", qPrintable(answer));
-		ask("fetch lan", [this, number, left](const QString &) {
-			QTimer::singleShot(1500, this, [this, number, left] { try_dial(number, left - 1); });
+		ask("fetch lan", [this, number, dialled, left](const QString &) {
+			QTimer::singleShot(1500, this, [this, number, dialled, left] { try_dial(number, dialled, left - 1); });
 		});
 	}, 5000);
 }

@@ -70,12 +70,14 @@ signals:
 private:
 	void when_serving(std::function<void()> then, int tries = 50);
 	void await_joined(const QString &key, const QString &name, int turn, int left);
-	void try_dial(const QString &number, int left);
+	void try_dial(const QString &number, int dialled, int left);
 	void watch_waiting(int turn);
 
 	QString   m_dir, m_helper;
 	QProcess *m_process = nullptr;
 	int       m_turn = 0;   // moved on when what was being awaited no longer is
+	int       m_dialled = 0;     // moved on by each number clicked: the last one is wanted
+	int       m_forgotten = 0;   // moved on when the phone and the keys for it are
 };
 
 // The settings page, for the desktop or for the phone by the build.

@@ -51,6 +51,8 @@ final class PhoneLink {
 	private final File m_dir, m_on;
 	private Process m_process;       // guarded by this
 	private boolean m_wanted;        // guarded by this
+	private boolean m_forget;        // guarded by this
+	private Thread m_runner;         // guarded by this; the one thread in run()
 	private String m_address;        // guarded by this
 
 	private PhoneLink(Context app) {
@@ -122,15 +124,24 @@ final class PhoneLink {
 		});
 	}
 
+	// **One runner, however often this is asked.** There is no process yet
+	// while the keys are made, nor between one that ended and the next, and a
+	// second runner started then would serve the same store on the same port.
 	private synchronized void start() {
 		m_wanted = true;
-		if (m_process != null)
+		if (m_runner != null) {
+			notifyAll();   // asked for now: not at the end of a long wait
 			return;
-		new Thread(this::run, "link").start();
+		}
+		m_runner = new Thread(this::run, "link");
+		m_runner.start();
 	}
 
 	// Runs it, again when it ends, until it is not wanted: it ends by itself
 	// only on a fault, so each time waits twice as long, five minutes at most.
+	// **Forgetting is done here too**, between one process and the next, so
+	// that nothing is writing the directory it removes -- and is done though
+	// this phone was offered again meanwhile.
 	private void run() {
 		long wait = 1000;
 		while (true) {
@@ -142,16 +153,44 @@ final class PhoneLink {
 			}
 			synchronized (this) {
 				m_process = null;
-				if (!m_wanted)
+				Thread.interrupted();   // forget()'s, answered just below
+				if (m_forget) {
+					forgotten();
+					wait = 1000;
+				} else if (m_wanted) {
+					wait = System.currentTimeMillis() - began > 60000 ? 1000 : Math.min(wait * 2, 300000);
+					Log.w(TAG, "hydra-link ended; started again in " + wait / 1000 + " s");
+					try {
+						wait(wait);
+					} catch (InterruptedException e) {
+						Log.d(TAG, "no longer waiting to start hydra-link: " + e);
+					}
+					if (m_forget)
+						forgotten();
+				}
+				if (!m_wanted) {
+					m_runner = null;
 					return;
+				}
 			}
-			wait = System.currentTimeMillis() - began > 60000 ? 1000 : Math.min(wait * 2, 300000);
-			Log.w(TAG, "hydra-link ended; started again in " + wait / 1000 + " s");
-			try {
-				Thread.sleep(wait);
-			} catch (InterruptedException e) {
-				return;
-			}
+		}
+	}
+
+	// With this locked, and no hydra-link running.
+	private void forgotten() {
+		m_forget = false;
+		remove(m_dir);   // this class's own directory, whole
+		Log.i(TAG, "stopped, and every computer forgotten");
+		if (m_wanted)
+			want_file();
+	}
+
+	private void want_file() {
+		m_dir.mkdirs();
+		try {
+			m_on.createNewFile();
+		} catch (IOException e) {
+			Log.e(TAG, "will not be started again by itself: " + e);
 		}
 	}
 
@@ -159,19 +198,31 @@ final class PhoneLink {
 		final String exe = new File(m_app.getApplicationInfo().nativeLibraryDir, "libhydra_link.so").getPath();
 		final File store = new File(m_dir, "store");
 		final String at = "--fuzznet-dir=" + store.getPath();
-		if (store.mkdirs()) {
+		// Written once the keys are whole. A phone that stopped this while they
+		// were being made leaves a store that can let nobody in, and without
+		// this it would be served for good.
+		final File whole = new File(m_dir, "made");
+		if (!whole.exists()) {
+			if (store.exists()) {
+				Log.w(TAG, "this phone's keys were left half made; made again");
+				remove(store);
+			}
+			store.mkdirs();
 			// The first time: this phone is who lets computers in.
 			final Process made = new ProcessBuilder(exe, at, "--new-root").redirectErrorStream(true).start();
 			made.getOutputStream().close();
-			if (!made.waitFor(20, TimeUnit.SECONDS) || made.exitValue() != 0) {
-				made.destroyForcibly();
-				store.delete();
-				throw new IOException("could not make this phone's keys");
+			try {
+				if (!made.waitFor(20, TimeUnit.SECONDS) || made.exitValue() != 0)
+					throw new IOException("could not make this phone's keys");
+			} finally {
+				made.destroyForcibly();   // nothing, once it has ended
 			}
+			if (!whole.createNewFile())
+				throw new IOException("could not note that this phone's keys are made");
 		}
 		final Process p;
 		synchronized (this) {
-			if (!m_wanted)
+			if (!m_wanted || m_forget)
 				return;
 			// Its standard input, held open by this process, is what it lives by.
 			p = new ProcessBuilder(exe, at, "--socket=" + new File(m_dir, "s").getPath(), "--udp-port=" + PORT,
@@ -242,19 +293,22 @@ final class PhoneLink {
 		final Process p;
 		synchronized (this) {
 			m_wanted = false;
+			m_forget = true;
 			p = m_process;
+			if (m_runner == null)
+				forgotten();
+			else if (p == null)
+				m_runner.interrupt();   // making the keys, or waiting to start again
 		}
-		if (p != null) {
-			p.destroy();
-			try {
-				if (!p.waitFor(3, TimeUnit.SECONDS))
-					p.destroyForcibly().waitFor(2, TimeUnit.SECONDS);
-			} catch (InterruptedException e) {
-				return;
-			}
+		if (p == null)
+			return;
+		p.destroy();
+		try {
+			if (!p.waitFor(3, TimeUnit.SECONDS))
+				p.destroyForcibly();
+		} catch (InterruptedException e) {
+			p.destroyForcibly();
 		}
-		remove(m_dir);   // this class's own directory, whole
-		Log.i(TAG, "stopped, and every computer forgotten");
 	}
 
 	private static void remove(File f) {

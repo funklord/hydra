@@ -30841,6 +30841,19 @@ under Xvfb. **Not yet**: the Fold3, two machines over Wi-Fi, and a phone
 whose address changed (`fetch lan` looks for it by its key).
 `test_phone_link` pairs and calls over loopback.
 
+**One runner and the last number, found by review the same day.** The
+phone started hydra-link from a thread each time it was offered, and there
+is no process to see while the keys are made or between one that ended and
+the next: three offers ran two on one store, and *Forget all computers*
+then stopped one and left the other serving, its keys in place. One runner
+does it all now, the forgetting included, and keys left half made are made
+again rather than served. On the desktop an older number, still being tried,
+reached the phone after a newer one, and a number clicked just before
+*Forget the phone* started the link again with new keys.
+`test/android/phone_link_runner.sh` holds the phone's half on a throwaway
+phone (the old code failed five of its six lines), `test_phone_link` the
+desktop's.
+
 ### A hidden page put over the whole phone (2026-12-14) {#android-hidden-page}
 
 Status:  settled 2026-12-14
