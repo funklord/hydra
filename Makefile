@@ -390,7 +390,7 @@ endif
 # after a source change and never reproducible afterwards, with nothing kept.
 FAILED_DIR = $(TESTS_DIR)/failed
 
-.PHONY: all run test test-one test-sanitize drivers hull-keepass hull-keepass-image sweep replay deb deb-check version-check android android-build android-aab install uninstall clean veryclean distclean help style style-docs style-source style-tool check hooks jni seam \
+.PHONY: all run test test-one test-sanitize drivers hull-keepass hull-keepass-image sweep replay deb deb-check version-check android android-build android-aab android-aab-key install uninstall clean veryclean distclean help style style-docs style-source style-tool check hooks jni seam \
         resources manifest deps desktop man doc policy cli-check screenshots
 
 # Always delegates, never compares timestamps itself. The first version made
@@ -1087,16 +1087,40 @@ deb-check: deb
 # **The store's bundle is the Play edition, always**, whatever ANDROID_EDITION
 # says: the full one is not something Play would take.
 android-aab: ANDROID_EDITION = play
-android-aab: android-build
-	@if [ -z "$(ANDROID_KEYSTORE)" ]; then \
-		echo "android-aab: ANDROID_KEYSTORE is not set." >&2; \
+# **Signed here, by androiddeployqt itself**: qmake's own `aab` target names
+# its command line whole and takes nothing from us, so this rule asked for a
+# keystore, never used it, and left a bundle that was unsigned, debuggable and
+# without the unpacked libraries TLS and hydra-link need (read 2026-12-16,
+# before any upload). The passwords come from the environment,
+# ANDROID_KEYSTORE_PASS and ANDROID_KEY_PASS.
+ANDROID_AAB = $(ANDROID_BUILD_DIR)/hydra-$(VERSION)-$(ANDROID_ABI).aab
+ANDROID_GRADLE_AAB = $(ANDROID_BUILD_DIR)/android-build/build/outputs/bundle/release/android-build-release.aab
+android-aab: android-aab-key android-build
+	@set -e; \
+	 deploy=$$(sed -n '/^aab: apk_install_target/,+1p' $(ANDROID_BUILD_DIR)/Makefile | tail -1); \
+	 case "$$deploy" in *androiddeployqt*--aab*) ;; *) \
+	   echo "android-aab: cannot find Qt's bundle command in $(ANDROID_BUILD_DIR)/Makefile" >&2; exit 1 ;; esac; \
+	 touch $(ANDROID_BUILD_DIR)/aab.started; \
+	 ANDROID_SDK_ROOT=$(ANDROID_SDK_ROOT) ANDROID_NDK_ROOT=$(ANDROID_NDK_ROOT) \
+	  JAVA_HOME=$(JAVA_HOME) ORG_GRADLE_PROJECT_legacyPackaging=true \
+	  QT_ANDROID_KEYSTORE_STORE_PASS="$$ANDROID_KEYSTORE_PASS" \
+	  QT_ANDROID_KEYSTORE_KEY_PASS="$${ANDROID_KEY_PASS:-$$ANDROID_KEYSTORE_PASS}" \
+	  $$deploy --release --sign "$(ANDROID_KEYSTORE)" "$(ANDROID_KEY_ALIAS)"; \
+	 if [ ! "$(ANDROID_GRADLE_AAB)" -nt $(ANDROID_BUILD_DIR)/aab.started ]; then \
+	   echo "android-aab: this run left no new bundle at $(ANDROID_GRADLE_AAB)" >&2; exit 1; fi; \
+	 cp "$(ANDROID_GRADLE_AAB)" $(ANDROID_AAB); echo "android-aab: $(ANDROID_AAB)"
+	@# Read back as Play would: the signer, targetSdk, versionCode, alignment.
+	$(MAKE) --no-print-directory android-play-check ANDROID_AAB=$(ANDROID_AAB)
+
+# Before the build rather than after it, which takes minutes.
+android-aab-key:
+	@for v in "ANDROID_KEYSTORE=$(ANDROID_KEYSTORE)" "ANDROID_KEY_ALIAS=$(ANDROID_KEY_ALIAS)"; do \
+	   case "$$v" in *=) \
+		echo "android-aab: $${v%=} is not set." >&2; \
 		echo "android-aab:   Play will not take a debug-signed bundle, and a" >&2; \
 		echo "android-aab:   versionCode it HAS taken cannot be reused." >&2; \
-		exit 1; \
-	fi
-	ANDROID_SDK_ROOT=$(ANDROID_SDK_ROOT) ANDROID_NDK_ROOT=$(ANDROID_NDK_ROOT) \
-	  JAVA_HOME=$(JAVA_HOME) \
-	  $(MAKE) --no-print-directory -C $(ANDROID_BUILD_DIR) aab
+		exit 1 ;; esac; done
+	@test -f "$(ANDROID_KEYSTORE)" || { echo "android-aab: no keystore at $(ANDROID_KEYSTORE)" >&2; exit 1; }
 
 android: android-build
 	@# **Gradle's own output, by name.** This took "any apk newer than the
@@ -1205,6 +1229,11 @@ android-build: android-fresh android-check android-gradle-check
 		echo "no JDK at $(JAVA_HOME): no bin/javac there." >&2; \
 		echo "  Either the path is wrong or it is a JRE; Gradle needs a JDK." >&2; \
 		exit 2; }
+	@mkdir -p $(ANDROID_BUILD_DIR)
+	@# Its configuration, as Android: configs/android_defconfig the first
+	@# time, Kconfig's ANDROID true (project.md #build-config). Before the kit
+	@# is compared: the cleaning that may follow reads it.
+	@$(GENCONFIG) --platform android --abi $(ANDROID_ABI) sync $(ANDROID_BUILD_DIR)
 	@# **Which Qt kit this directory was built with** (tool/android.mk,
 	@# ANDROID_KIT_SOURCE): on a kit changed in place it cleans the objects
 	@# and the staged libraries, which otherwise link stale and package the
@@ -1215,10 +1244,6 @@ android-build: android-fresh android-check android-gradle-check
 	@# the full edition's directory for a Play build.
 	@$(MAKE) --no-print-directory ANDROID_ABI=$(ANDROID_ABI) \
 	   ANDROID_EDITION=$(ANDROID_EDITION) $(ANDROID_KIT_SOURCE)
-	@mkdir -p $(ANDROID_BUILD_DIR)
-	@# Its configuration, as Android: configs/android_defconfig the first
-	@# time, Kconfig's ANDROID true (project.md #build-config).
-	@$(GENCONFIG) --platform android --abi $(ANDROID_ABI) sync $(ANDROID_BUILD_DIR)
 	cd $(ANDROID_BUILD_DIR) && \
 	  ANDROID_SDK_ROOT=$(ANDROID_SDK_ROOT) ANDROID_NDK_ROOT=$(ANDROID_NDK_ROOT) \
 	  JAVA_HOME=$(JAVA_HOME) \
