@@ -1,0 +1,70 @@
+// What other browsers keep of their open tabs, as far as Hydra reads it:
+// Chromium's session log and the header of Firefox's compressed session
+// file (project.md, #session-file-schema). The records of the log are
+// replayed, and the compressed block unpacked, in src/session_import.cpp.
+//
+// Chromium's are from components/sessions/core/command_storage_backend.cc
+// and session_service_commands.cc, and base/pickle.cc for the strings.
+
+target buffer;
+endian little;
+
+// The log's first bytes. Versions 1 and 3 are plain; 2 and 4 are encrypted,
+// and said by number rather than refused here.
+struct snss_header {
+	u32  signature;      // "SNSS"
+	u32  version;
+}
+
+// One command: a length that counts the id and the body, and may be missing
+// its end where the browser is still writing.
+struct snss_record {
+	u16  size [min = 1];
+	u8   id;
+	u8   body[size - 1];
+}
+
+// A command of two numbers: a tab and its window, its place in the window,
+// or the history entry it is on.
+struct snss_pair {
+	u32  first;
+	u32  second;
+}
+
+// A command whose first number is the tab or window that closed. What
+// follows is the compiler's padding and a time, and is not read.
+struct snss_closed {
+	u32  id;
+}
+
+// base::Pickle's strings: a count, the units, and padding to four.
+struct pickle_string {
+	u32  length;
+	u8   data[length];
+	pad_to(4);
+}
+
+// The count is of UTF-16 units and not of bytes. Not said to be text, which
+// would have half a surrogate pair refused: a title cut short can end in one,
+// and its tab is wanted all the same.
+struct pickle_string16 {
+	u32  length;
+	u16  data[length];
+	pad_to(4);
+}
+
+// UpdateTabNavigation: the start of the pickle, as far as the title. More
+// follows, and is not read.
+struct snss_navigation {
+	u32              pickle_size;
+	u32              tab;
+	u32              index;
+	pickle_string    url;
+	pickle_string16  title;
+}
+
+// mozLz4: a magic, the unpacked size, then one raw LZ4 block.
+struct mozlz4_header {
+	u8   magic[8];       // "mozLz40\0"
+	u32  unpacked_size;
+}

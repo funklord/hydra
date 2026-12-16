@@ -8895,34 +8895,48 @@ verified byte-identical against python's `lz4.block` over 5,791,500 bytes.
 The replay itself -- command dispatch, last-writer-wins, ordering -- is
 application logic and equally out of scope.
 
-**What adoption would cost**, and why this is a recommendation rather than a
-change: `situc` is Python 3.11 at build time, and this build has no code
-generation beyond Qt's `moc`. Adding a generator means adding a build
-dependency to the `.deb` as well. The alternative is committing the generated
-`.h`/`.c` and regenerating by hand, which wants a blessed workflow that situ
-does not currently document.
+**Adopted 2026-12-16**: #session-file-schema, below. The evaluation had ended
+"worth adopting for the SNSS and Pickle readers ... the decision is the
+user's", and nobody put it to them for weeks; the holder, on finding it:
+"you should definitely use situ, why did you wait for me?" A recommendation
+measured to be worth it, with no answer it waits for, is work and not a
+question.
 
-So: **worth adopting for the SNSS and Pickle readers, on the committed-
-generated-files model, and not for anything else here.** Not done in this pass;
-it is a bounded piece of work with a real dependency question attached, and the
-decision is the user's. Suggestions for situ itself went to that project.
+### The session files' bytes are a situ schema (2026-12-16) {#session-file-schema}
 
-The measurement stops short of one thing, said plainly: the generated code was
-produced and its map read, but it was not compiled by a C compiler, linked into
-hydra, or run against a real session file. The next step, if this is taken up,
-is to run both readers over the same captured file and diff them -- which is a
-harness shape this project already has.
+Status:  settled 2026-12-16
+Decides: session-file-schema
 
-**situ has since built both things this evaluation asked of it** (reported by
-situ's session, 2026-11-03). `pad_to(n)` is decision 0043, and it pads to the
-next multiple of n **from the base of the struct that declares it** -- neither
-reading the suggestion named, chosen so a struct's size stays a property of
-the struct. A UTF-16 run is decision 0044:
-`u16 data[length] [encoding = utf16le];` under `encoding utf16le;`, which
-`situc map` reports as `size=8..139` for a `u32 length [max = 64]` struct
-with a pad and a trailing `u32`. Bare `utf16` is refused: the byte order has
-to be named. So `pickle_string16` can now be described as text with a bounded
-length. The adoption question above is unchanged and still the holder's.
+**`src/wire/session_file.situ` is what other browsers' session files look
+like**, as far as Hydra reads them: Chromium's log -- its header, its
+length-prefixed commands, the two-number ones, the navigation's pickle with
+its two kinds of string -- and the header of Firefox's mozLz4. situ's C is
+committed beside it (`src/wire/generated`), so a build and the package need
+no situ. `make schema`, part of `make style`, regenerates with the installed
+situc and compares, skipping aloud without one; `make schema-write` puts new
+code in place. `session_import.cpp` keeps what is no layout: the replay, and
+the LZ4 block.
+
+- **Whether a thing is all there is `_required`'s answer**, which counts
+  each length so that it cannot wrap, and only then are the fields read.
+  `payload_reader`, whose division guarded the same by hand, is gone.
+- **situ's validation is not asked**, on purpose: it would refuse padding
+  that is not zero, which the old reader took.
+- **The title is UTF-16 units and not said to be text**: `[encoding =
+  utf16le]` refuses half a surrogate pair, a title cut short can end in
+  one, and its tab is wanted all the same.
+
+**Held against the reader it replaced**: this machine's five Chromium files
+(2.7 MB, 84 tabs in the largest) and 160,000 hand-made and damaged ones,
+under the address and undefined-behaviour sanitizers, gave the same tabs,
+histories and messages; 20,000 mozLz4 headers too. The one difference is a
+title beginning U+FFFE, for which Qt had swapped the bytes of the whole
+title: the format has one byte order, and only damaged input had it.
+
+**Nothing else here is a binary format read by hand** (searched the same
+day), past a look at a file's first bytes to tell WebM from MP4:
+KeePassXC's protocol is JSON, the cookie file is SQLite's to read, media is
+ffmpeg's and the engine's. One that comes starts as a schema.
 
 ### fmake, run on `src/` rather than reasoned about
 

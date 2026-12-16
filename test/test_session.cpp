@@ -761,6 +761,28 @@ int main(int argc, char **argv) {
 			return cmd(6, body);
 		};
 
+		// What the schema says of a string (project.md, #session-file-schema):
+		// a count that does not wrap, half a pair kept, a mark dropped.
+		{
+			const QByteArray head = QByteArray::fromHex("534e535303000000") + cmd(0, i32(10) + i32(1));
+			const auto title_of = [&](const QString &title) {
+				QString e;
+				const auto t = session_import::replay_snss(head + nav(1, 0, "https://one.test/", title), &e);
+				return t.isEmpty() ? QString("(no tab)") : t.at(0).title;
+			};
+			const QString half = QString("cut ") + QChar(char16_t(0xD83D));
+			check(title_of(half) == half, "a title cut in the middle of an emoji keeps its tab");
+			check(title_of(QString(QChar(QChar::ByteOrderMark)) + "Name") == "Name" &&
+			          title_of(QString(QChar(QChar::ByteOrderMark))) == "https://one.test/",
+			      "a byte order mark is no part of a title, and one alone is no title");
+			// 0x80000001 units: twice that, in 32 bits, is two bytes.
+			QByteArray body = i32(0) + i32(1) + i32(0) + i32(4) + "a://" + i32(qint32(0x80000001)) + QByteArray(8, 'x');
+			QString e;
+			int records = 0;
+			check(session_import::replay_snss(head + cmd(6, body), &e, &records).isEmpty() && records == 1,
+			      QString("a title's count that wraps in 32 bits is refused (%1)").arg(e));
+		}
+
 		QByteArray f;
 		f.append(QByteArray::fromHex("534e5353"));
 		f.append(QByteArray::fromHex("03000000"));

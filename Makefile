@@ -1384,7 +1384,48 @@ help:
 # at packaging time is finding out after every commit in between. It says what
 # it could not check rather than failing when the binary is not built.
 style: style-tool style-source style-docs jni seam resources manifest deps desktop man \
-        doc policy version-check cli-check config-fallback
+        doc policy version-check cli-check config-fallback schema
+
+# **What situ generated is committed, and held to its schema** (project.md
+# #session-file-schema): src/wire/session_file.situ is the source, and a build
+# needs no situ. This regenerates with the installed situc and compares;
+# without one it is skipped, saying so. The committed code came from situ
+# 1.02, so an older one is refused by name. A generated file's first line
+# names the situc that wrote it and is left out. `make schema-write` puts the
+# new code in place.
+SITUC ?= situc
+SITUC_MIN = 1.02
+SCHEMA_DIR = $(BUILD_DIR)/schema
+WIRE_DIR = src/wire
+.PHONY: schema schema-write
+schema:
+	@test -n "$(BUILD_DIR)" || { echo "schema: BUILD_DIR is empty, refusing" >&2; exit 1; }
+	@if ! command -v "$(SITUC)" >/dev/null; then \
+		echo "schema: SKIPPED -- no $(SITUC), so the generated code was NOT checked; install the situc package, or set SITUC"; \
+		exit 0; \
+	 fi; \
+	 have=$$("$(SITUC)" --version | awk 'NR==1 {print $$2}'); \
+	 if [ -z "$$have" ] || [ "$$(printf '%s\n%s\n' "$(SITUC_MIN)" "$$have" | sort -V | head -1)" != "$(SITUC_MIN)" ]; then \
+		echo "schema: $(SITUC) is '$$have'; the generated code needs $(SITUC_MIN) or later -- update the situc package" >&2; \
+		exit 1; \
+	 fi; \
+	 mkdir -p "$(SCHEMA_DIR)" && \
+	 "$(SITUC)" build --target c --out "$(SCHEMA_DIR)" $(WIRE_DIR)/session_file.situ >/dev/null && \
+	 runtime="$$("$(SITUC)" --print-std-dir)/runtime/c" && \
+	 for f in situ.c situ.h; do \
+		cmp "$$runtime/$$f" $(WIRE_DIR)/generated/$$f || { echo "schema: run make schema-write" >&2; exit 1; }; \
+	 done && \
+	 for f in session_file.c session_file.h; do \
+		tail -n +2 "$(SCHEMA_DIR)/$$f" > "$(SCHEMA_DIR)/$$f.made" && \
+		tail -n +2 "$(WIRE_DIR)/generated/$$f" > "$(SCHEMA_DIR)/$$f.kept" && \
+		cmp "$(SCHEMA_DIR)/$$f.made" "$(SCHEMA_DIR)/$$f.kept" || { echo "schema: run make schema-write" >&2; exit 1; }; \
+	 done && \
+	 echo "schema: the generated code is $(WIRE_DIR)/session_file.situ's, by situc $$have"
+
+schema-write:
+	@command -v "$(SITUC)" >/dev/null || { echo "schema-write: no $(SITUC); install the situc package, or set SITUC" >&2; exit 1; }
+	"$(SITUC)" build --target c --out $(WIRE_DIR)/generated $(WIRE_DIR)/session_file.situ
+	cp "$$("$(SITUC)" --print-std-dir)/runtime/c/situ.c" "$$("$(SITUC)" --print-std-dir)/runtime/c/situ.h" $(WIRE_DIR)/generated/
 
 # The configuration a build that ran none gets (src/config.h, for fmake) is
 # every component Kconfig offers; a component added to one and not the other

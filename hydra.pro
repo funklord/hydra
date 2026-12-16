@@ -148,6 +148,14 @@ DEFINES += HYDRA_CONFIGURED
 HYDRA_COMPONENTS = MIRROR KIOSK
 MIRROR_SOURCES = src/mirror.cpp src/session_import.cpp src/session_mirror.cpp
 MIRROR_HEADERS = src/session_import.h src/session_mirror.h
+# What situ generated from src/wire/session_file.situ, committed, so that a
+# build needs no situ; `make schema` holds the two together.
+WIRE_SOURCES = $$files(src/wire/generated/*.c)
+SOURCES += $$WIRE_SOURCES
+HEADERS += $$files(src/wire/generated/*.h)
+INCLUDEPATH += $$PWD/src/wire/generated
+MIRROR_SOURCES += $$WIRE_SOURCES
+MIRROR_HEADERS += $$files(src/wire/generated/*.h)
 KIOSK_SOURCES = src/kiosk.cpp src/kiosk_controller.cpp
 KIOSK_HEADERS = src/kiosk_mode.h src/kiosk_controller.h
 HYDRA_COMPONENTS += AI

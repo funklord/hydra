@@ -1,5 +1,7 @@
 #include "session_import.h"
 
+#include "session_file.h"   // generated from src/wire/session_file.situ
+
 /// @pkg_optional liblz4 defines HYDRA_HAVE_LZ4
 #ifdef HYDRA_HAVE_LZ4
 #include <lz4.h>
@@ -10,6 +12,7 @@
 #include <QSet>
 #include <QPair>
 #include <algorithm>
+#include <limits>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -143,17 +146,31 @@ QByteArray lz4_block_decompress(const QByteArray &in, int expected_size,
 #endif
 }
 
+// A view of `n` bytes for the generated accessors (src/wire/session_file.situ).
+// Their `_required` says first whether the whole of a thing is there, counting
+// each length so that it cannot wrap, and only then is it read.
+static situ_view_t view_of(const uint8_t *p, quint32 n) {
+	situ_msg_t whole;
+	// The accessors take writable bytes; nothing here writes any.
+	situ_msg_init(&whole, const_cast<uint8_t *>(p), n);
+	situ_view_t v = {};
+	if (situ_view_at(&whole, 0, n, &v) != SITU_OK)
+		v.limit = 0;
+	return v;
+}
+
 QByteArray mozlz4_decompress(const QByteArray &file, QString *error) {
 	static const char magic[] = "mozLz40";
-	if (file.size() < 12 || memcmp(file.constData(), magic, 8) != 0) {
+	const auto *bytes = reinterpret_cast<const uint8_t *>(file.constData());
+	quint32 need = 0;
+	if (file.size() < SITU_MOZLZ4_HEADER_SIZE_FIXED ||
+	    situ_mozlz4_header_required(bytes, SITU_MOZLZ4_HEADER_SIZE_FIXED, &need) != SITU_OK ||
+	    memcmp(situ_mozlz4_header_magic_ptr(view_of(bytes, need)), magic, SITU_MOZLZ4_HEADER_MAGIC_COUNT) != 0) {
 		if (error)
 			*error = "not a mozlz4 file (bad magic)";
 		return QByteArray();
 	}
-	const quint8 *h = reinterpret_cast<const quint8 *>(file.constData()) + 8;
-	const quint32 size = quint32(h[0]) | (quint32(h[1]) << 8) |
-	                      (quint32(h[2]) << 16) | (quint32(h[3]) << 24);
-	return lz4_block_decompress(file.mid(12), int(size), error);
+	return lz4_block_decompress(file.mid(need), int(situ_mozlz4_header_unpacked_size_get(view_of(bytes, need))), error);
 }
 
 QString firefox_profile(const QString &root_in) {
@@ -316,7 +333,7 @@ QList<imported_tab> firefox_tabs(const QString &session_file, QString *error) {
 namespace {
 
 // From components/sessions/core/command_storage_backend.cc.
-constexpr qint32 k_snss_signature = 0x53534E53;   // 'SNSS' little-endian
+constexpr quint32 k_snss_signature = 0x53534E53;   // 'SNSS' little-endian
 constexpr qint32 k_version_plain  = 1;
 constexpr qint32 k_version_marker = 3;            // what Chromium writes today
 
@@ -330,43 +347,56 @@ constexpr quint8 k_cmd_set_selected_nav_index    = 7;
 constexpr quint8 k_cmd_tab_closed                = 16;
 constexpr quint8 k_cmd_window_closed             = 17;
 
-// A reader over a command payload that cannot walk off the end. Chromium's
-// `base::Pickle` writes an int as four bytes and a string as a length followed
-// by its bytes padded up to four, and every accessor here refuses rather than
-// reads past `m_end`.
-class payload_reader {
-public:
-	payload_reader(const char *data, int size) : m_p(data), m_end(data + size) {}
-	bool ok() const { return m_ok; }
-	qint32 read_int() {
-		if (!m_ok || m_end - m_p < 4) { m_ok = false; return 0; }
-		qint32 v;
-		memcpy(&v, m_p, 4);
-		m_p += 4;
-		return v;
-	}
-	QString read_string() {
-		const qint32 n = read_int();
-		if (!m_ok || n < 0 || m_end - m_p < n) { m_ok = false; return {}; }
-		const QString s = QString::fromUtf8(m_p, n);
-		m_p += (n + 3) & ~3;   // padded to four
-		if (m_p > m_end) m_ok = false;
-		return s;
-	}
-	QString read_string16() {
-		const qint32 n = read_int();   // a count of characters, not bytes
-		if (!m_ok || n < 0 || (m_end - m_p) / 2 < n) { m_ok = false; return {}; }
-		const QString s = QString::fromUtf16(
-		  reinterpret_cast<const char16_t *>(m_p), n);
-		m_p += (2 * n + 3) & ~3;
-		if (m_p > m_end) m_ok = false;
-		return s;
-	}
-private:
-	const char *m_p;
-	const char *m_end;
-	bool m_ok = true;
+// What a command of two numbers says, or false where it is cut short.
+bool pair_of(const uint8_t *body, quint32 n, qint32 *first, qint32 *second) {
+	quint32 need = 0;
+	if (situ_snss_pair_required(body, n, &need) != SITU_OK)
+		return false;
+	const situ_view_t v = view_of(body, need);
+	*first = qint32(situ_snss_pair_first_get(v));
+	*second = qint32(situ_snss_pair_second_get(v));
+	return true;
+}
+
+// What closed, tab or window.
+bool closed_of(const uint8_t *body, quint32 n, qint32 *id) {
+	quint32 need = 0;
+	if (situ_snss_closed_required(body, n, &need) != SITU_OK)
+		return false;
+	*id = qint32(situ_snss_closed_id_get(view_of(body, need)));
+	return true;
+}
+
+struct navigation {
+	qint32  tab = 0;
+	qint32  index = 0;
+	QString url, title;
 };
+
+bool navigation_of(const uint8_t *body, quint32 n, navigation *out) {
+	quint32 need = 0;
+	if (situ_snss_navigation_required(body, n, &need) != SITU_OK)
+		return false;
+	const situ_view_t v = view_of(body, need);
+	situ_view_t url, title;
+	if (situ_snss_navigation_url_view(v, &url) != SITU_OK ||
+	    situ_snss_navigation_title_view(v, &title) != SITU_OK)
+		return false;
+	out->tab = qint32(situ_snss_navigation_tab_get(v));
+	out->index = qint32(situ_snss_navigation_index_get(v));
+	out->url = QString::fromUtf8(reinterpret_cast<const char *>(situ_pickle_string_data_ptr(url)),
+	                             situ_pickle_string_data_len(url));
+	// Unit by unit: the file's order and not the machine's.
+	const quint32 units = situ_pickle_string16_data_count(title);
+	out->title.resize(units);
+	for (quint32 i = 0; i < units; ++i)
+		out->title[i] = QChar(char16_t(situ_pickle_string16_data_get(title, i)));
+	// A byte order mark is no part of a title, and a title that is only one
+	// would show as a tab with no name.
+	if (out->title.startsWith(QChar(QChar::ByteOrderMark)))
+		out->title.remove(0, 1);
+	return true;
+}
 
 struct replay_tab {
 	qint32  window = 0;
@@ -387,12 +417,17 @@ QList<imported_tab> replay_snss(const QByteArray &file, QString *error,
 			*error = why;
 		return QList<imported_tab>();
 	};
-	if (file.size() < 8)
+	const auto *bytes = reinterpret_cast<const uint8_t *>(file.constData());
+	quint32 need = 0;
+	// Counted in 32 bits from here on; a session log is a few megabytes.
+	if (file.size() > std::numeric_limits<qint32>::max())
+		return fail("session file is too large to be one");
+	const quint32 total = quint32(file.size());
+	if (situ_snss_header_required(bytes, total, &need) != SITU_OK)
 		return fail("session file is too short to have a header");
-	qint32 sig = 0, version = 0;
-	memcpy(&sig, file.constData(), 4);
-	memcpy(&version, file.constData() + 4, 4);
-	if (sig != k_snss_signature)
+	const situ_view_t header = view_of(bytes, need);
+	const qint32 version = qint32(situ_snss_header_version_get(header));
+	if (situ_snss_header_signature_get(header) != k_snss_signature)
 		return fail("not a Chromium session file (bad signature)");
 	// Versions 2 and 4 are the encrypted ones, and there is no key here to read
 	// them with. Saying which version was found beats "could not read it": this
@@ -422,75 +457,61 @@ QList<imported_tab> replay_snss(const QByteArray &file, QString *error,
 			t.first_seen = ++seen;
 		return t;
 	};
-	int pos = 8;
-	while (pos + 2 <= file.size()) {
-		quint16 size = 0;
-		memcpy(&size, file.constData() + pos, 2);
-		pos += 2;
-		// A truncated tail is normal, not corruption: this file is being
-		// written by a running browser and the last record may be half there.
-		if (size == 0 || pos + size > file.size())
-			break;
-		const quint8 id = quint8(file.at(pos));
-		const char *body = file.constData() + pos + 1;
-		const int body_size = size - 1;
-		pos += size;
+	quint32 pos = need;
+	// A truncated tail is normal, not corruption: this file is being written
+	// by a running browser and the last record may be half there.
+	while (situ_snss_record_required(bytes + pos, total - pos, &need) == SITU_OK) {
+		const situ_view_t record = view_of(bytes + pos, need);
+		if (situ_snss_record_size_get(record) == 0)
+			break;   // not even a command's id
+		pos += need;
+		const quint8 id = situ_snss_record_id_get(record);
+		const uint8_t *body = situ_snss_record_body_ptr(record);
+		const quint32 body_size = situ_snss_record_body_len(record);
 
-		payload_reader r(body, body_size);
 		switch (id) {
 		case k_cmd_update_tab_navigation: {
-			// A pickle: its own uint32 size, then the tab id, then the entry.
-			payload_reader p(body, body_size);
-			p.read_int();                       // pickle payload size
-			const qint32 tab = p.read_int();
-			const qint32 index = p.read_int();
-			const QString url = p.read_string();
-			const QString title = p.read_string16();
-			if (!p.ok() || url.isEmpty())
+			navigation n;
+			if (!navigation_of(body, body_size, &n) || n.url.isEmpty())
 				break;
-			replay_tab &t = tab_entry(tab, true);
+			replay_tab &t = tab_entry(n.tab, true);
 			// Last writer wins: a tab that navigated twice at the same index
 			// has been rewritten, and the later record is where it is now.
-			t.navigations.insert(index, { url, title });
+			t.navigations.insert(n.index, { n.url, n.title });
 			break;
 		}
 		case k_cmd_set_selected_nav_index: {
-			const qint32 tab = r.read_int();
-			const qint32 index = r.read_int();
-			if (!r.ok())
+			qint32 tab = 0, index = 0;
+			if (!pair_of(body, body_size, &tab, &index))
 				break;
 			replay_tab &t = tab_entry(tab, true);
 			t.selected = index;
 			break;
 		}
 		case k_cmd_set_tab_window: {
-			const qint32 window = r.read_int();
-			const qint32 tab = r.read_int();
-			if (!r.ok())
+			qint32 window = 0, tab = 0;
+			if (!pair_of(body, body_size, &window, &tab))
 				break;
 			replay_tab &t = tab_entry(tab, true);
 			t.window = window;
 			break;
 		}
 		case k_cmd_set_tab_index_in_window: {
-			const qint32 tab = r.read_int();
-			const qint32 index = r.read_int();
-			if (!r.ok())
+			qint32 tab = 0, index = 0;
+			if (!pair_of(body, body_size, &tab, &index))
 				break;
 			tab_entry(tab, false).index_in_window = index;
 			break;
 		}
 		case k_cmd_tab_closed: {
-			// The struct's first field is the id; whatever padding follows it
-			// is not read, so this does not depend on the compiler's layout.
-			const qint32 tab = r.read_int();
-			if (r.ok())
+			qint32 tab = 0;
+			if (closed_of(body, body_size, &tab))
 				tabs.remove(tab);
 			break;
 		}
 		case k_cmd_window_closed: {
-			const qint32 window = r.read_int();
-			if (r.ok())
+			qint32 window = 0;
+			if (closed_of(body, body_size, &window))
 				closed_windows.insert(window);
 			break;
 		}

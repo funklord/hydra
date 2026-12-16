@@ -24,10 +24,11 @@ floor = 0.43
 # sites' metadata, in whatever script its names are written in, which is
 # the point of it -- so it is the third party's, like third_party/, and
 # neither ASCII nor this tree's indentation applies.
+# `generated`: what situ wrote from a schema, spaces and all.
 exclude = ["attic", "third_party", "vendor", "build", "target",
            "dist", ".pytest_cache", ".claude",
            "build-android-*", "evidence", "state", "icon", ".fmake",
-           "fixture"]
+           "fixture", "generated"]
 
 # ASCII outside string literals, which is the rule in code-style.md.
 #

@@ -82,12 +82,13 @@ OPT_DEFS   := $(if $(filter libsodium,$(OPT_PKGS)),-DHYDRA_HAVE_SODIUM) \
 # the whole variable including every -I appended below, leaving compiles that
 # fail instantly -- measured, and it read as a suspiciously fast rebuild.
 CXXFLAGS ?= -Os -g
+WIRE_CFLAGS = -std=c11 -fPIC -Os -g -Wall -Wextra -I$(SRC)/wire/generated
 # `HYDRA_SRC_DIR` is for `test_scripts`, which reads the injected JavaScript
 # out of the tree rather than from a list it carries: most of those blobs are
 # file-local `const char *` in an anonymous namespace and no test can name
 # them, and a list would cover whatever its author wrote down. Absolute, from
 # `abspath`, so a suite run from anywhere finds it.
-CXXFLAGS += -std=gnu++17 -fPIC -Wall -Wextra -I$(SRC) -I. -I$(BUILD_DIR) \
+CXXFLAGS += -std=gnu++17 -fPIC -Wall -Wextra -I$(SRC) -I$(SRC)/wire/generated -I. -I$(BUILD_DIR) \
              -I../qtkit/include -DQTKIT_HAVE_DBUS \
              -DHYDRA_SRC_DIR=\"$(abspath $(SRC))\" \
              $(QT_CFLAGS) $(OPT_CFLAGS) $(OPT_DEFS)
@@ -122,6 +123,7 @@ LDLIBS   += $(QT_LIBS) $(OPT_LIBS)
 ifdef SANITIZE
 CXXFLAGS += -fsanitize=address,undefined,float-cast-overflow -fno-sanitize=vptr \
             -fno-omit-frame-pointer
+WIRE_CFLAGS += -fsanitize=address,undefined
 LDFLAGS  += -fsanitize=address,undefined,float-cast-overflow -fno-sanitize=vptr
 endif
 
@@ -131,6 +133,10 @@ endif
 # way the app's own build excludes them. Nothing else in src/ names a platform.
 APP_SRCS  := $(filter-out $(SRC)/android_%,$(wildcard $(SRC)/*.cpp))
 APP_OBJS  := $(patsubst $(SRC)/%.cpp,$(BUILD_DIR)/app/%.o,$(APP_SRCS))
+# What situ generated, in C (src/wire/session_file.situ), another namespace.
+WIRE      := $(SRC)/wire/generated
+WIRE_OBJS := $(patsubst $(WIRE)/%.c,$(BUILD_DIR)/wire/%.o,$(wildcard $(WIRE)/*.c))
+APP_OBJS  += $(WIRE_OBJS)
 
 # **qtkit, compiled in as the app's build does** (`include(qtkit/qtkit.pri)`):
 # its sources are another object namespace, `qtkit/`, and its Q_OBJECT
@@ -402,6 +408,9 @@ $(BUILD_DIR)/moc/%.o: $(BUILD_DIR)/moc/%.cpp
 $(BUILD_DIR)/app/%.o: $(SRC)/%.cpp $(MOC_CPP_SRCS) | $(BUILD_DIR)/app
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
+$(BUILD_DIR)/wire/%.o: $(WIRE)/%.c | $(BUILD_DIR)/wire
+	$(CC) $(WIRE_CFLAGS) -MMD -MP -c $< -o $@
+
 $(BUILD_DIR)/qtkit/%.o: $(QTKIT)/src/%.cpp | $(BUILD_DIR)/qtkit
 	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
@@ -443,7 +452,7 @@ $(UBLOCK_QRC_OBJ): $(UBLOCK_QRC_SRC)
 $(BUILD_DIR)/%: $(BUILD_DIR)/%.o $$(OBJS_$$*) $(WATCHDOG_OBJ) $(UBLOCK_QRC_OBJ)
 	$(CXX) $(LDFLAGS) $< $(OBJS_$*) $(EXTRA_OBJS) $(WATCHDOG_OBJ) $(UBLOCK_QRC_OBJ) $(LDLIBS) -o $@
 
-$(BUILD_DIR) $(BUILD_DIR)/app $(BUILD_DIR)/moc $(BUILD_DIR)/tmoc $(BUILD_DIR)/qtkit:
+$(BUILD_DIR) $(BUILD_DIR)/app $(BUILD_DIR)/wire $(BUILD_DIR)/moc $(BUILD_DIR)/tmoc $(BUILD_DIR)/qtkit:
 	@mkdir -p $@
 
 # **Named, never bare.** A bare `.SECONDARY:` applies to every target matched by

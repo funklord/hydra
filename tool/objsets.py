@@ -38,6 +38,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # fmake writes `$(FM_BUILD_DIR)/<path>.cpp.o`; test/Makefile has three object
 # namespaces and they are not the same shape.
 RE_APP  = re.compile(r"^\$\(FM_BUILD_DIR\)/src/(.+)\.cpp\.o$")
+# What situ generated, in C.
+RE_WIRE = re.compile(r"^\$\(FM_BUILD_DIR\)/src/wire/generated/(.+)\.c\.o$")
 RE_MOC  = re.compile(r"^\$\(FM_BUILD_DIR\)/moc/src/moc_(.+)\.cpp\.o$")
 RE_TMOC = re.compile(r"^\$\(FM_BUILD_DIR\)/moc/test/moc_(.+)\.cpp\.o$")
 RE_SELF = re.compile(r"^\$\(FM_BUILD_DIR\)/test/(?:live/)?(.+)\.cpp\.o$")
@@ -52,6 +54,9 @@ def translate(obj, program):
 	m = RE_APP.match(obj)
 	if m:
 		return "$(BUILD_DIR)/app/%s.o" % m.group(1)
+	m = RE_WIRE.match(obj)
+	if m:
+		return "$(BUILD_DIR)/wire/%s.o" % m.group(1)
 	m = RE_MOC.match(obj)
 	if m:
 		return "$(BUILD_DIR)/moc/moc_%s.o" % m.group(1)
