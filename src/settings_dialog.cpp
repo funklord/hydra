@@ -732,9 +732,7 @@ constexpr feature_group k_privacy_layout[] = {
 	// Two of these mattered less while they were permanently blocked. They do
 	// not any more: `pointer_lock` now asks, and a capability that asks and
 	// cannot be configured from the settings page is one whose prompt somebody
-	// will want to stop and cannot. `clipboard_read` is still blocked for a
-	// reason of its own -- the engine gates it -- and belongs here beside them
-	// rather than being the one that stays hidden.
+	// will want to stop and cannot. `clipboard_read` asks too.
 	{ policy::feature::clipboard_read,      "Permissions" },
 	{ policy::feature::pointer_lock,        "Permissions" },
 	{ policy::feature::screen_share,        "Permissions" },

@@ -267,7 +267,7 @@ void phone_link::await_joined(const QString &key, const QString &name, int turn,
 		if (turn != m_turn)
 			return;
 		if (answer != QLatin1String("ok here")) {
-			QTimer::singleShot(1000, this, [=, this] { await_joined(key, name, turn, left - 1); });
+			QTimer::singleShot(1000, this, [this, key, name, turn, left] { await_joined(key, name, turn, left - 1); });
 			return;
 		}
 		QSettings s = settings();

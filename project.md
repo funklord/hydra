@@ -1693,6 +1693,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | Desktop backend | `qtwebengine_{view,factory,interceptor}.{h,cpp}` | the only files that name Qt WebEngine |
 | Kiosk | `kiosk_controller.{h,cpp}` | fullscreen stage, 3 scale paths, fit modes, idle-reset, watchdog |
 | Private window | `private_session.{h,cpp}`, `data_dirs.{h,cpp}` | a Hydra of its own whose files go when it closes; where everything is kept, asked in one place |
+| Site icons | `site_icons.{h,cpp}` | each site's own icon for its rows in the tree, kept in the cache directory |
 | Spelling | `spelling.{h,cpp}` | which installed dictionaries what is typed into a page is checked with |
 | AI provider | `ai_provider.h`, `ollama_provider.{h,cpp}`, `claude_provider.{h,cpp}` | local-first seam; Ollama local, Claude external |
 | AI reorganizer | `tree_serializer.{h,cpp}`, `tree_diff.{h,cpp}`, `reorganize_dialog.{h,cpp}` | metadata-only payload, invariant check, diff/accept |
@@ -14260,10 +14261,9 @@ notification it sends. Prompting for that is asking somebody to grant a
 capability the browser cannot honour, which is worse than refusing it. **This is
 a real gap and the default moves when a presenter exists, not before.**
 
-**Clipboard reading stays blocked for the same class of reason.** The engine
-gates it behind `JavascriptCanAccessClipboard` and `JavascriptCanPaste`, neither
-of which this project enables, so the permission request never arrives at all.
-`ask` there would be a setting offering a prompt that cannot fire.
+**Clipboard reading asks since 2026-12-16.** It was blocked here because the
+engine was thought never to ask while `JavascriptCanAccessClipboard` is off;
+it did, and a site's Copy button failed for it (#clipboard-write).
 
 **Pointer lock asks, where the plan said allow-plus-a-transient-notice.** The
 notice is UI that does not exist, and `allow` without it is a silent grant — the
@@ -30875,6 +30875,51 @@ do not see. A page can tell that they are open, as in any Chromium; closed,
 there is nothing to tell. Desktop only: a WebView's are another computer's.
 `try_inspect` reads the clicked element out of the tools' own page.
 
+### A tab in use is not put to sleep (2026-12-16) {#tabs-in-use}
+
+Status:  settled 2026-12-16
+Decides: tabs-in-use
+
+The limit on loaded tabs picked the one used longest ago and never asked
+what it was doing, so music stopped, and a call ended, when enough other
+tabs were opened. A page that sound comes from, or came from within the last
+minute, or that was let use the camera, the microphone or the screen, is
+passed over now and the limit is gone over instead; so it is when a crash or
+a machine short of memory has lowered the limit, as Chromium has it. Suspend
+on the tab's menu still does it. The row sound comes from shows a speaker.
+
+Found by asking which of the engine's signals nothing here listened to.
+
+### A site's own icon in the tree (2026-12-16) {#site-icons}
+
+Status:  settled 2026-12-16
+Decides: site-icons
+
+Every tab in the tree had the same blank sheet. A row shows its site's icon
+now (a tab's state is in its font, so nothing is lost by it), on pages never
+opened too. `site_icons` keeps one 32 pixel picture a site, learned when a
+page of it is open, in the cache directory under a digest of the host; Clear
+Browsing Data empties it. Nothing is fetched for it that was not before. By
+site and not by page: the rows that gain most are the ones not open. Not on
+Android, whose WebView hands over no icon unasked.
+
+### A page's Copy button (2026-12-16) {#clipboard-write}
+
+Status:  settled 2026-12-16
+Decides: clipboard-write
+
+Sites copy with `navigator.clipboard.writeText`, and every such button did
+nothing here: Qt's `JavascriptCanAccessClipboard` is off by default, and off
+it turns the write into a permission question, which the shield answers as
+clipboard reading, blocked. Measured on Qt WebEngine 6.10.2 with it on: a
+click may write; a page by itself may not; reading asks; and
+`execCommand('paste')` is refused. That is what other browsers do. Reading
+was blocked by default until this, because a prompt could lead nowhere; the
+default is to ask now, as that decision said it should be.
+
+`try_tab_use` holds all three in the real shell, the silent tab as the
+control.
+
 ### A number clicked on the desktop, called by the phone (2026-12-16) {#phone-call-link}
 
 Status:  settled 2026-12-16
@@ -31957,9 +32002,7 @@ carried along as amendments to a list item.
    holder's to try.
 
    Two capabilities stay blocked on purpose and are not outstanding work.
-   Clipboard reading is gated by the engine behind `JavascriptCanAccessClipboard`
-   and `JavascriptCanPaste`, which this project leaves off, so the request never
-   arrives; its default moves if and when those do. Notifications stay blocked on
+   Clipboard reading asks since 2026-12-16 (#clipboard-write), and is neither. Notifications stay blocked on
    Android, which has no service to present with.
 
 2. **Both Android reports are answered, and neither is this browser's.** The

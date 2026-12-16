@@ -2,6 +2,7 @@
 
 #include "policy.h"
 
+#include <QIcon>
 #include <QObject>
 #include <QUrl>
 #include <QByteArray>
@@ -130,6 +131,13 @@ public:
 	// second Stop button that silently fails -- the failure this seam already
 	// records once. `can_print()` is what the shell greys the action on.
 	virtual void print() {}
+	// **Doing something for somebody though nobody is looking at it**: sound is
+	// coming from it, or did a moment ago, or it was let use the camera, the
+	// microphone or the screen. Not a page to put to sleep to save memory
+	// (project.md #tabs-in-use).
+	virtual bool in_use() const { return false; }
+	virtual bool is_audible() const { return false; }
+
 	// The engine's developer tools for this page, in a window of their own
 	// (project.md #developer-tools); to the front if they are open already.
 	virtual void inspect() {}
@@ -534,6 +542,11 @@ signals:
 	// browsing to another page left the old name in place. A backend that has
 	// no notion of a title simply never emits this.
 	void title_changed(const QString &title);
+
+	// The page's own icon, once the engine has it (project.md #site-icons).
+	void icon_changed(const QIcon &icon);
+	// Sound has begun to come from the page, or has stopped.
+	void audible_changed(bool on);
 
 	// A link in the page, to be opened in a private window: chosen from the
 	// page's own menu, which only the desktop's engine has.

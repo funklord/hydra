@@ -15,7 +15,7 @@ Hydra keeps every page in **one tree**, and the tree is a **plain-text
 outline** on disk: you can open it in an editor, diff it, and commit it to git.
 A page in the tree that has never been loaded costs nothing, so the tree is also
 where bookmarks live; there is no second store to keep in step. A tab put to
-sleep keeps its back and forward history, and a popup lands as a child of the
+sleep keeps its back and forward history, one that is playing is left awake, and a popup lands as a child of the
 page that opened it. The jobs other browsers leave to extensions are built in
 and answer to **one per-site policy engine**, a switch per capability: blocking
 with uBlock Origin's own filter lists, answering cookie banners, finding the

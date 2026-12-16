@@ -16,6 +16,7 @@
 #include <QIcon>
 #include <QPainter>
 #include <QPixmap>
+#include <QPolygonF>
 
 tab_tree_model::tab_tree_model(QObject *parent)
   : QAbstractItemModel(parent) {
@@ -100,6 +101,29 @@ static QIcon with_padlock(const QIcon &base) {
 	}
 	p.end();
 
+	return QIcon(pm);
+}
+
+// A speaker in the other corner, for the row sound is coming from: which of
+// forty tabs it is, is otherwise found by opening them one by one.
+static QIcon with_speaker(const QIcon &base) {
+	QPixmap pm = base.pixmap(16, 16);
+	if (pm.isNull())
+		return base;
+	QPainter p(&pm);
+	p.setRenderHint(QPainter::Antialiasing, true);
+	// Drawn rather than the theme's, whose volume icons are one thin colour
+	// made for a panel: light on dark, and so seen on any row and any icon.
+	p.setPen(Qt::NoPen);
+	p.setBrush(QColor(30, 30, 30));
+	p.drawRoundedRect(QRectF(0, 5, 11, 11), 2, 2);
+	p.setBrush(QColor(255, 255, 255));
+	p.drawPolygon(QPolygonF{ QPointF(1.5, 9), QPointF(3.5, 9), QPointF(6, 6.5), QPointF(6, 14.5), QPointF(3.5, 12),
+	                         QPointF(1.5, 12) });
+	p.setBrush(Qt::NoBrush);
+	p.setPen(QPen(QColor(255, 255, 255), 1.2));
+	p.drawArc(QRectF(4.5, 7.5, 5, 6), -60 * 16, 120 * 16);
+	p.end();
 	return QIcon(pm);
 }
 
@@ -294,11 +318,16 @@ QVariant tab_tree_model::data(const QModelIndex &index, int role) const {
 		case Qt::DisplayRole:
 			return n->title.isEmpty() ? n->url : n->title;
 		case Qt::ToolTipRole:
-			return n->url;
+			return audible(n) ? tr("Playing sound\n%1").arg(n->url) : n->url;
 		case Qt::DecorationRole: {
 			QStyle *s = QApplication::style();
-			const QIcon base = s->standardIcon(n->is_folder() ? QStyle::SP_DirIcon
-			                                                   : QStyle::SP_FileIcon);
+			QIcon base;
+			if (!n->is_folder() && m_icon_source)
+				base = m_icon_source(n);
+			if (base.isNull())
+				base = s->standardIcon(n->is_folder() ? QStyle::SP_DirIcon : QStyle::SP_FileIcon);
+			if (audible(n))
+				base = with_speaker(base);
 			return n->locked ? with_padlock(base) : base;
 		}
 		case Qt::FontRole: {
@@ -323,6 +352,30 @@ QVariant tab_tree_model::data(const QModelIndex &index, int role) const {
 		case tags_role:       return n->tags.join(QLatin1Char(','));
 		default:              return {};
 	}
+}
+
+void tab_tree_model::site_icon_changed(std::function<bool(const node *)> of) {
+	for (node *n : std::as_const(m_id_index)) {
+		if (n->is_folder() || !of(n))
+			continue;
+		const QModelIndex at = index_for_node(n);
+		emit dataChanged(at, at, { Qt::DecorationRole });
+	}
+}
+
+bool tab_tree_model::audible(const node *n) const {
+	return n && m_audible.contains(n->id);
+}
+
+void tab_tree_model::set_audible(node *n, bool on) {
+	if (!n || audible(n) == on)
+		return;
+	if (on)
+		m_audible.insert(n->id);
+	else
+		m_audible.remove(n->id);
+	const QModelIndex at = index_for_node(n);
+	emit dataChanged(at, at, { Qt::DecorationRole, Qt::ToolTipRole });
 }
 
 tree_snapshot tab_tree_model::take_snapshot() const {

@@ -2,6 +2,8 @@
 
 #include "tree_diff.h"   // for tree_change in apply_reorganization()
 
+#include <functional>
+#include <QIcon>
 #include <QAbstractItemModel>
 #include <QHash>
 #include <QSet>
@@ -277,6 +279,15 @@ public:
 	int         columnCount(const QModelIndex &parent) const override;
 	QVariant    data(const QModelIndex &index, int role) const override;
 
+	// **A site's own icon on its rows**, from whoever keeps them; a null one
+	// leaves the row the plain sheet. Asked at each paint, so it has to be
+	// quick. `site_icon_changed` repaints that site's rows.
+	void set_icon_source(std::function<QIcon(const node *)> source) { m_icon_source = std::move(source); }
+	void site_icon_changed(std::function<bool(const node *)> of);
+	// A speaker on the row sound is coming from.
+	void set_audible(node *n, bool on);
+	bool audible(const node *n) const;
+
 signals:
 	// The tree changed shape because a person moved something. The shell saves
 	// on this: the tree file is the canonical record, and a drag that survived
@@ -298,6 +309,8 @@ signals:
 	void id_changed(const QString &was, const QString &now);
 
 private:
+	std::function<QIcon(const node *)> m_icon_source;
+	QSet<QString>                      m_audible;   // by id; a matter of this moment, never saved
 	void reindex();  // rebuild m_id_index from the current tree
 	// An id nothing in the tree is using. Copies need one: two nodes sharing an
 	// id would share a `state/<id>.blob`, so one tab's scroll position and form

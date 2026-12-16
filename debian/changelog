@@ -14,6 +14,10 @@ hydra-browser (0.72-038) unstable; urgency=medium
     languages; Settings > Appearance chooses others, or none.
   * View > Developer > Developer Tools (F12), and Inspect on a page's menu.
   * File > Open File (Ctrl+O).
+  * A site's Copy button copies: the engine refused it.
+  * A tab playing sound, or in a call, is not put to sleep when others are
+    opened, and its row shows a speaker.
+  * The tree shows each site's own icon.
 
  -- Nabeel Sowan <nabeel@vibes.se>  Wed, 16 Dec 2026 03:38:31 +0100
 

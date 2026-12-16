@@ -1026,6 +1026,7 @@ public:
 	QAction            *m_reload_action = nullptr;
 	QAction            *m_hard_reload_action = nullptr;
 	QAction            *m_insecure_action = nullptr;
+	std::unique_ptr<class site_icons> m_site_icons;
 	QAction            *m_print_action  = nullptr;
 	QAction            *m_inspect_action = nullptr;   // absent on Android
 	QAction            *m_source_action = nullptr;

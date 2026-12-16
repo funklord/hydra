@@ -36,6 +36,7 @@
 #include "shutdown_signals.h"
 #include "policy_engine.h"
 #include "private_session.h"
+#include "site_icons.h"
 #include "site_policy_dialog.h"
 #include "web_view_backend.h"
 #include "web_view_factory.h"
@@ -136,6 +137,7 @@
 #include <QPalette>
 #include <QPixmap>
 #include <QLabel>
+#include <QLoggingCategory>
 #include <QProgressBar>
 #include <QMenu>
 #include <QMenuBar>
@@ -174,6 +176,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QMap>
+
+Q_LOGGING_CATEGORY(lc_tabs, "hydra.tabs")
 
 namespace {
 
@@ -775,6 +779,8 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// (architecture doc sec 6/sec 7.3), and the policy engine is shared with them.
 
 	m_model = new tab_tree_model(this);
+	m_site_icons = std::make_unique<site_icons>(QDir(data_dirs::cache()).filePath("site-icons"));
+	m_model->set_icon_source([this](const node *n) { return m_site_icons->icon(QUrl(n->url).host()); });
 	m_proxy = new tree_sort_proxy(this);
 	m_proxy->setSourceModel(m_model);
 	m_flat_proxy = new tree_flat_proxy(this);
@@ -3642,6 +3648,7 @@ bool main_window::event(QEvent *e) {
 }
 
 main_window::~main_window() {
+	m_model->set_icon_source({});   // what it asks goes before the model does
 	// **Hand the observers back before they are destroyed.**
 	//
 	// The four below are this window's own -- parented to it, so they go when
@@ -5167,6 +5174,14 @@ web_view_backend *main_window::ensure_view(node *n, bool load_now) {
 		// The page's own name for itself, which the tree had no way to hear.
 		// `set_page_title` refuses it on a tab somebody has named, so this can
 		// be connected unconditionally.
+		connect(view, &web_view_backend::icon_changed, this, [this, view](const QIcon &icon) {
+			const QString site = site_icons::key(view->url().host());
+			if (m_site_icons->learn(site, icon))
+				m_model->site_icon_changed([site](const node *n) { return site_icons::key(QUrl(n->url).host()) == site; });
+		});
+		connect(view, &web_view_backend::audible_changed, this, [this, view](bool on) {
+			m_model->set_audible(m_model->node_by_id(m_views_by_id.key(view)), on);
+		});
 		connect(view, &web_view_backend::title_changed, this,
 		        [this, view](const QString &t) {
 			if (view == current_view())
@@ -6941,6 +6956,7 @@ void main_window::suspend_node(node *n) {
 	QWidget *w = view->widget();
 	m_stack->removeWidget(w);
 	m_views_by_id.remove(n->id);
+	m_model->set_audible(n, false);
 	m_lru.removeAll(n->id);
 	w->deleteLater();   // the backend is parented to its widget and goes too
 
@@ -7022,11 +7038,19 @@ void main_window::enforce_live_cap(const QString &keep_id) {
 	while (m_views_by_id.size() > live_view_cap()) {
 		QString victim;
 		for (auto it = m_lru.crbegin(); it != m_lru.crend(); ++it) {
-			if (*it != keep_id && !refused.contains(*it) &&
-			     m_views_by_id.contains(*it)) {
-				victim = *it;
-				break;
+			if (*it == keep_id || refused.contains(*it) || !m_views_by_id.contains(*it))
+				continue;
+			// **Nor one somebody is using without looking at it**: the music
+			// stopped, and a call ended, when enough other tabs were opened
+			// (project.md #tabs-in-use). The limit is gone over instead.
+			if (m_views_by_id.value(*it)->in_use()) {
+				qCInfo(lc_tabs, "a tab playing sound, or using the camera, microphone or screen, is kept loaded: "
+				       "%lld are, of a limit of %d", qlonglong(m_views_by_id.size()), live_view_cap());
+				refused.insert(*it);
+				continue;
 			}
+			victim = *it;
+			break;
 		}
 		if (victim.isEmpty())
 			break;
@@ -7286,6 +7310,8 @@ void main_window::forget_shell_caches() {
 	if (m_ex_signals)  records += m_ex_signals->clear_all();
 	if (m_media)       records += m_media->clear_all();
 	records += m_lookups.clear();
+	if (m_site_icons)  records += m_site_icons->clear();
+	m_model->site_icon_changed([](const node *) { return true; });
 	m_login_offers.clear();
 	save_lookups();
 	if (m_mse)         records += m_mse->clear_all();
@@ -7717,8 +7743,10 @@ void main_window::forget_node_state(const QString &id) {
 // real. Moved rather than dropped: the tab the user is keeping is the one they
 // were just looking at.
 void main_window::rekey_node_state(const QString &was, const QString &now) {
-	if (web_view_backend *v = m_views_by_id.take(was))
+	if (web_view_backend *v = m_views_by_id.take(was)) {
 		m_views_by_id.insert(now, v);
+		m_model->set_audible(m_model->node_by_id(now), v->is_audible());
+	}
 	const int at = m_lru.indexOf(was);
 	if (at >= 0)
 		m_lru[at] = now;
@@ -7748,6 +7776,7 @@ void main_window::forget_view(const QString &id) {
 	web_view_backend *view = m_views_by_id.value(id, nullptr);
 	if (!view)
 		return;
+	m_model->set_audible(m_model->node_by_id(id), false);
 	if (view == current_view())
 		m_stack->setCurrentIndex(0);   // back to the placeholder
 	QWidget *w = view->widget();

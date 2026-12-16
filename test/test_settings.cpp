@@ -707,20 +707,18 @@ int main(int argc, char **argv) {
 		      "to carry the question instead");
 		check(e.global_default(policy::feature::pointer_lock) == policy::setting::ask,
 		      "and pointer lock");
+		check(e.global_default(policy::feature::clipboard_read) == policy::setting::ask,
+		      "and reading the clipboard, which the engine can be let do");
 		check(e.global_default(policy::feature::screen_share) == policy::setting::ask,
 		      "and screen sharing, which nobody could sensibly answer in advance "
 		      "for every site — a shared screen carries whatever else is on it");
 
-		// Not everything moved, and the two that did not are the interesting
-		// ones: a prompt for a capability the browser cannot actually deliver
-		// would be asking somebody to grant nothing.
+		// Not everything moved: a prompt for a capability the browser cannot
+		// actually deliver would be asking somebody to grant nothing.
 		check(e.global_default(policy::feature::notifications) == policy::setting::block,
 		      "notifications are blocked by the engine alone — whether they can "
 		      "be delivered is not something this class can see, so it holds the "
 		      "floor and main() lifts it where a presenter installs");
-		check(e.global_default(policy::feature::clipboard_read) == policy::setting::block,
-		      "clipboard reading stays blocked — the engine gates it behind "
-		      "settings this project does not enable, so the request never arrives");
 
 		// **The one that would have been silently wrong.** `is_allowed` read
 		// `!= block` before `ask` existed, which would have made "consult the

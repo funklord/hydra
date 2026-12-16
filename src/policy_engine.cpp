@@ -77,13 +77,10 @@ policy_engine::policy_engine(QObject *parent) : QObject(parent) {
 	// were features at all, so blocking here changed nothing and only made
 	// the refusal a decision somebody can see and overrule.
 	//
-	// **Clipboard reading stays blocked, and not out of caution.** The engine
-	// gates it behind `JavascriptCanAccessClipboard` and `JavascriptCanPaste`,
-	// neither of which this project enables, so the permission request never
-	// arrives -- `ask` here would be a setting offering a prompt that cannot
-	// fire. Blocked says the true thing. When those engine settings are turned
-	// on this becomes the wrong default and should move with them.
-	set_global_default(feature::clipboard_read,      setting::block);
+	// **Clipboard reading asks**, as everything else the engine delivers does.
+	// It was blocked while `JavascriptCanAccessClipboard` was off and a prompt
+	// could lead nowhere; that is on now (project.md #clipboard-write).
+	set_global_default(feature::clipboard_read,      setting::ask);
 	// Pointer lock asks. It is a real capability the engine does deliver, it is
 	// always the result of a deliberate click, and Escape takes it back -- so
 	// one prompt per site, remembered, is the whole cost.

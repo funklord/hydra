@@ -521,7 +521,16 @@ qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
 	// So the flash goes and the page that states nothing ends exactly where
 	// it is today. `loadStarted` being early enough was the open question and
 	// is the measured part: at `t+0`, 97 ms in, the page area is already 31.
+	connect(m_page, &QWebEnginePage::recentlyAudibleChanged, this, [this](bool on) {
+		m_heard.start();
+		emit audible_changed(on);
+	});
+	connect(m_page, &QWebEnginePage::iconChanged, this, [this](const QIcon &icon) {
+		if (!icon.isNull())   // null as the next page begins
+			emit icon_changed(icon);
+	});
 	connect(m_view, &QWebEngineView::loadStarted, this, [this] {
+		m_capturing = false;   // given to the page that was here
 		m_view->page()->setBackgroundColor(
 		  m_view->palette().color(QPalette::Base));
 		// A page newly asked for, or a step through history (back()).
@@ -646,6 +655,7 @@ qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
 			case PT::DesktopAudioVideoCapture:
 				if (*m_surface_chosen) {
 					*m_surface_chosen = false;
+					m_capturing = true;
 					perm.grant();
 					return;
 				}
@@ -664,7 +674,7 @@ qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
 		// **`perm` is a value and outlives this callback**, which is what lets
 		// the answer wait for a dialog. Captured by value for that reason: the
 		// lambda may run long after this scope is gone.
-		auto settle = [perm, origin, pf](bool grant) mutable {
+		auto settle = [perm, origin, pf, alive = QPointer<qtwebengine_view>(this)](bool grant) mutable {
 			// What was asked and what was answered, on request. Without this
 			// the only observable is what the page ends up seeing, and "we
 			// refused" and "we granted and the engine could not deliver" look
@@ -679,10 +689,13 @@ qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
 				          qPrintable(origin.toString()),
 				          policy::feature_name(pf),
 				          grant ? "GRANTED" : "denied");
-			if (grant)
+			if (grant) {
+				if (alive && (pf == policy::feature::camera || pf == policy::feature::microphone))
+					alive->m_capturing = true;
 				perm.grant();
-			else
+			} else {
 				perm.deny();
+			}
 		};
 		if (m_decider)
 			m_decider(origin, pf, settle);
@@ -1224,6 +1237,12 @@ void qtwebengine_view::apply_settings(const view_settings &s) {
 	// decision and is made on the signal below; this only makes the request
 	// reach it.
 	set->setAttribute(QWebEngineSettings::FullScreenSupportEnabled, true);
+	// **A site's Copy button, which did nothing.** Off by default in Qt, and
+	// off it refuses `navigator.clipboard.writeText` even in a click, which is
+	// how they all copy now. On, as measured in 6.10.2, it is what other
+	// browsers do: a click may write, a page by itself may not, and reading
+	// still asks the shield (project.md #clipboard-write).
+	set->setAttribute(QWebEngineSettings::JavascriptCanAccessClipboard, true);
 	// **The same shape as the line above, and it cost more.** Off by default, and
 	// with it off a selection comes back from the engine as INVALID_STATE: the
 	// picker opened, the choice was handed over, and the page got an error. That
@@ -1495,6 +1514,16 @@ void qtwebengine_view::stop() {
 void qtwebengine_view::exit_fullscreen() {
 	if (m_page)
 		m_page->triggerAction(QWebEnginePage::ExitFullScreen);
+}
+
+bool qtwebengine_view::is_audible() const {
+	return m_page && m_page->recentlyAudible();
+}
+
+bool qtwebengine_view::in_use() const {
+	// The pause between two songs, or a lull in a call, is not the end of it.
+	constexpr qint64 k_lull_ms = 60000;
+	return m_capturing || is_audible() || (m_heard.isValid() && m_heard.elapsed() < k_lull_ms);
 }
 
 void qtwebengine_view::inspect() {

@@ -50,6 +50,8 @@ public:
 	void exit_fullscreen() override;
 	void print() override;
 	bool can_print() const override;
+	bool in_use() const override;
+	bool is_audible() const override;
 	void inspect() override;
 	bool can_inspect() const override { return true; }
 	void set_muted(bool muted) override;
@@ -124,6 +126,8 @@ private:
 	certificate_chooser m_certificate_chooser;
 	QWebEngineView *m_view = nullptr;
 	QPointer<QWebEngineView> m_inspector;
+	QElapsedTimer            m_heard;               // since sound last came from it
+	bool                     m_capturing = false;   // let use the camera, the microphone or the screen
 	QElapsedTimer m_handed_out;   // a link just given to another app
 	bool          m_load_stopped = false;   // the last load stopped, not failed
 	QWebEnginePage *m_page = nullptr;

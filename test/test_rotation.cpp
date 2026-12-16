@@ -4224,6 +4224,8 @@ int main(int argc, char **argv) {
 		policy_engine  pol;
 		request_filter filt(&pol);
 		fake_factory   fac;
+		// The second silent refusal below, said here: it asks by default.
+		pol.set_setting("asks.example", policy::feature::clipboard_read, policy::setting::block);
 		main_window w14(&fac, &pol, &filt);
 		w14.resize(900, 600);
 		w14.show();
