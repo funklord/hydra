@@ -62,4 +62,9 @@ void hide_status_bar();
 // pinning is the person's to grant, not an app's to take.
 void set_pinned(bool on);
 
+// Have the notification sorter run the link to Hydra on a computer, asking
+// for Android's permission to place calls; or stop it and forget every
+// computer (PhoneLink.java).
+void serve_phone_link(bool on);
+
 }  // namespace android_intents

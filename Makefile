@@ -364,7 +364,7 @@ HYDRA_TEST_LIVE_VIEWS ?= 2
 # spelled out at each headless invocation -- and the on-screen branch of
 # test/live/sweep.sh is left alone for the same reason.
 HEADLESS = QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=
-TEST_ENV = HYDRA_MAX_LIVE_VIEWS=$(HYDRA_TEST_LIVE_VIEWS) $(HEADLESS) HYDRA_SECRET_KIND=hydra-make-test \
+TEST_ENV = HYDRA_LINK=$(abspath $(BUILD_DIR)/hydra-link) HYDRA_MAX_LIVE_VIEWS=$(HYDRA_TEST_LIVE_VIEWS) $(HEADLESS) HYDRA_SECRET_KIND=hydra-make-test \
            QTWEBENGINE_CHROMIUM_FLAGS=--mute-audio \
            TMPDIR=$(CURDIR)/$(TEST_TMP)
 # Appended here rather than passed by `test-sanitize`, so that everything in
@@ -413,8 +413,42 @@ SOURCE_LIST = $(BUILD_DIR)/sources.list
 
 # First, because a bare `make` builds the first target in the file: with the
 # stamp's rule above this one, `make` built only the stamp and said nothing.
-all: $(BUILD_DIR)/qt.source $(BUILD_DIR)/config.stamp $(BUILD_DIR)/Makefile
+all: $(BUILD_DIR)/qt.source $(BUILD_DIR)/config.stamp $(BUILD_DIR)/Makefile $(BUILD_DIR)/hydra-link
 	@$(MAKE) --no-print-directory -C $(BUILD_DIR) -j$(JOBS)
+
+# **hydra-link, fuzznet linked in** (project.md #phone-call-link): the
+# program beside Hydra that links this one with the one on the phone. Always
+# built, on both, from the submodules: nothing installed is asked for.
+# fuzznet's own make builds its archive, in its small-device profile -- the
+# full one wants FFmpeg for a music library nobody here has -- and is asked
+# every time, since only it knows whether its sources moved; the archive's
+# date moves on a real rebuild alone. flog and monocypher are root
+# submodules at the commits fuzznet names, as in beerssh, and the rest it
+# could use are named where nothing is.
+FUZZNET_MARKERS = fuzznet/node/daemon.h flog/flog.c monocypher/src/monocypher.c
+FUZZNET_FLAGS = MONOCYPHER_DIR=$(abspath monocypher) FLOG_DIR=$(abspath flog) \
+                QTTY_DIR=$(abspath qtty) QUIRC_DIR=$(abspath quirc) THORVG_DIR=$(abspath thorvg) \
+                PRESET=embedded-device FZN_LOG_PACK=0
+LINK_CFLAGS = -std=gnu11 -Os -g -Wall -Wextra -ffunction-sections -fdata-sections \
+              -Ifuzznet -Ifuzznet/wire/generated
+
+.PHONY: fuzznet-fetch FORCE
+FORCE:
+fuzznet-fetch:
+	@missing=; for m in $(FUZZNET_MARKERS); do test -f $$m || missing=1; done; \
+	 [ -z "$$missing" ] && exit 0; \
+	 command -v git >/dev/null 2>&1 || { echo "fuzznet, flog or monocypher is missing and git is not installed to fetch it" >&2; exit 1; }; \
+	 echo "fetching the fuzznet, flog and monocypher submodules at their pinned commits (network)" >&2; \
+	 git submodule update --init fuzznet flog monocypher >&2 || { echo "the fuzznet submodules could not be fetched" >&2; exit 1; }; \
+	 for m in $(FUZZNET_MARKERS); do test -f $$m || { echo "$$m is still missing after the fetch" >&2; exit 1; }; done
+
+$(BUILD_DIR)/fuzznet/libfuzznetd.a: FORCE | fuzznet-fetch
+	@test -n "$(BUILD_DIR)" || { echo "BUILD_DIR is empty, refusing" >&2; exit 1; }
+	@mkdir -p $(BUILD_DIR)/fuzznet
+	@$(MAKE) -s --no-print-directory -j$(JOBS) -C fuzznet BUILD_DIR=$(abspath $(BUILD_DIR)/fuzznet) \
+	         $(FUZZNET_FLAGS) daemon-lib
+$(BUILD_DIR)/hydra-link: src/link/link_node.c $(BUILD_DIR)/fuzznet/libfuzznetd.a
+	$(CC) $(LINK_CFLAGS) $^ $(LDFLAGS) -Wl,--gc-sections -lm -o $@
 
 # **The build's configuration, brought up to date** -- made from the
 # desktop's defconfig the first time, a new Kconfig option taking its default
@@ -1194,6 +1228,10 @@ android-build: android-fresh android-check android-gradle-check
 	ANDROID_SDK_ROOT=$(ANDROID_SDK_ROOT) ANDROID_NDK_ROOT=$(ANDROID_NDK_ROOT) \
 	  JAVA_HOME=$(JAVA_HOME) \
 	  $(MAKE) --no-print-directory -C $(ANDROID_BUILD_DIR) -j$(JOBS)
+	@# hydra-link for the phone, named as a library because that is the one
+	@# kind of file an app may run, and unpacked by the setting below.
+	@$(MAKE) --no-print-directory ANDROID_ABI=$(ANDROID_ABI) ANDROID_EDITION=$(ANDROID_EDITION) \
+	   $(ANDROID_BUILD_DIR)/android-build/libs/$(ANDROID_ABI)/libhydra_link.so
 	@# **Native libraries unpacked on install**, because Qt's OpenSSL backend
 	@# finds libssl_3.so by scanning a directory, which it cannot do inside
 	@# the APK. androiddeployqt writes legacyPackaging=false into
@@ -1203,6 +1241,20 @@ android-build: android-fresh android-check android-gradle-check
 	ANDROID_SDK_ROOT=$(ANDROID_SDK_ROOT) ANDROID_NDK_ROOT=$(ANDROID_NDK_ROOT) \
 	  JAVA_HOME=$(JAVA_HOME) ORG_GRADLE_PROJECT_legacyPackaging=true \
 	  $(MAKE) --no-print-directory -C $(ANDROID_BUILD_DIR) apk
+
+# The phone's hydra-link, by the NDK's compiler, for Android 9 and later:
+# fuzznet draws its randomness with getrandom(), which bionic has from 28.
+LINK_TRIPLE = $(if $(filter arm64-v8a,$(ANDROID_ABI)),aarch64-linux-android,$(if $(filter x86_64,$(ANDROID_ABI)),x86_64-linux-android))
+LINK_NDK = $(ANDROID_NDK_ROOT)/toolchains/llvm/prebuilt/linux-x86_64/bin
+LINK_CC = $(LINK_NDK)/clang --target=$(LINK_TRIPLE)28
+$(ANDROID_BUILD_DIR)/fuzznet/libfuzznetd.a: FORCE | fuzznet-fetch
+	@test -n "$(LINK_TRIPLE)" || { echo "hydra-link: no NDK triple for '$(ANDROID_ABI)'" >&2; exit 1; }
+	@mkdir -p $(ANDROID_BUILD_DIR)/fuzznet
+	@$(MAKE) -s --no-print-directory -j$(JOBS) -C fuzznet BUILD_DIR=$(abspath $(ANDROID_BUILD_DIR)/fuzznet) \
+	         $(FUZZNET_FLAGS) CC='$(LINK_CC)' AR=$(LINK_NDK)/llvm-ar daemon-lib
+$(ANDROID_BUILD_DIR)/android-build/libs/$(ANDROID_ABI)/libhydra_link.so: src/link/link_node.c $(ANDROID_BUILD_DIR)/fuzznet/libfuzznetd.a
+	@mkdir -p $(dir $@)
+	$(LINK_CC) $(LINK_CFLAGS) $^ -static -s -Wl,--gc-sections -Wl,-z,max-page-size=16384 -lm -o $@
 
 # **The vendored yt-dlp, fetched when it is missing, never moved.** The
 # install ships it, so a tree cloned without `--recurse-submodules` would
@@ -1228,6 +1280,8 @@ ytdlp:
 # which is how it was forgotten.
 install: all ytdlp
 	@install -Dm755 $(BUILD_DIR)/$(TARGET) $(DESTDIR)$(PREFIX)/bin/$(TARGET)
+	@# The link to the phone, which only Hydra starts: not in bin.
+	@install -Dm755 $(BUILD_DIR)/hydra-link $(DESTDIR)$(PREFIX)/lib/hydra/hydra-link
 	@# **The vendored yt-dlp ships with the program.** An installed build
 	@# had only the distribution's copy on PATH, and on 2026-10-10 that
 	@# was 2025.04.30, which YouTube refused outright ("The page needs to
@@ -1259,7 +1313,8 @@ install: all ytdlp
 	@echo "installed $(TARGET) to $(DESTDIR)$(PREFIX)/bin, icons and desktop entry to $(DESTDIR)$(SHARE)"
 
 uninstall:
-	@rm -f $(DESTDIR)$(PREFIX)/bin/$(TARGET)
+	@rm -f $(DESTDIR)$(PREFIX)/bin/$(TARGET) $(DESTDIR)$(PREFIX)/lib/hydra/hydra-link
+	@rmdir $(DESTDIR)$(PREFIX)/lib/hydra 2>/dev/null || true
 	@rm -f $(DESTDIR)$(SHARE)/man/man1/hydra.1
 	@for f in packaging/feed-lists/*.json; do [ -e "$$f" ] || continue; \
 	   rm -f $(DESTDIR)$(SHARE)/hydra/feed-lists/$$(basename "$$f"); \
@@ -1384,17 +1439,26 @@ help:
 # at packaging time is finding out after every commit in between. It says what
 # it could not check rather than failing when the binary is not built.
 style: style-tool style-source style-docs jni seam resources manifest deps desktop man \
-        doc policy version-check cli-check config-fallback schema
+        doc policy version-check cli-check config-fallback schema fuzznet-pins
+
+# flog and monocypher are ours to pin and fuzznet's to choose: the commits its
+# own gitlinks name, which the builds above hand it in place of its copies.
+.PHONY: fuzznet-pins
+fuzznet-pins: | fuzznet-fetch
+	@for m in flog monocypher; do \
+	   ours=$$(git ls-files -s $$m | awk '{print $$2}'); theirs=$$(git -C fuzznet ls-tree HEAD $$m | awk '{print $$3}'); \
+	   [ -n "$$theirs" ] && [ "$$ours" = "$$theirs" ] || { echo "fuzznet-pins: $$m is pinned at '$$ours', and fuzznet names '$$theirs'" >&2; exit 1; }; \
+	 done; echo "fuzznet-pins: flog and monocypher are at the commits fuzznet names"
 
 # **What situ generated is committed, and held to its schema** (project.md
 # #session-file-schema): src/wire/session_file.situ is the source, and a build
 # needs no situ. This regenerates with the installed situc and compares;
 # without one it is skipped, saying so. The committed code came from situ
-# 1.02, so an older one is refused by name. A generated file's first line
+# 1.03, so an older one is refused by name. A generated file's first line
 # names the situc that wrote it and is left out. `make schema-write` puts the
 # new code in place.
 SITUC ?= situc
-SITUC_MIN = 1.02
+SITUC_MIN = 1.03
 SCHEMA_DIR = $(BUILD_DIR)/schema
 WIRE_DIR = src/wire
 .PHONY: schema schema-write

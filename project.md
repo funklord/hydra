@@ -30782,7 +30782,64 @@ tabs (or the desktop's own tree), and how the two would reach each other
 -- the LAN, a shared file, a sync service -- is a new link between two
 installs and the holder's to decide. Best guess: the desktop serving its
 mirror read-only on the LAN, the phone polling it as it polls a session
-file.
+file. The link itself exists since 2026-12-16 (#phone-call-link).
+
+### A number clicked on the desktop, called by the phone (2026-12-16) {#phone-call-link}
+
+Status:  settled 2026-12-16
+Decides: phone-call-link
+
+**The holder**: "Can we make phone number links somehow start a phonecall
+on my mobile, which also has hydra? from my desktop", since "most people
+only have a mobile to call from while browsing from their desktop", and "a
+single calling prompt is ok". So: a `tel:` link clicked on the desktop, one
+question on the phone, and Call there places the call, no dialler between.
+
+**The link is fuzznet's, linked in** (holder: "fuzznet needs to be linked in
+regardless, especially on mobile"): `hydra-link` (`src/link/link_node.c`) is
+a program of Hydra's own with the submodule in it, 1.4 MB of code, always
+built, beside Hydra on the desktop and as `libhydra_link.so` in the APK.
+Not in the browser's own process, nor the sorter's: fuzznet's node runs once
+a process, takes its signals, and starts itself again by exec. Its
+small-device profile on both, as the full one asks for FFmpeg.
+
+**A store of Hydra's own, and Hydra only ever a client.** The desktop this
+was built on has a fuzznet estate in use; the browser was kept out of it.
+The holder: "Eventually we maybe join fuzznet and use it for remote
+connections and storage, only as a client." Hence `phone_link` speaks to
+hydra-link over fuzznet's local socket and nothing else, so that another
+node can answer there.
+
+- **The phone listens and the desktop calls**, so no connection is kept and
+  nothing polls. It runs under `NotificationSorter`, which Android holds
+  bound: on API 35 its network stayed up in deep Doze, where the same app
+  with the listener off timed out. So it needs notification access, and no
+  foreground service. Samsung's own saving is not measured.
+- **Pairing** is fuzznet's join by request: the phone offers for five
+  minutes, the desktop looks on the network, and the phone lets it in by the
+  key both show. Settings > Phone on each. Forgetting removes that side's
+  keys; on the phone it cuts every computer off.
+- **What may be called**: digits after an optional plus, checked on the
+  desktop, in hydra-link and in `CallPrompt`. `*` and `#` dial the network's
+  codes, and the number is a web page's. Only a click goes to the phone; a
+  page sending itself to `tel:` gets what it always got, and so does every
+  click while no phone is paired (the system's handler, KDE Connect here).
+- **One question at a time**: a new number replaces the one shown. It did
+  not at first: Android put the second up as a banner over the first's full
+  screen, and the two named different numbers.
+- Without CALL_PHONE, and for an emergency number, which Android lets no app
+  call, Call opens the dialler with the number in it.
+
+**Rejected**: KDE Connect, maintained and already installed here, which
+asks for a device each time and then for the notification and the dialler;
+the phone keeping a session to the desktop, which Doze ends.
+
+**Measured** on a hull phone, API 35: paired by the buttons, then asked in
+use, locked with the screen off, and after 70 s of deep Doze; Call from the
+banner and from the lock screen each dialled. On the desktop a real click
+under Xvfb. **Not yet**: the Fold3, two machines over Wi-Fi, and a phone
+whose address changed (`fetch lan` looks for it by its key).
+`test_phone_link` pairs and calls over loopback.
 
 ### A hidden page put over the whole phone (2026-12-14) {#android-hidden-page}
 

@@ -349,4 +349,17 @@ public class HydraIntents {
             }
         });
     }
+
+    /** The link to Hydra on a computer: PhoneLink, in the sorter's process. */
+    public static void servePhoneLink(Activity a, boolean on) {
+        PhoneLink.want(a.getApplicationContext(), on);
+        if (!on)
+            return;
+        // To place the call once Call is tapped, and to show the question.
+        final java.util.ArrayList<String> wanted = new java.util.ArrayList<>();
+        wanted.add(android.Manifest.permission.CALL_PHONE);
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            wanted.add(android.Manifest.permission.POST_NOTIFICATIONS);
+        a.runOnUiThread(() -> a.requestPermissions(wanted.toArray(new String[0]), 0x6c6b));
+    }
 }

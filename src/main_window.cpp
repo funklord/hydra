@@ -85,6 +85,7 @@
 #include "investigation.h"
 #include "ai_provider.h"
 #include "local_proxy.h"
+#include "phone_link.h"
 #include "filter_signals.h"
 #include "filter_list.h"
 #include "cosmetic_filters.h"
@@ -676,6 +677,10 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// simply hands over the raw URL (sec 10 -- it is an upgrade tier, not a
 	// prerequisite).
 	m_local_proxy = new local_proxy(this);
+	m_phone_link = new phone_link(phone_link::default_dir(), phone_link::helper_path(), this);
+	connect(m_phone_link, &phone_link::said, this, [this](const QString &text, bool trouble) {
+		m_status->showMessage(text, trouble ? 12000 : 8000);
+	});
 	// **The signal had no listener anywhere**, so a proxy that could not bind
 	// was silent: the only hint was `downloads_dialog` saying "the local proxy
 	// is not listening" to somebody who happened to press Watch on a
@@ -5959,8 +5964,33 @@ void main_window::report_certificate_rejected(const QUrl &url,
 // Back and forward never arrive here for a locked tab: `update_navigation`
 // greys them, because a pinned tab that could still be walked backwards out of
 // its page is not pinned.
+// A `tel:` address handed to the paired phone; false leaves it to whoever had
+// it before.
+bool main_window::call_on_phone(const QUrl &url) {
+#ifdef Q_OS_ANDROID
+	Q_UNUSED(url)
+	return false;
+#else
+	if (!m_phone_link || !m_phone_link->paired())
+		return false;
+	const QString number = phone_link::number_of(url);
+	if (number.isEmpty())
+		return false;
+	m_phone_link->dial(number);
+	return true;
+#endif
+}
+
 bool main_window::allow_navigation(web_view_backend *view, const QUrl &url,
                                     bool in_main_frame, bool user_initiated) {
+#ifndef Q_OS_ANDROID
+	// **A telephone number clicked goes to the paired phone** (project.md
+	// #phone-call-link), from a frame as from the page. Only a click: a page
+	// sending itself to one gets what it always got. With no phone paired, or
+	// no plain number in it, the system's own program has it as before.
+	if (user_initiated && call_on_phone(url))
+		return false;
+#endif
 	if (!view || !in_main_frame || !url.isValid())
 		return true;
 
@@ -6160,6 +6190,8 @@ node *main_window::open_new_window(const QUrl &url, bool user_initiated,
                                     bool background,
                                     web_view_backend **adopt) {
 	if (!url.isValid() || url.isEmpty())
+		return nullptr;
+	if (user_initiated && call_on_phone(url))
 		return nullptr;
 
 	// **A magnet link with `target="_blank"` was becoming a tab.** Nothing
@@ -9340,7 +9372,7 @@ void main_window::open_settings() {
 	settings_dialog dlg(m_players, m_downloads, m_torrents, m_ai,
 	                     m_policy, m_filters, m_filters_path,
 	                     m_consent, m_site_rules_path, this, m_factory,
-	                     m_annoyances);
+	                     m_annoyances, m_phone_link);
 	connect(&dlg, &settings_dialog::browsing_data_cleared, this,
 	         &main_window::forget_shell_caches);
 	// **The dialog edits the subscription list; the live rules are this

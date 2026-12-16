@@ -150,4 +150,5 @@ test-env = ["QT_QPA_PLATFORM=offscreen", "QT_QPA_PLATFORMTHEME="]
 cflags  = ['-DHYDRA_VERSION="(link sets only; see fmake.toml)"', '-DQTKIT_HAVE_DBUS']
 exclude = ["build/**", "build-android-*/**", "build-qmake/**",
             "test/build-make/**", "third_party/**", "attic/**",
+            "src/link/**", "fuzznet/**", "flog/**", "monocypher/**",
             "qtkit/test/**", "qtkit/tool/**", "qtkit/build*/**"]

@@ -91,6 +91,9 @@ public class NotificationSorter extends NotificationListenerService {
 		for (String c : RETIRED_CHANNELS)
 			nm.deleteNotificationChannel(c);
 		Log.i(TAG, "listening");
+		// The link to Hydra on a computer, if the person turned it on: here,
+		// since the system keeps this process bound with no window open.
+		PhoneLink.attach(this);
 	}
 
 	// **What the person did with one, taught without a mark**: tapped is

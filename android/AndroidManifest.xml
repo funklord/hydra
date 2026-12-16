@@ -58,6 +58,14 @@
          activity, and a full-screen intent is Android's own way to show
          one over the lock screen, as an alarm clock does. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <!-- A number clicked in Hydra on the computer, called from here after
+         one question (CallPrompt). CALL_PHONE is asked for when the phone is
+         first offered to a computer; refused, the dialler opens instead. The
+         other two are the phone's address on the Wi-Fi it is on. A tablet
+         has no telephone, so the feature is not required. -->
+    <uses-permission android:name="android.permission.CALL_PHONE"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <!-- Camera and microphone, for a page that calls getUserMedia: a video
          call in the browser is the case, and Teams web is the one asked for.
 
@@ -224,6 +232,16 @@
              EdgeFrame). In the listener's process, which has no Qt: the
              frame needs nothing of the browser. A task of its own, kept
              out of Recents, so it never surfaces the browser's task. -->
+        <activity android:name="se.vibes.hydra.CallPrompt"
+            android:process=":sorter"
+            android:exported="false"
+            android:taskAffinity="se.vibes.hydra.call"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@android:style/Theme.DeviceDefault.DayNight"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density|touchscreen|colorMode|grammaticalGender|fontWeightAdjustment|assetsPaths|resourcesUnused"/>
         <activity android:name="se.vibes.hydra.EdgeFrame"
             android:process=":sorter"
             android:exported="false"

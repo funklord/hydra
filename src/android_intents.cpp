@@ -96,6 +96,14 @@ void hide_status_bar() {
 	  QNativeInterface::QAndroidApplication::context().object());
 }
 
+void serve_phone_link(bool on) {
+	QJniObject::callStaticMethod<void>(
+	  k_cls, "servePhoneLink", "(Landroid/app/Activity;Z)V",
+	  QNativeInterface::QAndroidApplication::context().object(), jboolean(on));
+	if (QJniEnvironment().checkAndClearExceptions())
+		qWarning("the link to a computer could not be turned %s", on ? "on" : "off");
+}
+
 void set_pinned(bool on) {
 	QJniObject::callStaticMethod<void>(
 	  k_cls, "setPinned", "(Landroid/app/Activity;Z)V",

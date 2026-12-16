@@ -15,6 +15,7 @@
 #include <QList>
 
 class model_tally;
+class phone_link;
 class QCheckBox;
 class QComboBox;
 class QListWidget;
@@ -88,7 +89,8 @@ public:
 	                 // somebody complained about, with the page they were on,
 	                 // could be read from the ini beside the policy and not
 	                 // removed from anywhere inside Hydra.
-	                 annoyance_log *annoyances = nullptr);
+	                 annoyance_log *annoyances = nullptr,
+	                 phone_link *phone = nullptr);
 
 	// Saving belongs to *accepting*, not to a particular button. It hung off the
 	// OK button's signal, so any other route to acceptance -- code calling

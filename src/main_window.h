@@ -88,6 +88,7 @@ class keepass_window;
 class consent_blocker;
 class antiadblock_watch;
 class local_proxy;
+class phone_link;
 class element_picker;
 struct ai_providers;
 struct node;
@@ -534,6 +535,7 @@ public:
 	// carries the navigation and doing it twice would replay a one-time OAuth
 	// url.
 	void open_external_url(const QUrl &url);   // a link that is not a page
+	bool call_on_phone(const QUrl &url);       // a telephone number, to the paired phone
 	// `background` is the engine saying the person asked for a tab and asked
 	// not to be taken to it -- a middle-click or Ctrl+click.
 	node *open_new_window(const QUrl &url, bool user_initiated,
@@ -954,6 +956,7 @@ public:
 	QString             m_extractors_path;
 	int                 m_capture_job   = 0;
 	local_proxy        *m_local_proxy   = nullptr;
+	phone_link *m_phone_link = nullptr;   // calls placed by the phone
 	element_picker     *m_picker        = nullptr;
 	// The investigation running now, if any, and its window; and whether the
 	// next pick answers its "show me where" rather than opening evolution.

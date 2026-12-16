@@ -51,6 +51,7 @@
 #include "settings_bundle.h"
 #include "settings_ui.h"
 #include "kiosk.h"
+#include "phone_link.h"
 #include "keepass.h"
 #include "site_apps.h"
 #include "ai.h"
@@ -772,7 +773,8 @@ settings_dialog::settings_dialog(player_launcher *players,
                                   consent_blocker *consent,
                                   const QString &rules_path, QWidget *parent,
                                   web_view_factory *views,
-                                  annoyance_log *annoyances)
+                                  annoyance_log *annoyances,
+                                  phone_link *phone)
   : QDialog(parent), m_policy(policy), m_filters(filters),
     m_filters_path(filters_path), m_consent(consent), m_views(views),
     m_annoyances(annoyances),
@@ -923,6 +925,9 @@ settings_dialog::settings_dialog(player_launcher *players,
 	m_kiosk_page = kiosk_settings_page();
 	if (m_kiosk_page)
 		add_page(wrap(m_kiosk_page), "Kiosk");
+	// The link to a phone, where the window has one to show.
+	if (QWidget *phone_page = phone_link_page(phone))
+		add_page(wrap(phone_page), "Phone");
 
 	// The AI page scrolls, but its status line does not. It is the answer to
 	// the button directly above it, and a result that has scrolled out of
