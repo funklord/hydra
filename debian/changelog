@@ -4,6 +4,8 @@ hydra-browser (0.72-038) unstable; urgency=medium
     then offers the YouTube account signed in to Hydra (Settings, Media &
     players, can use it without asking; off).
   * Logins kept from before a restart are handed on to streams and yt-dlp.
+  * A failed yt-dlp lookup checks for a newer yt-dlp, and looks the page up
+    again if there is one.
 
  -- Nabeel Sowan <nabeel@vibes.se>  Wed, 16 Dec 2026 03:38:31 +0100
 
