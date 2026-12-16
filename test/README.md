@@ -72,6 +72,7 @@ the suites below are worth more than their pass counts suggest.
 | `test_bundle` | every setting through one INI file and back, and the refusals — an import that quietly applies nothing looks exactly like one that worked |
 | `test_theme` | which colour scheme the desktop is in: `decide()` over what each source said, including the combination this machine produces, where Qt's own answer is `Unknown` |
 | `test_session` | reading another browser's open tabs off disk: the mozlz4 container, both LZ4 decoders against a *reference implementation* on this machine's real Firefox session, and the profiles.ini trap where `Default=1` names a stub; the poller, driven against a real file rewritten underneath it; and the Chromium SNSS replay, against both a live session and a log the suite builds itself |
+| `test_stored_cookies` | the engine's own cookie file read at start: what is kept, what is left out and said, and the file yt-dlp reads them in |
 | `test_credstore` | where the KeePassXC pairing lives between runs: the encoding exhaustively, and — given a Secret Service and `HYDRA_SECRET_KIND` — a real save/load/replace/clear round trip |
 
 ```sh
@@ -449,6 +450,7 @@ site nobody controls.
 | driver | needs | what it drives |
 |---|---|---|
 | `try_cookies` | nothing | the cookie filter, first- and third-party, over HTTP and TLS |
+| `try_cookie_restart` | nothing | a login kept from an earlier run is in Hydra's own jar after a restart: two runs of the real engine on one profile |
 | `try_consent` | nothing | the consent blocker end to end, and that it follows the visible tab |
 | `try_permissions` | nothing | geolocation, camera, microphone, notifications, observed from the page's side |
 | `try_filters` | nothing | whether an accepted filter rule actually stops a request, and the cosmetic half |

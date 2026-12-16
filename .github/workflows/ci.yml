@@ -98,7 +98,7 @@ jobs:
             git ca-certificates make build-essential pkgconf python3 \
             qt6-base-dev qt6-base-dev-tools qt6-declarative-dev \
             qt6-webchannel-dev qt6-webengine-dev libgl1-mesa-dev \
-            libsodium-dev libsecret-1-dev liblz4-dev \
+            libsodium-dev libsecret-1-dev liblz4-dev libsqlite3-dev \
             libtorrent-rasterbar-dev ffmpeg hicolor-icon-theme
 
       # `third_party/yt-dlp` is a runtime tool rather than a build input, so it
@@ -134,7 +134,7 @@ jobs:
       - name: Every optional feature is actually available
         run: |
           missing=0
-          for pkg in libsodium libsecret-1 liblz4 libtorrent-rasterbar; do
+          for pkg in libsodium libsecret-1 liblz4 sqlite3 libtorrent-rasterbar; do
             if pkg-config --exists "$pkg"; then
               echo "ok      $pkg"
             else
@@ -155,7 +155,7 @@ jobs:
       - name: The build produced a binary with its features in it
         run: |
           test -x build/hydra || { echo "no build/hydra"; exit 1; }
-          for lib in sodium secret-1 lz4 torrent-rasterbar; do
+          for lib in sodium secret-1 lz4 sqlite3 torrent-rasterbar; do
             ldd build/hydra | grep -q "$lib" || {
               echo "build/hydra does not link $lib"
               exit 1

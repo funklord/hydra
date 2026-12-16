@@ -69,6 +69,7 @@ public:
 	// See `web_view_factory`. The jar below is the observing half of sec 11.3's
 	// context replay -- the replaying half has been in `local_proxy` all along.
 	QString cookie_header_for(const QUrl &url) const override;
+	QList<QNetworkCookie> cookies_for(const QUrl &url) const override;
 	void    forget_cookies() override;
 
 private:

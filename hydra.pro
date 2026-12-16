@@ -257,6 +257,17 @@ include(qtkit/qtkit.pri)
 	} else {
 		message("liblz4 not found - the built-in LZ4 decoder will be used instead")
 	}
+
+	# The engine does not say which cookies it kept from earlier runs
+	# (stored_cookies.h), so its own file is read at start. Without this a
+	# login from before the restart is missing where a stream or yt-dlp is
+	# handed the page's cookies.
+	packagesExist(sqlite3) {
+		PKGCONFIG += sqlite3
+		DEFINES   += HYDRA_HAVE_SQLITE
+	} else {
+		message("sqlite3 not found - cookies kept from earlier runs will not be replayed")
+	}
 }
 
 # The sample tree, beside the binary, so the app finds it on first run. On

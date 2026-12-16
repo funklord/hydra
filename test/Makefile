@@ -66,13 +66,14 @@ ENGINE_LIBS := $(shell pkg-config --libs $(QT_ENGINE))
 # `--exists` so a missing one is a smaller build rather than a failure -- and
 # the qualified `libtorrent-rasterbar`, never the bare `libtorrent`, which
 # resolves to a different library with a different API.
-OPT_PKGS := $(strip $(foreach p,libsodium libsecret-1 liblz4 libtorrent-rasterbar,\
+OPT_PKGS := $(strip $(foreach p,libsodium libsecret-1 liblz4 sqlite3 libtorrent-rasterbar,\
               $(shell pkg-config --exists $(p) && echo $(p))))
 OPT_CFLAGS := $(if $(OPT_PKGS),$(shell pkg-config --cflags $(OPT_PKGS)))
 OPT_LIBS   := $(if $(OPT_PKGS),$(shell pkg-config --libs $(OPT_PKGS)))
 OPT_DEFS   := $(if $(filter libsodium,$(OPT_PKGS)),-DHYDRA_HAVE_SODIUM) \
                $(if $(filter libsecret-1,$(OPT_PKGS)),-DHYDRA_HAVE_SECRET) \
                $(if $(filter liblz4,$(OPT_PKGS)),-DHYDRA_HAVE_LZ4) \
+               $(if $(filter sqlite3,$(OPT_PKGS)),-DHYDRA_HAVE_SQLITE) \
                $(if $(filter libtorrent-rasterbar,$(OPT_PKGS)),-DHYDRA_HAVE_LIBTORRENT) \
                -DHYDRA_HAVE_DBUS
 

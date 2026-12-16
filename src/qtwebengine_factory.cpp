@@ -6,6 +6,7 @@
 #include "request_filter.h"
 #include "qtwebengine_interceptor.h"
 #include "network_rules.h"
+#include "stored_cookies.h"
 
 #include <QtWebEngineCore/qtwebenginecoreglobal.h>
 #include <QVersionNumber>
@@ -139,6 +140,13 @@ QString free_path(const QString &dir, const QString &suggested) {
 	}
 	return dir + "/" + base;
 }
+
+// A jar filled at once: `setAllCookies` is protected, and a thousand
+// `insertCookie`s each search the whole jar for the one they replace.
+class seeded_cookie_jar : public QNetworkCookieJar {
+public:
+	void seed(const QList<QNetworkCookie> &cookies) { setAllCookies(cookies); }
+};
 
 }  // namespace
 
@@ -347,7 +355,20 @@ qtwebengine_factory::qtwebengine_factory(request_filter *filter)
 	// which lives exactly as long as the profile, and is deleted with it in the
 	// destructor -- carries both. The lambdas capture `this`, which outlives the
 	// profile for the same reason.
-	m_cookies = new QNetworkCookieJar;
+	//
+	// **Started from what earlier runs kept**, which the store never
+	// announces (stored_cookies.h): read from its file here, before a page
+	// has made the engine open it.
+	{
+		QString why;
+		auto *jar = new seeded_cookie_jar;
+		const QList<QNetworkCookie> kept = stored_cookies::read(
+		  QDir(m_profile->persistentStoragePath()).filePath(QStringLiteral("Cookies")), &why);
+		jar->seed(kept);
+		m_cookies = jar;
+		qInfo("cookies: %lld kept from earlier runs%s%s", qlonglong(kept.size()),
+		      why.isEmpty() ? "" : "; ", qPrintable(why));
+	}
 	QWebEngineCookieStore *store = m_profile->cookieStore();
 	QObject::connect(store, &QWebEngineCookieStore::cookieAdded, store,
 	                  [this](const QNetworkCookie &c) {
@@ -654,12 +675,16 @@ QString qtwebengine_factory::cookie_header_for(const QUrl &url) const {
 	// `cookiesForUrl` is what makes the jar worth using: it applies the domain
 	// suffix, the path prefix, `secure` and expiry, which is the fiddly part and
 	// not this project's to re-implement.
-	const QList<QNetworkCookie> ours = m_cookies->cookiesForUrl(url);
+	const QList<QNetworkCookie> ours = cookies_for(url);
 	QStringList pairs;
 	for (const QNetworkCookie &c : ours)
 		pairs << QString::fromUtf8(c.name()) + QLatin1Char('=') +
 		          QString::fromUtf8(c.value());
 	return pairs.join(QStringLiteral("; "));
+}
+
+QList<QNetworkCookie> qtwebengine_factory::cookies_for(const QUrl &url) const {
+	return m_cookies ? m_cookies->cookiesForUrl(url) : QList<QNetworkCookie>();
 }
 
 void qtwebengine_factory::forget_cookies() {

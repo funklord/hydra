@@ -96,7 +96,9 @@ def compare(app_pkgs, app_macros, suite_pkgs, suite_macros, deb):
 	for m in sorted(suite_macros - app_macros):
 		out.append((m, "test/Makefile defines it and hydra.pro does not"))
 	for p in sorted(app_pkgs):
-		if p + "-dev" not in deb and p not in deb:
+		# `sqlite3` is in `libsqlite3-dev`: a library pkg-config names without
+		# its `lib` is packaged with one.
+		if not {p + "-dev", "lib" + p + "-dev", p} & deb:
 			out.append((p, "no %s-dev in debian/control Build-Depends, so a "
 			                "package build leaves the feature out in silence"
 			                % p))

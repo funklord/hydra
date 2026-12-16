@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QList>
 #include <QMap>
+#include <QNetworkCookie>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -61,6 +63,9 @@ public:
 	// only when this is non-empty, so an unknowing backend sends no cookies
 	// rather than wrong ones.
 	virtual QString cookie_header_for(const QUrl &) const { return QString(); }
+	// The same cookies whole, for a program that takes a cookie file rather
+	// than a header: yt-dlp, with the person's login.
+	virtual QList<QNetworkCookie> cookies_for(const QUrl &) const { return {}; }
 
 	// Forget the observed cookies. Part of "Clear browsing data": the mirror
 	// below is a record of where somebody has been, and a clear that left it

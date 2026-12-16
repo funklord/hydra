@@ -397,6 +397,7 @@ likely.
 | pairing that survives a restart — *optional* | libsecret-1 | `libsecret-1-dev` |
 | BitTorrent — *optional* | libtorrent-rasterbar | `libtorrent-rasterbar-dev` |
 | Firefox session decoding — *optional* | liblz4 | `liblz4-dev` |
+| logins kept from earlier runs, for streams and yt-dlp — *optional* | sqlite3 | `libsqlite3-dev` |
 
 **`qt6-webengine-dev` happens to pull in the declarative and webchannel
 packages**, so a shorter list builds too. They are named anyway because this
@@ -408,11 +409,12 @@ satisfied.
 sudo apt install build-essential pkgconf \
   qt6-base-dev qt6-base-dev-tools qt6-declarative-dev \
   qt6-webchannel-dev qt6-webengine-dev \
-  libsodium-dev libsecret-1-dev liblz4-dev libtorrent-rasterbar-dev
+  libsodium-dev libsecret-1-dev liblz4-dev libsqlite3-dev \
+  libtorrent-rasterbar-dev
 ```
 
 Arch: `qt6-base qt6-declarative qt6-webchannel qt6-webengine libsodium
-libsecret liblz4 libtorrent-rasterbar`.
+libsecret liblz4 sqlite libtorrent-rasterbar`.
 
 `debian/control` carries the same list as `Build-Depends`, and CI installs it
 explicitly; all three are meant to agree, and the two that did not were found by
