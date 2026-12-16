@@ -150,7 +150,7 @@ public:
 
 }  // namespace
 
-qtwebengine_factory::qtwebengine_factory(request_filter *filter)
+qtwebengine_factory::qtwebengine_factory(request_filter *filter, bool off_the_record)
   : m_filter(filter) {
 	// One shared profile for every view (architecture doc sec 6).
 	// **A named profile, because the default one forgets everything.**
@@ -174,12 +174,18 @@ qtwebengine_factory::qtwebengine_factory(request_filter *filter)
 	// window, so the window and every page in it are destroyed first. A
 	// profile outliving its pages is the requirement, and declaration order is
 	// what satisfies it -- that comment in `main()` is load-bearing.
-	m_profile = new QWebEngineProfile(QStringLiteral("hydra"));
+	m_profile = off_the_record ? new QWebEngineProfile
+	                           : new QWebEngineProfile(QStringLiteral("hydra"));
 	// Stated rather than left to the default, because the default is the thing
 	// that was wrong before and a reader deserves to see the intent.
 	m_profile->setPersistentCookiesPolicy(
-	  QWebEngineProfile::AllowPersistentCookies);
-	m_profile->setHttpCacheType(QWebEngineProfile::DiskHttpCache);
+	  off_the_record ? QWebEngineProfile::NoPersistentCookies
+	                 : QWebEngineProfile::AllowPersistentCookies);
+	m_profile->setHttpCacheType(off_the_record ? QWebEngineProfile::MemoryHttpCache
+	                                           : QWebEngineProfile::DiskHttpCache);
+	if (off_the_record)
+		qInfo("engine: off the record (%s): cookies, site storage and cache are in memory and end with this window",
+		      m_profile->isOffTheRecord() ? "the engine agrees" : "THE ENGINE DOES NOT AGREE");
 	// The profile's answer as well as each page's, for the pages no policy is
 	// applied to: a probe, an extractor's hidden page, a popup's first moments.
 	m_profile->settings()->setAttribute(
@@ -359,7 +365,9 @@ qtwebengine_factory::qtwebengine_factory(request_filter *filter)
 	// **Started from what earlier runs kept**, which the store never
 	// announces (stored_cookies.h): read from its file here, before a page
 	// has made the engine open it.
-	{
+	if (off_the_record) {
+		m_cookies = new QNetworkCookieJar;
+	} else {
 		QString why;
 		auto *jar = new seeded_cookie_jar;
 		const QList<QNetworkCookie> kept = stored_cookies::read(

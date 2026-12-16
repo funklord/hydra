@@ -1,4 +1,5 @@
 #include "feed_ties.h"
+#include "data_dirs.h"
 
 #include "feed_filter.h"
 
@@ -672,13 +673,13 @@ void feed_lists::set_fetcher(feed_ties_fetch *f) {
 }
 
 QStringList feed_lists::default_dirs() {
-	return { QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	return { QDir(data_dirs::data())
 	           .filePath(QStringLiteral("feed-lists")),
 		     QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("../share/hydra/feed-lists")) };
 }
 
 QString feed_lists::default_grown() {
-	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	return QDir(data_dirs::data())
 	  .filePath(QStringLiteral("feed-lists/grown"));
 }
 

@@ -1,4 +1,5 @@
 #include "site_pictures.h"
+#include "data_dirs.h"
 
 #include <QImageReader>
 #include <QBuffer>
@@ -195,7 +196,7 @@ void site_pictures::done(QNetworkReply *reply) {
 }
 
 QString site_pictures::disk_dir() {
-	const QString base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+	const QString base = data_dirs::cache();
 	return base.isEmpty() ? QString() : base + QStringLiteral("/site-pictures");
 }
 

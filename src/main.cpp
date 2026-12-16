@@ -48,6 +48,8 @@
 #endif
 
 #include "main_window.h"
+#include "data_dirs.h"
+#include "private_session.h"
 #include "media_detector.h"   // play_edition
 #include "notification_filter.h"
 #include "touch_scroll.h"
@@ -172,6 +174,10 @@ int main(int argc, char *argv[]) {
 		  "  URL            an http, https or file address, opened as a page\n"
 		  "                 in the tree. Several may be given and each opens\n"
 		  "                 a tab, in the order given, ending on the first\n"
+		  "  --private      a private window: a browser of its own that starts\n"
+		  "                 with your settings and site rules, no tabs and no\n"
+		  "                 logins, and forgets everything but the files\n"
+		  "                 downloaded when it closes. With URLs, opens them\n"
 		  "  --version      print the version, the Qt it runs against, and\n"
 		  "                 the copyright holder\n"
 		  "  --sort-notifications [--rules FILE] [--keep]\n"
@@ -241,6 +247,31 @@ int main(int argc, char *argv[]) {
 			args << QString::fromLocal8Bit(argv[i]);
 		return notification_command(args);
 	}
+
+#ifndef Q_OS_ANDROID
+	// **A private window** (project.md #private-window), set up before any
+	// setting is read. Declared before everything else that lives as long as
+	// the program, so that it goes last: it removes the directory they write.
+	private_session private_window;
+	QString private_open;
+	for (int i = 1; i < argc; ++i) {
+		if (qstrcmp(argv[i], "--private") != 0)
+			continue;
+		for (int j = i; j + 1 < argc; ++j)
+			argv[j] = argv[j + 1];
+		argv[--argc] = nullptr;
+		private_open = private_session::take_open();
+		QString from = private_session::take_tree_dir(), why;
+		// Where `AppDataLocation` will be once the program has its name.
+		const QString data = QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
+		                       .filePath(QStringLiteral("Hydra"));
+		if (!private_window.begin(data, from.isEmpty() ? data : from, &why)) {
+			std::fprintf(stderr, "hydra: no private window: %s\n", qUtf8Printable(why));
+			return 1;
+		}
+		break;
+	}
+#endif
 
 	// Desktop Linux only: force the xcb platform plugin unless the environment
 	// has already chosen one, so the X11 behaviour this design relies on
@@ -458,7 +489,7 @@ int main(int argc, char *argv[]) {
 	for (int i = 1; i < argc; ++i)
 		raw_args << QString::fromLocal8Bit(argv[i]);
 	const argument_plan plan = plan_arguments(raw_args);
-	const QStringList open_args = plan.opens;
+	QStringList   open_args = plan.opens;
 	const QString     tree_arg  = plan.tree;
 	for (const QString &bad : plan.not_paths)
 		std::fprintf(stderr, "hydra: %s is not an address and only the first "
@@ -484,8 +515,18 @@ int main(int argc, char *argv[]) {
 	// there would guard against nothing and would be one more thing to leave
 	// behind. Links arrive as intents inside the running process rather than
 	// as argv, so there is nothing to hand over either.
+	if (private_session::active()) {
+		// A tree is a file that is written to, which is not what was asked for.
+		if (!tree_arg.isEmpty()) {
+			std::fprintf(stderr, "hydra: a private window has no tree; %s is not an address\n",
+			             qUtf8Printable(tree_arg));
+			return 2;
+		}
+		if (!private_open.isEmpty())
+			open_args << private_open;
+	}
 	single_instance guard(
-	  QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+	  data_dirs::data());
 	if (!guard.acquire()) {
 		// **A lock that could not be made is not a browser already running.**
 		// This printed "hydra is already running" for both, naming a lock file
@@ -546,6 +587,13 @@ int main(int argc, char *argv[]) {
 	}
 #endif
 
+#ifndef Q_OS_ANDROID
+	// What a private window that was killed left behind. Here as well as when
+	// one starts, so that it does not wait for the next one.
+	if (!private_session::active())
+		private_session::sweep();
+#endif
+
 	// The colour scheme, before anything is shown: applying it after the first
 	// window is up means a visible flash of the wrong theme, which is the sort
 	// of thing that looks like a bug in the window manager.
@@ -598,7 +646,7 @@ int main(int argc, char *argv[]) {
 #ifdef Q_OS_ANDROID
 	android_factory factory(&filter);
 #else
-	qtwebengine_factory factory(&filter);
+	qtwebengine_factory factory(&filter, private_session::active());
 
 	// **Notifications may be asked about only if they can be delivered.**
 	//
@@ -663,9 +711,13 @@ int main(int argc, char *argv[]) {
 	bool seeded = false;
 	const auto default_tree = [&seeded] {
 		const QString dir =
-		  QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+		  data_dirs::data();
 		QDir().mkpath(dir);
 		const QString path = QDir(dir).filePath("tree.txt");
+		// A private window starts empty: no tabs of the person's, and no
+		// example, which is for somebody new.
+		if (private_session::active())
+			return path;
 
 		// First run gets the example, so the app opens with something in it
 		// rather than an empty pane that looks like a failure. Preference
@@ -766,6 +818,8 @@ int main(int argc, char *argv[]) {
 	}
 	if (first && open_args.size() > 1)
 		w.show_node(first);
+	if (private_session::active() && !first)
+		QMetaObject::invokeMethod(&w, "new_tab", Qt::QueuedConnection);
 
 #ifndef Q_OS_ANDROID
 	// What a second instance's argument does when it arrives. Registered after

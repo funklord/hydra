@@ -1,4 +1,5 @@
 #include "main_window.h"
+#include "data_dirs.h"
 #include "address_suggest.h"
 #include "blocked_page.h"
 #include <utility>
@@ -34,6 +35,7 @@
 #include "tab_history.h"
 #include "shutdown_signals.h"
 #include "policy_engine.h"
+#include "private_session.h"
 #include "site_policy_dialog.h"
 #include "web_view_backend.h"
 #include "web_view_factory.h"
@@ -1467,6 +1469,9 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// another application the page somebody came in at, while the window shows
 	// the one they are on, is the same wrongness one step further away -- it
 	// opens in a different program, where it is harder to notice.
+	connect(m_tree, &tab_tree_view::open_privately_requested, this, [this](node *n) {
+		open_private_window(QUrl(address_of(n)));
+	});
 	connect(m_tree, &tab_tree_view::open_externally_requested, this,
 	        [this](node *n) {
 		const QString address = address_of(n);
@@ -1709,8 +1714,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// between the two points touches this store, and `keep_or_disown` writes
 	// to the status bar -- which did not exist yet where this used to be, so
 	// the one reader who could act on the warning would never have seen it.
-	m_extractors_path = QDir(QStandardPaths::writableLocation(
-	                              QStandardPaths::AppDataLocation))
+	m_extractors_path = QDir(data_dirs::data())
 	                         .filePath("extractors.json");
 	keep_or_disown(m_extractors.load(m_extractors_path), &m_extractors_path,
 	                "The saved extractors");
@@ -1724,16 +1728,14 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// the rows it could not read rather than leaving them alone. With no path
 	// it does not write at all, which is what `keep_or_disown` promises the
 	// person in as many words.
-	QString dl_history = QDir(QStandardPaths::writableLocation(
-	                              QStandardPaths::AppDataLocation))
+	QString dl_history = QDir(data_dirs::data())
 	                         .filePath("download-history.json");
 	if (keep_or_disown(m_downloads->load_history(dl_history), &dl_history,
 	                    "The download history"))
 		m_downloads->set_history_path(dl_history);
 	// What Find Media looked up, kept across a restart. The same guard: a
 	// file that could not be read is left alone rather than written over.
-	m_lookups_path = QDir(QStandardPaths::writableLocation(
-	                          QStandardPaths::AppDataLocation))
+	m_lookups_path = QDir(data_dirs::data())
 	                     .filePath("media-lookups.json");
 	keep_or_disown(m_lookups.load(m_lookups_path, QDateTime::currentDateTimeUtc()),
 	               &m_lookups_path, "The media lookups");
@@ -1744,8 +1746,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// map every time, so one unreadable zoom.json plus one Ctrl+= is every
 	// remembered zoom gone. `keep_or_disown` clears the path, and `save_zoom`
 	// treats an empty path as nothing to write rather than as a failure.
-	m_zoom_path = QDir(QStandardPaths::writableLocation(
-	                       QStandardPaths::AppDataLocation))
+	m_zoom_path = QDir(data_dirs::data())
 	                  .filePath("zoom.json");
 	bool zoom_read = false;
 	if (QFile zf(m_zoom_path); zf.open(QIODevice::ReadOnly))
@@ -1836,7 +1837,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 
 	outer->addWidget(m_status);
 
-	setWindowTitle("Hydra");
+	setWindowTitle(own_name());
 
 #ifdef Q_OS_ANDROID
 	// **The Back button, which nothing was answering.** Qt's default for an
@@ -1944,6 +1945,14 @@ QMenuBar *main_window::build_menu_bar() {
 	    file_menu->addAction("New &Folder", QKeySequence("Ctrl+Shift+N"), this,
 	                          &main_window::new_folder);
 	new_folder_act->setStatusTip("Add a folder under the selection");
+#ifndef Q_OS_ANDROID
+	// **Ctrl+Shift+P, as Firefox has it**: Chromium's Ctrl+Shift+N is New
+	// Folder here, as it is in a file manager.
+	QAction *private_act = file_menu->addAction(tr("New Private &Window"), QKeySequence("Ctrl+Shift+P"), this,
+	                                            [this] { open_private_window(QUrl()); });
+	private_act->setObjectName("new_private_window");
+	private_act->setStatusTip(tr("A window that remembers nothing once it is closed"));
+#endif
 
 	// Close the current tab, the browser-standard Ctrl+W. Distinct from the
 	// tree's Delete: that removes the selected rows, folders and all, and
@@ -2003,6 +2012,11 @@ QMenuBar *main_window::build_menu_bar() {
 	QAction *save_act = file_menu->addAction("&Save Tree", QKeySequence::Save,
 	                                         this, &main_window::flush_tree);
 	save_act->setStatusTip("Write the canonical tree file now");
+	if (private_session::active()) {
+		// It would say saved, and the file goes with the window.
+		save_act->setEnabled(false);
+		save_act->setStatusTip(tr("A private window's tabs are not kept"));
+	}
 	file_menu->addSeparator();
 	// **`QKeySequence::Quit` is empty on this platform**, so this read as
 	// though it bound a shortcut and bound nothing: measured, the action came
@@ -2422,6 +2436,18 @@ QMenuBar *main_window::build_menu_bar() {
 	  ->setStatusTip("Every key this window answers to, by menu");
 	help_menu->addAction("&About", this, &main_window::on_about);
 
+	// **Said for as long as the window is up**, in one colour on light and on
+	// dark: which window is the private one is the mistake to prevent.
+	if (private_session::active()) {
+		auto *badge = new QToolButton(menu);
+		badge->setObjectName("private_badge");
+		badge->setText(tr("Private"));
+		badge->setToolTip(tr("This window remembers nothing once it is closed. Click for what that covers."));
+		badge->setStyleSheet("QToolButton { background: #5b3b8c; color: #ffffff; border: none; "
+		                     "border-radius: 3px; padding: 2px 10px; margin: 1px 4px; }");
+		connect(badge, &QToolButton::clicked, this, &main_window::explain_private_window);
+		menu->setCornerWidget(badge);
+	}
 	return menu;
 }
 
@@ -5174,6 +5200,7 @@ web_view_backend *main_window::ensure_view(node *n, bool load_now) {
 			if (view == current_view())
 				update_navigation();
 		});
+		connect(view, &web_view_backend::private_window_requested, this, &main_window::open_private_window);
 		connect(view, &web_view_backend::certificate_rejected, this,
 		         [this, view](const QUrl &u, const QString &why) {
 			if (view == current_view())
@@ -6754,8 +6781,35 @@ void main_window::update_window_title() {
 		page = v->url().host();
 	if (page.size() > 70)
 		page = page.left(69) + QChar(0x2026);
-	setWindowTitle(page.isEmpty() ? QStringLiteral("Hydra")
-	                               : page + QStringLiteral(" \u2014 Hydra"));
+	const QString own = own_name();
+	setWindowTitle(page.isEmpty() ? own : page + QStringLiteral(" \u2014 ") + own);
+}
+
+// Private said in the title too: it is what the task bar shows.
+QString main_window::own_name() const {
+	return private_session::active() ? tr("Hydra (Private)") : QStringLiteral("Hydra");
+}
+
+void main_window::open_private_window(const QUrl &url) {
+	QString why;
+	const QString tree_dir = m_tree_path.isEmpty() ? QString() : QFileInfo(m_tree_path).absolutePath();
+	if (private_session::launch(url, tree_dir, &why))
+		m_status->showMessage(tr("Opening a private window..."), 4000);
+	else
+		m_status->showMessage(tr("A private window could not be opened: %1").arg(why), 10000);
+}
+
+void main_window::explain_private_window() {
+	QMessageBox box(this);
+	box.setWindowTitle(tr("Private window"));
+	box.setIcon(QMessageBox::Information);
+	box.setText(tr("Hydra forgets this window when it is closed."));
+	box.setInformativeText(
+	  tr("Forgotten: the pages and tabs, cookies and logins, the lists of downloads and lookups, and anything "
+	     "changed here in Settings or a site's controls.\n\n"
+	     "Kept: files you download, and passwords you save in KeePassXC.\n\n"
+	     "Not hidden: the sites themselves, your network and whoever runs it still see what is visited."));
+	box.exec();
 }
 
 void main_window::sync_page_context() {

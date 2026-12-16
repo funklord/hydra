@@ -775,6 +775,11 @@ public:
 	// somebody had closed -- is only assertable by calling it, and the
 	// alternative is a test that goes looking for a menu action by its label.
 	void new_tab();
+	// A window that remembers nothing, with `url` in it if there is one
+	// (project.md #private-window).
+	void open_private_window(const QUrl &url);
+	void explain_private_window();
+	QString own_name() const;
 
 	// Silence the current tab's audio, or unmute it (Ctrl+M). Public so the
 	// shortcut and a test drive it; the checkmark tracks the view, not the

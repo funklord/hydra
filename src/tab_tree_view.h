@@ -204,6 +204,8 @@ signals:
 	// Android it is an intent through the activity, on desktop the system's
 	// default handler, and neither is a tree's business.
 	void open_externally_requested(node *n);
+	// The address in a private window of its own (project.md #private-window).
+	void open_privately_requested(node *n);
 	void suspend_requested(node *n);
 	// Pin or unpin, and it goes to the shell for one reason: locking means
 	// "keep *this* page", the one showing right now, and only the shell can see

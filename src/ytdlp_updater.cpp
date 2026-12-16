@@ -1,4 +1,5 @@
 #include "ytdlp_updater.h"
+#include "data_dirs.h"
 
 #include "ytdlp_resolver.h"
 
@@ -39,7 +40,7 @@ ytdlp_updater::ytdlp_updater(QObject *parent)
 }
 
 QString ytdlp_updater::directory() {
-	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	return QDir(data_dirs::data())
 	    .filePath("yt-dlp");
 }
 

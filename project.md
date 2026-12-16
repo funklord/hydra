@@ -1692,6 +1692,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | WebView seam | `web_view_backend.h`, `web_view_factory.h`, `request_filter.{h,cpp}` | platform-neutral interfaces + shared block/cookie decisions |
 | Desktop backend | `qtwebengine_{view,factory,interceptor}.{h,cpp}` | the only files that name Qt WebEngine |
 | Kiosk | `kiosk_controller.{h,cpp}` | fullscreen stage, 3 scale paths, fit modes, idle-reset, watchdog |
+| Private window | `private_session.{h,cpp}`, `data_dirs.{h,cpp}` | a Hydra of its own whose files go when it closes; where everything is kept, asked in one place |
 | AI provider | `ai_provider.h`, `ollama_provider.{h,cpp}`, `claude_provider.{h,cpp}` | local-first seam; Ollama local, Claude external |
 | AI reorganizer | `tree_serializer.{h,cpp}`, `tree_diff.{h,cpp}`, `reorganize_dialog.{h,cpp}` | metadata-only payload, invariant check, diff/accept |
 | Media detector | `media_detector.{h,cpp}`, `media_dialog.{h,cpp}` | URL-shaped classification, segment attribution, Watch/Download list |
@@ -1825,7 +1826,8 @@ while getting there, both now handled:
   destroyed. Fixed with `QPointer` throughout plus a `~main_window` that exits
   kiosk while its children still exist.
 
-**Not done from §8:** the off-the-record profile (a factory-level concern),
+**The off-the-record profile** of §8 is a private window's (#private-window):
+kiosk mode entered from one leaves no trace. **Not done from §8:**
 `disableInput`, and an escape *gesture* as opposed to the flag. ~~And any
 settings UI — `kiosk_config` is currently code-level defaults with no way to
 edit it from the app.~~ **That one was built** — see "Kiosk, which nobody could
@@ -30783,6 +30785,54 @@ tabs (or the desktop's own tree), and how the two would reach each other
 installs and the holder's to decide. Best guess: the desktop serving its
 mirror read-only on the LAN, the phone polling it as it polls a session
 file. The link itself exists since 2026-12-16 (#phone-call-link).
+
+### A private window (2026-12-16) {#private-window}
+
+Status:  settled 2026-12-16
+Decides: private-window
+
+The design names an off-the-record profile twice (sec 8.3, sec 15) and
+nothing had one: nobody could use Hydra without it keeping where they had
+been. File > New Private Window (Ctrl+Shift+P, as Firefox; Chromium's
+Ctrl+Shift+N is New Folder here), *Open in Private Window* on a tab and on a
+link in a page, the launcher's own menu, and `hydra --private [URL]...`.
+Desktop only: Android runs one process an app.
+
+**It is a Hydra of its own, a second process**, with everything it stores in
+one directory under `$XDG_RUNTIME_DIR` -- memory, readable by this user
+alone -- which goes when the window closes; one that was killed is swept by
+the next Hydra to start. The engine's profile is off the record besides.
+
+- **Rejected: private tabs in the same tree.** The shell writes in some
+  twenty places -- the tree, tab states, download history, lookups,
+  readings, zoom, annoyances, settings -- and each would need a condition,
+  with nothing to say when a new one had none. Here those are other files.
+  It costs the memory of a second browser.
+- **Rejected: moving XDG_DATA_HOME** for the process. What is started from
+  it would inherit that: a mail client opened by a link would come up
+  without its mail, and what it wrote would be deleted. So Hydra asks
+  `data_dirs` where things are kept, and `tool/seam_check.py` refuses a
+  source that asks Qt instead.
+- **What comes along**: the settings, the site rules, the filter lists, the
+  consent and channel rules, the site extractors; the updated yt-dlp is used
+  where it is. A protection that cannot be copied refuses the window, since
+  the person would browse without it unawares. **What does not**: the tree,
+  and every history. Messenger's reading, web push, yt-dlp's updates and the
+  phone are off in it: the ordinary Hydra does those.
+- **Each private window is separate**, its cookies too, unlike Firefox's and
+  Chromium's, which share one private session between windows.
+- What is changed in it is forgotten, site rules included. Downloaded files
+  stay, and so does a password saved in KeePassXC. The purple *Private* at
+  the menu bar's end says so when clicked.
+- The address goes to the new window in its environment, which only this
+  user can read, not in its arguments, which anybody on the machine can.
+
+**Measured** by `test/live/private_window.py`: the real program in a home of
+its own, on a page that sets a cookie and writes local storage. Every file
+in the home is the same after as before, where an ordinary Hydra's visit to
+the same page is found in seven. The first run found the graphics driver's
+shader cache and Qt's, in the person's `~/.cache`, which would keep a page's
+WebGL programs; both are off in a private window.
 
 ### A number clicked on the desktop, called by the phone (2026-12-16) {#phone-call-link}
 

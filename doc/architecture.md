@@ -304,7 +304,7 @@ A single declarative `fitMode` composes scale and crop like CSS `object-fit`: **
 
 **Spike result — it works here.** Tested on Qt 6.8.2 / X11, embedding a live `QWebEngineView` in a `QGraphicsProxyWidget` and transforming it 1.5× from a 1280×720 design onto a 1920×1080 screen: the page renders correctly, not black. So the path is viable on this hardware. Two caveats stand. It remains per-GPU/compositor — this is one data point, not a guarantee, and it still wants re-testing on any new deployment target. And embedding has a hard precondition that fails *quietly*: `QGraphicsProxyWidget::setWidget()` only accepts a top-level widget, so a widget that still has a parent is refused with a console warning and the scene simply stays empty — indistinguishable from the black-render failure it is meant to guard against. The implementation detaches the widget first and falls back to reflow zoom if the embed returns null.
 
-Kiosk extras that turn "a fullscreen page" into a deployable kiosk, each a few lines: an **idle-reset** timer that returns to the home URL after inactivity (the single most-used real kiosk feature), a **watchdog** that auto-reloads on render-process crash so an unattended screen self-heals, **cursor auto-hide**, an **off-the-record profile** so the kiosk leaves no trace between sessions, and an escape-gesture lockdown.
+Kiosk extras that turn "a fullscreen page" into a deployable kiosk, each a few lines: an **idle-reset** timer that returns to the home URL after inactivity (the single most-used real kiosk feature), a **watchdog** that auto-reloads on render-process crash so an unattended screen self-heals, **cursor auto-hide**, an **off-the-record profile** so the kiosk leaves no trace between sessions (a private window, §15), and an escape-gesture lockdown.
 
 ---
 
@@ -708,7 +708,7 @@ Writes to the tree file are debounced on change; state blobs are written on susp
 
 **Threading.** Network fetches, AI provider calls, stream assembly, and ffmpeg muxing all run off the UI thread; results marshal back to the Qt main thread for model updates. The UI never blocks on a provider round-trip — proposals arrive asynchronously into the shadow-tree overlay.
 
-**Privacy.** Local-first by default (recommended local-model provider), metadata-only egress, a review-before-send gate, human-readable on-disk state, and an off-the-record profile option for kiosk.
+**Privacy.** Local-first by default (recommended local-model provider), metadata-only egress, a review-before-send gate, human-readable on-disk state, and private windows: a second process with an off-the-record profile and its files in memory, for a person and for a kiosk.
 
 **Platform caveats.** X11 only for reliable behavior; force `QT_QPA_PLATFORM=xcb` and run under XWayland where the session is Wayland. Watch HiDPI/device-pixel-ratio interactions with kiosk scaling. The graphics-proxy rendering caveat (§8.3) gates geometric-scale kiosk.
 

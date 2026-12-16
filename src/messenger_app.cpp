@@ -1,4 +1,5 @@
 #include "messenger_app.h"
+#include "data_dirs.h"
 
 #include "messenger_cards.h"
 
@@ -1237,7 +1238,7 @@ QJsonArray messenger_app::full_photos_kept(const QString &thread) const {
 }
 
 QString messenger_app::photo_dir() {
-	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	return QDir(data_dirs::data())
 	    .filePath(QStringLiteral("site-app-photos"));
 }
 

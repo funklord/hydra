@@ -1,4 +1,5 @@
 #include "notification_filter.h"
+#include "data_dirs.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -1540,7 +1541,7 @@ QString notification_store::default_dir() {
 	if (QCoreApplication::applicationName().isEmpty() ||
 	    QCoreApplication::applicationName() == QLatin1String("hydra"))
 		QCoreApplication::setApplicationName(QStringLiteral("Hydra"));
-	return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+	return data_dirs::data();
 }
 
 notification_store::notification_store(const QString &dir) {

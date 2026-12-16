@@ -8,6 +8,8 @@ hydra-browser (0.72-038) unstable; urgency=medium
     again if there is one.
   * A phone number clicked on a page can be called by your phone: pair the
     two in Settings > Phone on each, and the phone asks once whether to call.
+  * File > New Private Window, also on a tab and on a link: a window that
+    remembers nothing once it is closed.
 
  -- Nabeel Sowan <nabeel@vibes.se>  Wed, 16 Dec 2026 03:38:31 +0100
 

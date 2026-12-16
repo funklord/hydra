@@ -1,4 +1,5 @@
 #include "torrent_download_source.h"
+#include "data_dirs.h"
 #include "download_route.h"
 #include "reply_cap.h"
 
@@ -88,8 +89,7 @@ bool torrent_download_source::available() { return false; }
 torrent_download_source::torrent_download_source(QObject *parent)
   : download_source(parent) {
 	m_d = new impl;
-	m_state_dir = QDir(QStandardPaths::writableLocation(
-	                        QStandardPaths::AppDataLocation))
+	m_state_dir = QDir(data_dirs::data())
 	                   .filePath("torrents");
 
 	m_net = new QNetworkAccessManager(this);

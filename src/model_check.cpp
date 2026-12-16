@@ -1,4 +1,5 @@
 #include "model_check.h"
+#include "data_dirs.h"
 #include "json_count.h"
 
 #include "ollama_provider.h"
@@ -1258,7 +1259,7 @@ model_checker::model_checker(QObject *parent) : QObject(parent), m_ai(new ollama
 }
 
 QString model_checker::results_dir() {
-	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	return QDir(data_dirs::data())
 	  .filePath(QStringLiteral("model-checks/results"));
 }
 

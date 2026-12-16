@@ -1,4 +1,5 @@
 #include "phone_link.h"
+#include "data_dirs.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -46,7 +47,7 @@ phone_link::~phone_link() {
 }
 
 QString phone_link::default_dir() {
-	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("link");
+	return QDir(data_dirs::data()).filePath("link");
 }
 
 QString phone_link::helper_path() {

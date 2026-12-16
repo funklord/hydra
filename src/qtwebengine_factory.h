@@ -20,7 +20,9 @@ class qtwebengine_interceptor;
 // (architecture doc sec 6/sec 7.3). The download handler attaches here too in step 6.
 class qtwebengine_factory : public web_view_factory {
 public:
-	explicit qtwebengine_factory(request_filter *filter);
+	// `off_the_record`: nothing the engine stores reaches a disk, and it is
+	// gone with the factory -- a private window's (project.md #private-window).
+	explicit qtwebengine_factory(request_filter *filter, bool off_the_record = false);
 	~qtwebengine_factory() override;
 	// It owns the profile and the cookie jar by raw pointer and deletes both
 	// in the destructor, so a copy would delete them twice.

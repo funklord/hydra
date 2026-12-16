@@ -13,6 +13,10 @@
 #include <QIODevice>
 #include <QPalette>
 #include <QWebEngineView>
+#include <QWebEngineContextMenuRequest>
+#include <QAction>
+#include <QContextMenuEvent>
+#include <QMenu>
 #include <QWebEnginePage>
 #include <QWebEnginePermission>
 #include <QAbstractItemModel>
@@ -177,6 +181,36 @@ const char *permission_type_name(QWebEnginePermission::PermissionType type) {
 
 }  // namespace
 
+// The engine's own page menu, with the one entry it cannot know of.
+class page_widget : public QWebEngineView {
+public:
+	page_widget(QWidget *parent, std::function<void(const QUrl &)> open_privately)
+	  : QWebEngineView(parent), m_open_privately(std::move(open_privately)) {}
+
+protected:
+	void contextMenuEvent(QContextMenuEvent *e) override {
+		QMenu *menu = createStandardContextMenu();
+		menu->setAttribute(Qt::WA_DeleteOnClose);
+		const QWebEngineContextMenuRequest *asked = lastContextMenuRequest();
+		const QUrl link = asked ? asked->linkUrl() : QUrl();
+		const QString scheme = link.scheme();
+		if (scheme == QLatin1String("http") || scheme == QLatin1String("https")) {
+			auto *act = new QAction(qtwebengine_view::tr("Open link in private window"), menu);
+			connect(act, &QAction::triggered, this, [this, link] { m_open_privately(link); });
+			// After the engine's own ways to open it; at the end, should it
+			// stop offering them.
+			const QList<QAction *> all = menu->actions();
+			const qsizetype at = all.indexOf(pageAction(QWebEnginePage::OpenLinkInNewWindow));
+			QAction *before = at < 0 ? nullptr : all.value(at + 1);
+			menu->insertAction(before, act);
+		}
+		menu->popup(e->globalPos());
+	}
+
+private:
+	std::function<void(const QUrl &)> m_open_privately;
+};
+
 // The one place a navigation can be refused before it happens.
 //
 // `acceptNavigationRequest` is a virtual on the page rather than a signal, so
@@ -262,7 +296,7 @@ protected:
 
 qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
   : web_view_backend(nullptr) {
-	m_view = new QWebEngineView(parent);
+	m_view = new page_widget(parent, [this](const QUrl &link) { emit private_window_requested(link); });
 	navigating_page *page = new navigating_page(profile, m_view);
 	m_nav_page = page;
 	m_page = page;

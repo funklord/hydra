@@ -1,4 +1,5 @@
 #include "model_picker_dialog.h"
+#include "data_dirs.h"
 
 #include "ollama_provider.h"
 
@@ -35,7 +36,7 @@ QString gb(double size) {
 }  // namespace
 
 QString model_picker_dialog::own_checks_dir() {
-	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	return QDir(data_dirs::data())
 	  .filePath(QStringLiteral("model-checks"));
 }
 

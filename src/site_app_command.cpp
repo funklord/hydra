@@ -1,4 +1,5 @@
 #include "site_app_command.h"
+#include "data_dirs.h"
 
 #include "message_store.h"
 #include "messenger_app.h"
@@ -68,7 +69,7 @@ QString thread_of(const QString &text) {
 // is still accepted, and means nothing. Needs a running Hydra: the page and
 // the sign-in are its.
 int read_command(const QString &thread, int older, bool structure) {
-	single_instance guard(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+	single_instance guard(data_dirs::data());
 	QString reply;
 	QString request = QStringLiteral("read-thread\t%1\t%2").arg(thread).arg(older);
 	if (structure)
@@ -172,7 +173,7 @@ int site_app_command(int argc, char **argv) {
 	// 2026-12-14: no --force): the running copy records the next one opened
 	// in its Messenger window, and nothing is opened from here.
 	if (structure && read_thread.isEmpty()) {
-		single_instance guard(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+		single_instance guard(data_dirs::data());
 		QString reply;
 		if (!guard.ask(QStringLiteral("structure-next"), &reply, 10000)) {
 			std::fprintf(stderr, "hydra: --structure needs Hydra running\n");
@@ -203,7 +204,7 @@ int site_app_command(int argc, char **argv) {
 	// Not being answered is not an error: no Hydra is running, and the file
 	// is all there is. A refusal is said, and the file read regardless.
 	if (ask_running) {
-		single_instance guard(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+		single_instance guard(data_dirs::data());
 		QString reply;
 		if (guard.ask(QStringLiteral("save-site-apps"), &reply, 10000) &&
 		    reply != QLatin1String("saved"))

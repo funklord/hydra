@@ -531,6 +531,10 @@ signals:
 	// no notion of a title simply never emits this.
 	void title_changed(const QString &title);
 
+	// A link in the page, to be opened in a private window: chosen from the
+	// page's own menu, which only the desktop's engine has.
+	void private_window_requested(const QUrl &url);
+
 	// History moved: something was pushed onto it, or the position within it
 	// changed. Separate from `url_changed` because the two do not coincide --
 	// going back changes the url *and* what is now reachable, while a fragment

@@ -1,4 +1,5 @@
 #include "message_store.h"
+#include "data_dirs.h"
 
 #include "box_crypto.h"
 #include "credential_store.h"
@@ -550,12 +551,12 @@ void message_store::forget_all() {
 }
 
 QString message_store::file_path() {
-	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	return QDir(data_dirs::data())
 	    .filePath(QStringLiteral("site-apps.json"));
 }
 
 QString message_store::old_sealed_path() {
-	return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+	return QDir(data_dirs::data())
 	    .filePath(QStringLiteral("site-apps.sealed"));
 }
 

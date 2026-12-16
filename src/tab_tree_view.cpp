@@ -538,9 +538,12 @@ void tab_tree_view::show_menu_for(node *n, const QPoint &global) {
 	// Delete used to sit *below* Properties, which puts the irreversible action
 	// where three decades of muscle memory expects the harmless one.
 	QAction *copy_url_a = nullptr, *dup_a = nullptr, *external_a = nullptr;
-	QAction *group_a = nullptr;
+	QAction *group_a = nullptr, *private_a = nullptr;
 	if (n && !n->url.isEmpty()) {
 		copy_url_a = menu.addAction("&Copy Address");
+#ifndef Q_OS_ANDROID
+		private_a = menu.addAction(tr("Open in Pri&vate Window"));
+#endif
 		external_a = menu.addAction("Open in &Another App…");
 		menu.addSeparator();
 	}
@@ -620,6 +623,7 @@ void tab_tree_view::show_menu_for(node *n, const QPoint &global) {
 	else if (chosen == sus_a)       emit suspend_requested(n);
 	else if (chosen == copy_url_a)  QGuiApplication::clipboard()->setText(n->url);
 	else if (chosen == external_a)  emit open_externally_requested(n);
+	else if (chosen == private_a)   emit open_privately_requested(n);
 	else if (chosen == dup_a) {
 		// Like Delete: a right-click within a multi-selection copies the
 		// selection; on a row outside it, that one row.

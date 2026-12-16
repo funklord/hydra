@@ -1,4 +1,5 @@
 #include "media_dialog.h"
+#include "data_dirs.h"
 #include "download_route.h"
 #include "media_sheet.h"
 #include "list_columns.h"
@@ -650,7 +651,7 @@ void media_dialog::watch(const media_item &item) {
 	if (!item.chapters.isEmpty() &&
 	    player_launcher::takes_chapters(m_players->selected())) {
 		const QString dir =
-		  QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+		  data_dirs::cache();
 		QDir().mkpath(dir);
 		QFile f(QDir(dir).filePath("watch-chapters.txt"));
 		if (f.open(QIODevice::WriteOnly | QIODevice::Truncate) &&

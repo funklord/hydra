@@ -37,6 +37,15 @@ INCLUDE = re.compile(r'^\s*#\s*include\s*[<"](Qt?WebEngine[^>"]*)[>"]', re.M)
 TYPE = re.compile(r'\bQWebEngine\w*')
 
 
+# **Where things are kept is asked in one place** (`src/data_dirs.h`), because
+# a private window (project.md #private-window) moves it: a store that asked Qt
+# by itself would write that window's trace into the person's own directory,
+# and nothing would say so. Android is not held to it -- it has no private
+# windows -- and neither is the demo profile, which empties Qt's test ones.
+STORE = re.compile(r'QStandardPaths::(AppDataLocation|AppLocalDataLocation|CacheLocation|GenericCacheLocation)\b')
+STORE_ALLOWED = {"data_dirs.cpp", "store_view.cpp"}
+
+
 def strip_comments_and_strings(text):
 	"""Code only. Block comments, line comments and string literals go.
 
@@ -85,6 +94,14 @@ def faults_in(name, text):
 	return [(name, l, w) for l, w in found]
 
 
+def stores_in(name, text):
+	"""Every place this file asks Qt where to keep something, the same way."""
+	if name in STORE_ALLOWED or name.startswith("android_"):
+		return []
+	code = strip_comments_and_strings(text)
+	return [(name, code[:m.start()].count("\n") + 1, "asks for %s" % m.group(1)) for m in STORE.finditer(code)]
+
+
 def self_test():
 	"""Samples broken in each way this checker claims to catch.
 
@@ -124,6 +141,11 @@ def self_test():
 	for what, text in good:
 		if faults_in("<control>", text):
 			wrong.append("flagged %s" % what)
+	asks = 'auto d = QStandardPaths::writableLocation(\n  QStandardPaths::AppDataLocation);\n'
+	if not stores_in("some_store.cpp", asks):
+		wrong.append("missed a store asking Qt where to write")
+	if stores_in("some_store.cpp", "// QStandardPaths::AppDataLocation\n") or stores_in("data_dirs.cpp", asks):
+		wrong.append("flagged a place that may name it")
 	return wrong
 
 
@@ -146,6 +168,18 @@ def main():
 	for p in files:
 		faults += faults_in(p.name, p.read_text(encoding="utf-8"))
 
+	# The backend too: it is the one that writes most.
+	stores = []
+	for p in sorted(SRC.iterdir()):
+		if p.suffix in (".cpp", ".h"):
+			stores += stores_in(p.name, p.read_text(encoding="utf-8"))
+	if stores:
+		print("seam-check: where to keep something is asked of data_dirs (src/data_dirs.h), "
+		      "or a private window leaves its trace:", file=sys.stderr)
+		for name, line, what in stores:
+			print("  src/%s:%d: %s" % (name, line, what), file=sys.stderr)
+		return 1
+
 	if faults:
 		print("seam-check: the engine is named outside src/%s*:"
 		      % ALLOWED_PREFIX, file=sys.stderr)
@@ -157,7 +191,7 @@ def main():
 		       "breaks the build that cannot be run here.", file=sys.stderr)
 		return 1
 
-	print("seam-check: %d file(s) outside src/%s* and none names the engine"
+	print("seam-check: %d file(s) outside src/%s* and none names the engine; stores ask data_dirs"
 	      % (len(files), ALLOWED_PREFIX))
 	return 0
 
