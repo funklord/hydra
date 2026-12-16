@@ -322,7 +322,9 @@ private slots:
 	// Look the current page up with yt-dlp, unless a good answer for it is
 	// already cached (`media_lookups`). `forced` is Refresh: the cached one is
 	// dropped first, and a reason it cannot run is said rather than skipped.
-	void look_up_media(bool forced);
+	// `with_login`: asked with the YouTube account signed in here, after
+	// YouTube refused a guest (project.md, #youtube-bot-check).
+	void look_up_media(bool forced, bool with_login = false);
 	QUrl current_page() const;
 	// Write the lookups to `m_lookups_path`, unless it was disowned.
 	void save_lookups();
@@ -905,6 +907,7 @@ public:
 	class ytdlp_updater *m_ytdlp_updater = nullptr;   // desktop only
 	bool                m_ytdlp_refresh_due = false;  // an update is waiting to be used
 	media_lookups       m_lookups;
+	QSet<QString>       m_login_offers;   // pages refused as a bot, by media_lookups::key
 	QString             m_lookups_path;
 	QString             m_shown_lookup;   // the page whose rows the list holds
 	QUrl                m_lookup_page;   // what the resolver is busy with

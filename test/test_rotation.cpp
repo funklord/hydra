@@ -40,6 +40,7 @@
 #include "cosmetic_filters.h"
 #include "ai.h"
 #include "main_window.h"
+#include "media_dialog.h"
 #include "memory_pressure.h"
 #include "torrent_download_source.h"
 #include "session_mirror.h"
@@ -87,6 +88,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QNetworkCookie>
 #include <QSettings>
 #include <QMouseEvent>
 #include <QDragMoveEvent>
@@ -408,6 +410,11 @@ public:
 		return cookies;
 	}
 	void forget_cookies() override { cookies.clear(); ++forgotten; }
+	// What the jar holds for a site, whole, as yt-dlp is handed them.
+	QList<QNetworkCookie> jar;
+	QList<QNetworkCookie> cookies_for(const QUrl &u) const override {
+		return u.host() == "www.youtube.com" ? jar : QList<QNetworkCookie>();
+	}
 
 	QString ua;
 	QString cookies;
@@ -7142,6 +7149,110 @@ int main(int argc, char **argv) {
 		      QString("the first routine ask makes them, and a refusal says why (%1)").arg(why));
 		if (ai && !ai_is_shared(w.m_ai, ai))
 			delete ai;
+	}
+
+	// The holder, 2026-12-16: "yt-dlp now gets blocked from youtube, how to
+	// avoid this? cookies from logged in?" (project.md, #youtube-bot-check).
+	section("YouTube's bot check: the login is offered, and used only when said");
+	{
+		QTemporaryDir fake;
+		QDir().mkpath(fake.filePath("yt_dlp"));
+		const auto put = [&fake](const char *name, const QByteArray &text) {
+			QFile f(fake.filePath(QLatin1String(name)));
+			if (f.open(QIODevice::WriteOnly))
+				f.write(text);
+		};
+		// Refuses everybody, and keeps a letter for each: g(uest), l(ogin).
+		put("yt_dlp/__init__.py", "");
+		put("yt_dlp/__main__.py",
+		    "import sys, os\n"
+		    "here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n"
+		    "open(os.path.join(here, 'runs'), 'a').write('l' if '--cookies' in sys.argv else 'g')\n"
+		    "sys.stderr.write('ERROR: [youtube] abc: Sign in to confirm you are not a bot.')\n"
+		    "sys.exit(1)\n");
+		const auto runs = [&fake] {
+			QFile f(fake.filePath("runs"));
+			return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+		};
+		const auto settle = [&runs](const QString &want) {
+			for (int waited = 0; waited < 15000 && runs() != want; waited += 20)
+				QTest::qWait(20);
+			QTest::qWait(700);   // what should not follow would have by then
+			return runs();
+		};
+		qputenv("HYDRA_YTDLP", fake.path().toLocal8Bit());
+		qputenv("HYDRA_YTDLP_RETRY_MS", "100");
+		const bool updates = settings_store::ytdlp_auto_update(), by_itself = settings_store::ytdlp_youtube_login();
+		settings_store::set_ytdlp_auto_update(false);   // no network here
+		settings_store::set_ytdlp_youtube_login(false);
+		check(!settings_store::ytdlp_youtube_login(), "off unless chosen");
+
+		const auto cookie = [](const char *name) {
+			QNetworkCookie c(name, "v");
+			c.setDomain(".youtube.com");
+			c.setPath("/");
+			return c;
+		};
+		const auto in_dialog = [](main_window &w, const char *name) -> QWidget * {
+			for (QWidget *top : QApplication::topLevelWidgets())
+				if (auto *d = qobject_cast<media_dialog *>(top); d && d->parent() == &w && d->isVisible())
+					return d->findChild<QWidget *>(QLatin1String(name));
+			return nullptr;
+		};
+		const auto note = [&in_dialog](main_window &w) {
+			auto *l = qobject_cast<QLabel *>(in_dialog(w, "media_lookup_note"));
+			return l ? l->text() : QString();
+		};
+		{
+			factory.jar = { cookie("VISITOR_INFO1_LIVE") };   // a guest has cookies too
+			main_window w(&factory, &policy, &filter);
+			w.show();
+			w.open_url(QUrl("https://www.youtube.com/watch?v=guest"));
+			QMetaObject::invokeMethod(&w, "open_media");
+			const QString ran = settle("gg");
+			QWidget *button = in_dialog(w, "media_try_login");
+			check(ran == "gg" && button && !button->isVisible() && note(w).contains("Signed in to YouTube"),
+			      QString("not signed in: two guests, no button, and how to get one is said (%1; %2)").arg(ran, note(w)));
+		}
+		QFile::remove(fake.filePath("runs"));
+		factory.jar = { cookie("LOGIN_INFO"), cookie("SAPISID") };
+		{
+			main_window w(&factory, &policy, &filter);
+			w.show();
+			w.open_url(QUrl("https://www.youtube.com/watch?v=asked"));
+			QMetaObject::invokeMethod(&w, "open_media");
+			QString ran = settle("gg");
+			auto *button = qobject_cast<QPushButton *>(in_dialog(w, "media_try_login"));
+			check(ran == "gg" && button && button->isVisible(),
+			      QString("signed in: the login is offered and not used (%1)").arg(ran));
+			if (button)
+				button->click();
+			ran = settle("ggl");
+			check(ran == "ggl" && button && !button->isVisible() && note(w).contains("refused your login"),
+			      QString("pressed, it is used once; refused too, that is said (%1; %2)").arg(ran, note(w)));
+		}
+		QFile::remove(fake.filePath("runs"));
+		settings_store::set_ytdlp_youtube_login(true);
+		{
+			main_window w(&factory, &policy, &filter);
+			w.show();
+			w.open_url(QUrl("https://www.youtube.com/watch?v=always"));
+			QMetaObject::invokeMethod(&w, "open_media");
+			check(settle("ggl") == "ggl", QString("with the setting on, used by itself after two guests, once (%1)").arg(runs()));
+		}
+		QFile::remove(fake.filePath("runs"));
+		{
+			main_window w(&factory, &policy, &filter);
+			w.show();
+			w.open_url(QUrl("https://video.example/watch?v=other"));
+			QMetaObject::invokeMethod(&w, "open_media");
+			check(settle("gg") == "gg", QString("and never for another site (%1)").arg(runs()));
+		}
+		factory.jar.clear();
+		settings_store::set_ytdlp_youtube_login(by_itself);
+		settings_store::set_ytdlp_auto_update(updates);
+		qunsetenv("HYDRA_YTDLP");
+		qunsetenv("HYDRA_YTDLP_RETRY_MS");
 	}
 
 	// The holder, 2026-12-15: "activate facebook push, I don't know where

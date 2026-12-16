@@ -1,4 +1,6 @@
 #include "ytdlp_resolver.h"
+
+#include "stored_cookies.h"
 #include "json_count.h"
 #include "download_route.h"
 #include "ytdlp_updater.h"
@@ -12,6 +14,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTemporaryFile>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QVersionNumber>
@@ -218,7 +221,7 @@ int ytdlp_resolver::age_days(const QString &version) {
 }
 
 bool ytdlp_resolver::busy() const {
-	return m_proc && m_proc->state() != QProcess::NotRunning;
+	return (m_proc && m_proc->state() != QProcess::NotRunning) || (m_retry && m_retry->isActive());
 }
 
 // How long a resolve may take before it is called a failure. yt-dlp on a slow
@@ -240,9 +243,52 @@ static int watchdog_ms() {
 	return k_watchdog_ms;
 }
 
+// How long a refused guest waits before the second try; the same lever for a
+// test as the bound above.
+static int retry_ms() {
+	const int ms = qEnvironmentVariableIntValue("HYDRA_YTDLP_RETRY_MS");
+	return ms > 0 && ms <= 60 * 1000 ? ms : 4 * 1000;
+}
+
+bool ytdlp_resolver::is_bot_check(const QString &error) {
+	// Short of the apostrophe, which YouTube writes as a curly one.
+	return error.contains(QLatin1String("not a bot"), Qt::CaseInsensitive);
+}
+
+QByteArray ytdlp_resolver::without_cookies(const QByteArray &json) {
+	if (!json.contains("\"cookies\""))
+		return json;
+	QJsonObject o = QJsonDocument::fromJson(json).object();
+	if (o.isEmpty())
+		return json;
+	o.remove(QLatin1String("cookies"));
+	for (const char *key : { "formats", "requested_formats", "requested_downloads" }) {
+		if (!o.value(QLatin1String(key)).isArray())
+			continue;
+		QJsonArray list = o.value(QLatin1String(key)).toArray();
+		for (int i = 0; i < list.size(); ++i) {
+			QJsonObject f = list.at(i).toObject();
+			f.remove(QLatin1String("cookies"));
+			list[i] = f;
+		}
+		o.insert(QLatin1String(key), list);
+	}
+	return QJsonDocument(o).toJson(QJsonDocument::Compact);
+}
+
+void ytdlp_resolver::fail_with(const QString &reason) {
+	// The site and yt-dlp's words: which page it was is the person's.
+	qWarning("yt-dlp: %s failed%s: %s", qPrintable(m_page.host()),
+	         m_login.isEmpty() ? "" : " with a login", qPrintable(reason));
+	m_login.clear();
+	emit failed(reason);
+}
+
 void ytdlp_resolver::cancel() {
 	if (m_watchdog)
 		m_watchdog->stop();
+	if (m_retry)
+		m_retry->stop();
 	if (!m_proc)
 		return;
 	m_proc->disconnect(this);
@@ -255,12 +301,21 @@ void ytdlp_resolver::cancel() {
 	m_proc = nullptr;
 }
 
-void ytdlp_resolver::resolve(const QUrl &page_url) {
+void ytdlp_resolver::resolve(const QUrl &page_url, const QList<QNetworkCookie> &login) {
+	cancel();
+	m_page = page_url;
+	m_login = login;
+	m_attempt = 0;
+	m_refused_as_bot = false;
 	if (!available()) {
-		emit failed("yt-dlp is not available.");
+		fail_with("yt-dlp is not available.");
 		return;
 	}
-	cancel();
+	start_attempt();
+}
+
+void ytdlp_resolver::start_attempt() {
+	++m_attempt;
 
 	auto *proc = new QProcess(this);
 	m_proc = proc;
@@ -297,7 +352,27 @@ void ytdlp_resolver::resolve(const QUrl &page_url) {
 	if (m_origin != "PATH")
 		args << "--js-runtimes" << "deno" << "--js-runtimes" << "quickjs"
 		     << "--js-runtimes" << "bun" << "--js-runtimes" << "node";
-	args << page_url.toString();
+	if (!m_login.isEmpty()) {
+		// The session's own directory where there is one: in memory, and
+		// nobody else's. The file is the process's child, so it goes when
+		// the process does, however that ends.
+		const QString run = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+		auto *jar = new QTemporaryFile(QDir(run.isEmpty() ? QDir::tempPath() : run)
+		                                 .filePath(QStringLiteral("hydra-cookies-XXXXXX")), proc);
+		const QByteArray text = stored_cookies::netscape(m_login);
+		if (!jar->open() || jar->write(text) != text.size() || !jar->flush()) {
+			const QString why = jar->errorString();
+			delete proc;
+			m_proc = nullptr;
+			fail_with(QStringLiteral("Could not hand yt-dlp the login: ") + why);
+			return;
+		}
+		jar->close();
+		args << "--cookies" << jar->fileName();
+		qInfo("yt-dlp: asking %s with a login: %lld cookie(s)", qPrintable(m_page.host()),
+		      qlonglong(m_login.size()));
+	}
+	args << m_page.toString();
 	proc->setProgram(m_program);
 	proc->setArguments(args);
 
@@ -332,16 +407,33 @@ void ytdlp_resolver::resolve(const QUrl &page_url) {
 			QString reason = QString::fromUtf8(err).trimmed();
 			if (reason.isEmpty())
 				reason = QString("yt-dlp exited with %1").arg(code);
-			emit failed(reason.section('\n', 0, 0).left(300));
+			reason = reason.section('\n', 0, 0).left(300);
+			m_refused_as_bot = is_bot_check(reason);
+			if (m_refused_as_bot && m_login.isEmpty() && m_attempt == 1) {
+				qInfo("yt-dlp: %s took this guest for a bot; asking once more in %d ms as a new one",
+				      qPrintable(m_page.host()), retry_ms());
+				if (!m_retry) {
+					m_retry = new QTimer(this);
+					m_retry->setSingleShot(true);
+					connect(m_retry, &QTimer::timeout, this, &ytdlp_resolver::start_attempt);
+				}
+				m_retry->start(retry_ms());
+				return;
+			}
+			fail_with(reason);
 			return;
 		}
 		resolved_media m = parse(out);
-		m.json = out;
+		m.json = without_cookies(out);
 		if (!m.ok) {
-			emit failed(m.error.isEmpty() ? "Could not read yt-dlp's answer."
-			                              : m.error);
+			fail_with(m.error.isEmpty() ? QStringLiteral("Could not read yt-dlp's answer.")
+			                            : m.error);
 			return;
 		}
+		if (m_attempt > 1 || !m_login.isEmpty())
+			qInfo("yt-dlp: %s answered %s", qPrintable(m_page.host()),
+			      m_login.isEmpty() ? "the second guest" : "with the login");
+		m_login.clear();
 		emit resolved(m);
 	});
 	connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError) {
@@ -351,7 +443,7 @@ void ytdlp_resolver::resolve(const QUrl &page_url) {
 		proc->deleteLater();
 		if (m_proc == proc)
 			m_proc = nullptr;
-		emit failed("Could not run yt-dlp: " + msg);
+		fail_with("Could not run yt-dlp: " + msg);
 	});
 
 	// Armed after the connections and before the start, so there is no window
@@ -382,7 +474,7 @@ void ytdlp_resolver::resolve(const QUrl &page_url) {
 			// Rounded up, never zero: the message is a sentence a person
 			// reads, and "did not answer in 0 seconds" is what a short bound
 			// produced while this said `/ 1000`.
-			emit failed(QString("yt-dlp did not answer in %1 second%2; it was "
+			fail_with(QString("yt-dlp did not answer in %1 second%2; it was "
 			                     "stopped.")
 			              .arg((watchdog_ms() + 999) / 1000)
 			              .arg((watchdog_ms() + 999) / 1000 == 1 ? "" : "s"));

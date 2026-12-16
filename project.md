@@ -46168,6 +46168,60 @@ the clusters counted in the bytes, and an encrypted save carrying its row's tags
 Writing the cluster limit back to 5000 ms, mapping the file's own metadata instead of
 the tags, or rewrapping without them each turns its check red.
 
+## YouTube takes yt-dlp for a bot: one more guest, then the login if said {#youtube-bot-check}
+
+Status:  settled 2026-12-16
+Decides: youtube-bot-check
+
+**The holder**: "yt-dlp now gets blocked from youtube, how to avoid this?
+cookies from logged in?", and on the plan, "ok do it".
+
+**Measured** (2026-12-16, yt-dlp 2026.12.12, quickjs, three public videos):
+"Sign in to confirm you're not a bot" for 11 of 20 lookups. It goes partly
+by video -- one always answered, one nearly never -- and partly by chance:
+the same video did both, seconds apart. `--get-comments` is not the cause
+(2 of 4 with, 2 of 4 without, in mixed order). Other player clients did not
+get past it; without a JavaScript runtime the default was always refused.
+
+- **A second guest, once, after four seconds**: a new yt-dlp is a new
+  guest to YouTube. Not more than once: the one video refused four guests
+  running, and asking on is what a bot does.
+- **Then the login, only when the person says so.** yt-dlp's wiki warns
+  that an account used with it risks a ban, "temporarily or permanently",
+  and advises a throwaway one. So Find Media says what happened and offers
+  *Try with my YouTube login* for that page, with the warning; Settings,
+  Media & players, *Use my YouTube login when YouTube refuses*
+  (`ytdlp/youtube_login`, off) does it without asking. The account is
+  asked with once and never retried. Not signed in, there is no button,
+  and the note says how to get one.
+- **What is handed over** is YouTube's cookies and no other site's, for
+  YouTube's pages and no other, in a file in the session's runtime
+  directory, mode 600, removed with the process; not in the arguments.
+  yt-dlp can write the session's cookies into its answer, so they are taken
+  out before that is kept or shown to a model.
+- **Fresh each time, from the running browser**: YouTube changes an open
+  tab's cookies often, which is what spoils an exported file.
+- **yt-dlp's failures are in the log** now, with the site's name and not
+  the page; they were only in the dialog.
+
+**Not tried with a real account**: whether a login gets past it is the
+holder's to see. Not built: yt-dlp's PO token plugins, which need a helper
+running and do not promise to pass this check.
+
+**The jar that had no logins.** The mirror of the engine's cookies only
+listened, and after a restart the engine sends what it kept and announces
+none of it, `loadAllCookies()` included (Qt WebEngine 6.10.2, measured with
+a server that saw the cookie arrive). So a login from before the restart was
+missing, for this and for the replay of a stream's cookies all along. The
+engine's own cookie file is read at start now (`stored_cookies`, SQLite, an
+optional library): those kept between runs, unlapsed, not partitioned.
+
+Tested: `test_ytdlp` (the second guest and no third, the file's mode and
+text, nothing in the arguments, gone after, out of the answer, an account
+asked once, cancelled while waiting), `test_stored_cookies`, `test_rotation`
+(the offer, the button, the setting, another site), `try_cookie_restart`
+(two runs of the real engine).
+
 ## yt-dlp is told every JavaScript runtime it can use
 
 yt-dlp warns that YouTube extraction without a JavaScript runtime is

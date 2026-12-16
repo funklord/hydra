@@ -484,6 +484,106 @@ int main(int argc, char **argv) {
 		QDir(dir).removeRecursively();
 	}
 
+	// YouTube, 2026-12-16: "Sign in to confirm you're not a bot" for about
+	// half the guests asking about the same videos (project.md,
+	// #youtube-bot-check).
+	section("a guest taken for a bot is asked about once more, and a login is handed over in a file");
+	{
+		QTemporaryDir fake;
+		const auto put = [&fake](const char *name, const QByteArray &text) {
+			QFile f(fake.filePath(QLatin1String(name)));
+			if (f.open(QIODevice::WriteOnly))
+				f.write(text);
+		};
+		const auto got = [&fake](const char *name) {
+			QFile f(fake.filePath(QLatin1String(name)));
+			return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+		};
+		QDir().mkpath(fake.filePath("yt_dlp"));
+		put("yt_dlp/__init__.py", "");
+		// Refuses the first `refuse` runs, then answers; says of each run
+		// what it was given, the file's mode and text, and its own arguments.
+		put("yt_dlp/__main__.py",
+		    "import sys, os, json\n"
+		    "here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n"
+		    "runs = os.path.join(here, 'runs')\n"
+		    "n = len(open(runs).read()) if os.path.exists(runs) else 0\n"
+		    "open(runs, 'a').write('x')\n"
+		    "open(os.path.join(here, 'argv'), 'w').write('\\n'.join(sys.argv[1:]))\n"
+		    "if '--cookies' in sys.argv:\n"
+		    "    jar = sys.argv[sys.argv.index('--cookies') + 1]\n"
+		    "    open(os.path.join(here, 'jar'), 'w').write(jar + '\\n%o\\n' % (os.stat(jar).st_mode & 0o777) + open(jar).read())\n"
+		    "if n < int(open(os.path.join(here, 'refuse')).read()):\n"
+		    "    sys.stderr.buffer.write('ERROR: [youtube] abc: Sign in to confirm you\\u2019re not a bot. This helps'.encode())\n"
+		    "    sys.exit(1)\n"
+		    "print(json.dumps({'title': 'T', 'id': 'abc', 'webpage_url': 'https://www.youtube.com/watch?v=abc',\n"
+		    "  'formats': [{'format_id': '18', 'url': 'https://r.example/v', 'ext': 'mp4', 'protocol': 'https',\n"
+		    "    'cookies': 'SAPISID=secret', 'vcodec': 'avc1', 'acodec': 'mp4a'}]}))\n");
+		qputenv("HYDRA_YTDLP", fake.path().toLocal8Bit());
+		qputenv("HYDRA_YTDLP_RETRY_MS", "200");
+		ytdlp_resolver r;
+		r.refresh();
+		check(r.description().contains(fake.path()), "the fake checkout is what runs");
+		QString said;
+		resolved_media answer;
+		int failures = 0, answers = 0;
+		QObject::connect(&r, &ytdlp_resolver::failed, [&](const QString &e) { said = e; ++failures; });
+		QObject::connect(&r, &ytdlp_resolver::resolved, [&](const resolved_media &m) { answer = m; ++answers; });
+		const QUrl page("https://www.youtube.com/watch?v=abc");
+		const auto ask = [&](const QByteArray &refuse, const QList<QNetworkCookie> &login) {
+			put("refuse", refuse);
+			QFile::remove(fake.filePath("runs"));
+			QFile::remove(fake.filePath("jar"));
+			said.clear();
+			failures = answers = 0;
+			r.resolve(page, login);
+			for (int waited = 0; waited < 15000 && failures + answers == 0; waited += 20)
+				QTest::qWait(20);
+			QTest::qWait(400);   // a try too many would start within this
+		};
+
+		ask("1", {});
+		check(answers == 1 && failures == 0 && got("runs").size() == 2 && got("jar").isEmpty(),
+		      QString("refused once, the second guest's answer is the answer (%1 runs)").arg(got("runs").size()));
+		ask("9", {});
+		check(failures == 1 && answers == 0 && got("runs").size() == 2 && r.refused_as_bot(),
+		      QString("refused twice, it says so and stops (%1 runs, \"%2\")").arg(got("runs").size()).arg(said));
+
+		QNetworkCookie c("SAPISID", "secret");
+		c.setDomain(".youtube.com");
+		c.setPath("/");
+		c.setSecure(true);
+		c.setHttpOnly(true);
+		c.setExpirationDate(QDateTime::fromSecsSinceEpoch(2000000000));
+		ask("0", { c });
+		const QList<QByteArray> jar = got("jar").split('\n');
+		check(answers == 1 && jar.value(1) == "600" && jar.contains("#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t2000000000\tSAPISID\tsecret"),
+		      QString("the login reaches yt-dlp in a file only this user can read (mode %1)").arg(QString::fromUtf8(jar.value(1))));
+		check(!got("argv").contains("secret"), "and not in its arguments, which anybody can read");
+		check(!jar.value(0).isEmpty() && !QFile::exists(QString::fromUtf8(jar.value(0))),
+		      "the file is gone when yt-dlp is");
+		check(!answer.json.contains("secret") && answer.formats.size() == 1,
+		      "and the session is not in the answer kept for the model");
+		ask("9", { c });
+		check(failures == 1 && got("runs").size() == 1 && r.refused_as_bot(),
+		      QString("refused with the login, the account is not tried again (%1 runs)").arg(got("runs").size()));
+
+		// Left while it waits for the second try: nothing more is asked.
+		put("refuse", "9");
+		QFile::remove(fake.filePath("runs"));
+		qputenv("HYDRA_YTDLP_RETRY_MS", "3000");
+		r.resolve(page);
+		for (int waited = 0; waited < 8000 && got("runs").isEmpty(); waited += 20)
+			QTest::qWait(20);
+		QTest::qWait(1000);
+		check(r.busy(), "waiting for the second try, it is busy");
+		r.cancel();
+		QTest::qWait(3200);
+		check(!r.busy() && got("runs").size() == 1, "cancelled then, there is no second try");
+		qunsetenv("HYDRA_YTDLP");
+		qunsetenv("HYDRA_YTDLP_RETRY_MS");
+	}
+
 	// **One row of sound, the best**: sound is always wanted at its best,
 	// and six of it were six rows to read past. The holder, 2026-10-22.
 	section("the one sound to list");

@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QList>
 #include <QMap>
+#include <QNetworkCookie>
 #include <QObject>
 #include <QPointer>
 #include <QSet>
@@ -102,7 +103,25 @@ public:
 	static QString failure_note(const QString &error, const QString &copy, int age);
 
 	// Asynchronous: exactly one of resolved() / failed() follows.
-	void resolve(const QUrl &page_url);
+	//
+	// `login`: the site's cookies from a signed-in session, for a page refused
+	// to a guest -- only ever on the person's say-so, since a site may act
+	// against the account (project.md, #youtube-bot-check). They reach yt-dlp
+	// in a file of its own, readable by this user alone and gone when it ends:
+	// its arguments are anybody's to read.
+	//
+	// **A guest refused as a bot is asked about once more**, after a few
+	// seconds, as a new guest: YouTube refused about half of them for the same
+	// videos (measured 2026-12-16). With a login there is no second try.
+	void resolve(const QUrl &page_url, const QList<QNetworkCookie> &login = {});
+	// Whether an answer is a site's bot check: "Sign in to confirm you're
+	// not a bot".
+	static bool is_bot_check(const QString &error);
+	// Whether the last failure was one.
+	bool refused_as_bot() const { return m_refused_as_bot; }
+	// yt-dlp's answer without the session's cookies, which it writes into
+	// each format: the answer is kept and shown to a model.
+	static QByteArray without_cookies(const QByteArray &json);
 	void cancel();
 	bool busy() const;
 
@@ -179,6 +198,13 @@ private:
 	QString  m_why;
 	QString  m_version;
 	QPointer<QProcess> m_proc;
+	void start_attempt();
+	void fail_with(const QString &reason);
+	QUrl                  m_page;
+	QList<QNetworkCookie> m_login;
+	int                   m_attempt = 0;
+	bool                  m_refused_as_bot = false;
+	QTimer               *m_retry = nullptr;     // the wait before the second try
 	// **A bound on a process this program starts, inside the program.** yt-dlp
 	// is given `--socket-timeout`, which bounds its network reads and nothing
 	// else: a stuck extractor, a DNS wait or a build that stops for input never

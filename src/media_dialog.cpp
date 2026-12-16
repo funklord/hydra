@@ -222,6 +222,22 @@ media_dialog::media_dialog(media_detector *detector, player_launcher *players,
 	m_lookup->setWordWrap(true);
 	m_lookup->setTextFormat(Qt::PlainText);
 	outer->addWidget(m_lookup);
+	m_login = new QPushButton(tr("Try with my &YouTube login"), this);
+	m_login->setObjectName("media_try_login");
+	m_login->setToolTip(tr("Looks this page up once more with the YouTube account signed in to Hydra. yt-dlp "
+	                       "warns that YouTube may ban an account used this way, for a time or for good; a spare "
+	                       "account is safer."));
+	m_login->hide();
+	connect(m_login, &QPushButton::clicked, this, [this] {
+		m_login->hide();
+		emit login_requested();
+	});
+	{
+		auto *row = new QHBoxLayout;
+		row->addWidget(m_login);
+		row->addStretch(1);
+		outer->addLayout(row);
+	}
 
 	// Rows found while this is open -- a lookup finishing, detection seeing
 	// the player start -- are listed as they come rather than at the next
@@ -328,6 +344,10 @@ void media_dialog::set_page_title(const QString &title) {
 
 void media_dialog::set_lookup_note(const QString &text) {
 	m_lookup->setText(text);
+}
+
+void media_dialog::set_login_offer(bool on) {
+	m_login->setVisible(on);
 }
 
 void media_dialog::set_site(const QString &site_host, const QString &node_id,

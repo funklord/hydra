@@ -63,6 +63,7 @@
 #include "notification_filter.h"
 #include "notification_window.h"
 #include "settings_dialog.h"
+#include "stored_cookies.h"
 #include "ytdlp_resolver.h"
 #include "ytdlp_updater.h"
 #include "mse_tap.h"
@@ -2726,6 +2727,7 @@ void main_window::open_media() {
 		apply_extractor(v->url().host(), v->url());
 		look_up_media(true);
 	});
+	connect(dlg, &media_dialog::login_requested, this, [this] { look_up_media(true, true); });
 	connect(dlg, &media_dialog::capture_requested, this, [this] {
 		// Queued: the dialog is closing itself, and starting a capture reloads
 		// the page -- not something to do from inside its own close.
@@ -7164,6 +7166,7 @@ void main_window::forget_shell_caches() {
 	if (m_ex_signals)  records += m_ex_signals->clear_all();
 	if (m_media)       records += m_media->clear_all();
 	records += m_lookups.clear();
+	m_login_offers.clear();
 	save_lookups();
 	if (m_mse)         records += m_mse->clear_all();
 	if (m_signals)     records += m_signals->clear_all();
@@ -8785,7 +8788,14 @@ void main_window::poll_capture() {
 	}
 }
 
-void main_window::look_up_media(bool forced) {
+// YouTube's own pages, where its account's cookies belong.
+static bool youtube_page(const QUrl &page) {
+	const QString host = page.host().toLower();
+	return host == QLatin1String("youtube.com") || host.endsWith(QLatin1String(".youtube.com")) ||
+	       host == QLatin1String("youtu.be");
+}
+
+void main_window::look_up_media(bool forced, bool with_login) {
 	web_view_backend *v = current_view();
 	if (!v)
 		return;
@@ -8841,8 +8851,12 @@ void main_window::look_up_media(bool forced) {
 	}
 
 	const QDateTime now = QDateTime::currentDateTimeUtc();
-	if (forced)
+	if (forced) {
 		m_lookups.forget(page);
+		m_login_offers.remove(media_lookups::key(page));
+	}
+	if (m_media_ui)
+		m_media_ui->set_login_offer(m_login_offers.contains(media_lookups::key(page)));
 	if (const media_lookup *e = m_lookups.find(page, now)) {
 		// Still good, or still running: nothing to start.
 		say(e->st == media_lookup::state::running
@@ -8906,7 +8920,40 @@ void main_window::look_up_media(bool forced) {
 		});
 		step->start();
 	}, Qt::SingleShotConnection);
-	connect(m_ytdlp, &ytdlp_resolver::failed, this, [this, page](const QString &e) {
+	connect(m_ytdlp, &ytdlp_resolver::failed, this, [this, page, with_login](const QString &e) {
+		// **YouTube took two guests for bots** (project.md,
+		// #youtube-bot-check): the login is the way left, and the person's to
+		// give -- by the setting, or on the button for this page.
+		const bool here = media_lookups::key(page) == media_lookups::key(current_page());
+		if (m_ytdlp->refused_as_bot() && youtube_page(page)) {
+			const bool signed_in = stored_cookies::signed_in_to_youtube(
+			  m_factory->cookies_for(QUrl(QStringLiteral("https://www.youtube.com/"))));
+			if (!with_login && signed_in && here && settings_store::ytdlp_youtube_login()) {
+				qInfo("yt-dlp: YouTube refused two guests; the login is used, as the settings say");
+				QTimer::singleShot(0, this, [this] { look_up_media(true, true); });
+				return;
+			}
+			const QString said = with_login
+			  ? tr("YouTube refused your login as well: it still takes the lookup for a bot. What the page plays "
+			       "is listed here as it starts, and Capture Playing Video saves it as it plays.")
+			  : signed_in
+			  ? tr("YouTube took the lookup for a bot, twice. Hydra can ask again with the YouTube account you are "
+			       "signed in to here. YouTube may ban an account used this way, so a spare one is safer.")
+			  : tr("YouTube took the lookup for a bot, twice. Refresh may get through. Signed in to YouTube in "
+			       "Hydra, you could also have it ask with that account; YouTube may ban an account used this "
+			       "way, so a spare one is safer.");
+			m_lookups.fail(page, said, QDateTime::currentDateTimeUtc());
+			save_lookups();
+			if (m_lookup_page == page)
+				m_lookup_page = QUrl();
+			if (!with_login && signed_in)
+				m_login_offers.insert(media_lookups::key(page));
+			if (m_media_ui && here) {
+				m_media_ui->set_lookup_note(said);
+				m_media_ui->set_login_offer(!with_login && signed_in);
+			}
+			return;
+		}
 		// yt-dlp's own words: "Unsupported URL" is the answer that matters,
 		// and it is exactly the case sec 11.6's tap exists for.
 		//
@@ -8927,7 +8974,10 @@ void main_window::look_up_media(bool forced) {
 			m_media_ui->set_lookup_note(text);
 	}, Qt::SingleShotConnection);
 
-	m_ytdlp->resolve(page);
+	QList<QNetworkCookie> login;
+	if (with_login && youtube_page(page))
+		login = m_factory->cookies_for(QUrl(QStringLiteral("https://www.youtube.com/")));
+	m_ytdlp->resolve(page, login);
 }
 
 void main_window::show_cached_lookup(web_view_backend *v) {

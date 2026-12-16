@@ -41,6 +41,9 @@ public:
 	// What the lookup is doing or found, in a line of its own so the list's
 	// own status is not overwritten by it.
 	void set_lookup_note(const QString &text);
+	// Whether to offer the person's YouTube login, after YouTube took the
+	// lookup for a bot (project.md, #youtube-bot-check).
+	void set_login_offer(bool on);
 	// The page's own title, which names any row a lookup has not. Before
 	// `set_site`, which builds the rows.
 	void set_page_title(const QString &title);
@@ -64,6 +67,9 @@ signals:
 	// it runs may grow -- the holder, 2026-10-22. The dialog stays open and
 	// the rows arrive in it.
 	void refresh_requested();
+
+	// The same once more, signed in: pressed by the person, for this page.
+	void login_requested();
 
 private:
 	void repopulate();
@@ -95,6 +101,7 @@ private:
 	QString      m_page_title;         // names a row nothing better names
 	bool         m_narrow = false;     // what the rows were last built for
 	QLabel      *m_lookup = nullptr;
+	QPushButton *m_login = nullptr;
 	QPushButton *m_save   = nullptr;   // shown when yt-dlp's rows are listed
 	// The "nothing here" message, over the empty rows area rather than under
 	// it. `m_status` cannot carry this: it is the dialog's status line and

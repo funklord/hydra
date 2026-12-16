@@ -272,6 +272,7 @@ private:
 	QLineEdit      *m_terminal     = nullptr;   // absent on Android
 	QLabel         *m_ytdlp_state  = nullptr;   // absent on Android
 	QCheckBox      *m_ytdlp_auto   = nullptr;   // absent on Android
+	QCheckBox      *m_ytdlp_login  = nullptr;   // absent on Android
 	class ytdlp_updater *m_ytdlp_updater = nullptr;
 	QLineEdit      *m_search_engine = nullptr;
 	QLabel         *m_search_note   = nullptr;
@@ -418,6 +419,11 @@ bool preload_background_tabs();
 // turned off; see `ytdlp_updater`.
 bool ytdlp_auto_update();
 void set_ytdlp_auto_update(bool on);
+
+// **The YouTube login for yt-dlp without asking**, once a guest was refused
+// as a bot. Off: Find Media offers it on a button instead, for that page.
+bool ytdlp_youtube_login();
+void set_ytdlp_youtube_login(bool on);
 void set_preload_background_tabs(bool on);
 // Whether deleting a tab or folder asks first. Off unless turned on: a
 // delete is undoable.

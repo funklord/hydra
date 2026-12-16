@@ -307,6 +307,16 @@ void set_ytdlp_auto_update(bool on) {
 	s.sync();
 }
 
+bool ytdlp_youtube_login() {
+	return open_settings().value("ytdlp/youtube_login", false).toBool();
+}
+
+void set_ytdlp_youtube_login(bool on) {
+	QSettings s = open_settings();
+	store_choice(s, "ytdlp/youtube_login", on, false);
+	s.sync();
+}
+
 bool preload_background_tabs() {
 	QSettings s = open_settings();
 	// **On by default**, because off is what was reported as the problem: a
@@ -1868,6 +1878,8 @@ void settings_dialog::restore_page_defaults(int page) {
 		m_custom_terminal->setChecked(false);
 		if (m_ytdlp_auto)
 			m_ytdlp_auto->setChecked(true);
+		if (m_ytdlp_login)
+			m_ytdlp_login->setChecked(false);
 		if (m_terminal)
 			m_terminal->clear();
 		for (QRadioButton *b : m_player_buttons)
@@ -2736,6 +2748,15 @@ void settings_dialog::build_player_page(QWidget *page) {
 	  "curl_cffi, which lets yt-dlp connect like a browser where a site "
 	  "refuses anything else, is kept current from PyPI beside it.",
 	  m_ytdlp_auto, page));
+	m_ytdlp_login = new QCheckBox(page);
+	m_ytdlp_login->setObjectName("ytdlp_youtube_login");
+	v->addWidget(settings_row(
+	  tr("Use my YouTube login when YouTube refuses"),
+	  tr("YouTube takes some lookups for a bot and wants a sign-in. With this on, Hydra then asks again with "
+	     "the account signed in to YouTube here, by itself; off, Find Media offers it on a button each time. "
+	     "Only YouTube's cookies are handed to yt-dlp. yt-dlp warns that YouTube may ban an account used this "
+	     "way, for a time or for good, so a spare account is safer."),
+	  m_ytdlp_login, page));
 	auto *update = new QPushButton("&Update now", page);
 	update->setObjectName("ytdlp_update_now");
 	connect(update, &QPushButton::clicked, this, [this, update] {
@@ -2989,6 +3010,8 @@ void settings_dialog::load() {
 		m_custom_terminal->setChecked(m_players->custom_in_terminal());
 	if (m_ytdlp_auto)
 		m_ytdlp_auto->setChecked(settings_store::ytdlp_auto_update());
+	if (m_ytdlp_login)
+		m_ytdlp_login->setChecked(settings_store::ytdlp_youtube_login());
 
 	if (m_downloads)
 		put_value(m_dir, m_downloads->directory());
@@ -3164,6 +3187,8 @@ void settings_dialog::apply() {
 		m_players->set_custom_in_terminal(m_custom_terminal->isChecked());
 		if (m_ytdlp_auto)
 			settings_store::set_ytdlp_auto_update(m_ytdlp_auto->isChecked());
+		if (m_ytdlp_login)
+			settings_store::set_ytdlp_youtube_login(m_ytdlp_login->isChecked());
 		for (QRadioButton *b : m_player_buttons) {
 			if (b->isChecked()) {
 				m_players->set_selected(b->property("player_id").toString());
