@@ -324,7 +324,11 @@ private slots:
 	// dropped first, and a reason it cannot run is said rather than skipped.
 	// `with_login`: asked with the YouTube account signed in here, after
 	// YouTube refused a guest (project.md, #youtube-bot-check).
-	void look_up_media(bool forced, bool with_login = false);
+	// `updated`: asked again because a failure brought a newer yt-dlp, so
+	// a failure now is the answer (project.md, #ytdlp-update-on-failure).
+	void look_up_media(bool forced, bool with_login = false, bool updated = false);
+	// What a failed lookup comes to, once there is no newer yt-dlp to try.
+	void lookup_failed(const QUrl &page, const QString &error, bool bot, bool with_login);
 	QUrl current_page() const;
 	// Write the lookups to `m_lookups_path`, unless it was disowned.
 	void save_lookups();
@@ -734,6 +738,9 @@ public:
 	// one is named. Null, with `why`, when that choice cannot be met. Makes
 	// the providers if nothing has yet.
 	ai_provider *routine_ai(QObject *owner, QString *why);
+	// The updater a lookup asks, made when first needed; public, as the
+	// members below are, so a suite can put its own in.
+	void use_ytdlp_updater(class ytdlp_updater *updater);
 	// **Facebook's push, in one step** (holder, 2026-12-15: "activate
 	// facebook push, I don't know where to do it"): Hydra's push service on,
 	// facebook.com and messenger.com allowed notifications, and Facebook's

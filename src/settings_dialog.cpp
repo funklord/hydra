@@ -2742,11 +2742,11 @@ void settings_dialog::build_player_page(QWidget *page) {
 	m_ytdlp_auto->setObjectName("ytdlp_auto_update");
 	v->addWidget(settings_row(
 	  "Keep it up to date",
-	  "Sites change often, and an old yt-dlp stops working with them. At most "
-	  "once a day, as Find Media looks a page up, the latest release is "
-	  "fetched from yt-dlp's GitHub and used only if its signature checks out. "
-	  "curl_cffi, which lets yt-dlp connect like a browser where a site "
-	  "refuses anything else, is kept current from PyPI beside it.",
+	  tr("Sites change often, and an old yt-dlp stops working with them. Once a day, as Find Media looks a page "
+	     "up, the latest release is fetched from yt-dlp's GitHub and used only if its signature checks out. When "
+	     "a lookup fails it is checked again, at most once an hour, and the page looked up once more if there is "
+	     "a newer one. curl_cffi, which lets yt-dlp connect like a browser where a site refuses anything else, "
+	     "is kept current from PyPI beside it."),
 	  m_ytdlp_auto, page));
 	m_ytdlp_login = new QCheckBox(page);
 	m_ytdlp_login->setObjectName("ytdlp_youtube_login");

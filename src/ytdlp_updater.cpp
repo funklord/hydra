@@ -184,6 +184,22 @@ void ytdlp_updater::check(bool forced) {
 	    &ytdlp_updater::on_latest);
 }
 
+bool ytdlp_updater::check_after_failure() {
+	if (busy())
+		return true;
+	const QDateTime last = state().value("ytdlp/checked").toDateTime();
+	const QDateTime now  = QDateTime::currentDateTimeUtc();
+	// A time ahead of the clock is a clock put back, not a recent check.
+	if (last.isValid() && last <= now && last.secsTo(now) < k_after_failure_s) {
+		qInfo("yt-dlp: a lookup failed; no check for a newer one, the last was %lld minutes ago",
+		      qlonglong(last.secsTo(now) / 60));
+		return false;
+	}
+	qInfo("yt-dlp: a lookup failed; checking for a newer one");
+	check(true);
+	return busy();
+}
+
 void ytdlp_updater::get(const QUrl &url, bool follow,
                         void (ytdlp_updater::*next)(QNetworkReply *)) {
 	QNetworkRequest req(url);

@@ -12,6 +12,8 @@
 #include <QCoreApplication>
 #include <QTemporaryDir>
 #include <QDate>
+#include <QDateTime>
+#include <QSettings>
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
@@ -721,6 +723,20 @@ int main(int argc, char **argv) {
 			check(!ytdlp_updater::verify(sums, sig, QByteArray("not a key"), &why),
 			      QString("nor without the key (%1)").arg(why));
 		}
+	}
+
+	section("a failure checks for an update at most once an hour");
+	{
+		QSettings s(QSettings::IniFormat, QSettings::UserScope, "hydra", "hydra");
+		const QVariant was = s.value("ytdlp/checked");
+		const QDateTime recent = QDateTime::currentDateTimeUtc().addSecs(-600);
+		s.setValue("ytdlp/checked", recent);
+		s.sync();
+		ytdlp_updater u;
+		check(!u.check_after_failure() && !u.busy(), "ten minutes after the last, there is no other");
+		s.sync();
+		check(s.value("ytdlp/checked").toDateTime() == recent, "and the time of the last stays what it was");
+		was.isValid() ? s.setValue("ytdlp/checked", was) : s.remove("ytdlp/checked");
 	}
 
 	// **A newer fetched copy wins over the pin, an older one does not.**

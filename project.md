@@ -47382,6 +47382,26 @@ with it lists its impersonation targets as available rather than
 "(unavailable)". `test_ytdlp` checks that a half-made environment, never
 marked, is not used.
 
+### A failed lookup checks for a newer yt-dlp (2026-12-16) {#ytdlp-update-on-failure}
+
+Status:  settled 2026-12-16
+Decides: ytdlp-update-on-failure
+
+**The holder**: "can we try auto-update it when it fails?" The day's check could have run
+hours before a site changed, and what it fetched served only the next
+lookup. A failed lookup now checks at once, and a newer yt-dlp is put in and
+the same page looked up again with it, once -- after YouTube's second guest
+and before its login is offered or used (#youtube-bot-check). At most one
+check an hour from failures, so a site that stays broken is not a check for
+each of its pages; none for a site yt-dlp does not know, which is most
+pages; none with "Keep it up to date" off. The day this was asked, YouTube
+had begun answering again with nothing updated: yt-dlp 2026.12.12 and
+curl_cffi 0.17.1 before and after. An update is no cure for a bot check, and
+costs a few seconds to rule out.
+
+Tested: `test_ytdlp` (the hour), `test_rotation` (tried once on the same page
+and before the login; none newer; checked lately; updates off).
+
 ## An 18+ rating decides the kind; a download shows its name from the start
 
 Reported by the holder 2026-10-23, from the first video yt-dlp could read

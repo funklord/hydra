@@ -59,6 +59,13 @@ public:
 	// Check for a newer release. Without `forced`, at most once a day: a
 	// check that ran in the last 24 hours, finished or not, is not repeated.
 	void check(bool forced = false);
+	// **A lookup failed, which a newer yt-dlp may cure**: checked now rather
+	// than tomorrow, at most once an hour so a site that stays broken is not
+	// a check for each of its pages. True when `finished` will follow, from
+	// this check or one already running; false when one ran too lately.
+	// Virtual for a suite, which has no GitHub.
+	virtual bool check_after_failure();
+	static constexpr int k_after_failure_s = 3600;
 	bool busy() const { return m_reply != nullptr || m_proc != nullptr; }
 
 	// --- pure, and separately testable ---------------------------------

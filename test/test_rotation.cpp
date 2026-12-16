@@ -40,6 +40,7 @@
 #include "cosmetic_filters.h"
 #include "ai.h"
 #include "main_window.h"
+#include "ytdlp_updater.h"
 #include "media_dialog.h"
 #include "memory_pressure.h"
 #include "torrent_download_source.h"
@@ -88,6 +89,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QDateTime>
 #include <QNetworkCookie>
 #include <QSettings>
 #include <QMouseEvent>
@@ -345,6 +347,21 @@ public:
 
 // The seam sec 19.2 exists for: the shell holds the interface, so a suite can
 // build the whole window without an engine behind it.
+// An updater that brings a newer yt-dlp, or says there is none, with no
+// network: what a failed lookup does with either is what is under test.
+class failing_updater : public ytdlp_updater {
+public:
+	using ytdlp_updater::ytdlp_updater;
+	bool brings_one = false, may_check = true;
+	int asked = 0;
+	bool check_after_failure() override {
+		++asked;
+		if (may_check)
+			QTimer::singleShot(50, this, [this] { emit finished(true, brings_one, "a suite's answer"); });
+		return may_check;
+	}
+};
+
 class fake_factory : public web_view_factory {
 public:
 	// **Armed on the factory, not the view.** `open_node` builds the view and
@@ -7248,6 +7265,46 @@ int main(int argc, char **argv) {
 			QMetaObject::invokeMethod(&w, "open_media");
 			check(settle("gg") == "gg", QString("and never for another site (%1)").arg(runs()));
 		}
+		// The holder, the same day: "can we try auto-update it when it fails?"
+		// (project.md, #ytdlp-update-on-failure). Put in so that "by itself"
+		// is the login's setting too, to see which comes first.
+		settings_store::set_ytdlp_auto_update(true);
+		const auto updater_for = [](main_window &w, bool brings_one, bool may_check) {
+			auto *u = new failing_updater(&w);
+			u->brings_one = brings_one;
+			u->may_check = may_check;
+			w.use_ytdlp_updater(u);
+			return u;
+		};
+		// A check of a minute ago, so the day's own does not start: no network.
+		QSettings ini(QSettings::IniFormat, QSettings::UserScope, "hydra", "hydra");
+		const QVariant checked = ini.value("ytdlp/checked");
+		ini.setValue("ytdlp/checked", QDateTime::currentDateTimeUtc().addSecs(-60));
+		ini.sync();
+		const auto one_lookup = [&](const char *id, bool brings_one, bool may_check, const QString &want, int *asked) {
+			QFile::remove(fake.filePath("runs"));
+			main_window w(&factory, &policy, &filter);
+			failing_updater *u = updater_for(w, brings_one, may_check);
+			w.show();
+			w.open_url(QUrl(QString("https://www.youtube.com/watch?v=%1").arg(QLatin1String(id))));
+			QMetaObject::invokeMethod(&w, "open_media");
+			const QString ran = settle(want);
+			*asked = u->asked;
+			return ran;
+		};
+		int asked = 0;
+		QString ran = one_lookup("newer", true, true, "ggggl", &asked);
+		check(ran == "ggggl" && asked == 1,
+		      QString("a newer yt-dlp is tried on the same page, before the login and once (%1, %2 check)").arg(ran).arg(asked));
+		ran = one_lookup("latest", false, true, "ggl", &asked);
+		check(ran == "ggl" && asked == 1, QString("with none newer, the failure goes on as it was (%1)").arg(ran));
+		ran = one_lookup("lately", true, false, "ggl", &asked);
+		check(ran == "ggl" && asked == 1, QString("checked lately, the same (%1)").arg(ran));
+		settings_store::set_ytdlp_auto_update(false);
+		ran = one_lookup("off", true, true, "ggl", &asked);
+		check(ran == "ggl" && asked == 0, QString("and not at all with updates off (%1, %2 checks)").arg(ran).arg(asked));
+		checked.isValid() ? ini.setValue("ytdlp/checked", checked) : ini.remove("ytdlp/checked");
+		ini.sync();
 		factory.jar.clear();
 		settings_store::set_ytdlp_youtube_login(by_itself);
 		settings_store::set_ytdlp_auto_update(updates);
