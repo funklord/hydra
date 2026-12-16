@@ -255,25 +255,30 @@ bool ytdlp_resolver::is_bot_check(const QString &error) {
 	return error.contains(QLatin1String("not a bot"), Qt::CaseInsensitive);
 }
 
+// Wherever it wrote them: the answer for a list of videos holds a whole
+// answer for each, formats and all.
+static QJsonValue bare(const QJsonValue &v) {
+	if (v.isArray()) {
+		QJsonArray out;
+		for (const QJsonValue &each : v.toArray())
+			out.append(bare(each));
+		return out;
+	}
+	if (!v.isObject())
+		return v;
+	QJsonObject o = v.toObject();
+	o.remove(QLatin1String("cookies"));
+	for (auto it = o.begin(); it != o.end(); ++it)
+		if (it.value().isArray() || it.value().isObject())
+			it.value() = bare(it.value());
+	return o;
+}
+
 QByteArray ytdlp_resolver::without_cookies(const QByteArray &json) {
 	if (!json.contains("\"cookies\""))
 		return json;
-	QJsonObject o = QJsonDocument::fromJson(json).object();
-	if (o.isEmpty())
-		return json;
-	o.remove(QLatin1String("cookies"));
-	for (const char *key : { "formats", "requested_formats", "requested_downloads" }) {
-		if (!o.value(QLatin1String(key)).isArray())
-			continue;
-		QJsonArray list = o.value(QLatin1String(key)).toArray();
-		for (int i = 0; i < list.size(); ++i) {
-			QJsonObject f = list.at(i).toObject();
-			f.remove(QLatin1String("cookies"));
-			list[i] = f;
-		}
-		o.insert(QLatin1String(key), list);
-	}
-	return QJsonDocument(o).toJson(QJsonDocument::Compact);
+	const QJsonObject o = QJsonDocument::fromJson(json).object();
+	return o.isEmpty() ? json : QJsonDocument(bare(o).toObject()).toJson(QJsonDocument::Compact);
 }
 
 void ytdlp_resolver::fail_with(const QString &reason) {

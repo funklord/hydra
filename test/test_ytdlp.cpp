@@ -566,6 +566,9 @@ int main(int argc, char **argv) {
 		      "the file is gone when yt-dlp is");
 		check(!answer.json.contains("secret") && answer.formats.size() == 1,
 		      "and the session is not in the answer kept for the model");
+		const QByteArray list = ytdlp_resolver::without_cookies(
+		  R"({"_type":"playlist","entries":[{"id":"a","cookies":"S=secret","formats":[{"url":"u","cookies":"S=secret"}]}]})");
+		check(!list.contains("secret") && list.contains(R"("url":"u")"), "nor in a list's, for each video in it");
 		ask("9", { c });
 		check(failures == 1 && got("runs").size() == 1 && r.refused_as_bot(),
 		      QString("refused with the login, the account is not tried again (%1 runs)").arg(got("runs").size()));
