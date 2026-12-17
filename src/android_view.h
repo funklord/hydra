@@ -279,6 +279,8 @@ public:
 	// written down beside the definitions and in `HydraWebView.applySettings`
 	// -- including the one that is deliberately still not honoured.
 	void apply_settings(const view_settings &s) override;
+	bool in_use() const override { return m_may_hold_text; }
+	void recheck_use(std::function<void()> free) override;
 	view_settings applied_settings() const override { return m_applied; }
 	QString page_title() const override { return m_title; }
 	void stop() override;
@@ -442,6 +444,10 @@ private:
 	int    m_next_probe = 1;
 	bool   m_native = false;   // false when there is no WebView to talk to
 	bool   m_blocked = false;  // a modal dialog is over the window
+	// Nothing says when a person types into a WebView, so one that has been on
+	// screen may hold text until it has been asked (project.md #unsent-work).
+	bool   m_may_hold_text = false;
+	bool   m_asking_text   = false;
 	bool   m_obscured = false; // the shell says something else is (the drawer)
 	bool   m_can_back = false;
 	bool   m_can_forward = false;

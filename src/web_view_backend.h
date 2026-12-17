@@ -137,6 +137,17 @@ public:
 	// (project.md #tabs-in-use).
 	virtual bool in_use() const { return false; }
 	virtual bool is_audible() const { return false; }
+	// Where `in_use` is for text somebody typed, whether it is still there:
+	// sent or deleted since, the page is not in use and `free` is called,
+	// later. Otherwise nothing is.
+	virtual void recheck_use(std::function<void()> free) { Q_UNUSED(free) }
+
+	// **Whether this page may be closed, the person asked where it says it
+	// holds work that is not saved** (its `beforeunload`; project.md
+	// #unsent-work). Waits for the page, so anything may have changed when it
+	// returns. A page nobody has touched is not asked, as in any browser, and
+	// one that does not answer may be closed.
+	virtual bool may_close() { return true; }
 
 	// The engine's developer tools for this page, in a window of their own
 	// (project.md #developer-tools); to the front if they are open already.

@@ -902,6 +902,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	auto *shutdown = new shutdown_signals(this);
 	connect(shutdown, &shutdown_signals::received, this, [this](int signo) {
 		qInfo("caught signal %d; saving before exit", signo);
+		m_ending = true;
 		if (!save_everything())
 			qWarning("could not write the tab tree to %s; tabs opened since "
 			          "the last save are lost",
@@ -1348,6 +1349,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	if (m_undo_delete_action)
 		m_tree->addAction(m_undo_delete_action);
 	// Say what went, and offer it back, for as long as the offer stands.
+	m_tree->set_may_delete([this](const QList<node *> &going) { return pages_may_close(going); });
 	connect(m_tree, &tab_tree_view::about_to_delete, this,
 	        &main_window::note_page_after_delete);
 	connect(m_tree, &tab_tree_view::deleted, this, [this](const QString &what) {
@@ -2620,6 +2622,12 @@ void main_window::close_current_tab() {
 	// current_view() is a page, so its node is never a folder; the guard says
 	// so rather than relying on it.
 	if (!n || n->is_folder())
+		return;
+	// What is typed there does not come back with it, so the page may object.
+	if (!pages_may_close({ n }))
+		return;
+	n = m_model->node_by_id(id);
+	if (!n)
 		return;
 	// Remembered, so Reopen Closed Tab brings it back -- which is why this asks
 	// nothing where the tree's Delete does: one tab, never a folder, and
@@ -7111,7 +7119,14 @@ void main_window::enforce_live_cap(const QString &keep_id) {
 			// stopped, and a call ended, when enough other tabs were opened
 			// (project.md #tabs-in-use). The limit is gone over instead.
 			if (m_views_by_id.value(*it)->in_use()) {
-				qCInfo(lc_tabs, "a tab playing sound, or using the camera, microphone or screen, is kept loaded: "
+				// Text typed into it may have been sent since; then it goes.
+				m_views_by_id.value(*it)->recheck_use([this] {
+					QMetaObject::invokeMethod(this, [this] {
+						web_view_backend *front = current_view();
+						enforce_live_cap(front ? m_views_by_id.key(front) : QString());
+					}, Qt::QueuedConnection);
+				});
+				qCInfo(lc_tabs, "a tab playing sound, using the camera, microphone or screen, or with text typed into it is kept loaded: "
 				       "%lld are, of a limit of %d", qlonglong(m_views_by_id.size()), live_view_cap());
 				refused.insert(*it);
 				continue;
@@ -10196,7 +10211,38 @@ bool main_window::save_everything() {
 	return tree_written;
 }
 
+bool main_window::pages_may_close(const QList<node *> &going) {
+	if (m_asking_pages)
+		return false;   // one question is up already
+	QStringList ids;
+	QList<node *> stack = going;
+	while (!stack.isEmpty()) {
+		node *n = stack.takeFirst();
+		if (m_views_by_id.contains(n->id))
+			ids << n->id;
+		stack << n->children;
+	}
+	m_asking_pages = true;
+	bool may = true;
+	// By id: while one page is asked another can close itself.
+	for (const QString &id : std::as_const(ids))
+		if (web_view_backend *v = m_views_by_id.value(id); v && !v->may_close()) {
+			may = false;
+			if (node *n = m_model->node_by_id(id))
+				show_node(n);   // the page that objected, to see to it
+			break;
+		}
+	m_asking_pages = false;
+	return may;
+}
+
 void main_window::closeEvent(QCloseEvent *event) {
+	// Every page first, while keeping any of them still keeps all. Not when a
+	// signal ends the session, which has seconds and nobody to answer.
+	if (!m_ending && !pages_may_close({ m_model->root() })) {
+		event->ignore();
+		return;
+	}
 	// **The one moment the answer is still worth something.** Everywhere else
 	// a failed tree write is a status-bar line, because the browser carries on
 	// and the next debounced save may well succeed. Here there is no next one:

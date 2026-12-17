@@ -2,6 +2,7 @@
 
 #include "console_log.h"
 #include "scheme_rules.h"
+#include "unsent_script.h"
 
 #include <algorithm>
 
@@ -46,6 +47,9 @@
 #include <QCursor>
 #include <QEnterEvent>
 #include <QMouseEvent>
+#include <QKeyEvent>
+#include <QInputMethodEvent>
+#include <QEventLoop>
 #include <QWebEngineFrame>
 #include <QWebEngineScriptCollection>
 #include <QWebChannel>
@@ -247,6 +251,9 @@ public:
 	std::shared_ptr<bool> gone;
 
 	web_view_backend::navigation_decider decider;
+	// Set while the shell asks whether the page may be closed: puts the
+	// question itself, with the page named, and says what was answered.
+	std::function<bool()> on_close_question;
 	// Called before a navigation is accepted, so a per-site script can be in
 	// place before the document it belongs to exists. `loadStarted` is too late
 	// for a DocumentCreation script and `url_changed` is far too late.
@@ -257,6 +264,11 @@ public:
 	std::function<void(int, const QString &, int, const QString &)> on_console;
 
 protected:
+	// The engine puts a page's "you have unsaved changes" through here too.
+	bool javaScriptConfirm(const QUrl &origin, const QString &text) override {
+		return on_close_question ? on_close_question() : QWebEnginePage::javaScriptConfirm(origin, text);
+	}
+
 	// **The only place the engine tells anybody why a script gave up.** A
 	// request log shows what was asked for; it cannot show a script that
 	// decided not to ask. See the note on `web_view_backend::console_message`.
@@ -475,7 +487,12 @@ qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
 	});
 
 	connect(m_page, &QWebEnginePage::windowCloseRequested, this,
-	         [this] { emit close_requested(); });
+	         [this] {
+		if (m_close_answer)
+			m_close_answer(true);
+		else
+			emit close_requested();
+	});
 
 	// One line, because the page already knows: Qt reports the link under the
 	// pointer and an empty string when the pointer leaves it.
@@ -539,6 +556,14 @@ qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
 		emit load_progress(0);
 	});
 	connect(m_view, &QWebEngineView::loadFinished, this, [this](bool) { m_new_page_loading = false; });
+	// **At the end of a load that worked, not the start of one**: a link that
+	// turned out a download starts one too, and leaves the page as it was.
+	connect(m_view, &QWebEngineView::loadFinished, this, [this](bool ok) {
+		if (ok)
+			m_touched = m_typed = false;
+		if (QWidget *input = m_view->focusProxy())
+			input->installEventFilter(this);
+	});
 	// The UA default, not the palette: a page that states no colours expects
 	// black on white, and choosing otherwise for it is the thing that made
 	// the simpler fix unacceptable.
@@ -1135,7 +1160,105 @@ QWidget *qtwebengine_view::widget() {
 // arrived to stop it (the holder, 2026-12-12; reproduced on Xvfb). Chrome
 // tells the page on both edges, and so does this: hidden, the pointer has
 // left; shown under the pointer, here is where it is.
+void qtwebengine_view::recheck_use(std::function<void()> free) {
+	if (!m_typed || !m_page)
+		return;
+	QPointer<qtwebengine_view> alive(this);
+	const std::shared_ptr<bool> gone = static_cast<navigating_page *>(m_page)->gone;
+	m_page->runJavaScript(QString::fromLatin1(k_unsent_script), QWebEngineScript::ApplicationWorld,
+	                      [alive, gone, free](const QVariant &still) {
+		// No answer at all, from a page that is busy, is not a "no".
+		if ((gone && *gone) || !alive || !still.isValid() || still.toBool())
+			return;
+		alive->m_typed = false;
+		if (free && !alive->in_use())
+			free();
+	});
+}
+
+bool qtwebengine_view::may_close() {
+	if (!m_touched || !m_page || m_close_answer || discarded())
+		return true;
+	// The engine's own way: it runs the page's handler, asks through
+	// `javaScriptConfirm` if that objects, and says the page may go with
+	// `windowCloseRequested`.
+	constexpr int k_answer_ms = 2000;   // of a page that hangs, which can be closed
+	bool may = true, answered = false;
+	QEventLoop wait;
+	QTimer limit;
+	limit.setSingleShot(true);
+	QObject::connect(&limit, &QTimer::timeout, &wait, [&] {
+		qInfo("close: %s does not answer, and is closed", qPrintable(url().host()));
+		wait.quit();
+	});
+	m_close_answer = [&](bool yes) {
+		if (answered)
+			return;
+		answered = true;
+		may = yes;
+		wait.quit();
+	};
+	QPointer<qtwebengine_view> alive(this);
+	auto *page = static_cast<navigating_page *>(m_page);
+	page->on_close_question = [&]() -> bool {
+		limit.stop();
+		const QString name = m_view->title().isEmpty() ? url().host() : m_view->title();
+		QMessageBox box(QMessageBox::Question, tr("Close this page?"),
+		                tr("\"%1\" says it has changes that are not saved.").arg(name), QMessageBox::NoButton,
+		                m_view->window());
+		box.setObjectName("unsaved_question");
+		QPushButton *close = box.addButton(tr("Close Anyway"), QMessageBox::DestructiveRole);
+		close->setObjectName("unsaved_close");
+		QPushButton *stay = box.addButton(tr("Keep Open"), QMessageBox::RejectRole);
+		stay->setObjectName("unsaved_keep");
+		box.setDefaultButton(stay);
+		box.setEscapeButton(stay);
+		box.exec();
+		const bool yes = box.clickedButton() == close;
+		qInfo("close: a page with unsaved changes; %s", yes ? "closed anyway" : "kept");
+		if (alive && alive->m_close_answer)
+			alive->m_close_answer(yes);
+		return yes;
+	};
+	// **Asked again until something answers**: straight after a page was kept
+	// the engine drops the request, and silence closes a page (measured: a
+	// third question within a moment of the second lost the text). One it has
+	// taken is not disturbed by another.
+	QTimer again;
+	QObject::connect(&again, &QTimer::timeout, &wait, [&] {
+		if (limit.isActive() && alive)
+			m_page->triggerAction(QWebEnginePage::RequestClose);
+	});
+	again.start(300);
+	limit.start(k_answer_ms);
+	m_page->triggerAction(QWebEnginePage::RequestClose);
+	if (!answered)
+		wait.exec();
+	if (alive) {
+		m_close_answer = nullptr;
+		page->on_close_question = nullptr;
+	}
+	return may;
+}
+
 bool qtwebengine_view::eventFilter(QObject *watched, QEvent *event) {
+	// What somebody does to the page: the engine's widget under the view.
+	if (watched != m_view) {
+		if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::KeyPress)
+			m_touched = true;
+		const auto *w = qobject_cast<QWidget *>(watched);
+		bool text = false;
+		if (event->type() == QEvent::KeyPress) {
+			const auto *key = static_cast<QKeyEvent *>(event);
+			text = (!key->text().isEmpty() && key->text().at(0).isPrint()) || key->matches(QKeySequence::Paste);
+		} else if (event->type() == QEvent::InputMethod) {
+			text = !static_cast<QInputMethodEvent *>(event)->commitString().isEmpty();
+		}
+		// Into a box, and not a page's own keys: the engine takes text only
+		// while the cursor is in one.
+		if (text && w && w->inputMethodQuery(Qt::ImEnabled).toBool())
+			m_typed = true;
+	}
 	if (watched == m_view && m_view &&
 	    (event->type() == QEvent::Hide || event->type() == QEvent::Show)) {
 		QWidget *input = m_view->focusProxy();
@@ -1524,7 +1647,7 @@ bool qtwebengine_view::is_audible() const {
 bool qtwebengine_view::in_use() const {
 	// The pause between two songs, or a lull in a call, is not the end of it.
 	constexpr qint64 k_lull_ms = 60000;
-	return m_capturing || is_audible() || (m_heard.isValid() && m_heard.elapsed() < k_lull_ms);
+	return m_capturing || m_typed || is_audible() || (m_heard.isValid() && m_heard.elapsed() < k_lull_ms);
 }
 
 void qtwebengine_view::inspect() {

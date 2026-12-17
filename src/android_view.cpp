@@ -11,6 +11,7 @@
 #include <QtGlobal>
 #ifdef Q_OS_ANDROID
 
+#include "unsent_script.h"
 #include "android_view.h"
 #include "android_downloads.h"
 #include "page_key.h"
@@ -1383,6 +1384,27 @@ void android_view::run_probe(const QString &source,
 	  QJniObject::fromString(source).object<jstring>());
 }
 
+void android_view::recheck_use(std::function<void()> free) {
+	if (!m_may_hold_text || m_asking_text)
+		return;
+	m_asking_text = true;
+	const auto settle = [this, free](bool holds) {
+		if (!m_asking_text)
+			return;   // answered already, or given up on
+		m_asking_text = false;
+		if (holds)
+			return;
+		m_may_hold_text = false;
+		free();
+	};
+	run_probe(QString::fromLatin1(k_unsent_script), [settle](const QString &said) {
+		qInfo("view: asked whether text typed into it is still there: \"%s\"", qPrintable(said.left(20)));
+		settle(said == QLatin1String("true"));
+	});
+	// A page that cannot answer does not hold the memory for good.
+	QTimer::singleShot(4000, this, [settle] { settle(false); });
+}
+
 void android_view::run_page_probe(const QString &source,
                                   std::function<void(const QString &)> done) {
 	run_probe(source, std::move(done));
@@ -1700,6 +1722,8 @@ bool android_view::eventFilter(QObject *o, QEvent *e) {
 		m_blocked = open > 0;
 		sync_geometry();
 	}
+	if (o == m_widget && e->type() == QEvent::Show)
+		m_may_hold_text = true;
 	if (o == m_widget) {
 		switch (e->type()) {
 			case QEvent::Resize:

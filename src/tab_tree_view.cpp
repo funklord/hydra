@@ -729,6 +729,22 @@ node *tab_tree_view::page_beside(const QList<node *> &going) const {
 	return nullptr;
 }
 
+// False too where a row went meanwhile: the question waits on a page, and a
+// page can close itself.
+bool tab_tree_view::may_delete(const QList<node *> &going) const {
+	if (!m_may_delete)
+		return true;
+	QStringList ids;
+	for (const node *n : going)
+		ids << n->id;
+	if (!m_may_delete(going))
+		return false;
+	for (qsizetype i = 0; i < going.size(); ++i)
+		if (source_model()->node_by_id(ids.at(i)) != going.at(i))
+			return false;
+	return true;
+}
+
 bool tab_tree_view::confirm_and_remove(node *n, bool clear_current) {
 	tab_tree_model *m = source_model();
 	if (!n || !m)
@@ -751,6 +767,8 @@ bool tab_tree_view::confirm_and_remove(node *n, bool clear_current) {
 	  : QString("Delete \"%1\"?").arg(n->title);
 	if (m_ask_before_delete &&
 	    QMessageBox::question(this, "Delete", what) != QMessageBox::Yes)
+		return false;
+	if (!may_delete({ n }))
 		return false;
 	const QString title = n->title.isEmpty() ? n->url : n->title;
 	emit about_to_delete({ n });
@@ -805,6 +823,8 @@ bool tab_tree_view::confirm_and_remove_selection() {
 	  : QString("Delete %1 selected items?").arg(roots.size());
 	if (m_ask_before_delete &&
 	    QMessageBox::question(this, "Delete", what) != QMessageBox::Yes)
+		return false;
+	if (!may_delete(roots))
 		return false;
 	emit about_to_delete(roots);
 	const int gone = m->remove_nodes(roots, /*remember=*/true);

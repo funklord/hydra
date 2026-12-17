@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <QUrl>
 
 #include <QStringList>
@@ -193,6 +194,14 @@ protected:
 	bool shows_delete_button(const QModelIndex &index) const;
 
 public:
+
+	// Asked before rows are deleted, past the question of Settings: what is
+	// open in them may object. The rows are looked up again after it.
+	void set_may_delete(std::function<bool(const QList<node *> &)> may) { m_may_delete = std::move(may); }
+
+private:
+	bool may_delete(const QList<node *> &going) const;
+	std::function<bool(const QList<node *> &)> m_may_delete;
 
 signals:
 	// The two things the menu offers that this view cannot do itself: opening a

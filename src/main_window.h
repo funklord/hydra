@@ -331,6 +331,9 @@ private slots:
 	// **Watch in Player**: the page's best stream, once any lookup of it is
 	// done (project.md #watch-key). `settle_watch` is the second half.
 	void watch_in_player();
+	// Whether these tabs' pages may go, and those under them: each that says
+	// it has unsaved work is asked about, until one is kept (#unsent-work).
+	bool pages_may_close(const QList<node *> &going);
 	void settle_watch();
 	void look_up_media(bool forced, bool with_login = false, bool updated = false);
 	// What a failed lookup comes to, once there is no newer yt-dlp to try.
@@ -1066,6 +1069,8 @@ public:
 	bool                m_warm_tabs = true;
 	QAction            *m_shield_action = nullptr;
 	QIcon               m_shield_icon;               // without a badge
+	bool                m_asking_pages = false;
+	bool                m_ending       = false;      // by a signal: nobody is asked
 	int                 m_shield_count  = 0;         // what its badge says now
 	QWidget            *m_shield_button = nullptr;   // where Site Controls drops from
 	// **A page's fullscreen, in this window** (desktop; #page-fullscreen-in-place):
