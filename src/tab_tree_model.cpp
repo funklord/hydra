@@ -882,9 +882,11 @@ node *tab_tree_model::add_tab(node *parent, const QString &title,
 	return t;
 }
 
-node *tab_tree_model::adopt_subtree(node *top) {
+node *tab_tree_model::adopt_subtree(node *top, node *parent) {
 	if (!top)
 		return nullptr;
+	if (!parent)
+		parent = m_root;
 	// One count for all of them rather than `unused_id` for each, which looks
 	// from the beginning every time: a file holds thousands.
 	int           next = 1;
@@ -897,11 +899,11 @@ node *tab_tree_model::adopt_subtree(node *top) {
 		while (m_id_index.contains(n->id));
 		waiting << n->children;
 	}
-	const int at = int(m_root->children.size());
-	beginInsertRows(QModelIndex(), at, at);
-	top->parent = m_root;
-	m_root->children << top;
-	renumber(m_root);
+	const int at = int(parent->children.size());
+	beginInsertRows(index_for_node(parent), at, at);
+	top->parent = parent;
+	parent->children << top;
+	renumber(parent);
 	reindex();
 	endInsertRows();
 	emit structure_changed();

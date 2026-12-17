@@ -139,9 +139,9 @@ public:
 	node *add_tab(node *parent, const QString &title, const QString &url);
 
 	// Take a whole subtree made outside the tree -- a bookmarks file that was
-	// read -- as the last thing in it, and give every node in it an id. The
-	// tree owns it afterwards.
-	node *adopt_subtree(node *top);
+	// read -- as the last thing in it, or in `parent`, and give every node in
+	// it an id. The tree owns it afterwards.
+	node *adopt_subtree(node *top, node *parent = nullptr);
 
 	// Create or replace the mirror folder for `source`, holding `tabs`.
 	//

@@ -25,6 +25,10 @@
 #include "find_bar.h"
 #include "zoom_store.h"
 #include <QSaveFile>
+#include <QSysInfo>
+#ifdef Q_OS_ANDROID
+#include <QJniObject>
+#endif
 #include <QFile>
 #include "tab_tree_model.h"
 #include "tab_tree_view.h"
@@ -106,6 +110,8 @@
 #include "android_intents.h"
 #endif
 #include "bookmark_file.h"
+#include "document_file.h"
+#include "tab_bundle.h"
 #include "tray.h"
 #include "mirror.h"
 #include "consent_blocker.h"
@@ -2095,6 +2101,25 @@ QMenuBar *main_window::build_menu_bar() {
 	marks_out->setStatusTip(tr("Write every tab and folder to a file any browser imports as bookmarks"));
 	import_menu->addSeparator();
 #endif
+	// The phone's as well: its tabs are brought to the desktop this way
+	// (holder, 2026-12-17; #tab-bundle). Android's picker goes by kinds of
+	// file and knows none of ours.
+	QAction *tabs_out = import_menu->addAction(tr("&All Tabs for Another Hydra..."), this, [this] {
+		const QString path = QFileDialog::getSaveFileName(
+		  this, tr("Save every tab for another Hydra"), QStringLiteral("hydra-tabs.json"), tr("All files (*)"));
+		if (!path.isEmpty())
+			export_tabs(path);
+	});
+	tabs_out->setObjectName("export_tabs");
+	tabs_out->setStatusTip(tr("Write every tab, with its folder and where it has been, to a file another Hydra merges"));
+	QAction *tabs_in = import_menu->addAction(tr("Tabs from Another &Hydra..."), this, [this] {
+		const QString path = QFileDialog::getOpenFileName(this, tr("Tabs saved by another Hydra"), QString(), tr("All files (*)"));
+		if (!path.isEmpty())
+			import_tabs(path);
+	});
+	tabs_in->setObjectName("import_tabs");
+	tabs_in->setStatusTip(tr("Merge the tabs of a phone or another computer into a folder of their own"));
+	import_menu->addSeparator();
 
 	QAction *save_act = file_menu->addAction("&Save Tree", QKeySequence::Save,
 	                                         this, &main_window::flush_tree);
@@ -8392,6 +8417,50 @@ bool main_window::import_bookmarks(const QString &path) {
 	if (got.left_out)
 		said += QLatin1Char(' ') + tr("%n left out: scripts and other browsers' own pages.", nullptr, got.left_out);
 	show_message(said, 12000);
+	return true;
+}
+
+// What this Hydra is called to another: the phone's model, or the computer.
+static QString this_machine() {
+#ifdef Q_OS_ANDROID
+	const QString model = QJniObject::getStaticObjectField("android/os/Build", "MODEL", "Ljava/lang/String;").toString();
+	return model.isEmpty() ? QStringLiteral("a phone") : model;
+#else
+	return QSysInfo::machineHostName();
+#endif
+}
+
+bool main_window::export_tabs(const QString &path) {
+	int              tabs = 0;
+	const QByteArray all  = tab_bundle::write(m_model->root(), this_machine(), &tabs);
+	QString          why;
+	if (!document_file::write(path, all, &why)) {
+		show_message(tr("Could not write the tabs: %1").arg(why), 12000);
+		return false;
+	}
+	qInfo("tabs: %d written for another Hydra, %lld bytes", tabs, qint64(all.size()));
+	show_message(tr("%n tab(s) written. In the other Hydra: File > Import and Export > Tabs from Another Hydra.", nullptr, tabs),
+	             20000);
+	return true;
+}
+
+bool main_window::import_tabs(const QString &path) {
+	QFile file(path);
+	if (!file.open(QIODevice::ReadOnly)) {
+		show_message(tr("Could not read %1: %2").arg(path, file.errorString()), 12000);
+		return false;
+	}
+	const tab_bundle::contents    got = tab_bundle::read(document_file::whole(file));
+	const std::unique_ptr<node>   held(got.top);
+	if (!got.top) {
+		show_message(got.error, 12000);
+		return false;
+	}
+	const tab_bundle::merged done = tab_bundle::merge(m_model, got);
+	m_tree->reveal_ids({ done.folder->id });
+	m_tree->show_node(done.folder);
+	show_message(tr("%n new tab(s) from %1, in \"%2\"; %3 were there already.", nullptr, done.added)
+	               .arg(got.from, done.folder->title).arg(done.known), 15000);
 	return true;
 }
 

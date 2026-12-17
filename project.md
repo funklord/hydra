@@ -1337,6 +1337,35 @@ relay that hid Ollama's own paths, `llama3.2:3b` was found, named and answered.
 llama.cpp's server itself is not on this machine and has not been tried; the
 404 that `test_probe`'s stand-in gives is the one in its source.
 
+## One Hydra's tabs merged into another's (2026-12-17) {#tab-bundle}
+
+Status:  settled 2026-12-17
+Decides: tab-bundle
+
+Asked whether the phone should follow the desktop's tabs, the holder:
+"Eventually yes, but first we gotta extract all the data and merge it into a
+folder onto the desktop." This is the first half. File ▸ Import and Export ▸
+*All Tabs for Another Hydra...* writes every tab, on a phone through Android's
+picker; *Tabs from Another Hydra...* merges them.
+
+- **A file, and not the link**, since the two are not paired yet and a file goes
+  any way a person likes. It is what following would carry later.
+- **All of it but what only the engine reads**: folders, names, addresses,
+  dates, tags, pins and where each tab had been. Not a page's own saved state,
+  which the phone's engine and the desktop's cannot read of each other, and not
+  what another browser mirrors.
+- **Into one folder, *Tabs from* the phone's name**, carrying a tag that says
+  whose it is, so it is found again moved or under another name.
+- **Merged again, nothing is made twice and nothing goes.** A tab is known by
+  its address wherever in the folder it now stands; a new one goes to its folder
+  of the same name; a name given here stays, a newer date and a longer past are
+  taken, and what was closed on the phone is here still. Two of one address
+  there are two here.
+- The desktop's own tabs are never touched, even at the same address.
+
+Still to come is following: which side a closed tab is closed on, and how often,
+are questions this did not have to answer.
+
 ## A bookmarks file, in and out (2026-12-17) {#bookmark-file}
 
 Status:  settled 2026-12-17
@@ -1879,6 +1908,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | Media assembly | `hls_playlist.{h,cpp}`, `hls_assembler.{h,cpp}`, `stream_assembly.{h,cpp}`, `network_fetcher.{h,cpp}`, `local_proxy.{h,cpp}`, `capture_source.{h,cpp}` | segments to one file, and a recording in progress presented as a download |
 | Tray icon | `tray.{h,cpp}` | the way back to a closed window, and the way out |
 | KeePass files | `kdbx_file.{h,cpp}`, `vault.{h,cpp}`, `vault_window.{h,cpp}` | a `.kdbx` opened, changed and written by Hydra itself, and pages filled from it |
+| Tabs between two Hydras | `tab_bundle.{h,cpp}`, `document_file.{h,cpp}` | every tab to a file and merged from one; reading and writing what Android's picker gives |
 | Bookmarks file | `bookmark_file.{h,cpp}` | the HTML file every browser exports and imports, into the tree and out of it |
 | Session import | `session_import.{h,cpp}`, `session_mirror.{h,cpp}` | another browser's open tabs, read and then followed |
 | Settings file | `settings_bundle.{h,cpp}` | everything on the settings pages plus site exceptions and accepted rules, in one INI you can read and carry |

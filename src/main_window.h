@@ -820,6 +820,10 @@ public:
 	// says in the status bar what came of it.
 	bool import_bookmarks(const QString &path);
 	bool export_bookmarks(const QString &path);
+	// Every tab to a file for another Hydra, and another's merged into a
+	// folder of its own here (tab_bundle.h).
+	bool export_tabs(const QString &path);
+	bool import_tabs(const QString &path);
 	// A line in the status bar, for `timeout_ms` (0: until replaced). For a
 	// component that adds to the window (mirror.h).
 	void show_message(const QString &text, int timeout_ms);

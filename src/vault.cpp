@@ -1,6 +1,7 @@
 #include "vault.h"
 
 #include "data_dirs.h"
+#include "document_file.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -12,34 +13,8 @@
 
 #include <algorithm>
 
-// **A document Android's picker gave has an address and no place**: nothing can
-// be put beside it or renamed over it, only written into.
-static bool is_document(const QString &path) { return path.startsWith(QLatin1String("content:")); }
-
-// **To its end, and not to the size it is said to have**: Android goes on
-// giving a document's old size after another program has written it, and
-// `readAll` stops there, which made a good file look cut off (2026-12-17).
-static QByteArray whole(QFile &f) {
-	QByteArray all;
-	for (;;) {
-		const QByteArray piece = f.read(1 << 16);
-		if (piece.isEmpty())
-			return all;
-		all += piece;
-	}
-}
-
-// **Cut to its length by hand.** Qt opens a document with Android's "w", which
-// keeps what was in it, whatever `Truncate` says (6.12.0,
-// androidcontentfileengine.cpp): a shorter file went in and the old one's end
-// stayed behind it (2026-12-17).
-static bool write_document(const QString &path, const QByteArray &bytes, QString *why) {
-	QFile      out(path);
-	const bool ok = out.open(QIODevice::WriteOnly | QIODevice::Truncate) && out.write(bytes) == bytes.size() &&
-	                out.flush() && out.resize(bytes.size());
-	*why = ok ? QString() : out.errorString();
-	return ok;
-}
+using document_file::is_document;
+using document_file::whole;
 
 // What the vault's thread holds, and no other touches once it is made.
 struct vault::open_file {
@@ -120,7 +95,7 @@ struct vault::open_file {
 				}
 			}
 			QString    why;
-			const bool ok = write_document(path, bytes, &why);
+			const bool ok = document_file::write(path, bytes, &why);
 			// **Looked at more than once**: the program behind the document may
 			// be busy with it, or just starting again, and what was written
 			// would be undone for that.
@@ -138,7 +113,7 @@ struct vault::open_file {
 				         ok ? "no error said" : qPrintable(why), qint64(there.size()), qint64(bytes.size()), qPrintable(kept));
 				bool as_it_was = seen && !as_read.isEmpty() && there == as_read;
 				if (!as_it_was && !as_read.isEmpty())
-					as_it_was = write_document(path, as_read, &why);
+					as_it_was = document_file::write(path, as_read, &why);
 				*error = as_it_was ? vault::tr("The password file could not be written, and is as it was.")
 				                   : vault::tr("The password file could not be written, and may be damaged. The one before is "
 				                               "kept by Hydra: %1.").arg(kept);

@@ -243,6 +243,11 @@ int main(int argc, char *argv[]) {
 		check(w.import_bookmarks(in), "it is read");
 		const QString said = w.findChild<QStatusBar *>()->currentMessage();
 		check(said.contains("bookmarks.html") && said.contains("1 left out"), "and says so: " + said);
+		// And another Hydra's tabs, with what this one's phone would write.
+		const QString tabs = dir.filePath("tabs.json");
+		check(w.export_tabs(tabs) && w.import_tabs(tabs), "every tab to a file, and merged from one");
+		check(w.findChild<QStatusBar *>()->currentMessage().contains("Tabs from "),
+		      "which says where they are");
 		check(w.export_bookmarks(out), "the tree is written");
 		QFile g(out);
 		const QByteArray html = g.open(QIODevice::ReadOnly) ? g.readAll() : QByteArray();
