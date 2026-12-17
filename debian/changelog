@@ -1,3 +1,22 @@
+hydra-browser (0.72-042) unstable; urgency=medium
+
+  * Window: closing it can leave Hydra in the tray, watching Messenger;
+    Settings > Tabs says whether it does. Quit from the tray or File > Quit.
+  * Tabs: File > Import and Export writes every tab for another Hydra, and
+    merges another's into a folder of its own, again and again without
+    doubles. The phone's tabs come to the desktop this way.
+  * Phone: KeePass files open and are made there too; the one before each
+    change is kept, and offered where a file does not open.
+  * Phone: Back is taken ahead of Qt, which could stop the program for good
+    when Back came as a drop-down opened. Settings export and import work
+    through Android's picker.
+  * Messenger: exact times from each message, honest gaps, slow
+    conversations waited for, and Facebook asked no more than counted.
+  * A page whose title looks like markup is shown as its words.
+  * The local model may be llama.cpp's own server, named by its file.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 18 Dec 2026 00:26:00 +0100
+
 hydra-browser (0.72-041) unstable; urgency=medium
 
   * Passwords: Tools > Passwords > KeePass File opens a .kdbx file in Hydra
