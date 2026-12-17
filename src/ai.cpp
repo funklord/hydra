@@ -108,7 +108,7 @@ static ai_provider *choose(ai_providers *ai, ai_choice mode, QString *why) {
 				return ai->local;
 			if (why)
 				*why = "No local model is answering, and the AI backend is set "
-				       "to local only. Start Ollama, or change it in Settings.";
+				       "to local only. Start Ollama or the server set in Settings, or change it there.";
 			return nullptr;
 
 		case ai_choice::external:
@@ -211,7 +211,7 @@ void ai_routine_local(QObject *owner, std::function<void(ai_provider *)> ready) 
 
 QString ai_model_id(const ai_provider *provider) {
 	if (const auto *o = qobject_cast<const ollama_provider *>(provider))
-		return "Ollama " + o->model();
+		return (o->is_ollama() ? "Ollama " : "Local ") + o->model();
 	return provider ? provider->name() : QString();
 }
 
@@ -355,7 +355,7 @@ ai_page::ai_page(ai_providers *ai)
 	// four lines apart, read as two facts and send the reader back to compare
 	// them.
 
-	v->addWidget(section_heading(tr("Local model (Ollama)"), page));
+	v->addWidget(section_heading(tr("Local model"), page));
 	m_ollama_url = new QLineEdit(page);
 	m_ollama_url->setObjectName("ollama_url");
 	m_ollama_url->setPlaceholderText("http://localhost:11434");
@@ -365,7 +365,7 @@ ai_page::ai_page(ai_providers *ai)
 	// dialog opened.
 	connect(m_ollama_url, &QLineEdit::textChanged, this,
 	         &ai_page::update_ai_state);
-	v->addWidget(settings_row(tr("Endpoint"), tr("Where Ollama is listening."),
+	v->addWidget(settings_row(tr("Endpoint"), tr("Where Ollama is listening, or llama.cpp's server, or another with OpenAI's API."),
 	                           m_ollama_url, page, /*wide=*/true));
 	m_ollama_model = new QLineEdit(page);
 	m_ollama_model->setObjectName("ollama_model");

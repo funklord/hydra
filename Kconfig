@@ -45,7 +45,7 @@ config KIOSK
 	  kiosk settings are kept, unread.
 
 config AI
-	bool "AI backends: a local model through Ollama, and Claude"
+	bool "AI backends: a local model (Ollama, llama.cpp), and Claude"
 	default y
 	help
 	  The two backends the AI features ask -- the tree reorganizer,

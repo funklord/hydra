@@ -95,6 +95,64 @@ int main(int argc, char **argv) {
 		stub.models = before;
 	}
 
+	section("a server with OpenAI's API, as llama.cpp's is");
+	for (const auto kind : { ollama_stub::kind::chat, ollama_stub::kind::chat_with_tags }) {
+		const char *which = kind == ollama_stub::kind::chat ? "as llama.cpp's" : "with Ollama's list as well";
+		ollama_stub other;
+		other.is          = kind;
+		other.models      = { "qwen3-4b.gguf" };
+		other.chat_answer = QJsonDocument::fromJson(
+		  R"({"choices":[{"message":{"role":"assistant","reasoning_content":"hm","content":"four"}}]})").object();
+		const QUrl at(other.start());
+		const auto ask = [](ollama_provider &p) {
+			QString said;
+			QEventLoop loop;
+			QObject::connect(&p, &ai_provider::finished, &loop, [&](const QString &t) { said = "+" + t; loop.quit(); });
+			QObject::connect(&p, &ai_provider::failed, &loop, [&](const QString &t) { said = "-" + t; loop.quit(); });
+			QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+			p.send("be brief", "2+2?");
+			loop.exec();
+			return said;
+		};
+		ollama_provider p;
+		p.set_endpoint(at);
+		check(p.probe_now() && !p.is_ollama() && p.ready() && p.model() == "qwen3-4b.gguf",
+		      QString("%1: found, and its one model taken").arg(which));
+		check(p.name() == "Local model (qwen3-4b.gguf)" && !p.is_external(), "called what it is: " + p.name());
+		p.set_sampling(0, 7);
+		const QString said = ask(p);
+		const QJsonArray turns = other.asked.value("messages").toArray();
+		check(said == "+four" && other.seen.last() == "/v1/chat/completions", "asked there, and answered: " + said);
+		check(turns.size() == 2 && turns[0].toObject().value("role") == "system" &&
+		      turns[0].toObject().value("content") == "be brief" && turns[1].toObject().value("content") == "2+2?" &&
+		      other.asked.value("model") == "qwen3-4b.gguf" && other.asked.value("stream") == false &&
+		      other.asked.value("seed") == 7, "with both prompts, the model and the seed");
+
+		ollama_provider blind;   // the model check asks without probing
+		blind.set_endpoint(at);
+		blind.set_model("qwen3-4b.gguf");
+		check(ask(blind) == "+four" && !blind.is_ollama(), "asked without a probe first, it finds its way");
+
+		other.chat_answer = QJsonDocument::fromJson(R"({"error":{"code":500,"message":"context is full"}})").object();
+		const QString why = ask(p);
+		check(why == "-The model server could not answer: context is full", "its own reason is said: " + why);
+		ollama_provider chosen;
+		chosen.set_endpoint(at);
+		chosen.set_model("llama3");
+		chosen.set_model_chosen(true);
+		chosen.probe_now();
+		QString no;
+		const bool refused = !chosen.ready(&no);
+		check(refused && no.contains("qwen3-4b.gguf"), "a chosen model it has not is said: " + no);
+	}
+	{
+		stub.generate_status = 200;
+		ollama_provider p;
+		p.set_endpoint(QUrl(up));
+		check(p.probe_now() && p.is_ollama(), "and Ollama is still Ollama");
+		stub.generate_status = 404;
+	}
+
 	section("at low load a smaller model of the same family answers");
 	{
 		const qint64 gb = 1000000000;

@@ -1215,6 +1215,35 @@ WebEngine history. Neither is a thing to adopt while reading the function.
   imported as -- passed throughout, because entry 0 happens to hold the same
   url. Only the explicit `== 2` catches it.
 
+## The local model may be llama.cpp's, or another server's (2026-12-17) {#model-server}
+
+Status:  settled 2026-12-17
+Decides: model-server
+
+**The design named Ollama and llama.cpp, and only Ollama was spoken** (found by
+walking the architecture against the code). The endpoint is a free field in
+Settings, so the address of a `llama-server` could be typed there and every
+request then failed. `ollama_provider` speaks both now, and the probe finds out
+which: nobody is asked to know.
+
+- **A server that knows nothing of Ollama's `/api/tags` is asked for
+  `/v1/models`**, within the same time allowed. llama.cpp's is one: its route
+  list has neither `/api/tags` nor `/api/generate` (read 2026-12-17). One that
+  does answer `/api/tags`, but with OpenAI's `data` list, is taken for what it
+  is and not for Ollama.
+- **The model check asks without probing first**, so a question that finds
+  nothing at Ollama's address is asked again at `/v1/chat/completions`. Ollama's
+  own "no such model" is a 404 as well, with its reason as a string, and is
+  left as the answer it is.
+- **The load knob does nothing there**: cores and memory are fixed when such a
+  server is started. Nor can it download a model, and the picker says so.
+- No API key is sent; a server that asks for one is refused with its own words.
+
+Held against a real model: Ollama has this API beside its own, and through a
+relay that hid Ollama's own paths, `llama3.2:3b` was found, named and answered.
+llama.cpp's server itself is not on this machine and has not been tried; the
+404 that `test_probe`'s stand-in gives is the one in its source.
+
 ## A bookmarks file, in and out (2026-12-17) {#bookmark-file}
 
 Status:  settled 2026-12-17

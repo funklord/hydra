@@ -3,6 +3,7 @@
 #include "ai_provider.h"
 
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QPointer>
 #include <QStringList>
@@ -11,7 +12,9 @@
 class QNetworkAccessManager;
 class QNetworkReply;
 
-// Local-model backend: Ollama (architecture doc sec 9.1). On loopback nothing
+// Local-model backend (architecture doc sec 9.1): Ollama, or any server that
+// speaks OpenAI's API as llama.cpp's own does. The probe finds out which of the
+// two is at the endpoint (project.md, #model-server). On loopback nothing
 // leaves the machine, which is why this is the default when it is reachable --
 // but the endpoint is a free-text setting, so that is a question to ask rather
 // than a property to assume. See `endpoint_is_local`.
@@ -30,6 +33,11 @@ public:
 	// over the Send button, *"local provider; nothing leaves this machine"*
 	// before sending a tab tree over the network.
 	bool is_external() const override { return !endpoint_is_local(m_endpoint); }
+
+	// Whether what answered last is Ollama, which can also be asked to download
+	// a model, to use fewer cores and to let go of its memory. The other kind
+	// runs what it was started with.
+	bool is_ollama() const { return !m_chat_api; }
 
 	// Whether `url` names this machine.
 	//
@@ -69,7 +77,10 @@ public:
 	                             const QHash<QString, qint64> &sizes);
 	// The model a request names now: `model()`, or the lighter one above.
 	QString answering_model() const;
-	// What `send` posts, separate so it can be checked without a server.
+	// What `send` posts to each kind, separate so it can be checked without a
+	// server.
+	QJsonObject chat_body(const QString &system_prompt,
+	                      const QString &user_prompt) const;
 	QJsonObject request_body(const QString &system_prompt,
 	                         const QString &user_prompt) const;
 
@@ -154,7 +165,12 @@ signals:
 public:
 
 private:
+	void post(const QString &system_prompt, const QString &user_prompt);
+	void probe_chat_api(int remaining_ms);
+	void read_models(const QJsonArray &list, const QString &key);
+
 	QNetworkAccessManager *m_net = nullptr;
+	bool    m_chat_api = false;   // OpenAI's API, not Ollama's own
 	QPointer<QNetworkReply> m_reply;
 	QUrl    m_endpoint = QUrl("http://localhost:11434");
 	int     m_load = 100;

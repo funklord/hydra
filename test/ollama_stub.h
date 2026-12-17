@@ -32,6 +32,14 @@ public:
 	// What /api/generate answers: 404 unless a suite says otherwise.
 	int        generate_status = 404;
 	QByteArray generate_body;
+	// What /v1/chat/completions answers; an `error` in it goes out as a 500.
+	QJsonObject chat_answer;
+
+	// Another kind of server: one with OpenAI's API, as llama.cpp's, whose
+	// questions go to /v1/chat/completions; and one that has that and lists
+	// its models at Ollama's address as well.
+	enum class kind { ollama, chat, chat_with_tags } is = kind::ollama;
+	QJsonObject asked;   // the last question's body
 
 	// The base url, once listening. Empty when it could not.
 	QString start() {
@@ -55,12 +63,48 @@ protected:
 			if (end < 0)
 				return;
 			const QByteArray head = buf.left(end);
+			int length = 0;
+			for (const QByteArray &line : head.split('\n'))
+				if (line.toLower().startsWith("content-length:"))
+					length = line.mid(15).trimmed().toInt();
+			if (buf.size() < end + 4 + length)
+				return;
+			const QByteArray sent = buf.mid(end + 4, length);
 			m_buf.remove(s);
 
 			const int sp = head.indexOf(' ') + 1;
 			const QString path =
 			  QString::fromUtf8(head.mid(sp, head.indexOf(' ', sp) - sp));
 			seen << path;
+			if (length)
+				asked = QJsonDocument::fromJson(sent).object();
+			if (is != kind::ollama) {
+				QJsonArray data, names;
+				for (const QString &m : models) {
+					data << QJsonObject{ { "id", m }, { "object", "model" } };
+					names << QJsonObject{ { "name", m }, { "model", m } };
+				}
+				int        status = 200;
+				QJsonObject said{ { "object", "list" }, { "data", data } };
+				if (path == QLatin1String("/api/tags") && is == kind::chat_with_tags)
+					said.insert("models", names);
+				else if (path == QLatin1String("/v1/chat/completions"))
+					said = chat_answer;
+				else if (path != QLatin1String("/v1/models")) {
+					status = 404;
+					said   = QJsonDocument::fromJson(
+					  R"({"error":{"code":404,"message":"File Not Found","type":"not_found_error"}})").object();
+				}
+				if (said.contains("error") && status == 200)
+					status = 500;
+				const QByteArray body = QJsonDocument(said).toJson(QJsonDocument::Compact);
+				s->write("HTTP/1.1 " + QByteArray::number(status) +
+				          " Status\r\nContent-Type: application/json\r\nContent-Length: " +
+				          QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+				s->flush();
+				s->disconnectFromHost();
+				return;
+			}
 
 			if (path.startsWith(QLatin1String("/api/generate")) && generate_status != 404) {
 				s->write("HTTP/1.1 " + QByteArray::number(generate_status) +

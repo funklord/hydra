@@ -226,6 +226,9 @@ model_picker_dialog::model_picker_dialog(const QUrl &endpoint, const QString &cu
 		if (!reachable)
 			m_state->setText(QStringLiteral("Ollama is not answering at %1: start it to download or check a model.")
 			                   .arg(m_endpoint.toString()));
+		else if (!m_probe->is_ollama())
+			m_state->setText(QStringLiteral("The server at %1 runs the model it was started with; only Ollama downloads them.")
+			                   .arg(m_endpoint.toString()));
 		installed_now(m_probe->models());
 	});
 
@@ -371,7 +374,7 @@ void model_picker_dialog::update_buttons() {
 	const QString tag = selected_tag();
 	const bool busy = m_pull->busy() || m_check->busy();
 	const bool here = m_installed.contains(tag) || m_installed.contains(tag + QStringLiteral(":latest"));
-	m_get->setEnabled(!tag.isEmpty() && !here && !busy);
+	m_get->setEnabled(!tag.isEmpty() && !here && !busy && m_probe->is_ollama());
 	m_run->setEnabled(here && !busy);
 	m_stop->setEnabled(busy);
 	const QTreeWidgetItem *it = m_table->currentItem();

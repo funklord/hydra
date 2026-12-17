@@ -1,5 +1,6 @@
 #include "ollama_provider.h"
 
+#include <QElapsedTimer>
 #include <QHostAddress>
 #include <QJsonArray>
 
@@ -66,8 +67,8 @@ QString ollama_provider::name() const {
 	  ? m_model
 	  : QString("%1, lighter than %2 at %3% load").arg(answering, m_model).arg(m_load);
 	const QString what = endpoint_is_local(m_endpoint)
-	  ? QString("Local model (Ollama, %1").arg(which)
-	  : QString("Ollama on %1 (%2").arg(m_endpoint.host(), which);
+	  ? QString(m_chat_api ? "Local model (%1" : "Local model (Ollama, %1").arg(which)
+	  : QString(m_chat_api ? "Model server on %1 (%2" : "Ollama on %1 (%2").arg(m_endpoint.host(), which);
 	if (m_reachable && !m_models.isEmpty() && !has_model(m_model))
 		return what + QString(" \u2014 not installed)");
 	return what + ")";
@@ -85,9 +86,13 @@ bool ollama_provider::ready(QString *reason) const {
 	// the accessor was right and the class it belongs to was not using it.
 	if (!m_models.isEmpty() && !has_model(m_model)) {
 		if (reason)
-			*reason = QString("Ollama is running but does not have \"%1\". "
-			                   "Pull it, or pick one it has in Settings.")
-			              .arg(m_model);
+			*reason = (m_chat_api
+			             ? QString("The model server is running but does not have \"%1\". "
+			                       "It has %2: name that in Settings.")
+			                 .arg(m_model, m_models.join(QStringLiteral(", ")))
+			             : QString("Ollama is running but does not have \"%1\". "
+			                       "Pull it, or pick one it has in Settings.")
+			                 .arg(m_model));
 		return false;
 	}
 	return true;
@@ -114,35 +119,73 @@ bool ollama_provider::available() const {
 	return m_reachable;
 }
 
+void ollama_provider::read_models(const QJsonArray &list, const QString &key) {
+	for (const QJsonValue &v : list) {
+		const QJsonObject m = v.toObject();
+		m_models << m.value(key).toString();
+		if (m.contains("size"))
+			m_sizes.insert(m_models.last(), qint64(m.value("size").toDouble()));
+	}
+	// An unchosen default the server does not have: one it does.
+	if (!m_model_chosen && !m_models.isEmpty() && !has_model(m_model)) {
+		const QString got = default_among(m_model, m_models);
+		if (!got.isEmpty())
+			m_model = got;
+	}
+}
+
 void ollama_provider::probe() {
 	QNetworkRequest req(m_endpoint.resolved(QUrl("/api/tags")));
 	QNetworkReply *reply = m_net->get(req);
-	connect(reply, &QNetworkReply::finished, this, [this, reply] {
-		m_reachable = (reply->error() == QNetworkReply::NoError);
+	QElapsedTimer since;
+	since.start();
+	connect(reply, &QNetworkReply::finished, this, [this, reply, since] {
+		reply->deleteLater();
+		m_reachable = false;
 		m_models.clear();
 		m_sizes.clear();
-		if (m_reachable) {
-			// The same reply, read rather than discarded.
-			const QJsonObject root =
-			    QJsonDocument::fromJson(reply->readAll()).object();
-			for (const QJsonValue &v : root.value("models").toArray()) {
-				const QJsonObject m = v.toObject();
-				m_models << m.value("name").toString();
-				if (m.contains("size"))
-					m_sizes.insert(m_models.last(), qint64(m.value("size").toDouble()));
-			}
-			// An unchosen default Ollama does not have: one it does.
-			if (!m_model_chosen && !m_models.isEmpty() && !has_model(m_model)) {
-				const QString got = default_among(m_model, m_models);
-				if (!got.isEmpty())
-					m_model = got;
-			}
+		const QJsonObject root = QJsonDocument::fromJson(reply->readAll()).object();
+		if (reply->error() == QNetworkReply::NoError) {
+			// **An answer here is not yet Ollama**: a server may list its models
+			// at Ollama's address for programs that look there, and have nothing
+			// at the address Ollama is asked questions at. OpenAI's list, in
+			// `data`, is what Ollama's answer does not have.
+			m_reachable = true;
+			m_chat_api  = root.value("data").isArray();
+			if (m_chat_api)
+				read_models(root.value("data").toArray(), QStringLiteral("id"));
+			else
+				read_models(root.value("models").toArray(), QStringLiteral("name"));
+		} else if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid()) {
+			// A server, which knows nothing of Ollama's address.
+			probe_chat_api(m_probe_timeout - int(since.elapsed()));
+			return;
 		}
-		reply->deleteLater();
 		emit probe_finished(m_reachable);
 	});
 	// Don't let a host that never answers hang the probe.
 	QTimer::singleShot(m_probe_timeout, reply, [reply] {
+		if (reply->isRunning())
+			reply->abort();
+	});
+}
+
+void ollama_provider::probe_chat_api(int remaining_ms) {
+	QNetworkReply *reply = m_net->get(QNetworkRequest(m_endpoint.resolved(QUrl("/v1/models"))));
+	connect(reply, &QNetworkReply::finished, this, [this, reply] {
+		reply->deleteLater();
+		const QJsonObject root = QJsonDocument::fromJson(reply->readAll()).object();
+		// The list, and not only an answer: any web server has some page here.
+		if (reply->error() == QNetworkReply::NoError && root.value("data").isArray()) {
+			m_reachable = true;
+			m_chat_api  = true;
+			read_models(root.value("data").toArray(), QStringLiteral("id"));
+		}
+		qDebug("ai: %s is %s", qPrintable(m_endpoint.toString(QUrl::RemoveUserInfo)),
+		       m_reachable ? "a model server with OpenAI's API" : "a server, and not of models");
+		emit probe_finished(m_reachable);
+	});
+	QTimer::singleShot(qMax(1, remaining_ms), reply, [reply] {
 		if (reply->isRunning())
 			reply->abort();
 	});
@@ -216,17 +259,37 @@ QJsonObject ollama_provider::request_body(const QString &system_prompt,
 	return body;
 }
 
+QJsonObject ollama_provider::chat_body(const QString &system_prompt,
+                                       const QString &user_prompt) const {
+	QJsonArray messages;
+	if (!system_prompt.isEmpty())
+		messages << QJsonObject{ { "role", "system" }, { "content", system_prompt } };
+	messages << QJsonObject{ { "role", "user" }, { "content", user_prompt } };
+	QJsonObject body{ { "model", answering_model() }, { "messages", messages }, { "stream", false } };
+	if (m_temperature >= 0)
+		body.insert("temperature", m_temperature);
+	if (m_seed >= 0)
+		body.insert("seed", m_seed);
+	return body;
+}
+
 void ollama_provider::send(const QString &system_prompt, const QString &user_prompt) {
 	cancel();
-	const QJsonObject body = request_body(system_prompt, user_prompt);
+	post(system_prompt, user_prompt);
+}
 
-	QNetworkRequest req(m_endpoint.resolved(QUrl("/api/generate")));
+void ollama_provider::post(const QString &system_prompt, const QString &user_prompt) {
+	const bool        chat = m_chat_api;
+	const QJsonObject body = chat ? chat_body(system_prompt, user_prompt)
+	                              : request_body(system_prompt, user_prompt);
+
+	QNetworkRequest req(m_endpoint.resolved(QUrl(chat ? "/v1/chat/completions" : "/api/generate")));
 	req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 
 	req.setTransferTimeout(m_reply_timeout);
 	m_reply = m_net->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
 	QNetworkReply *reply = m_reply;
-	connect(reply, &QNetworkReply::finished, this, [this, reply] {
+	connect(reply, &QNetworkReply::finished, this, [this, reply, chat, system_prompt, user_prompt] {
 		reply->deleteLater();
 		// Cancelled is a caller's choice; otherwise a cancelled operation is
 		// the transfer timeout, and says so rather than "Operation canceled".
@@ -235,22 +298,35 @@ void ollama_provider::send(const QString &system_prompt, const QString &user_pro
 			emit failed(timed_out());
 			return;
 		}
+		const QString     who = chat ? QStringLiteral("The model server") : QStringLiteral("Ollama");
+		const QJsonObject o   = QJsonDocument::fromJson(reply->readAll()).object();
 		if (reply->error() != QNetworkReply::NoError) {
-			// **Ollama's own reason, where it gave one.** A 500 said only
+			// **The server's own reason, where it gave one.** A 500 said only
 			// "Internal Server Error" while the body said why -- on
 			// 2026-10-23, that the model could not be loaded for want of
-			// GPU memory, which is the one thing a person can act on.
-			const QString reason = QJsonDocument::fromJson(reply->readAll())
-			                           .object().value("error").toString().trimmed();
+			// GPU memory, which is the one thing a person can act on. Ollama's
+			// is a string, OpenAI's an object with the string in it.
+			const QJsonValue error  = o.value("error");
+			const QString    reason = (error.isObject() ? error.toObject().value("message") : error)
+			                            .toString().trimmed();
+			// Nothing at Ollama's address, and not Ollama saying that it has no
+			// such model: a caller that did not probe first, the model check's.
+			if (!chat && reply->error() == QNetworkReply::ContentNotFoundError && !error.isString()) {
+				qDebug("ai: nothing at Ollama's address; asking with OpenAI's API");
+				m_chat_api = true;
+				post(system_prompt, user_prompt);
+				return;
+			}
 			emit failed(reason.isEmpty()
-			              ? QString("Ollama request failed: %1").arg(reply->errorString())
-			              : QString("Ollama could not answer: %1").arg(reason));
+			              ? QString("%1 request failed: %2").arg(who, reply->errorString())
+			              : QString("%1 could not answer: %2").arg(who, reason));
 			return;
 		}
-		const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
-		const QString text = o.value("response").toString();
+		const QString text = chat
+		  ? o.value("choices").toArray().at(0).toObject().value("message").toObject().value("content").toString()
+		  : o.value("response").toString();
 		if (text.isEmpty())
-			emit failed("Ollama returned an empty response.");
+			emit failed(QString("%1 returned an empty response.").arg(who));
 		else
 			emit finished(text);
 	});

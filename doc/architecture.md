@@ -99,6 +99,8 @@ Node {
 }
 ```
 
+`policy` is **not built**: a rule belongs to a site (§7.2), and the cookie filter and the interceptor answer by address, not by tab. Nothing has needed two tabs of one site under different rules.
+
 ### 4.2 Node types and where their weight lives
 
 The three leaf types differ only in how much runtime weight they carry, and that weight is always attached *locally by `id`*, never embedded in the node metadata that travels:
@@ -312,7 +314,7 @@ Kiosk extras that turn "a fullscreen page" into a deployable kiosk, each a few l
 
 ### 9.1 Provider abstraction
 
-An `AIProvider` interface fronts pluggable backends with honest trade-offs: a **local model** backend (Ollama / llama.cpp on localhost — zero data egress); an **external API** backend (an API key, cleanest structured output, metadata egress); and optionally a **logged-in web-session** backend (drive an authenticated chat view — least preferred: DOM-scraping fragility and ToS friction). "We are logged in" simply means the provider holds whatever credential its backend needs, abstracted from the rest of the app.
+An `AIProvider` interface fronts pluggable backends with honest trade-offs: a **local model** backend (Ollama, or llama.cpp's server and others with OpenAI's API, on localhost — zero data egress); an **external API** backend (an API key, cleanest structured output, metadata egress); and optionally a **logged-in web-session** backend (drive an authenticated chat view — least preferred: DOM-scraping fragility and ToS friction). "We are logged in" simply means the provider holds whatever credential its backend needs, abstracted from the rest of the app.
 
 **Decided default resolution (v1):** local-first — if a local model is present and enabled, it handles requests with nothing leaving the machine. If the user configures an external provider, that is used when selected; the default external adapter is **Claude (Anthropic API)**, with additional providers pluggable behind the same interface later. Because the interface is uniform, adding a provider is one adapter class; the reorganizer, filter-evolution loop, and diff/accept pipeline are all provider-agnostic. When an external provider is active, the review-before-send gate defaults on, since URLs and titles are themselves sensitive.
 
