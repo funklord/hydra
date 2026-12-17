@@ -8963,8 +8963,20 @@ histories and messages; 20,000 mozLz4 headers too. The one difference is a
 title beginning U+FFFE, for which Qt had swapped the bytes of the whole
 title: the format has one byte order, and only damaged input had it.
 
-**Nothing else here is a binary format read by hand** (searched the same
-day), past a look at a file's first bytes to tell WebM from MP4:
+**The SOCKS5 server downloads leave by was the one missed** (found
+2026-12-17, the holder asking whether situ was used): the first search was
+for byte orders and shifts, and `download_route.cpp` read single bytes out of
+an array. `src/wire/socks.situ` is its three messages now. Anything on this
+machine can reach that port, so they are hostile input, and their lengths are
+`_required`'s to count. What the server answers is a constant each time and
+stays one. Held against the reader it replaced by `test_route`: in pieces of
+one byte, a name, IPv4, IPv6, a kind of address there is none of, anything
+but a connection, and its four hundred mangled sessions. The generated code
+of the session files is MIRROR's alone; this one's is in every build.
+
+**Nothing else here is a binary format read by hand** (searched again
+2026-12-17, for `memcpy`, `quint8(` and every cast to bytes as well), past a
+look at a file's first bytes to tell WebM from MP4:
 KeePassXC's protocol is JSON, the cookie file is SQLite's to read, media is
 ffmpeg's and the engine's. One that comes starts as a schema.
 

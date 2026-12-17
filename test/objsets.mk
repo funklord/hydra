@@ -460,7 +460,8 @@ OBJS_test_assembler = \
 	$(BUILD_DIR)/app/hls_assembler.o \
 	$(BUILD_DIR)/app/download_route.o \
 	$(BUILD_DIR)/app/hls_playlist.o \
-	$(BUILD_DIR)/app/dash_manifest.o
+	$(BUILD_DIR)/app/dash_manifest.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_assembly = \
 	$(BUILD_DIR)/app/media_detector.o \
@@ -492,7 +493,8 @@ OBJS_test_assembly = \
 	$(BUILD_DIR)/moc/moc_empty_state.o \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
 	$(BUILD_DIR)/app/policy_engine.o \
-	$(BUILD_DIR)/app/policy.o
+	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_autofill = \
 	$(BUILD_DIR)/app/box_crypto.o \
@@ -546,7 +548,8 @@ OBJS_test_dlheaders = \
 	$(BUILD_DIR)/app/policy.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
-	$(BUILD_DIR)/app/media_sheet.o
+	$(BUILD_DIR)/app/media_sheet.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_empty_state = \
 	$(BUILD_DIR)/qtkit/qtkit_style.o \
@@ -877,7 +880,8 @@ OBJS_test_fuzz = \
 OBJS_test_headers = \
 	$(BUILD_DIR)/app/local_proxy.o \
 	$(BUILD_DIR)/moc/moc_local_proxy.o \
-	$(BUILD_DIR)/app/download_route.o
+	$(BUILD_DIR)/app/download_route.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_helpers = \
 	$(BUILD_DIR)/app/extractor_helpers.o \
@@ -1037,7 +1041,8 @@ OBJS_test_pick = \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
 	$(BUILD_DIR)/app/media_sheet.o \
-	$(BUILD_DIR)/moc/moc_local_proxy.o
+	$(BUILD_DIR)/moc/moc_local_proxy.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_picker = \
 	$(BUILD_DIR)/app/element_picker.o \
@@ -1517,7 +1522,8 @@ OBJS_test_probe_ui = \
 OBJS_test_proxy_chunks = \
 	$(BUILD_DIR)/app/local_proxy.o \
 	$(BUILD_DIR)/moc/moc_local_proxy.o \
-	$(BUILD_DIR)/app/download_route.o
+	$(BUILD_DIR)/app/download_route.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_reader = \
 	$(BUILD_DIR)/app/reader_page.o \
@@ -1791,7 +1797,8 @@ OBJS_test_route = \
 	$(BUILD_DIR)/moc/moc_hls_assembler.o \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
-	$(BUILD_DIR)/moc/moc_local_proxy.o
+	$(BUILD_DIR)/moc/moc_local_proxy.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_scriptlets = \
 	$(BUILD_DIR)/app/scriptlets.o \
@@ -1814,7 +1821,8 @@ OBJS_test_seam = \
 	$(BUILD_DIR)/app/policy.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
-	$(BUILD_DIR)/app/media_sheet.o
+	$(BUILD_DIR)/app/media_sheet.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_send_gate = \
 	$(BUILD_DIR)/app/ollama_provider.o \
@@ -2409,7 +2417,8 @@ OBJS_test_torrent = \
 	$(BUILD_DIR)/moc/moc_empty_state.o \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
-	$(BUILD_DIR)/app/media_sheet.o
+	$(BUILD_DIR)/app/media_sheet.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_tree = \
 	$(BUILD_DIR)/app/tree_outline.o \
@@ -2435,7 +2444,8 @@ OBJS_test_watch = \
 	$(BUILD_DIR)/app/media_remux.o \
 	$(BUILD_DIR)/moc/moc_media_remux.o \
 	$(BUILD_DIR)/app/media_sheet.o \
-	$(BUILD_DIR)/moc/moc_local_proxy.o
+	$(BUILD_DIR)/moc/moc_local_proxy.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_watchdog =
 
@@ -2446,7 +2456,8 @@ OBJS_test_ytdlp = \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
 	$(BUILD_DIR)/app/download_route.o \
 	$(BUILD_DIR)/app/stored_cookies.o \
-	$(BUILD_DIR)/app/data_dirs.o
+	$(BUILD_DIR)/app/data_dirs.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_test_ytdlp_live = \
 	$(BUILD_DIR)/moc/moc_ytdlp_resolver.o \
@@ -2455,7 +2466,8 @@ OBJS_test_ytdlp_live = \
 	$(BUILD_DIR)/app/download_route.o \
 	$(BUILD_DIR)/app/stored_cookies.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
-	$(BUILD_DIR)/app/data_dirs.o
+	$(BUILD_DIR)/app/data_dirs.o \
+	$(BUILD_DIR)/wire/situ.o
 
 OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/qtkit/qtkit_wheel.o \
@@ -18008,5 +18020,6 @@ OBJS_try_ytdlp_update = \
 	$(BUILD_DIR)/app/download_route.o \
 	$(BUILD_DIR)/app/stored_cookies.o \
 	$(BUILD_DIR)/moc/moc_ytdlp_resolver.o \
-	$(BUILD_DIR)/app/data_dirs.o
+	$(BUILD_DIR)/app/data_dirs.o \
+	$(BUILD_DIR)/wire/situ.o
 

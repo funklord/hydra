@@ -1,5 +1,7 @@
 #include "download_route.h"
 
+#include "socks.h"   // generated from src/wire/socks.situ
+
 #include <QCoreApplication>
 #include <QHostInfo>
 #include <QMutex>
@@ -42,6 +44,21 @@ enum : char {
 	reply_command     = 7,
 	reply_address     = 8,
 };
+
+// The first `n` bytes of what has come, read by situ's accessors. `n` is what
+// `_required` answered, so it is never more than there is.
+situ_view_t view_of(const QByteArray &in, quint32 n) {
+	situ_msg_t whole;
+	situ_msg_init(&whole, reinterpret_cast<uint8_t *>(const_cast<char *>(in.constData())), n);
+	situ_view_t v = {};
+	if (situ_view_at(&whole, 0, n, &v) != SITU_OK)
+		v = {};
+	return v;
+}
+
+QByteArray bytes_of(const uint8_t *p, quint32 n) {
+	return QByteArray(reinterpret_cast<const char *>(p), qsizetype(n));
+}
 
 bool device_up(const QString &name) {
 	const QNetworkInterface device = QNetworkInterface::interfaceFromName(name);
@@ -143,30 +160,36 @@ private:
 	}
 
 	bool advance() {
-		const auto byte = [this](int i) { return quint8(m_in.at(i)); };
+		const auto *bytes = reinterpret_cast<const uint8_t *>(m_in.constData());
+		const auto  have  = quint32(m_in.size());
+		quint32     need  = 0;
 		if (m_step == step::greeting) {
-			if (m_in.size() < 2 || m_in.size() < 2 + byte(1))
+			if (situ_socks_greeting_required(bytes, have, &need) != SITU_OK)
 				return false;
-			if (byte(0) != 5 || !m_in.mid(2, byte(1)).contains(char(2))) {
+			const situ_view_t v = view_of(m_in, need);
+			const bool ok = situ_socks_greeting_version_get(v) == 5 &&
+			                bytes_of(situ_socks_greeting_methods_ptr(v),
+			                         situ_socks_greeting_methods_len(v)).contains(char(2));
+			if (!ok) {
 				m_down->write(QByteArray("\x05\xff", 2));
 				finish();
 				return false;
 			}
-			m_in.remove(0, 2 + byte(1));
+			m_in.remove(0, need);
 			m_down->write(QByteArray("\x05\x02", 2));
 			m_step = step::password;
 			return true;
 		}
 		if (m_step == step::password) {
-			if (m_in.size() < 2)
+			if (situ_socks_login_required(bytes, have, &need) != SITU_OK)
 				return false;
-			const int user = byte(1);
-			if (m_in.size() < 3 + user || m_in.size() < 3 + user + byte(2 + user))
-				return false;
-			const int pass = byte(2 + user);
-			const bool ok  = byte(0) == 1 && m_in.mid(2, user) == m_user &&
-			                 m_in.mid(3 + user, pass) == m_password;
-			m_in.remove(0, 3 + user + pass);
+			const situ_view_t v = view_of(m_in, need);
+			const bool ok = situ_socks_login_version_get(v) == 1 &&
+			                bytes_of(situ_socks_login_user_ptr(v),
+			                         situ_socks_login_user_len(v)) == m_user &&
+			                bytes_of(situ_socks_login_password_ptr(v),
+			                         situ_socks_login_password_len(v)) == m_password;
+			m_in.remove(0, need);
 			m_down->write(QByteArray(ok ? "\x01\x00" : "\x01\x01", 2));
 			if (!ok) {
 				finish();
@@ -175,38 +198,39 @@ private:
 			m_step = step::request;
 			return true;
 		}
-		// VER CMD RSV ATYP ADDR PORT
-		if (m_in.size() < 5)
+		if (situ_socks_request_required(bytes, have, &need) != SITU_OK)
 			return false;
-		const int type = byte(3);
-		const int size = type == 1 ? 4 : type == 4 ? 16 : type == 3 ? 1 + byte(4) : -1;
-		if (size < 0) {
-			refuse(reply_address);
-			return false;
-		}
-		if (m_in.size() < 4 + size + 2)
-			return false;
-		if (byte(0) != 5 || byte(1) != 1) {
+		const situ_view_t v = view_of(m_in, need);
+		if (situ_socks_request_version_get(v) != 5 || situ_socks_request_command_get(v) != 1) {
 			refuse(reply_command);
 			return false;
 		}
-		const QByteArray host = m_in.mid(4, size);
-		m_port = quint16(byte(4 + size) << 8 | byte(5 + size));
-		m_in.remove(0, 4 + size + 2);
+		m_port = situ_socks_request_port_get(v);
+		QHostAddress to;
+		QString      name;
+		situ_view_t  at = {};
+		const int    type = situ_socks_request_address_type_get(v);
+		if (type == 1 && situ_socks_request_address_ipv4_view(v, &at) == SITU_OK) {
+			to = QHostAddress(quint32(situ_socks_ipv4_address_get(at)));
+		} else if (type == 4 && situ_socks_request_address_ipv6_view(v, &at) == SITU_OK) {
+			to = QHostAddress(situ_socks_ipv6_octets_ptr(at));
+		} else if (type == 3 && situ_socks_request_address_name_view(v, &at) == SITU_OK) {
+			name = QString::fromUtf8(reinterpret_cast<const char *>(situ_socks_name_text_ptr(at)),
+			                         situ_socks_name_text_len(at));
+		} else {   // a kind of address there is none of
+			refuse(reply_address);
+			return false;
+		}
+		m_in.remove(0, need);
+		m_step = step::resolving;
 		if (type == 3) {
-			m_step = step::resolving;
-			QHostInfo::lookupHost(QString::fromUtf8(host.mid(1)), this,
-			                      [this](const QHostInfo &found) {
+			QHostInfo::lookupHost(name, this, [this](const QHostInfo &found) {
 				m_addresses = found.addresses();
 				next_address(reply_host);
 			});
 			return true;
 		}
-		m_step = step::resolving;
-		m_addresses = { type == 1
-		  ? QHostAddress(quint32(quint8(host[0])) << 24 | quint8(host[1]) << 16 |
-		                 quint8(host[2]) << 8 | quint8(host[3]))
-		  : QHostAddress(reinterpret_cast<const quint8 *>(host.constData())) };
+		m_addresses = { to };
 		next_address(reply_host);
 		return true;
 	}

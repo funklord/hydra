@@ -1,0 +1,56 @@
+// What a client says to the SOCKS5 server that downloads leave by
+// (src/download_route.cpp): RFC 1928, and RFC 1929 for the password. Anything
+// on this machine can reach that port, so this is hostile input.
+//
+// Each message is read when all of it is there, and what follows it stays
+// for the next. What the server answers is a constant each time, and is not
+// here. The version is a plain number: which refusal a wrong one
+// gets is the server's to say, and differs by message.
+
+target buffer;
+endian big;
+
+// The ways of proving oneself the client knows.
+struct socks_greeting {
+	u8  version;         // 5
+	u8  count;
+	u8  methods[count];
+}
+
+// RFC 1929. The version is this message's own, and is 1.
+struct socks_login {
+	u8  version;
+	u8  user_length;
+	u8  user[user_length];
+	u8  password_length;
+	u8  password[password_length];
+}
+
+struct socks_ipv4 {
+	u32 address;
+}
+
+struct socks_ipv6 {
+	u8  octets[16];
+}
+
+struct socks_name {
+	u8  length;
+	u8  text[length];
+}
+
+// Where to connect to. An address of a kind not listed counts as all there
+// without one, and is the server's to refuse.
+struct socks_request {
+	u8  version;         // 5
+	u8  command;         // 1 connect, 2 bind, 3 UDP
+	u8  reserved_byte;   // 0, and not looked at
+	u8  address_type;
+	variant address switch (address_type) {
+		case 1:  socks_ipv4 ipv4;
+		case 3:  socks_name name;
+		case 4:  socks_ipv6 ipv6;
+		default: error;
+	}
+	u16 port;
+}

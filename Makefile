@@ -1476,7 +1476,7 @@ fuzznet-pins: | fuzznet-fetch
 	 done; echo "fuzznet-pins: flog and monocypher are at the commits fuzznet names"
 
 # **What situ generated is committed, and held to its schema** (project.md
-# #session-file-schema): src/wire/session_file.situ is the source, and a build
+# #session-file-schema): the .situ files in src/wire are the source, and a build
 # needs no situ. This regenerates with the installed situc and compares;
 # without one it is skipped, saying so. The committed code came from situ
 # 1.04, so an older one is refused by name. A generated file's first line
@@ -1486,6 +1486,7 @@ SITUC ?= situc
 SITUC_MIN = 1.04
 SCHEMA_DIR = $(BUILD_DIR)/schema
 WIRE_DIR = src/wire
+SCHEMAS = session_file socks
 .PHONY: schema schema-write
 schema:
 	@test -n "$(BUILD_DIR)" || { echo "schema: BUILD_DIR is empty, refusing" >&2; exit 1; }
@@ -1499,21 +1500,23 @@ schema:
 		exit 1; \
 	 fi; \
 	 mkdir -p "$(SCHEMA_DIR)" && \
-	 "$(SITUC)" build --target c --out "$(SCHEMA_DIR)" $(WIRE_DIR)/session_file.situ >/dev/null && \
+	 for s in $(SCHEMAS); do \
+		"$(SITUC)" build --target c --out "$(SCHEMA_DIR)" $(WIRE_DIR)/$$s.situ >/dev/null || exit 1; \
+	 done && \
 	 runtime="$$("$(SITUC)" --print-std-dir)/runtime/c" && \
 	 for f in situ.c situ.h; do \
 		cmp "$$runtime/$$f" $(WIRE_DIR)/generated/$$f || { echo "schema: run make schema-write" >&2; exit 1; }; \
 	 done && \
-	 for f in session_file.c session_file.h; do \
+	 for f in $(SCHEMAS:%=%.c) $(SCHEMAS:%=%.h); do \
 		tail -n +2 "$(SCHEMA_DIR)/$$f" > "$(SCHEMA_DIR)/$$f.made" && \
 		tail -n +2 "$(WIRE_DIR)/generated/$$f" > "$(SCHEMA_DIR)/$$f.kept" && \
 		cmp "$(SCHEMA_DIR)/$$f.made" "$(SCHEMA_DIR)/$$f.kept" || { echo "schema: run make schema-write" >&2; exit 1; }; \
 	 done && \
-	 echo "schema: the generated code is $(WIRE_DIR)/session_file.situ's, by situc $$have"
+	 echo "schema: the generated code is that of $(SCHEMAS:%=%.situ), by situc $$have"
 
 schema-write:
 	@command -v "$(SITUC)" >/dev/null || { echo "schema-write: no $(SITUC); install the situc package, or set SITUC" >&2; exit 1; }
-	"$(SITUC)" build --target c --out $(WIRE_DIR)/generated $(WIRE_DIR)/session_file.situ
+	for s in $(SCHEMAS); do "$(SITUC)" build --target c --out $(WIRE_DIR)/generated $(WIRE_DIR)/$$s.situ || exit 1; done
 	cp "$$("$(SITUC)" --print-std-dir)/runtime/c/situ.c" "$$("$(SITUC)" --print-std-dir)/runtime/c/situ.h" $(WIRE_DIR)/generated/
 
 # The configuration a build that ran none gets (src/config.h, for fmake) is

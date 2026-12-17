@@ -196,6 +196,44 @@ static void door() {
 		check(answer.size() == 10 && answer[1] == 0, "and it dials what it is asked");
 	}
 
+	// What a client asks for after the door: the answer, sent a byte at a time
+	// where `slowly`, since a message may come in any number of pieces.
+	const auto ask = [&proxy](const QByteArray &request, bool slowly = false) {
+		QTcpSocket s;
+		s.connectToHost("127.0.0.1", proxy.port());
+		s.waitForConnected(2000);
+		const QByteArray hello = QByteArray("\x05\x02\x00\x02", 4) +
+		                         password_message(proxy.user(), proxy.password());
+		if (slowly) {
+			const QByteArray all = hello + request;
+			for (int i = 0; i < all.size() - 1; ++i) {
+				s.write(all.mid(i, 1));
+				s.waitForBytesWritten(200);
+				QThread::msleep(1);
+			}
+			return socks_say(s, all.right(1), 14).mid(4);
+		}
+		socks_say(s, hello, 4);
+		return socks_say(s, request, 10);
+	};
+	const QByteArray port = connect_to.right(2);
+	QByteArray answer = ask(connect_to, true);
+	check(answer.size() == 10 && answer[1] == 0, "a byte at a time it is the same request");
+	answer = ask(QByteArray("\x05\x01\x00\x03\x09", 5) + "localhost" + port);
+	check(answer.size() == 10 && answer[1] == 0, "a name is dialled");
+	little_server six;
+	if (six.listen(QHostAddress::LocalHostIPv6, 0)) {
+		answer = ask(QByteArray("\x05\x01\x00\x04", 4) + QByteArray(15, '\0') + '\x01' +
+		             char(six.serverPort() >> 8) + char(six.serverPort() & 0xff));
+		check(answer.size() == 10 && answer[1] == 0, "and an IPv6 address");
+	} else {
+		std::printf("  skip an IPv6 address: none here\n");
+	}
+	answer = ask(QByteArray("\x05\x01\x00\x02\x7f\x00\x00\x01", 8) + port);
+	check(answer.size() == 10 && answer[1] == 8, "a kind of address there is none of is refused");
+	answer = ask(QByteArray("\x05\x02\x00\x01\x7f\x00\x00\x01", 8) + port);
+	check(answer.size() == 10 && answer[1] == 7, "and so is anything but a connection");
+
 	QTemporaryDir dir;
 	http_download_source source;
 	const QUrl url(QString("http://127.0.0.1:%1/a.mp4").arg(web.serverPort()));
