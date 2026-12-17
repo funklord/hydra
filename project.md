@@ -15752,7 +15752,16 @@ Back puts the keyboard away and the second closes the editor, with hydra
 still in front. `test_rotation` drives the tree half: Back stays in a tab
 with history, goes up from one without, and is not consumed at the top.
 
-**Open, and Android's deferral holds it** (2026-12-11, from the guidelines'
+**Closed 2026-12-17 by qtkit's Back** (`qtkit_back_key`, pin 7c89e1a), whose
+Java takes Back ahead of Qt; `handle_back()` is what it asks after closing a
+menu, drop-down or dialog. qtkit's measure: 18 of 30 froze by Qt's way, 0 of 30
+by its own. Here, on the emulator (Android 15): 14 of 14 Backs 0 to 90 ms after
+the tap opening Settings' first drop-down went on, each closing one thing, and
+Back still steps back a page and leaves the app at the first. The old app did
+not freeze in five such tries either, so the fault itself was not seen here.
+What was written of it:
+
+(2026-12-11, from the guidelines'
 android-build skill, found by bbq-predictor on API 36 with Qt 6.12): **Back
 0 to 200 ms after a tap that opens a drop-down freezes a Qt app for good.**
 Qt delivers Back synchronously on Android's main thread while Qt's thread

@@ -111,6 +111,9 @@
 #endif
 #include "bookmark_file.h"
 #include "document_file.h"
+#ifdef Q_OS_ANDROID
+#include "qtkit/qtkit_back_key.h"
+#endif
 #include "tab_bundle.h"
 #include "tray.h"
 #include "mirror.h"
@@ -1899,10 +1902,11 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// unhandled `Qt::Key_Back` is to finish the activity, so Back closed the
 	// browser from anywhere -- including with a menu open, which is how it was
 	// reported: menus that could not be dismissed without losing the app.
-	//
-	// On the application rather than on this window, because a popup takes the
-	// keyboard grab while it is up and a filter installed here would never see
-	// the one press that matters most.
+	// qtkit closes what is open and asks for the rest here. It has Back ahead
+	// of Qt, which stops for good where one comes as a drop-down opens.
+	new qtkit_back_key(*qApp, [self = QPointer<main_window>(this)] { return self && self->handle_back(); });   // qApp's
+	// For a tap beside a popup (eventFilter): on the application rather than
+	// on this window, because a popup takes the grab while it is up.
 	qApp->installEventFilter(this);
 #endif
 	resize(1180, 760);
@@ -4580,15 +4584,6 @@ bool main_window::eventFilter(QObject *watched, QEvent *event) {
 
 
 #ifdef Q_OS_ANDROID
-	// **Press only.** Consuming the release as well is not needed and would be
-	// one more thing to get wrong; Qt raises the activity's back handling from
-	// the press, so refusing that is enough to keep the browser open.
-	if (event->type() == QEvent::KeyPress) {
-		auto *key = static_cast<QKeyEvent *>(event);
-		if (key->key() == Qt::Key_Back && handle_back())
-			return true;
-	}
-
 	// **A tap outside a popup closes it**, which Qt does for itself on a desktop
 	// and does not do here.
 	//
