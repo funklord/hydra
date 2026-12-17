@@ -458,6 +458,7 @@ site nobody controls.
 | `try_spelling` | an English dictionary (Debian: hunspell-en-us) | a misspelled word typed into the real engine is offered the right one, and none with checking off |
 | `try_download_lost` | nothing | a page's download whose connection is lost for good is paused, says why, and goes on to a whole file; paused by hand it stands still |
 | `try_messenger_quiet` | nothing | Facebook is not loaded where Messenger was never used, and a sign-in page is let go: a stand-in counts the requests |
+| `try_tray` | nothing | closing the window with Hydra staying in the tray: what is saved and put to sleep, what comes back, and the closings that still quit |
 | `try_vault` | nothing | a KeePass file made for the run, opened from Tools > Passwords: found, copied, added, deleted, and a page's login filled from it and saved to it |
 | `try_beside` | nothing | two pages side by side: the side clicked in is the one in front, links and tabs open there, and closing, fullscreen, the limit and a narrow window each leave what they should |
 | `try_sleep` | nothing | a tab put to sleep by the limit comes back at its place on the page, and muted if it was |

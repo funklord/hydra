@@ -291,6 +291,7 @@ private:
 
 	QSpinBox     *m_live_views   = nullptr;
 	QComboBox    *m_compositing  = nullptr;
+	QComboBox    *m_on_close     = nullptr;
 	QComboBox    *m_spelling      = nullptr;   // absent on Android
 	QListWidget  *m_spelling_list = nullptr;
 	QCheckBox    *m_preload_bg   = nullptr;
@@ -455,6 +456,13 @@ bool messenger_notify();
 void set_messenger_notify(bool on);
 // Whether Messenger is read with its window closed, from the browser's start
 // (project.md, #site-app-background).
+// What closing the window does (#tray): empty, the default, stays running
+// while Messenger is watched; "stay" and "quit" are choices.
+QString close_choice();
+void    set_close_choice(const QString &choice);
+// Whether the person was told, once, that closing left it running.
+bool tray_told();
+void set_tray_told();
 bool messenger_background();
 void set_messenger_background(bool on);
 // Whether the Messenger window may send (project.md, #site-app-send).

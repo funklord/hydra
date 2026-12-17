@@ -248,6 +248,15 @@ void site_apps::apply_messenger_background() {
 	                                                           : messenger_app::k_watch);
 }
 
+// As apply_messenger_background decides it: chosen, used at some time, and not
+// found signed out. Messenger's own window open reads it too.
+bool site_apps::watching() const {
+	if (m_messenger_window)
+		return true;
+	return settings_store::messenger_background() && m_messenger_host && !m_signed_out &&
+	       m_messenger_host->current() != site_app_host::state::stopped;
+}
+
 void site_apps::notified(const QUrl &origin) {
 	const QString host = origin.host().toLower();
 	const auto under = [&host](const char *domain) {
@@ -533,6 +542,11 @@ QString site_apps_structure_next(site_apps *apps) {
 	return apps ? apps->structure_next() : QStringLiteral("refused: no site apps");
 }
 
+bool site_apps_watching(const site_apps *apps) { return apps && apps->watching(); }
+void site_apps_open_messenger(site_apps *apps) {
+	if (apps)
+		apps->open_messenger();
+}
 QString site_apps_read_status(site_apps *apps, const QString &thread) {
 	return apps ? apps->read_status(thread) : QStringLiteral("failed: no site apps");
 }

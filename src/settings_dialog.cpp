@@ -445,6 +445,28 @@ constexpr bool k_messenger_background_default = false;
 constexpr bool k_messenger_background_default = true;
 #endif
 
+QString close_choice() {
+	const QString c = open_settings().value("ui/onClose").toString();
+	return c == QLatin1String("stay") || c == QLatin1String("quit") ? c : QString();
+}
+
+void set_close_choice(const QString &choice) {
+	QSettings s = open_settings();
+	if (choice == QLatin1String("stay") || choice == QLatin1String("quit"))
+		s.setValue("ui/onClose", choice);
+	else
+		s.remove("ui/onClose");
+	s.sync();
+}
+
+bool tray_told() { return open_settings().value("ui/trayTold", false).toBool(); }
+
+void set_tray_told() {
+	QSettings s = open_settings();
+	s.setValue("ui/trayTold", true);
+	s.sync();
+}
+
 bool messenger_background() {
 	QSettings s = open_settings();
 	// **On by default** (holder, 2026-12-14: Hydra "should" read and
@@ -2755,6 +2777,19 @@ void settings_dialog::build_tabs_page(QWidget *page) {
 	// The site apps' rows, where the build has them (Kconfig SITE_APPS).
 	{
 		site_apps_boxes boxes;
+#ifndef Q_OS_ANDROID
+		m_on_close = new QComboBox(page);
+		m_on_close->setObjectName("on_close");
+		m_on_close->addItem(tr("Default (stay while Messenger is watched)"), QString());
+		m_on_close->addItem(tr("Stay running in the tray"), QStringLiteral("stay"));
+		m_on_close->addItem(tr("Quit Hydra"), QStringLiteral("quit"));
+		v->addWidget(settings_row(
+		  tr("When the window is closed"),
+		  tr("Staying, Hydra puts its tabs to sleep, shows an icon in the desktop's tray, and goes on "
+		     "reading Messenger and downloading. The icon brings the window back. File → Quit always "
+		     "ends it, as closing does on a desktop without a tray, and in a private window."),
+		  m_on_close, page));
+#endif
 		if (QWidget *rows = site_apps_settings_rows(page, &boxes))
 			v->addWidget(rows);
 		m_messenger_wait        = boxes.messenger_wait;
@@ -3150,6 +3185,8 @@ void settings_dialog::load() {
 	}
 	if (m_compositing)
 		m_compositing->setCurrentIndex(qMax(0, m_compositing->findData(settings_store::compositing_choice())));
+	if (m_on_close)
+		m_on_close->setCurrentIndex(qMax(0, m_on_close->findData(settings_store::close_choice())));
 	if (m_preload_bg)
 		m_preload_bg->setChecked(settings_store::preload_background_tabs());
 	if (m_ask_delete)
@@ -3274,6 +3311,8 @@ void settings_dialog::apply() {
 	}
 	if (m_compositing && m_compositing->currentData().toString() != settings_store::compositing_choice())
 		settings_store::set_compositing_choice(m_compositing->currentData().toString());
+	if (m_on_close && m_on_close->currentData().toString() != settings_store::close_choice())
+		settings_store::set_close_choice(m_on_close->currentData().toString());
 	if (m_preload_bg)
 		settings_store::set_preload_background_tabs(m_preload_bg->isChecked());
 	if (m_ask_delete)

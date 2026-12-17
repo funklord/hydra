@@ -880,12 +880,8 @@ int main(int argc, char *argv[]) {
 		return QStringLiteral("unknown request");
 	});
 	guard.on_message([&w](const QString &message) {
-		if (w.isVisible()) {
-			w.setWindowState((w.windowState() & ~Qt::WindowMinimized) |
-			                  Qt::WindowActive);
-			w.raise();
-			w.activateWindow();
-		}
+		if (w.isVisible() || w.in_tray())
+			w.come_back();
 		if (!message.isEmpty())
 			w.open_argument(QUrl(message));
 	});

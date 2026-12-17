@@ -252,6 +252,14 @@ public:
 	// tree is not.
 	bool save_everything();
 
+	// **Back from the tray, or to the front** (#tray): shown where closing it
+	// only put it away, with the tab that was in front opened again. Not
+	// under a kiosk, which hides this window on purpose.
+	void come_back();
+	// File > Quit and the tray's: ends Hydra, whatever closing the window does.
+	void quit_hydra();
+	bool in_tray() const { return m_in_tray; }
+
 protected:
 	void closeEvent(QCloseEvent *event) override;
 
@@ -1111,6 +1119,11 @@ public:
 	QIcon               m_shield_icon;               // without a badge
 	bool                m_asking_pages = false;
 	bool                m_ending       = false;      // by a signal: nobody is asked
+	bool                m_quitting     = false;      // File > Quit, and not the window's own close
+	bool                m_in_tray      = false;      // closed, and running on
+	class tray         *m_tray         = nullptr;
+	bool stays_running() const;
+	void go_to_tray();
 	int                 m_shield_count  = 0;         // what its badge says now
 	QWidget            *m_shield_button = nullptr;   // where Site Controls drops from
 	// **A page's fullscreen, in this window** (desktop; #page-fullscreen-in-place):

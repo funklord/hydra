@@ -3100,6 +3100,13 @@ int main(int argc, char **argv) {
 		check(settings_store::compositing_choice().isEmpty() && !settings_store::gpu_compositing() &&
 		          !file.contains("engine/compositing"),
 		      "untouched: the default, in memory, and nothing in the file");
+		check(settings_store::close_choice().isEmpty() && !file.contains("ui/onClose"), "closing the window follows the default, and writes nothing");
+		settings_store::set_close_choice("quit");
+		file.sync();
+		check(settings_store::close_choice() == "quit" && file.value("ui/onClose") == "quit", "a choice is kept");
+		settings_store::set_close_choice(QString());
+		file.sync();
+		check(settings_store::close_choice().isEmpty() && !file.contains("ui/onClose"), "and taken back, is gone");
 		settings_store::set_compositing_choice("gpu");
 		file.sync();
 		check(settings_store::gpu_compositing() && file.value("engine/compositing").toString() == "gpu",

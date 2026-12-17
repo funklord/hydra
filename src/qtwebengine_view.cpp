@@ -1412,7 +1412,12 @@ bool qtwebengine_view::restore_state(const QByteArray &blob) {
 	QByteArray copy = blob;
 	QDataStream ds(&copy, QIODevice::ReadOnly);
 	ds >> *m_view->history();
-	return ds.status() == QDataStream::Ok;
+	// **A history of nothing restores perfectly, and shows nothing.** That is
+	// what a tab put to sleep during its first load leaves: no page is in it
+	// until one has come, so quitting right after opening one brought it back
+	// blank, its address forgotten by the view (2026-12-17). Said as a
+	// failure, which the caller answers by loading the address.
+	return ds.status() == QDataStream::Ok && m_view->history()->count() > 0;
 }
 
 // **Every injector replaces by name**, which is what its callers already

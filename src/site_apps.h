@@ -46,6 +46,10 @@ void site_apps_notified(site_apps *apps, const QUrl &origin);
 // A web notification from `origin` was clicked: true when a site app took
 // it (Messenger's window opened).
 bool site_apps_open_for(site_apps *apps, const QUrl &origin);
+// Whether Messenger is being read with its window closed: what Hydra may stay
+// running for with its own closed (#tray).
+bool site_apps_watching(const site_apps *apps);
+void site_apps_open_messenger(site_apps *apps);
 // What `hydra --messages` asks of a running copy (#site-app-export).
 bool site_apps_save(site_apps *apps, QString *why);
 QString site_apps_read(site_apps *apps, const QString &thread, int older, bool structure, bool again);
@@ -61,6 +65,8 @@ inline void site_apps_settings_changed(site_apps *) {}
 inline void site_apps_forget(site_apps *) {}
 inline void site_apps_notified(site_apps *, const QUrl &) {}
 inline bool site_apps_open_for(site_apps *, const QUrl &) { return false; }
+inline bool site_apps_watching(const site_apps *) { return false; }
+inline void site_apps_open_messenger(site_apps *) {}
 // Nothing was read, so the file is as current as it can be.
 inline bool site_apps_save(site_apps *, QString *) { return true; }
 inline QString site_apps_read(site_apps *, const QString &, int, bool, bool) {

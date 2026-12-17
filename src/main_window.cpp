@@ -106,6 +106,7 @@
 #include "android_intents.h"
 #endif
 #include "bookmark_file.h"
+#include "tray.h"
 #include "mirror.h"
 #include "consent_blocker.h"
 #include "consent_dialog.h"
@@ -2113,7 +2114,7 @@ QMenuBar *main_window::build_menu_bar() {
 	// Named explicitly, because Ctrl+Q is what every desktop here uses to
 	// leave an application and the menu item is literally Quit.
 	QAction *quit_act = file_menu->addAction("&Quit", QKeySequence("Ctrl+Q"),
-	                                         this, &QWidget::close);
+	                                         this, &main_window::quit_hydra);
 	quit_act->setStatusTip("Suspend live tabs, save, and exit");
 
 	// ---- Edit: the menu this application did not have -----------------------
@@ -9340,9 +9341,7 @@ void main_window::note_ended_downloads() {
 			m_download_notifier = new qtkit_desktop_notifier(QStringLiteral("Hydra"), QStringLiteral("se.vibes.hydra"), this);
 			connect(m_download_notifier, &qtkit_desktop_notifier::acted, this, [this] {
 				m_download_notifier->withdraw_all();
-				setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
-				raise();
-				activateWindow();
+				come_back();
 				open_downloads();
 			});
 		}
@@ -10610,7 +10609,84 @@ void main_window::closeEvent(QCloseEvent *event) {
 			return;
 		}
 	}
+	if (stays_running()) {
+		event->ignore();
+		go_to_tray();
+		return;
+	}
 	QWidget::closeEvent(event);
+}
+
+// **Whether closing the window leaves Hydra running** (holder, 2026-12-17:
+// "Yes do it"): to watch Messenger, which is the one thing it does with no
+// window, or because the person chose it. Never for a private window, whose
+// closing is what forgets it; never with no tray, where nobody would find it
+// again; never when the session is ending, which a window that will not close
+// would hold up.
+bool main_window::stays_running() const {
+	if (m_quitting || m_ending || private_session::active() || qApp->isSavingSession() || !tray::available())
+		return false;
+	const QString chosen = settings_store::close_choice();
+	if (!chosen.isEmpty())
+		return chosen == QLatin1String("stay");
+	return site_apps_watching(m_site_apps);
+}
+
+void main_window::go_to_tray() {
+	if (!m_tray) {
+		m_tray = new tray(this);
+		connect(m_tray, &tray::open, this, &main_window::come_back);
+		connect(m_tray, &tray::quit, this, &main_window::quit_hydra);
+		connect(m_tray, &tray::messenger, this, [this] { site_apps_open_messenger(m_site_apps); });
+	}
+	const bool watching = site_apps_watching(m_site_apps);
+	qInfo("window: closed, and Hydra runs on in the tray (%s)", watching ? "Messenger is watched" : "as chosen");
+	m_in_tray = true;
+	// Messenger's own window may be closed with this one away, and the last
+	// window closed would end the program.
+	QApplication::setQuitOnLastWindowClosed(false);
+	m_tray->show(watching ? tr("Hydra: watching Messenger") : tr("Hydra"), watching);
+	hide();
+	// Said once ever: somebody closed it to be rid of it.
+	if (!settings_store::tray_told()) {
+		settings_store::set_tray_told();
+		auto *note = new qtkit_desktop_notifier(QStringLiteral("Hydra"), QStringLiteral("se.vibes.hydra"), this);
+		connect(note, &qtkit_desktop_notifier::acted, this, &main_window::come_back);
+		note->show(QStringLiteral("tray"), tr("Hydra is still running"),
+		           tr("It watches Messenger from the tray. Quit there, or File > Quit, ends it; Settings > Tabs has "
+		              "whether closing the window does."),
+		           { QStringLiteral("default"), tr("Open Hydra") });
+	}
+}
+
+void main_window::come_back() {
+	if (!isVisible() && !m_in_tray)
+		return;   // a kiosk's stage is up
+	if (m_in_tray) {
+		qInfo("window: back from the tray");
+		m_in_tray = false;
+		QApplication::setQuitOnLastWindowClosed(true);
+		m_tray->hide();
+		show();
+		// Its page was put to sleep as at any close.
+		if (node *n = selected_node(); n && !n->is_folder())
+			open_node(n);
+	}
+	setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+	raise();
+	activateWindow();
+}
+
+void main_window::quit_hydra() {
+	m_quitting = true;
+	// Asks the pages and saves, as any close does, and may be refused.
+	if (!close()) {
+		m_quitting = false;
+		if (m_in_tray)
+			come_back();   // the page that objected, to see to it
+		return;
+	}
+	QCoreApplication::quit();
 }
 
 void main_window::open_readings() {
@@ -10647,11 +10723,11 @@ void main_window::site_notified(const QUrl &origin) {
 }
 
 void main_window::notification_clicked(const QUrl &origin) {
-	if (isMinimized())
-		showNormal();
-	raise();
-	activateWindow();
-	// Facebook's: Messenger's window, where the build has it.
+	// Facebook's: Messenger's window, where the build has it, and that alone
+	// where this one is away in the tray.
+	if (m_in_tray && site_apps_open_for(m_site_apps, origin))
+		return;
+	come_back();
 	if (site_apps_open_for(m_site_apps, origin))
 		return;
 	const QString host = origin.host().toLower();

@@ -82,13 +82,6 @@ whatever you are touching.
   heap-use-after-free, so it can see this class of fault. What it does not
   drive is Android's own path: `tab_tree_view`, the replayed `QScroller`
   press, and the shell's handlers on the model's signals.
-- **Whether Hydra keeps running after its last window closes, to keep
-  watching Messenger** (#site-app-background, 2026-12-08). Built: Messenger's
-  list is read and new messages told while Hydra runs, with the Messenger
-  window closed. Closing Hydra's last window still quits it, and the watch
-  with it. Keeping it running needs a tray icon and a way back -- new UI, and
-  a browser that does not quit when closed surprises people -- so it waits on
-  the holder (best guess: not without asking).
 - **On the holder's desktop, not hydra's.** The Trinity session had lost its
   message bus, so no Secret Service answered and the KeePassXC pairing could
   not be kept; a logout and login restores it (*The Passwords menu says
@@ -1864,6 +1857,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | Page tools | `find_bar.{h,cpp}`, `element_picker.{h,cpp}`, `picker_script.h`, `cosmetic_filters.{h,cpp}` | find in page, pick an element to block, and the rules that hide it |
 | Site extractors | `site_extractor.{h,cpp}`, `extractor_signals.{h,cpp}`, `extractor_dialog.{h,cpp}`, `extractor_helpers.{h,cpp}`, `stream_probe.{h,cpp}` | a per-site script that names the stream, the evidence it is written from, and the budgeted fetch a helper may make |
 | Media assembly | `hls_playlist.{h,cpp}`, `hls_assembler.{h,cpp}`, `stream_assembly.{h,cpp}`, `network_fetcher.{h,cpp}`, `local_proxy.{h,cpp}`, `capture_source.{h,cpp}` | segments to one file, and a recording in progress presented as a download |
+| Tray icon | `tray.{h,cpp}` | the way back to a closed window, and the way out |
 | KeePass files | `kdbx_file.{h,cpp}`, `vault.{h,cpp}`, `vault_window.{h,cpp}` | a `.kdbx` opened, changed and written by Hydra itself, and pages filled from it |
 | Bookmarks file | `bookmark_file.{h,cpp}` | the HTML file every browser exports and imports, into the tree and out of it |
 | Session import | `session_import.{h,cpp}`, `session_mirror.{h,cpp}` | another browser's open tabs, read and then followed |
@@ -31635,6 +31629,40 @@ platform, the fault the away child exists to avoid. It had been hidden by a
 check that failed every Tuesday: the fixture's "Mon" and "Yesterday" headings
 are one day then, and the window rightly draws one heading per day. That check
 now expects three on a Tuesday.
+
+### Closing the window leaves Hydra in the tray (2026-12-17) {#tray}
+
+Status:  settled 2026-12-17
+Decides: tray
+
+Asked whether they wanted a tray icon, so that Hydra can stay running to watch
+Messenger with its windows closed, the holder: "Yes do it." Closing the window
+asks its pages, saves and puts every tab to sleep as it always did; then, where
+Hydra stays, the window is hidden and an icon stands in the desktop's tray: a
+press or *Open Hydra* brings it back with the page that was in front,
+*Messenger* opens that, *Quit* ends it.
+
+- **It stays while Messenger is watched**, and otherwise closing quits as
+  before: reading Messenger in the background is the one thing Hydra does with
+  no window, and nobody who does not use it gets a program that will not go
+  away. Settings > Tabs, *When the window is closed*, has the default and two
+  choices, always and never, stored only when made.
+- **File > Quit always ends it.** So does closing in a private window, whose
+  closing is what forgets it; on a desktop with no tray, where nobody would find
+  it again; and at the end of the session, which a window that will not close
+  would hold up.
+- **Said once ever, by a notification**, since somebody closed it to be rid of it.
+- **Messenger's own window may stay open with the browser's away**, and closing
+  that does not end the program either.
+- Starting Hydra again, a link from another program and a clicked notification
+  bring the window back; a kiosk's stage still keeps it hidden.
+
+The icon was seen in Trinity's own panel (kicker, on a display of its own).
+
+**A tab put to sleep during its first load came back blank**, found here and
+older than this: the engine's history has no page in it until one has come, and
+restoring a history of nothing succeeds. Quitting right after opening a tab was
+enough. An empty one counts as not restored now, and the address is loaded.
 
 ### Keeping a message that is unsent or edited, when chosen (2026-12-08) {#site-app-unsent}
 
