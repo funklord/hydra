@@ -1486,7 +1486,7 @@ SITUC ?= situc
 SITUC_MIN = 1.04
 SCHEMA_DIR = $(BUILD_DIR)/schema
 WIRE_DIR = src/wire
-SCHEMAS = session_file socks
+SCHEMAS = session_file socks kdbx
 .PHONY: schema schema-write
 schema:
 	@test -n "$(BUILD_DIR)" || { echo "schema: BUILD_DIR is empty, refusing" >&2; exit 1; }

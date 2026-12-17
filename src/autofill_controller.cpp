@@ -1,6 +1,7 @@
 #include "autofill_controller.h"
 #include "keepass_bridge.h"
 #include "policy_engine.h"
+#include "vault.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -28,7 +29,11 @@ autofill_controller::autofill_controller(keepass_bridge *bridge, policy_engine *
                                           QObject *parent)
   : QObject(parent), m_bridge(bridge), m_policy(policy) {
 	if (m_bridge) {
-		connect(m_bridge, &keepass_bridge::logins, this, &autofill_controller::on_logins);
+		connect(m_bridge, &keepass_bridge::logins, this, [this](int tag, const QList<credential> &entries) {
+			if (tag == m_pending && m_pending != 0)
+				m_known_in_vault = false;
+			on_logins(tag, entries);
+		});
 		connect(m_bridge, &keepass_bridge::logins_failed, this,
 		        [this](int tag, const QString &reason) {
 			if (tag != m_pending || m_pending == 0)
@@ -38,14 +43,7 @@ autofill_controller::autofill_controller(keepass_bridge *bridge, policy_engine *
 		});
 		connect(m_bridge, &keepass_bridge::login_saved, this,
 		        [this](int tag, bool ok, const QString &message) {
-			if (tag != m_save_tag || m_save_tag == 0)
-				return;
-			m_save_tag = 0;
-			if (ok && !m_saving_secret.isEmpty())
-				m_known_secrets.insert(m_saving_secret);
-			m_saving_secret.clear();
-			emit save_finished(ok, ok ? QStringLiteral("Saved to KeePassXC.")
-			                          : message);
+			on_saved(tag, ok, ok ? QStringLiteral("Saved to KeePassXC.") : message);
 		});
 		connect(m_bridge, &keepass_bridge::password_generated, this,
 		        [this](int tag, const QString &password) {
@@ -59,6 +57,68 @@ autofill_controller::autofill_controller(keepass_bridge *bridge, policy_engine *
 			emit generated_password(password);
 		});
 	}
+}
+
+void autofill_controller::set_vault(vault *v) {
+	m_vault = v;
+	if (!v)
+		return;
+	connect(v, &vault::logins, this, [this](int tag, const QList<credential> &own,
+	                                        const QList<credential> &under, bool locked) {
+		if (tag != m_pending || m_pending == 0)
+			return;
+		if (locked) {
+			// Whoever else there is, or the reason there is nobody.
+			qDebug("keepass: the file was locked while a page asked of it");
+			m_pending = 0;
+			request_credentials(m_origin);
+			return;
+		}
+		const QList<credential> entries = tag == m_person_tag ? own + under : own;
+		// Not in the file: what KeePassXC has, where it is paired.
+		if (entries.isEmpty() && bridge_ready()) {
+			qDebug("keepass: nothing in the open file for this page; asking KeePassXC");
+			m_bridge->request_logins(m_origin, m_pending);
+			return;
+		}
+		if (entries.isEmpty() && !under.isEmpty()) {
+			m_pending = 0;
+			emit refused("A login is kept for the site this one is part of. Press the key to fill it here.");
+			return;
+		}
+		m_known_in_vault = true;
+		on_logins(tag, entries);
+	});
+	connect(v, &vault::changed, this, [this] {
+		if (m_unsaved.password.isEmpty() || !vault_open())
+			return;
+		const credential c = m_unsaved;
+		m_unsaved = credential{};
+		if (QDateTime::currentMSecsSinceEpoch() - m_unsaved_at > 10 * 60 * 1000) {
+			qInfo("keepass: the file was opened too late for a save that waited");
+			return;
+		}
+		qInfo("keepass: the file is open again; saving what waited for it");
+		m_offer_to_vault = true;
+		store(c, m_unsaved_origin);
+	});
+	connect(v, &vault::login_saved, this, &autofill_controller::on_saved);
+}
+
+bool autofill_controller::vault_open() const { return m_vault && m_vault->is_open(); }
+
+bool autofill_controller::bridge_ready() const {
+	return m_bridge && m_bridge->connected() && m_bridge->associated() && !m_bridge->pairing_refused();
+}
+
+void autofill_controller::on_saved(int tag, bool ok, const QString &message) {
+	if (tag != m_save_tag || m_save_tag == 0)
+		return;
+	m_save_tag = 0;
+	if (ok && !m_saving_secret.isEmpty())
+		m_known_secrets.insert(m_saving_secret);
+	m_saving_secret.clear();
+	emit save_finished(ok, message);
 }
 
 void autofill_controller::set_page_origin(const QString &origin) {
@@ -86,6 +146,11 @@ void autofill_controller::set_page_origin(const QString &origin) {
 }
 
 QString autofill_controller::blocked_reason(const QString &origin) const {
+	const QString why = page_reason(origin);
+	return why.isEmpty() ? source_reason() : why;
+}
+
+QString autofill_controller::page_reason(const QString &origin) const {
 	// Origin gate first: a page asking about anything other than where it
 	// actually is has no legitimate reason to (sec 13.3).
 	if (origin.isEmpty() || origin != m_origin)
@@ -103,12 +168,24 @@ QString autofill_controller::blocked_reason(const QString &origin) const {
 	if (m_policy && !m_policy->is_allowed(policy::feature::autofill, host))
 		return "Autofill is blocked for this site by policy.";
 
+	return QString();
+}
+
+QString autofill_controller::source_reason() const {
+	if (vault_open())
+		return QString();
 	if (!m_bridge || !m_bridge->connected())
 		return "KeePassXC is not connected.";
 	if (!m_bridge->associated() || m_bridge->pairing_refused())
 		return "Not paired with KeePassXC yet.";
 
 	return QString();
+}
+
+void autofill_controller::fill_for_person() {
+	m_by_person = true;
+	request_credentials(m_origin);
+	m_by_person = false;
 }
 
 void autofill_controller::request_credentials(const QString &origin) {
@@ -141,7 +218,12 @@ void autofill_controller::request_credentials(const QString &origin) {
 	}
 	m_identifier_only = false;
 	m_pending = s_next_tag++;
-	m_bridge->request_logins(m_origin, m_pending);
+	if (m_by_person)
+		m_person_tag = m_pending;
+	if (vault_open())
+		m_vault->request_logins(m_origin, m_pending);
+	else
+		m_bridge->request_logins(m_origin, m_pending);
 }
 
 void autofill_controller::request_identifier(const QString &origin) {
@@ -174,7 +256,10 @@ void autofill_controller::offer_to_save(const QString &origin,
 	// credential to a page that may already know it, while a save writes into
 	// the vault. A page must not be able to put an entry under another site's
 	// name.
-	const QString why = blocked_reason(origin);
+	// A file that has locked itself since it was used is asked to be opened
+	// again: the password may be a new one that is nowhere else.
+	const bool    waits = m_vault && m_vault->was_open() && !bridge_ready();
+	const QString why   = waits ? page_reason(origin) : blocked_reason(origin);
 	if (!why.isEmpty()) {
 		emit refused(why);
 		return;
@@ -198,9 +283,15 @@ void autofill_controller::offer_to_save(const QString &origin,
 	    m_known_secrets.contains(secret_digest(who, password)))
 		return;
 
+	// **Where it goes is settled here, before it is said.** To the entry it
+	// changes, where that is; else to the file, where one is open.
+	const bool known = m_known_origin == m_origin && !m_known.isEmpty();
+	m_offer_to_vault = waits || (vault_open() && (!known || m_known_in_vault || !bridge_ready()));
 	m_offered        = credential{ QString(), who, password, QString() };
+	if (known && m_known_in_vault == m_offer_to_vault)
+		m_offered.uuid = keepass_protocol::uuid_for_login(m_known, who);
 	m_offered_origin = m_origin;
-	emit save_offered(who, QUrl(m_origin).host());
+	emit save_offered(who, QUrl(m_origin).host(), m_offer_to_vault ? m_vault->file_name() : QStringLiteral("KeePassXC"));
 }
 
 void autofill_controller::confirm_save(bool yes) {
@@ -218,26 +309,41 @@ void autofill_controller::confirm_save(bool yes) {
 		                          "nothing was stored.");
 		return;
 	}
-	if (!m_bridge) {
-		emit save_finished(false, "Not connected to KeePassXC.");
+	store(offered, origin);
+}
+
+// Where it was offered for, with the entry it changes or none: `uuid` is empty
+// for anything not placed, which adds one.
+void autofill_controller::store(const credential &c, const QString &origin) {
+	if (m_offer_to_vault && m_vault && m_vault->was_open()) {
+		m_unsaved        = c;
+		m_unsaved_origin = origin;
+		m_unsaved_at     = QDateTime::currentMSecsSinceEpoch();
+		emit save_finished(false, "The password file has been locked meanwhile. Open it, and the password is saved.");
+		emit unlock_wanted();
 		return;
 	}
-	// An update where the vault already holds this login for this site, an add
-	// otherwise. `uuid_for_login` answers empty for anything it cannot place,
-	// which is the old behaviour -- so the only case that moves is the one
-	// that was quietly duplicating entries.
-	const QString uuid = m_known_origin == origin
-	                       ? keepass_protocol::uuid_for_login(m_known, offered.login)
-	                       : QString();
-	m_save_tag = s_next_tag++;
-	m_saving_secret = secret_digest(offered.login, offered.password);
-	m_bridge->save_login(origin, offered.login, offered.password, uuid, m_save_tag);
+	if (m_offer_to_vault ? !vault_open() : !bridge_ready()) {
+		emit save_finished(false, "Neither a password file nor KeePassXC is open, so nothing was saved.");
+		return;
+	}
+	m_save_tag      = s_next_tag++;
+	m_saving_secret = secret_digest(c.login, c.password);
+	if (m_offer_to_vault)
+		m_vault->save_login(origin, c.login, c.password, c.uuid, m_save_tag);
+	else
+		m_bridge->save_login(origin, c.login, c.password, c.uuid, m_save_tag);
 }
 
 void autofill_controller::request_generated_password(const QString &origin) {
 	const QString why = blocked_reason(origin);
 	if (!why.isEmpty()) {
 		emit refused(why);
+		return;
+	}
+	if (vault_open()) {
+		m_vault->used();
+		emit generated_password(vault::new_password());
 		return;
 	}
 	if (!m_bridge)

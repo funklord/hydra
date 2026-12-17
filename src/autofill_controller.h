@@ -4,6 +4,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QPointer>
 #include <QSet>
 #include <QString>
 
@@ -11,6 +12,7 @@
 
 class keepass_bridge;
 class policy_engine;
+class vault;
 
 // The object injected pages talk to (architecture doc sec 13.2), and the gate
 // between an untrusted page and the vault.
@@ -39,6 +41,10 @@ public:
 
 	autofill_controller(keepass_bridge *bridge, policy_engine *policy,
 	                     QObject *parent = nullptr);
+
+	// A KeePass file opened in Hydra (vault.h). While it is open it answers
+	// first, and KeePassXC, where paired, for what it does not have.
+	void set_vault(vault *v);
 
 	// Called by the shell on navigation. The page never sets this.
 	void set_page_origin(const QString &origin);
@@ -99,6 +105,11 @@ public:
 	// lives in an isolated world -- a backend whose channel is the page's own
 	// would have let a page confirm its own save into the vault.
 
+	// **The key was pressed**, where `request_credentials` is the page asking.
+	// A login kept for a host this one is under is filled only for this: the
+	// page may be somebody else's, and by itself it would only have to load.
+	void fill_for_person();
+
 	// The shell's answer to `save_offered`: store it, or do not. Called from the
 	// prompt, never from a page.
 	void confirm_save(bool yes);
@@ -133,7 +144,11 @@ signals:
 	// login and the host to name in the prompt and **not** the password: the
 	// prompt says "save the password for alice at bank.example", because a
 	// prompt that displays it is a prompt that shoulder-surfs.
-	void save_offered(const QString &login, const QString &host);
+	// `where` is what it would be saved to.
+	void save_offered(const QString &login, const QString &host, const QString &where);
+	// A save was said yes to, and the file it is for has been locked
+	// meanwhile. It is kept for ten minutes and saved once that is opened.
+	void unlock_wanted();
 	// What became of that.
 	void save_finished(bool ok, const QString &message);
 	// A password KeePassXC generated, on its way to the field that asked.
@@ -146,9 +161,26 @@ signals:
 
 private:
 	void on_logins(int tag, const QList<credential> &entries);
+	void on_saved(int tag, bool ok, const QString &message);
+	void store(const credential &c, const QString &origin);
+	// The page's half of `blocked_reason`, and where a login would come from.
+	QString page_reason(const QString &origin) const;
+	QString source_reason() const;
+	bool vault_open() const;
+	bool bridge_ready() const;
 	void deliver(const credential &c);
 
 	keepass_bridge *m_bridge = nullptr;
+	QPointer<vault> m_vault;
+	// Which of the two the entries in `m_known` are in: their ids mean nothing
+	// to the other.
+	bool            m_known_in_vault = false;
+	bool            m_by_person = false;
+	int             m_person_tag = 0;
+	bool            m_offer_to_vault = false;
+	credential      m_unsaved;          // said yes to, and the file locked
+	QString         m_unsaved_origin;
+	qint64          m_unsaved_at = 0;
 	link_helper     m_link;
 	bool            m_linking = false;
 	bool            m_asked_identifier = false;

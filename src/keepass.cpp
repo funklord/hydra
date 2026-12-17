@@ -8,6 +8,8 @@
 #include "main_window.h"
 #include "settings_dialog.h"
 #include "settings_ui.h"
+#include "vault.h"
+#include "vault_window.h"
 #include "web_view_backend.h"
 
 #include <QAction>
@@ -34,6 +36,7 @@ static_assert(autofill_controller::k_https_only_default ==
 keepass_window::keepass_window(main_window *window)
     : QObject(window), m_window(window) {
 	m_bridge = new keepass_bridge(this);
+	m_vault  = new vault(this);
 	connect(m_bridge, &keepass_bridge::associated_changed, this,
 	         [this](bool ok, const QString &msg) {
 		m_verified = ok;
@@ -87,8 +90,8 @@ void keepass_window::add_key(QToolBar *bar, const QIcon &icon) {
 	m_key->setIcon(icon);
 	// An icon needs this in a way a word did not: with the label gone, the
 	// tooltip is the only thing that says what the button is.
-	m_key->setToolTip(tr("Fill a saved password from KeePassXC"));
-	m_key->setStatusTip(tr("Ask KeePassXC for this site's logins"));
+	m_key->setToolTip(tr("Fill a saved password"));
+	m_key->setStatusTip(tr("Fill this site's login from KeePassXC or the open KeePass file"));
 	// **Permanent, and disabled until this page has a login to fill.**
 	//
 	// It used to appear only when a page raised a form, which made the feature
@@ -116,17 +119,48 @@ void keepass_window::add_key(QToolBar *bar, const QIcon &icon) {
 		// re-opening the last picker, or caching the entries -- and both mean
 		// holding credentials for longer than the fill that asked for them.
 		// Re-asking costs one round trip to a local socket and keeps sec 13.3.
+		// Somebody whose passwords are in a file and not in KeePassXC: the
+		// file is locked, and this is where they would be asked for.
+		if (vault::supported() && m_vault->now() == vault::state::closed && !vault_window::last_path().isEmpty() &&
+		    !m_bridge->associated() && (credential_store::answered() < 0 || !keepass_bridge::pairing_is_stored())) {
+			show_vault();
+			return;
+		}
 		if (autofill_controller *af = current_autofill()) {
 			m_asked = af;
-			af->request_credentials(af->page_origin());
+			af->fill_for_person();
 		}
 	});
 }
 
+void keepass_window::show_vault() {
+	if (!m_vault_window) {
+		m_vault_window = new vault_window(m_vault, m_window);
+		connect(m_vault_window, &vault_window::opened, this, [this] {
+			// The form in front, if there is one, was waiting for this.
+			if (autofill_controller *af = current_autofill(); af && m_form_seen) {
+				m_asked = af;
+				af->request_credentials(af->page_origin());
+			}
+		});
+	}
+	m_vault->refresh();
+	m_vault_window->show();
+	m_vault_window->raise();
+	m_vault_window->activateWindow();
+}
+
 void keepass_window::add_menu(QMenu *tools_menu) {
-	// Everything KeePassXC in one place, in the order a person meets it: pair,
-	// use, unpair.
+	// A file opened here first, then everything KeePassXC in the order a
+	// person meets it: pair, use, unpair.
 	QMenu *pw_menu = tools_menu->addMenu(tr("&Passwords"));
+	QAction *file = pw_menu->addAction(tr("KeePass F&ile..."), this, &keepass_window::show_vault);
+	file->setObjectName("keepass_file");
+	file->setEnabled(vault::supported());
+	file->setStatusTip(vault::supported()
+	                     ? tr("Open a .kdbx password file here, without KeePassXC, or make one")
+	                     : tr("This build lacks what opening a KeePass file takes"));
+	pw_menu->addSeparator();
 	QAction *kp = pw_menu->addAction(tr("&Connect to KeePassXC…"), this,
 	                                  &keepass_window::toggle);
 	kp->setObjectName("keepass_connect");
@@ -157,14 +191,15 @@ void keepass_window::add_menu(QMenu *tools_menu) {
 	// being replaced by it.
 	QAction *kpg = pw_menu->addAction(tr("&Generate Password"), this, [this] {
 		if (autofill_controller *af = current_autofill()) {
-			say(tr("Choose a password in KeePassXC's generator "
-			       "and press Apply Password there."), 15000);
+			if (!m_vault->is_open())
+				say(tr("Choose a password in KeePassXC's generator "
+				       "and press Apply Password there."), 15000);
 			m_asked = af;
 			af->request_generated_password(af->page_origin());
 		}
 	});
-	kpg->setStatusTip(tr("Ask KeePassXC for a password and put it in this page's "
-	                     "new-password field"));
+	kpg->setStatusTip(tr("Put a new password, from the open KeePass file's generator or "
+	                     "KeePassXC's, in this page's new-password field"));
 	kpg->setEnabled(keepass_bridge::supported());
 	pw_menu->addSeparator();
 	// A pairing that is kept between runs has to be removable between runs, and
@@ -210,6 +245,7 @@ void keepass_window::view_made(web_view_backend *view, const QString &address) {
 	  QUrl::fromUserInput(address).adjusted(
 	    QUrl::RemovePath | QUrl::RemoveQuery |
 	    QUrl::RemoveFragment).toString());
+	autofill->set_vault(m_vault);
 	wire(autofill);
 	view->set_script_bridge(autofill, "hydraAutofill");
 	view->inject_script("hydra-autofill",
@@ -429,10 +465,11 @@ void keepass_window::wire(autofill_controller *c) {
 	connect(c, &autofill_controller::requested, this, [this, c] {
 		if (c != current_autofill() || !m_key)
 			return;
+		m_form_seen = true;
 		m_key->setEnabled(true);
 		m_key->setText(tr("Key"));
 		m_key->setToolTip(tr("This page has a login form. Click to fill it "
-		                     "from KeePassXC."));
+		                     "with a saved login."));
 	});
 	connect(c, &autofill_controller::refused, this,
 	         [this, c](const QString &why) {
@@ -453,15 +490,17 @@ void keepass_window::wire(autofill_controller *c) {
 		}
 	});
 	connect(c, &autofill_controller::save_offered, this,
-	         [this, c](const QString &login, const QString &host) {
+	         [this, c](const QString &login, const QString &host, const QString &where) {
 		const QString who = login.isEmpty() ? tr("this login")
 		                                     : login;
 		const bool yes = QMessageBox::question(
-		    m_window, tr("Save to KeePassXC?"),
-		    tr("Save the password for %1 at %2?").arg(who, host)) ==
+		    m_window, tr("Save Password?"),
+		    tr("Save the password for %1 at %2 to %3?")
+		      .arg(who, host, where)) ==
 		    QMessageBox::Yes;
 		c->confirm_save(yes);
 	});
+	connect(c, &autofill_controller::unlock_wanted, this, &keepass_window::show_vault);
 	// Only to retire the "press Apply Password there" line; the password
 	// itself goes to the page on the controller's own channel, as above.
 	connect(c, &autofill_controller::generated_password, this,
@@ -469,7 +508,7 @@ void keepass_window::wire(autofill_controller *c) {
 		if (c == m_asked)
 			m_asked = nullptr;
 		if (c == current_autofill())
-			say(tr("KeePassXC's password is in the new-password field."), 6000);
+			say(tr("The new password is in the new-password field."), 6000);
 	});
 	connect(c, &autofill_controller::save_finished, this,
 	         [this](bool, const QString &message) {
@@ -483,7 +522,7 @@ void keepass_window::wire(autofill_controller *c) {
 			return;
 		m_key->setEnabled(true);
 		m_key->setText(tr("Key ✓"));
-		m_key->setToolTip(tr("Filled from KeePassXC. Click to fill again."));
+		m_key->setToolTip(tr("Filled with a saved login. Click to fill again."));
 	});
 }
 
@@ -496,6 +535,7 @@ void keepass_window::wire(autofill_controller *c) {
 void keepass_window::reset_key() {
 	if (!m_key)
 		return;
+	m_form_seen = false;
 	m_key->setText(tr("Key"));
 	// The platform's answer outranks the page's: where KeePassXC cannot be
 	// reached at all, saying "no login form on this page" would send somebody
@@ -507,7 +547,8 @@ void keepass_window::reset_key() {
 	}
 	m_key->setEnabled(false);
 	m_key->setToolTip(tr("No login form on this page. This fills saved "
-	                     "logins from KeePassXC when there is one."));
+	                     "logins, from KeePassXC or an open KeePass file, when "
+	                     "there is one."));
 }
 
 keepass_window *keepass_attach(main_window *window) {

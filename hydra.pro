@@ -179,9 +179,11 @@ SITE_APPS_HEADERS = src/site_apps_window.h src/site_app.h src/site_pictures.h \
                     src/feed_window.h src/feed_filter_dialog.h src/feed_judge.h
 HYDRA_COMPONENTS += KEEPASS
 KEEPASS_SOURCES = src/keepass.cpp src/keepass_bridge.cpp src/keepass_protocol.cpp \
-                  src/autofill_controller.cpp
+                  src/autofill_controller.cpp src/kdbx_file.cpp src/vault.cpp src/vault_window.cpp \
+                  src/wire/generated/kdbx.c
 KEEPASS_HEADERS = src/keepass_window.h src/keepass_bridge.h src/keepass_protocol.h \
-                  src/autofill_controller.h src/autofill_script.h
+                  src/autofill_controller.h src/autofill_script.h \
+                  src/kdbx_file.h src/vault.h src/vault_window.h src/wire/generated/kdbx.h
 for(c, HYDRA_COMPONENTS) {
 	!equals(CONFIG_$${c}, y) {
 		SOURCES -= $$eval($${c}_SOURCES)
@@ -227,6 +229,20 @@ include(qtkit/qtkit.pri)
 		DEFINES   += HYDRA_HAVE_SODIUM
 	} else {
 		warning("libsodium not found - KeePassXC password manager disabled")
+	}
+	# What opening a KeePass file takes (src/kdbx_file.cpp); OpenSSL is there
+	# for libtorrent already.
+	packagesExist(libcrypto) {
+		PKGCONFIG += libcrypto
+		DEFINES   += HYDRA_HAVE_CRYPTO
+	} else {
+		warning("libcrypto not found - KeePass files cannot be opened")
+	}
+	packagesExist(zlib) {
+		PKGCONFIG += zlib
+		DEFINES   += HYDRA_HAVE_ZLIB
+	} else {
+		warning("zlib not found - KeePass files cannot be opened")
 	}
 
 	# NOTE the name. rasterbar's and rakshasa's unrelated torrent libraries

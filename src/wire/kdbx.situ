@@ -1,0 +1,68 @@
+// A KeePass database file, as far as its bytes go: the format of KeePass 2,
+// KeePassXC and the phone programs, versions 3.1 and 4 (project.md,
+// #vault-file). The layout is from keepass.info/help/kb/kdbx.html. What is
+// encrypted, and the XML inside, is src/kdbx_file.cpp's.
+//
+// Nothing here is authenticated until the key has been tried, so every length
+// is a stranger's.
+
+target buffer;
+endian little;
+
+struct kdbx_signature {
+	u32  first;          // 0x9AA2D903
+	u32  second;         // 0xB54BFB67
+	u16  minor;
+	u16  major;
+}
+
+// The header's fields, until one whose id is 0; and those of version 4's
+// inner header, which are the same shape.
+struct kdbx_field {
+	u8   id;
+	u32  size;
+	u8   data[size];
+}
+
+// Version 3's.
+struct kdbx3_field {
+	u8   id;
+	u16  size;
+	u8   data[size];
+}
+
+// After version 4's header: what it must hash to, without the key and with it.
+struct kdbx_seal {
+	u8   hash[32];
+	u8   hmac[32];
+}
+
+// The encrypted bytes of version 4, in blocks; the last is empty.
+struct kdbx_block {
+	u8   hmac[32];
+	u32  size;
+	u8   data[size];
+}
+
+// Those of version 3, whose blocks are inside the encryption.
+struct kdbx3_block {
+	u32  index;
+	u8   hash[32];
+	u32  size;
+	u8   data[size];
+}
+
+// Version 4's dictionary, which names the key derivation: a version, items,
+// and one zero byte.
+struct kdbx_dictionary {
+	u8   minor;
+	u8   major;
+}
+
+struct kdbx_item {
+	u8   type;
+	u32  name_size;
+	u8   name[name_size];
+	u32  value_size;
+	u8   value[value_size];
+}

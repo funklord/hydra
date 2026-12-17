@@ -1215,6 +1215,87 @@ WebEngine history. Neither is a thing to adopt while reading the function.
   imported as -- passed throughout, because entry 0 happens to hold the same
   url. Only the explicit `== 2` catches it.
 
+## A KeePass file, opened by Hydra itself (2026-12-17) {#vault-file}
+
+Status:  settled 2026-12-17
+Decides: vault-file
+
+The holder asked: "Can we make hydra open and manage encrypted keepassxc files
+by itself? Is it a good format?" Both are yes. *Tools > Passwords > KeePass
+File* opens a `.kdbx` with its password, key file or both, or makes one; finds,
+copies, adds, changes and deletes; and while one is open a page's login is
+filled from it and saved to it, with KeePassXC, where paired, asked for what
+the file does not have.
+
+**The format is sound** (looked into the same day, sources in the commit's
+research): version 4 encrypts and then authenticates, header and every block;
+AES-256 or ChaCha20; Argon2 makes a guessed password dear; no flaw in its
+cryptography is known; the specification is public and complete, and KeePass,
+KeePassXC, KeePassDX and Keepass2Android all read it. Its limits: the whole
+file is written for each change; the cipher, the Argon2 settings and the rough
+size show without the key; version 3.1 proves its header only from inside.
+
+**The code is ours because nobody else's would do.** No maintained C or C++
+library writes version 4; the Rust one calls its writing experimental and
+appears to drop what it does not know; KeePassXC's is not a library. The
+cryptography is OpenSSL's and libsodium's, the bytes are a situ schema
+(`src/wire/kdbx.situ`), and what is ours is how they are put together
+(`kdbx_file`).
+
+- **Nothing is dropped that is not understood.** The XML is kept whole and only
+  what is changed is touched, so icons, history, attachments, auto-type and
+  other programs' own data stay. A file is written in the version it was in.
+- **What is written is read back and compared first**, before it replaces the
+  only copy of somebody's passwords. This caught a fault the same hour: a
+  carriage return goes out of Qt's XML writer as it is, and every reader makes
+  a line feed of it.
+- **Each change reads the file again first, and looks once more right before it
+  is written**, starting over where another program wrote meanwhile: making the
+  key slow takes a second or more. Only the fields changed here are changed, and
+  where both changed one, nothing is written and that is said. The file as it
+  was goes beside it as `name.old.kdbx`, KeePassXC's own name for that.
+- **Each save has a new salt and a random length in it**: the format asks for
+  the first, and the second is KeePassXC's answer to learning from a file's
+  size what is in it (arXiv 2408.07054).
+- **What was replaced goes to the entry's history, and what is deleted to the
+  bin**, where KeePassXC can undo either.
+- **What a file may ask for is bounded**, 4 GB of memory and some minutes of
+  work, since its header is read before anything proves who wrote it.
+- **Argon2 runs one at a time in the program.** OpenSSL's threads are one pool,
+  and two derivations at once waited for each other for ever; found by
+  `try_vault` standing still.
+- **An entry is for its own host**, the same scheme and port, `www.` or not; one
+  without a scheme is for the secure page. For a host under it, which may be
+  somebody else's as every blog on one host is, it is filled only when the key
+  is pressed: KeePassXC asks before a new site gets an entry, and this is the
+  place for that here. What KeePassXC's settings hide from browsers, by entry or
+  by folder, is hidden from this one.
+- **A password said yes to is not lost to the lock.** It waits ten minutes for
+  the file to be opened again, and the idle lock holds off while an entry is
+  being written.
+- **What it costs**: with a file open here its contents are in the browser's
+  memory, which with KeePassXC they never are. So it is opened by hand each
+  time, its password is kept nowhere, it is locked after 15 minutes without use
+  (a choice in the window) and when Hydra ends, the list has no passwords in
+  it, and a copied one leaves the clipboard after half a minute.
+
+**Not here**: Twofish files (said, with what to do), hardware keys, changing a
+file's password or its folders, and showing the bin. Not on a phone: the code
+would do there but for Salsa20, and the holder's word on a phone's passwords is
+"let's wait" (#android-desktop-only).
+
+**Read by somebody who did not write it** before it was first committed, which
+found ten faults, all fixed and seven of them in `test_vault`: a version 3.1
+attachment that is no text came back damaged and the read-back agreed, both
+trees having been decoded the same lossy way; a change made during a save was
+overwritten; a stale window put back what another program had changed.
+
+**Held against** KeePassXC 2.7.10 both ways (`test_vault`), and by hand against
+the 18 files of versions 3 and 4 in KeePassXC's own test suite that can be
+opened: each was opened, changed and saved, and KeePassXC read it after.
+**Never against the holder's own vault**, which no test may touch; a copy of it
+is the place to begin.
+
 ## The local model may be llama.cpp's, or another server's (2026-12-17) {#model-server}
 
 Status:  settled 2026-12-17
@@ -1486,7 +1567,7 @@ about a full build each, not part of `make test`.
 | `MIRROR` | `depends on !ANDROID` | importing and following another browser's tabs | `mirror`, `session_import`, `session_mirror` |
 | `TORRENT` | `depends on HAVE_LIBTORRENT` | BitTorrent downloads through libtorrent | links libtorrent; `torrent_download_source` keeps its own no-library form |
 | `KIOSK` | -- | View > Kiosk Mode (F11) and its settings page | `kiosk`, `kiosk_controller`; `kiosk_config` and the stored settings stay in every build |
-| `KEEPASS` | `depends on !ANDROID` | passwords from KeePassXC: the key, Tools > Passwords, autofill and saving | `keepass`, `keepass_bridge`, `keepass_protocol`, `autofill_controller`; the keyring (`credential_store`) and `box_crypto` stay, as the message store uses them |
+| `KEEPASS` | `depends on !ANDROID` | passwords from KeePassXC and from KeePass files: the key, Tools > Passwords, autofill and saving | `kdbx_file`, `vault`, `vault_window`, `keepass`, `keepass_bridge`, `keepass_protocol`, `autofill_controller`; the keyring (`credential_store`) and `box_crypto` stay, as the message store uses them |
 | `SITE_APPS` | -- | Messenger and the Facebook feed, their store, `hydra --messages` | `site_apps`, `site_app*`, `site_pictures`, `site_time`, `message_store`, `messenger_*`, `feed_app`, `feed_cards`, `feed_window`, `feed_filter_dialog`, `feed_judge`; `feed_filter` and `feed_ties` stay, as the notification filter learns with them |
 | `AI` | -- | the backends: Ollama and Claude, which is used, the model check, Settings > AI | `ai`, `ollama_provider`, `claude_provider`, `model_check`, `model_picker_dialog`; the features that ask a model keep their own no-model path and stay |
 
@@ -1783,6 +1864,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | Page tools | `find_bar.{h,cpp}`, `element_picker.{h,cpp}`, `picker_script.h`, `cosmetic_filters.{h,cpp}` | find in page, pick an element to block, and the rules that hide it |
 | Site extractors | `site_extractor.{h,cpp}`, `extractor_signals.{h,cpp}`, `extractor_dialog.{h,cpp}`, `extractor_helpers.{h,cpp}`, `stream_probe.{h,cpp}` | a per-site script that names the stream, the evidence it is written from, and the budgeted fetch a helper may make |
 | Media assembly | `hls_playlist.{h,cpp}`, `hls_assembler.{h,cpp}`, `stream_assembly.{h,cpp}`, `network_fetcher.{h,cpp}`, `local_proxy.{h,cpp}`, `capture_source.{h,cpp}` | segments to one file, and a recording in progress presented as a download |
+| KeePass files | `kdbx_file.{h,cpp}`, `vault.{h,cpp}`, `vault_window.{h,cpp}` | a `.kdbx` opened, changed and written by Hydra itself, and pages filled from it |
 | Bookmarks file | `bookmark_file.{h,cpp}` | the HTML file every browser exports and imports, into the tree and out of it |
 | Session import | `session_import.{h,cpp}`, `session_mirror.{h,cpp}` | another browser's open tabs, read and then followed |
 | Settings file | `settings_bundle.{h,cpp}` | everything on the settings pages plus site exceptions and accepted rules, in one INI you can read and carry |
@@ -2269,7 +2351,8 @@ thing wearing a similar description.
 
 **Tools → Connect to KeePassXC…**  The design choice §13 leads with is what
 this does *not* do: no `.kdbx` parsing, no master password, no vault of our
-own. KeePassXC is already an unlocked local daemon in the session, so Hydra
+own. (Since 2026-12-17 a file can be opened in Hydra too, by hand, beside this:
+#vault-file.) KeePassXC is already an unlocked local daemon in the session, so Hydra
 becomes a first-class client of it. Transport is the Unix socket directly —
 `keepassxc-proxy` exists only to bridge stdio for sandboxed extensions and a
 native app skips it.

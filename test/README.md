@@ -73,6 +73,7 @@ the suites below are worth more than their pass counts suggest.
 | `test_theme` | which colour scheme the desktop is in: `decide()` over what each source said, including the combination this machine produces, where Qt's own answer is `Unknown` |
 | `test_session` | reading another browser's open tabs off disk: the mozlz4 container, both LZ4 decoders against a *reference implementation* on this machine's real Firefox session, and the profiles.ini trap where `Default=1` names a stub; the poller, driven against a real file rewritten underneath it; and the Chromium SNSS replay, against both a live session and a log the suite builds itself, its bytes read by what situ generated from `src/wire/session_file.situ` |
 | `test_bookmarks` | a browser's bookmarks file in and out of the tree: folders, names, dates and tags, what is left out, and damaged and very deep files |
+| `test_vault` | a KeePass file opened, changed and written by Hydra: damaged ones, another program's changes meanwhile, whose page an entry is for, a login filled and saved -- and, with `keepassxc-cli` there, KeePassXC reading ours and the other way round. Every file is made for the run |
 | `test_spelling` | which dictionaries are used for the system's languages, and the choice as it is kept: following writes nothing |
 | `test_private_session` | a private window's directory: what comes along and what does not, a protection that cannot be copied refusing the window, and the sweep taking a killed one's and no open one's |
 | `test_phone_link` | the link to a phone: what is a number to call, whose key an offer carries, and with `hydra-link` built a whole pairing and call over loopback, the suite playing the phone |
@@ -457,6 +458,7 @@ site nobody controls.
 | `try_spelling` | an English dictionary (Debian: hunspell-en-us) | a misspelled word typed into the real engine is offered the right one, and none with checking off |
 | `try_download_lost` | nothing | a page's download whose connection is lost for good is paused, says why, and goes on to a whole file; paused by hand it stands still |
 | `try_messenger_quiet` | nothing | Facebook is not loaded where Messenger was never used, and a sign-in page is let go: a stand-in counts the requests |
+| `try_vault` | nothing | a KeePass file made for the run, opened from Tools > Passwords: found, copied, added, deleted, and a page's login filled from it and saved to it |
 | `try_beside` | nothing | two pages side by side: the side clicked in is the one in front, links and tabs open there, and closing, fullscreen, the limit and a narrow window each leave what they should |
 | `try_sleep` | nothing | a tab put to sleep by the limit comes back at its place on the page, and muted if it was |
 | `try_unsent` | nothing | a tab with text typed into it outlives the limit on loaded tabs until the text is sent, and a page that warns of unsaved changes is asked about on close, delete and quit |

@@ -66,7 +66,8 @@ config KEEPASS
 	  Pairing with a running KeePassXC, the toolbar's key that fills a
 	  login, Tools > Passwords (connect, generate, forget the pairing),
 	  saving a new login to the vault, and the setting that keeps
-	  passwords to HTTPS pages.
+	  passwords to HTTPS pages. And KeePass files (.kdbx) opened in Hydra
+	  itself, where libcrypto, libsodium and zlib are there.
 
 	  Not on Android: KeePassXC's browser protocol reaches a desktop
 	  program over a local socket (project.md #android-desktop-only).

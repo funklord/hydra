@@ -13,6 +13,8 @@ class QToolBar;
 class autofill_controller;
 class keepass_bridge;
 class main_window;
+class vault;
+class vault_window;
 class web_view_backend;
 
 // Inside the KeePassXC component (Kconfig KEEPASS): the window's side of it
@@ -31,6 +33,9 @@ public:
 	void settings_changed();
 
 	keepass_bridge *bridge() const { return m_bridge; }
+	vault          *file() const { return m_vault; }
+	// Tools > Passwords > KeePass File, and the key while that is locked.
+	void show_vault();
 
 private:
 	void toggle();
@@ -52,6 +57,10 @@ private:
 
 	main_window    *m_window;
 	keepass_bridge *m_bridge = nullptr;
+	// A KeePass file opened here (vault.h): closed until somebody opens one.
+	vault          *m_vault = nullptr;
+	QPointer<vault_window> m_vault_window;
+	bool            m_form_seen = false;   // the page in front has asked
 	std::function<void()> m_then;     // set while a link is under way
 	bool            m_ask = false;
 	// **Whether this run is paired and KeePassXC said so**, set by its answer

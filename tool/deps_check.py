@@ -23,7 +23,8 @@ has the class twice.
 step earlier: the feature exists in the application and no suite can see it.
 
 **The Debian name is derived, not mapped.** `libfoo` needs `libfoo-dev`, and a
-table here would be a fourth list to keep in step. Qt's modules are the
+table here would be a fourth list to keep in step; two have names no rule
+gives (UNDERIVABLE). Qt's modules are the
 exception and are left alone: `QT += webenginewidgets` becomes
 `qt6-webengine-dev` by no rule this file could state, and inventing one would
 be a guess wearing a check's clothes.
@@ -38,6 +39,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+# Two that Debian names after the project and the soname, by no rule.
+UNDERIVABLE = {"libcrypto": "libssl-dev", "zlib": "zlib1g-dev"}
 
 
 def pro_packages(text):
@@ -98,7 +103,7 @@ def compare(app_pkgs, app_macros, suite_pkgs, suite_macros, deb):
 	for p in sorted(app_pkgs):
 		# `sqlite3` is in `libsqlite3-dev`: a library pkg-config names without
 		# its `lib` is packaged with one.
-		if not {p + "-dev", "lib" + p + "-dev", p} & deb:
+		if not {p + "-dev", "lib" + p + "-dev", p, UNDERIVABLE.get(p)} & deb:
 			out.append((p, "no %s-dev in debian/control Build-Depends, so a "
 			                "package build leaves the feature out in silence"
 			                % p))

@@ -684,6 +684,8 @@ We never store or see the master password. The association key is stored encrypt
 
 ### 13.4 Optional offline fallback
 
+**Built 2026-12-17, and more than a fallback**: the holder asked whether Hydra could open and manage these files by itself. It can, reading and writing, from Tools > Passwords > KeePass File (project.md, #vault-file). What follows is the argument as it stood, and its cost is real: with a file open here, its contents are in the browser's memory, which with KeePassXC they never are. So nothing is opened until somebody types its password, and KeePassXC stays the first choice where it runs.
+
 If KeePassXC isn't running and only a `.kdbx` file exists, an *optional, opt-in* read-only mode could open the file with a kdbx-parsing library — but that means the app handles the master password and crypto itself, which is more attack surface and less "just works." The recommendation is KeePassXC-as-daemon as the primary path, with direct-kdbx an explicit fallback the user must enable.
 
 **Fold-in:** a new `KeePassBridge` service (protocol client) plus an autofill content-script/`QWebChannel` layer. It consumes the PolicyEngine (the Autofill feature) and the engine's script-injection plumbing; KeePassXC remains the vault. It introduces `QWebEngineScript`/`QWebChannel` wiring not previously used elsewhere, so that plumbing is new even though the vault is not.

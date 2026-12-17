@@ -225,6 +225,11 @@ not do them, or does something adjacent that is not the same thing.
   save it once; submitting the one the vault just filled does not ask at all.
   A locked vault is said to be locked, on the key, rather than left looking
   ready to fill.
+- **Or a KeePass file opened in Hydra itself**, with no KeePassXC running: a
+  `.kdbx` of version 3 or 4 is opened by hand, its entries found, added, changed
+  and deleted, and pages filled from it. It is the same file the other KeePass
+  programs read, nothing in it that Hydra does not know is dropped, and it
+  locks itself when unused.
 - **Tested against a real KeePassXC** in a throwaway machine with its own vault
   (`make hull-keepass`), so the integration is exercised without ever pairing
   with yours.
@@ -404,6 +409,7 @@ likely.
 | the extractor sandbox (`QJSEngine`) | `qml` | `qt6-declarative-dev` |
 | the engine (not on Android) | `webenginewidgets` | `qt6-webengine-dev` |
 | KeePassXC bridge — *optional* | libsodium | `libsodium-dev` |
+| KeePass files — *optional*, with libsodium | OpenSSL 3.2 or later, zlib | `libssl-dev`, `zlib1g-dev` |
 | pairing that survives a restart — *optional* | libsecret-1 | `libsecret-1-dev` |
 | BitTorrent — *optional* | libtorrent-rasterbar | `libtorrent-rasterbar-dev` |
 | Firefox session decoding — *optional* | liblz4 | `liblz4-dev` |
