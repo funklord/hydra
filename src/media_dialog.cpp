@@ -578,6 +578,27 @@ void media_dialog::repopulate() {
 	}
 }
 
+void media_dialog::watch_best() {
+	const QList<media_item> items = m_detector->items_for(m_site, QUrl(m_ctx.referer));
+	QList<media_item> looked_up;
+	for (const media_item &m : items)
+		if (m.known_media)
+			looked_up << m;
+	const int at = media_detector::best_picture(looked_up, k_save_max_height);
+	const media_item best = at >= 0 ? looked_up.at(at) : m_detector->primary_for(m_site, QUrl(m_ctx.referer));
+	if (!best.url.isValid()) {
+		m_status->setText(tr("Nothing to watch has been found on this page. A player that is not started yet has "
+		                     "often asked for nothing: start it, then try again."));
+		return;
+	}
+	QString why;
+	if (!can_watch(best, m_players, &why)) {
+		m_status->setText("<b>" + why.toHtmlEscaped() + "</b>");
+		return;
+	}
+	watch(best);
+}
+
 void media_dialog::watch(const media_item &item) {
 	// A player that cannot take a manifest gets an assembled progressive file
 	// instead -- "the app compensates in the proxy for what the player lacks".

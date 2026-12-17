@@ -42,6 +42,7 @@
 #include "main_window.h"
 #include "ytdlp_updater.h"
 #include "media_dialog.h"
+#include "player_launcher.h"
 #include "memory_pressure.h"
 #include "torrent_download_source.h"
 #include "session_mirror.h"
@@ -7312,6 +7313,76 @@ int main(int argc, char **argv) {
 		settings_store::set_ytdlp_auto_update(updates);
 		qunsetenv("HYDRA_YTDLP");
 		qunsetenv("HYDRA_YTDLP_RETRY_MS");
+	}
+
+	// The default action of the design (sec 11.3), a key for it (#watch-key).
+	section("Watch in Player: the page's best stream, once its lookup ends");
+	{
+		QTemporaryDir fake;
+		QDir().mkpath(fake.filePath("yt_dlp"));
+		const auto put = [&fake](const char *name, const QByteArray &text) {
+			QFile f(fake.filePath(QLatin1String(name)));
+			if (f.open(QIODevice::WriteOnly))
+				f.write(text);
+			f.close();
+			f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+		};
+		put("yt_dlp/__init__.py", "");
+		// A second to answer, and only for a page that has a video.
+		put("yt_dlp/__main__.py",
+		    "import sys, json, time\n"
+		    "time.sleep(1)\n"
+		    "if 'none' in sys.argv[-1]:\n"
+		    "    sys.stderr.write('ERROR: Unsupported URL: x')\n"
+		    "    sys.exit(1)\n"
+		    "print(json.dumps({'title': 'T', 'id': 'a', 'webpage_url': sys.argv[-1], 'formats': [\n"
+		    "  {'format_id': str(h), 'url': 'https://cdn.example/%d.mp4' % h, 'ext': 'mp4', 'protocol': 'https',\n"
+		    "   'height': h, 'width': h, 'vcodec': 'avc1', 'acodec': 'mp4a'} for h in (360, 720)]}))\n");
+		put("player", ("#!/bin/sh\necho \"$1\" >> " + fake.filePath("played") + "\n").toUtf8());
+		const auto played = [&fake] {
+			QFile f(fake.filePath("played"));
+			return f.open(QIODevice::ReadOnly) ? int(f.readAll().count('\n')) : 0;
+		};
+		const auto until = [](int ms, const std::function<bool()> &f) {
+			for (int waited = 0; waited < ms && !f(); waited += 20)
+				QTest::qWait(20);
+			return f();
+		};
+		qputenv("HYDRA_YTDLP", fake.path().toLocal8Bit());
+		const bool updates = settings_store::ytdlp_auto_update();
+		settings_store::set_ytdlp_auto_update(false);
+		main_window w(&factory, &policy, &filter);
+		w.show();
+		w.m_players->set_custom_command(fake.filePath("player") + " %U");
+		w.m_players->set_selected(player_launcher::custom_id());
+		const auto press = [&w] { w.findChild<QAction *>("watch_in_player")->trigger(); };
+
+		w.open_url(QUrl("https://video.example/watch?v=one"));
+		press();
+		QTest::qWait(300);
+		check(played() == 0, "nothing is opened while the lookup runs");
+		const bool one = until(15000, [&] { return played() == 1; });
+		QTest::qWait(500);
+		check(one && played() == 1, QString("then the player is, once (%1)").arg(played()));
+		press();
+		const bool two = until(3000, [&] { return played() == 2; });
+		check(two, "asked again with the answer at hand, at once");
+
+		w.open_url(QUrl("https://video.example/watch?v=left"));
+		press();
+		w.open_url(QUrl("https://elsewhere.example/"));
+		QTest::qWait(3000);
+		check(played() == 2, QString("somebody who has gone elsewhere gets no player (%1)").arg(played()));
+
+		w.open_url(QUrl("https://nothing.example/none"));
+		press();
+		QTest::qWait(3000);
+		QString said;
+		for (QLabel *l : w.m_media_ui->findChildren<QLabel *>())
+			said += l->text() + ' ';
+		check(played() == 2 && said.contains("Nothing to watch"), "and a page with nothing says so");
+		settings_store::set_ytdlp_auto_update(updates);
+		qunsetenv("HYDRA_YTDLP");
 	}
 
 	// The holder, 2026-12-15: "activate facebook push, I don't know where

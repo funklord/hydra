@@ -375,6 +375,13 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// second sensor.
 	m_media      = new media_detector(m_policy, this);
 	m_signals    = new filter_signals(this);
+	// A moment after, so that a page's hundred refusals are one repaint.
+	connect(m_signals, &filter_signals::stopped, this, [this] {
+		QTimer::singleShot(300, this, [this] {
+			m_signals->heard();
+			show_stopped_count();
+		});
+	}, Qt::QueuedConnection);
 	m_annoyances = new annoyance_log();
 	m_readings   = new reading_log();
 	m_channel_rules = new channel_rules();
@@ -1316,6 +1323,9 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	shield_act->setStatusTip("Permissions and filtering for this site");
 	connect(shield_act, &QAction::triggered, this, &main_window::open_site_controls);
 	m_shield_button = bar->widgetForAction(shield_act);
+	m_shield_action = shield_act;
+	m_shield_action->setObjectName("shield");
+	m_shield_icon = shield_act->icon();
 
 	outer->addWidget(bar);
 
@@ -2386,6 +2396,12 @@ QMenuBar *main_window::build_menu_bar() {
 	QAction *find = media_menu->addAction("&Find Media on This Page…", this,
 	                                       &main_window::open_media);
 	find->setStatusTip("List what this page plays, looked up with yt-dlp");
+#ifndef Q_OS_ANDROID
+	QAction *watch = media_menu->addAction(tr("&Watch in Player"), QKeySequence("Ctrl+Shift+W"), this,
+	                                       &main_window::watch_in_player);
+	watch->setObjectName("watch_in_player");
+	watch->setStatusTip(tr("Open this page's best stream in the player chosen in Settings"));
+#endif
 	QAction *readings = media_menu->addAction("Recent &Readings…", this,
 	                                          &main_window::open_readings);
 	readings->setStatusTip("What each video looked up was read as, and why");
@@ -5388,8 +5404,13 @@ web_view_backend *main_window::ensure_view(node *n, bool load_now) {
 			// for a tab it is switching *to*, which by definition was not
 			// current when its last progress arrived.
 			load_state &st = m_loading_views[m_views_by_id.key(view)];
-			if (st.started == 0)
+			if (st.started == 0) {
 				st.started = m_clock.elapsed();
+				// Left, or loaded again: either way counted afresh.
+				m_signals->begin_page(view->url());
+				if (view == current_view())
+					show_stopped_count();
+			}
 			st.percent = p;
 			if (view == current_view())
 				on_load_progress(p);
@@ -6861,7 +6882,47 @@ void main_window::explain_private_window() {
 	box.exec();
 }
 
+// A number in the corner of an icon, of `side` pixels.
+static QIcon with_count(const QIcon &base, int count, const QSize &side, qreal dpr) {
+	QPixmap pm = base.pixmap(side, dpr);
+	if (pm.isNull() || count <= 0)
+		return base;
+	const QString text = count > 99 ? QStringLiteral("99+") : QString::number(count);
+	QPainter p(&pm);
+	p.setRenderHint(QPainter::Antialiasing, true);
+	QFont f = p.font();
+	f.setBold(true);
+	f.setPixelSize(qMax(8, side.height() * 2 / 5));
+	p.setFont(f);
+	const QFontMetrics fm(f);
+	const int h = fm.ascent() + 1, w = qMax(h, fm.horizontalAdvance(text) + 4);
+	const QRect pill(side.width() - w, side.height() - h, w, h);
+	// One pair of colours for a light toolbar and a dark one.
+	p.setPen(Qt::NoPen);
+	p.setBrush(QColor(0x2f, 0x5d, 0x9e));
+	p.drawRoundedRect(pill, 3, 3);
+	p.setPen(Qt::white);
+	p.drawText(pill, Qt::AlignCenter, text);
+	p.end();
+	return QIcon(pm);
+}
+
+void main_window::show_stopped_count() {
+	if (!m_shield_action)
+		return;
+	web_view_backend *v = current_view();
+	const int n = v ? m_signals->stopped_on(v->url()) : 0;
+	if (n == m_shield_count)
+		return;
+	m_shield_count = n;
+	const auto *button = qobject_cast<QToolButton *>(m_shield_button);
+	m_shield_action->setIcon(with_count(m_shield_icon, n, button ? button->iconSize() : QSize(22, 22), devicePixelRatioF()));
+	m_shield_action->setToolTip(n == 0 ? tr("Site controls")
+	                                   : tr("Site controls -- %n request(s) blocked on this page", nullptr, n));
+}
+
 void main_window::sync_page_context() {
+	show_stopped_count();
 	web_view_backend *v = current_view();
 	if (!v)
 		return;
@@ -8953,6 +9014,27 @@ void main_window::use_ytdlp_updater(ytdlp_updater *updater) {
 	});
 }
 
+void main_window::watch_in_player() {
+	m_watch_page = current_page();
+	open_media();   // which starts a lookup where one is due
+	settle_watch();
+}
+
+void main_window::settle_watch() {
+	if (!m_watch_page.isValid())
+		return;
+	// Somebody has gone elsewhere since: not a moment to open a player.
+	if (m_watch_page != current_page() || !m_media_ui) {
+		m_watch_page = QUrl();
+		return;
+	}
+	const media_lookup *e = m_lookups.find(m_watch_page, QDateTime::currentDateTimeUtc());
+	if (e && e->st == media_lookup::state::running)
+		return;
+	m_watch_page = QUrl();
+	m_media_ui->watch_best();
+}
+
 void main_window::look_up_media(bool forced, bool with_login, bool updated) {
 	web_view_backend *v = current_view();
 	if (!v)
@@ -9151,6 +9233,7 @@ void main_window::lookup_failed(const QUrl &page, const QString &error, bool bot
 			m_media_ui->set_lookup_note(said);
 			m_media_ui->set_login_offer(!with_login && signed_in);
 		}
+		settle_watch();
 		return;
 	}
 	// yt-dlp's own words: "Unsupported URL" is the answer that matters,
@@ -9171,6 +9254,7 @@ void main_window::lookup_failed(const QUrl &page, const QString &error, bool bot
 		m_lookup_page = QUrl();
 	if (m_media_ui && media_lookups::key(page) == media_lookups::key(current_page()))
 		m_media_ui->set_lookup_note(text);
+	settle_watch();
 }
 
 void main_window::show_cached_lookup(web_view_backend *v) {
@@ -9481,6 +9565,7 @@ void main_window::list_resolved_media(const QString &host, const QUrl &page,
 				m_media_ui->set_lookup_note(said);
 			else
 				m_status->showMessage(said, 20000);
+			settle_watch();
 		}
 	}
 }

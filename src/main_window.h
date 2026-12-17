@@ -12,6 +12,7 @@
 #include "subscription_updater.h"
 #include "media_lookup.h"
 
+#include <QIcon>
 #include <QWidget>
 #include <QHash>
 #include <QElapsedTimer>
@@ -327,6 +328,10 @@ private slots:
 	// YouTube refused a guest (project.md, #youtube-bot-check).
 	// `updated`: asked again because a failure brought a newer yt-dlp, so
 	// a failure now is the answer (project.md, #ytdlp-update-on-failure).
+	// **Watch in Player**: the page's best stream, once any lookup of it is
+	// done (project.md #watch-key). `settle_watch` is the second half.
+	void watch_in_player();
+	void settle_watch();
 	void look_up_media(bool forced, bool with_login = false, bool updated = false);
 	// What a failed lookup comes to, once there is no newer yt-dlp to try.
 	void lookup_failed(const QUrl &page, const QString &error, bool bot, bool with_login);
@@ -779,6 +784,8 @@ public:
 	// (project.md #private-window).
 	void open_private_window(const QUrl &url);
 	void explain_private_window();
+	// How many requests were stopped on the page in front, on the shield.
+	void show_stopped_count();
 	QString own_name() const;
 
 	// Silence the current tab's audio, or unmute it (Ctrl+M). Public so the
@@ -924,6 +931,7 @@ public:
 	QSet<QString>       m_login_offers;   // pages refused as a bot, by media_lookups::key
 	QString             m_lookups_path;
 	QString             m_shown_lookup;   // the page whose rows the list holds
+	QUrl                m_watch_page;    // wanted in the player once its lookup ends
 	QUrl                m_lookup_page;   // what the resolver is busy with
 	QPointer<media_dialog> m_media_ui;   // while Find Media is open
 	QString m_media_bound;   // the tab and address it is showing
@@ -1056,6 +1064,9 @@ public:
 	QAction            *m_close_tab_action = nullptr;
 	QString             m_page_after_delete;
 	bool                m_warm_tabs = true;
+	QAction            *m_shield_action = nullptr;
+	QIcon               m_shield_icon;               // without a badge
+	int                 m_shield_count  = 0;         // what its badge says now
 	QWidget            *m_shield_button = nullptr;   // where Site Controls drops from
 	// **A page's fullscreen, in this window** (desktop; #page-fullscreen-in-place):
 	// the window goes fullscreen with everything but the page hidden, and

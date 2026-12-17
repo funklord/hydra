@@ -11,6 +11,8 @@
 
 namespace {
 
+QString page_key(const QUrl &page) { return page.adjusted(QUrl::RemoveFragment).toString(QUrl::FullyEncoded); }
+
 // URL shapes that ad and tracking endpoints reach for.
 const char *k_ad_shapes[] = {
 	"/ads/", "/ad/", "/adserver", "/adservice", "/adsystem", "/advert",
@@ -57,6 +59,12 @@ void filter_signals::on_request(const request_context &ctx, const request_decisi
 	// was blocked is the system working -- and is kept apart, as what a page
 	// may have noticed.
 	if (d.block) {
+		// A bound, and not a likely one: a page is forgotten as it is left.
+		if (m_stopped.size() > 500)
+			m_stopped.clear();
+		++m_stopped[page_key(ctx.page)];
+		if (!m_said.exchange(true))
+			emit stopped();   // queued: this is the engine's thread
 		QUrl bare = ctx.url;
 		bare.setQuery(QString());
 		bare.setFragment(QString());
@@ -109,6 +117,16 @@ QStringList filter_signals::sites() const {
 QStringList filter_signals::observed_for(const QString &site_host) const {
 	QMutexLocker guard(&m_lock);
 	return m_observed.value(site_host);
+}
+
+int filter_signals::stopped_on(const QUrl &page) const {
+	QMutexLocker guard(&m_lock);
+	return m_stopped.value(page_key(page));
+}
+
+void filter_signals::begin_page(const QUrl &page) {
+	QMutexLocker guard(&m_lock);
+	m_stopped.remove(page_key(page));
 }
 
 int filter_signals::count_for(const QString &site_host) const {
@@ -189,6 +207,7 @@ QStringList filter_signals::detected_for(const QString &site_host) const {
 
 int filter_signals::clear_all() {
 	QMutexLocker guard(&m_lock);
+	m_stopped.clear();
 	// The union, not one of them: a site can be in `m_observed` with nothing
 	// suspected, and counting only the suspects would under-report a clear.
 	QSet<QString> sites;

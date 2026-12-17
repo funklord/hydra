@@ -44,6 +44,10 @@ public:
 	// Whether to offer the person's YouTube login, after YouTube took the
 	// lookup for a bot (project.md, #youtube-bot-check).
 	void set_login_offer(bool on);
+	// The default action (project.md #watch-key): the best picture the lookup
+	// found, up to `k_save_max_height`, or else what detection puts first,
+	// opened in the player. Says so where there is nothing.
+	void watch_best();
 	// The page's own title, which names any row a lookup has not. Before
 	// `set_site`, which builds the rows.
 	void set_page_title(const QString &title);

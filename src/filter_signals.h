@@ -6,6 +6,9 @@
 #include <QMutex>
 #include <QObject>
 #include <QStringList>
+#include <QUrl>
+
+#include <atomic>
 
 // Passive signal collection for the filter-evolution loop (architecture doc
 // sec 12.1): the second interceptor consumer. It logs requests that slipped
@@ -41,6 +44,24 @@ public:
 	// next caller to arrive, who then showed "N requests seen, M ad-shaped"
 	// with N and M always equal. Moved up beside the list it actually counts.
 	int count_for(const QString &site_host) const;
+
+	// **How many requests were stopped on this page** (project.md
+	// #blocked-count): each one, however often the same address is asked for,
+	// stand-ins among them. By page, where the lists above are by site, as
+	// this is what is said about the one being looked at. `begin_page` is
+	// told as a page starts to load, with the address it is leaving or
+	// loading again.
+	int  stopped_on(const QUrl &page) const;
+	void begin_page(const QUrl &page);
+	// The count was shown; the next one stopped is said.
+	void heard() { m_said.store(false); }
+
+signals:
+	// Something was stopped since `heard`. Once, however many: a page can
+	// have hundreds refused in a second.
+	void stopped();
+
+public:
 
 	// Everything seen on this page -- the corpus a rule is simulated against.
 	QStringList observed_for(const QString &site_host) const;
@@ -110,6 +131,8 @@ public:
 
 private:
 	mutable QMutex m_lock;
+	QHash<QString, int> m_stopped;         // by page, without its fragment
+	std::atomic<bool>   m_said{ false };
 	QHash<QString, QStringList> m_suspects;
 	QHash<QString, QStringList> m_refused;
 	QHash<QString, QStringList> m_observed;

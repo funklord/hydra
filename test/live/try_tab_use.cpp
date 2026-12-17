@@ -68,6 +68,9 @@ static QByteArray answer(const QByteArray &path, QByteArray *type) {
 		       "<button onclick='navigator.clipboard.readText().then(t=>document.title=\"read \"+t,e=>document.title=e.name)' "
 		       "style='width:300px;height:200px;display:block'>read</button>"
 		       "<audio id=a src=/tone.wav loop></audio>";
+	if (path == "/ads")
+		return "<title>Ads</title><link rel=icon href=/green.png><script src='https://ad.doubleclick.net/a.js'></script>"
+		       "<img src='https://ad.doubleclick.net/b.gif'><img src='https://googleads.g.doubleclick.net/c.gif'>";
 	if (path == "/sly")
 		return "<title>Sly</title><link rel=icon href=/green.png><script>navigator.clipboard.writeText('sly')</script>";
 	return "<title>Page " + path.mid(1) + "</title><link rel=icon href=/green.png>page";
@@ -199,6 +202,27 @@ int main(int argc, char **argv) {
 	w.open_argument(at("127.0.0.1", "sly"));
 	spin(4000);
 	check(QGuiApplication::clipboard()->text() == "mine", "a page by itself does not: " + QGuiApplication::clipboard()->text());
+
+	section("what was blocked here");
+	{
+		auto *shield = w.findChild<QAction *>("shield");
+		const auto says = [&](const QString &t) { return until(6000, [&] { return shield->toolTip().contains(t); }); };
+		node *ads = w.open_argument(at("127.0.0.1", "ads"));
+		const bool three = says("3 request");
+		check(three, "three stopped, and the shield says so: " + shield->toolTip());
+		if (const QString keep = qEnvironmentVariable("HYDRA_TRY_SHOT"); !keep.isEmpty())
+			w.grab().save(keep + ".shield.png");
+		showing()->reload();
+		spin(2500);
+		const bool still = says("3 request");
+		check(still, "loaded again, counted afresh and not on top: " + shield->toolTip());
+		w.open_argument(at("127.0.0.1", "0"));
+		spin(1500);
+		check(shield->toolTip() == "Site controls", "another page has none of them: " + shield->toolTip());
+		w.show_node(ads);
+		const bool again = says("3 request");
+		check(again, "and back on that tab they are there: " + shield->toolTip());
+	}
 
 	section("a tab in use, and the limit of two");
 	const auto open_three = [&](const char *a, const char *b, const char *c) {
