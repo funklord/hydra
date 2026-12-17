@@ -193,9 +193,10 @@ The flag is node metadata, so it travels the way every other field does: written
 - **A page does not get to.** A redirect or a script navigation is refused and said so in the status bar, rather than spawning. This is the line the popup rule already draws (§6), and it matters more here: a page that could spawn tabs by scripting its own location would turn one pinned tab into a stream of them.
 - **Back and forward are refused**, and the buttons are greyed while the current tab is locked. A pinned tab that could still be walked backwards out of its page is not pinned, and a button that looks available and refuses is the failure this window spent a pass removing.
 
+**The reorganizer leaves a locked tab's children where they are** (decided 2026-12-17). Moving one out would lose the record of where it came from, which is the property the feature exists to produce, and a proposal cannot know that. Such a move is neither offered nor applied; a person can still drag the child out. Moves of the locked tab itself are no longer offered either: they were shown ticked and then refused.
+
 **Still open:**
 
-- **What happens when the reorganizer moves a *child* out from under its locked parent.** The lock is on the parent, so nothing refuses this. The tree then no longer records where the child came from, which is the property the feature exists to produce. Locking the child pins it, but that is the user noticing rather than the design answering.
 - **Android implements the decider now**, through `shouldOverrideUrlLoading`. Returning true there means "handled, do not load", so a refusal is the negation of permission, and the same three rules apply: subframes are not asked about, external URLs are taken first, and a gesture separates a tap from a script. What is unverified is that it *works* — the symbol is exported and the APK builds, and neither is evidence about a device.
 
 ---

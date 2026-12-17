@@ -184,6 +184,13 @@ proposal_report check_and_repair(node *original, node *proposal) {
 	return rep;
 }
 
+// **A pinned tab stays, and so does what was opened from it** (sec 5.5): that
+// a sub-tab is under its anchor is the record of where it came from, and the
+// only one. A person may still drag it out; a proposal may not.
+static bool stays_put(const node *n) {
+	return n->locked || (n->parent && n->parent->locked && !n->parent->is_folder());
+}
+
 QList<tree_change> compute(node *original, node *proposal) {
 	QList<tree_change> changes;
 	if (!original || !proposal)
@@ -212,7 +219,13 @@ QList<tree_change> compute(node *original, node *proposal) {
 
 		const QString orig_parent_id = (orig->parent && orig->parent != original)
 		                                   ? orig->parent->id : QString("root");
-		if (orig_parent_id != parent_id) {
+		// What will not be moved is not offered: a ticked line that does
+		// nothing is a promise the tree does not keep.
+		const bool moved = orig_parent_id != parent_id;
+		if (moved ? stays_put(orig) : orig->locked && orig->order != n->order) {
+			qDebug("reorganize: a move of %s is not offered: it is pinned, or came from a pinned tab",
+			       qPrintable(n->id));
+		} else if (moved) {
 			tree_change c;
 			c.kind          = change_kind::reparented;
 			c.node_id       = n->id;
@@ -259,6 +272,9 @@ QList<tree_change> compute(node *original, node *proposal) {
 	QHash<QString, node *> first_by_url;   // url -> the first leaf with it
 	for (node *n : all_leaves(proposal)) {
 		if (n->url.isEmpty())
+			continue;
+		const node *orig = orig_by_id.value(n->id, nullptr);
+		if (orig && stays_put(orig) && first_by_url.contains(n->url))
 			continue;
 		if (node *first = first_by_url.value(n->url, nullptr)) {
 			tree_change c;
@@ -345,6 +361,8 @@ int apply(node *original, const QList<tree_change> &changes) {
 				if (n->locked)
 					break;
 				node *parent = parent_for(c.new_parent_id);
+				if (parent != n->parent && stays_put(n))
+					break;
 				if (!parent || parent == n)
 					break;
 				// Refuse to move a node inside its own subtree.
@@ -377,7 +395,7 @@ int apply(node *original, const QList<tree_change> &changes) {
 			continue;
 		node *n = by_id.value(c.node_id, nullptr);
 		node *first = by_id.value(c.new_parent_id, nullptr);
-		if (!n || !first || n == first || n->locked)
+		if (!n || !first || n == first || stays_put(n))
 			continue;
 		bool inside = false;
 		for (node *p = first; p; p = p->parent)

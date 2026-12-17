@@ -903,19 +903,55 @@ int main(int argc, char **argv) {
 		tree_diff::check_and_repair(orig, prop);
 
 		const QList<tree_change> ch = tree_diff::compute(orig, prop);
-		check(change_for(ch, "a1", change_kind::reparented) != nullptr,
-		      "the move is proposed, since the proposal is allowed to ask");
-		const int applied = tree_diff::apply(orig, ch);
-		node *moved = find(orig, "a1");
-		check(moved && moved->parent && moved->parent->id == "f1",
-		      QString("and refused, so the tab is where the person pinned it (%1)")
-		          .arg(moved && moved->parent ? moved->parent->id : "gone"));
-		check(applied == count_of(ch, change_kind::reordered) +
-		          count_of(ch, change_kind::reparented) - 1,
-		      QString("and the refusal is not counted as applied (%1 of %2)")
-		          .arg(applied).arg(ch.size()));
+		check(change_for(ch, "a1", change_kind::reparented) == nullptr,
+		      "the move is not offered: a ticked line that does nothing promises what it cannot keep");
+		check(tree_diff::apply(orig, ch) == int(ch.size()), "and what is offered is all done");
+		tree_change forced;
+		forced.kind          = change_kind::reparented;
+		forced.node_id       = "a1";
+		forced.new_parent_id = "f2";
+		check(tree_diff::apply(orig, { forced }) == 0 && find(orig, "a1")->parent->id == "f1",
+		      "asked for all the same, it is refused, and the tab is where the person pinned it");
 		delete orig;
 		delete prop;
+	}
+
+	section("what was opened from a locked tab stays under it");
+	{
+		// The tree's only record of where a sub-tab came from (sec 5.5).
+		const auto made = [](bool locked) {
+			node *r = root_of();
+			node *f = add(r, mk("f1", true, "Work"));
+			node *a = add(f, mk("a1", false, "Results", "https://x.example/"));
+			a->locked = locked;
+			add(a, mk("a2", false, "One of them", "https://x.example/1"));
+			add(a, mk("a3", false, "Same page", "https://x.example/1"));
+			return r;
+		};
+		const auto flat = [] {
+			node *r = root_of();
+			node *f = add(r, mk("f1", true, "Work"));
+			add(f, mk("a1", false, "Results", "https://x.example/"));
+			add(f, mk("a3", false, "Same page", "https://x.example/1"));
+			add(f, mk("a2", false, "One of them", "https://x.example/1"));
+			return r;
+		};
+		for (const bool locked : { true, false }) {
+			node *orig = made(locked), *prop = flat();
+			tree_diff::check_and_repair(orig, prop);
+			QList<tree_change> ch = tree_diff::compute(orig, prop);
+			const bool offered = change_for(ch, "a2", change_kind::reparented) != nullptr;
+			for (tree_change &c : ch)
+				c.accepted = true;   // the merge of the two as well
+			tree_diff::apply(orig, ch);
+			if (locked)
+				check(!offered && count_of(ch, change_kind::duplicate_url) == 0 && shape(orig) == "root[f1[a1[a2,a3]]]",
+				      QString("neither moved nor merged away (%1)").arg(shape(orig)));
+			else
+				check(offered && find(orig, "a2")->parent->id != "a1", QString("from one that is not, it moves (%1)").arg(shape(orig)));
+			delete orig;
+			delete prop;
+		}
 	}
 
 	section("nothing moves inside itself");
