@@ -130,6 +130,7 @@ private:
 	QWebEngineView *m_view = nullptr;
 	QPointer<QWebEngineView> m_inspector;
 	QElapsedTimer            m_heard;               // since sound last came from it
+	bool                     m_sounding = false;    // as last told
 	bool                     m_touched = false;     // by a person, since the page came
 	bool                     m_typed   = false;     // text, into it
 	std::function<void(bool)> m_close_answer;       // set while `may_close` waits

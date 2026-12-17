@@ -5090,6 +5090,9 @@ web_view_backend *main_window::ensure_view(node *n, bool load_now) {
 	if (!view) {
 		view = m_factory->create_view(this);
 		m_views_by_id.insert(n->id, view);
+		// Before its page makes a sound: a tab muted and put to sleep came back loud.
+		if (m_muted_tabs.contains(n->id))
+			view->set_muted(true);
 		m_stack->addWidget(view->widget());
 
 		apply_policy(view, QUrl::fromUserInput(n->url).host());
@@ -7017,6 +7020,10 @@ void main_window::suspend_node(node *n) {
 	// is about to stop existing, which is the same reason the blob above is
 	// written here. 100% is the absence of a setting rather than a setting, as
 	// in `step_zoom`, or every tab ever looked at grows an entry.
+	if (view->is_muted())
+		m_muted_tabs.insert(n->id);
+	else
+		m_muted_tabs.remove(n->id);
 	if (const double z = view->zoom_factor(); qFuzzyCompare(z, 1.0))
 		m_zoom.remove(n->id);
 	else
@@ -7800,6 +7807,7 @@ void main_window::forget_node_state(const QString &id) {
 	m_views_by_id.remove(id);
 	m_lru.removeAll(id);
 	m_zoom.remove(id);
+	m_muted_tabs.remove(id);
 	m_blobs_dirty.remove(id);
 	// Whether a tab was loading is state about that tab like the rest of this
 	// list, and it goes with it. This is also what replaced a
@@ -7832,6 +7840,8 @@ void main_window::rekey_node_state(const QString &was, const QString &now) {
 	const int at = m_lru.indexOf(was);
 	if (at >= 0)
 		m_lru[at] = now;
+	if (m_muted_tabs.remove(was))
+		m_muted_tabs.insert(now);
 	if (m_zoom.contains(was))
 		m_zoom.insert(now, m_zoom.take(was));
 	if (m_blobs_dirty.remove(was))

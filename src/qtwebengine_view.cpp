@@ -539,7 +539,10 @@ qtwebengine_view::qtwebengine_view(QWebEngineProfile *profile, QWidget *parent)
 	// it is today. `loadStarted` being early enough was the open question and
 	// is the measured part: at `t+0`, 97 ms in, the page area is already 31.
 	connect(m_page, &QWebEnginePage::recentlyAudibleChanged, this, [this](bool on) {
-		m_heard.start();
+		// Muting a silent page says "not audible" too, which is no sound ending.
+		if (on || m_sounding)
+			m_heard.start();
+		m_sounding = on;
 		emit audible_changed(on);
 	});
 	connect(m_page, &QWebEnginePage::iconChanged, this, [this](const QIcon &icon) {

@@ -30914,6 +30914,8 @@ a machine short of memory has lowered the limit, as Chromium has it. Suspend
 on the tab's menu still does it. The row sound comes from shows a speaker.
 
 Found by asking which of the engine's signals nothing here listened to.
+What a tab keeps while it sleeps: its history and place by the blob, its
+zoom, and since 2026-12-17 that it is muted, which it lost (`try_sleep`).
 
 ### Watch, by a key (2026-12-17) {#watch-key}
 

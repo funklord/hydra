@@ -3,6 +3,7 @@ hydra-browser (0.72-039) unstable; urgency=medium
   * Text typed and not sent is not lost: a tab holding some is not put to
     sleep when others are opened, and a page that says it has unsaved changes
     is asked about before its tab is closed or Hydra quit.
+  * A muted tab is still muted after it was put to sleep.
   * A page's download can be paused, and one whose connection was lost says
     so and can be resumed; it said "Downloading" for ever.
 

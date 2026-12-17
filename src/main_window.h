@@ -521,6 +521,7 @@ public:
 	// did is to read it. A view's own `zoom_factor()` cannot answer -- the
 	// widget survives a rename, so it reports the right number whether or not
 	// the map followed the id.
+	QSet<QString>          m_muted_tabs;    // node ids asleep muted; for this run only
 	QHash<QString, double> m_zoom;          // node id -> factor, 1.0 omitted
 	QString m_zoom_path;                    // where m_zoom is persisted
 
