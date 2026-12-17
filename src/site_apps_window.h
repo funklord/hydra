@@ -34,7 +34,8 @@ public:
 	void notified(const QUrl &origin);
 	bool open_for(const QUrl &origin);
 	bool save(QString *why);
-	QString read(const QString &thread, int older, bool structure);
+	QString read(const QString &thread, int older, bool structure, bool again);
+	void read_cancel(const QString &thread);
 	QString structure_next();
 	QString read_status(const QString &thread) const;
 

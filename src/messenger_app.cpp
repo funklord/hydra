@@ -639,9 +639,13 @@ const char k_capture[] = R"JS(
   // the viewer closed. One message at a time, each once. Facebook's
   // viewer is looked for by its usual shape -- a dialog with a picture, a
   // button labelled Next, one labelled Close -- and given up on safely.
-  var viewer_done = {}, viewer_busy = false, viewer_queue = [];
+  // **Twice in a row with no picture found, and no more are opened** on
+  // this page: the 0.72-038 trial opened it ten times for nothing, and each
+  // is a load of Facebook's (#messenger-pace).
+  var viewer_done = {}, viewer_busy = false, viewer_queue = [], viewer_empty = 0;
   var viewer_pump = function () {
     if (viewer_busy || !viewer_queue.length) return;
+    if (viewer_empty >= 2) { viewer_queue = []; return; }
     var job = viewer_queue.shift();
     if (!full_photos || full_photos !== job.thread || !document.contains(job.tile)) return viewer_pump();
     viewer_busy = true;
@@ -661,20 +665,43 @@ const char k_capture[] = R"JS(
         if (re.test(bs[i].getAttribute('aria-label') || '')) return bs[i];
       return null;
     };
+    // The dialog with the picture, where several are up: the first need not
+    // be the viewer.
+    var dialog = function () {
+      var ds = document.querySelectorAll('[role="dialog"]');
+      for (var i = 0; i < ds.length; ++i) if (biggest(ds[i])) return ds[i];
+      return ds[0] || null;
+    };
+    // What the dialogs hold instead, by kind and size, for the log.
+    var instead = function () {
+      var ds = document.querySelectorAll('[role="dialog"]'), out = [];
+      for (var i = 0; i < ds.length && i < 4; ++i) {
+        var els = ds[i].querySelectorAll('img, image, video, canvas'), held = [];
+        for (var k = 0; k < els.length && held.length < 5; ++k) {
+          var r = els[k].getBoundingClientRect();
+          held.push(els[k].tagName.toLowerCase() + ' ' + String(els[k].currentSrc || els[k].src || 'none').split(':')[0] +
+                    ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+        }
+        out.push('dialog of ' + (held.join(', ') || 'no pictures'));
+      }
+      return out.join('; ');
+    };
     var finish = function (why) {
-      var d = document.querySelector('[role="dialog"]');
+      var d = dialog();
       var close = d && button(d, /^close/i);
       if (close) close.click();
       else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       viewer_done[job.id] = 1;
       viewer_busy = false;
+      viewer_empty = got ? 0 : viewer_empty + 1;
       send({ kind: 'viewer', thread: job.thread, id: job.id, want: job.want, got: got, why: why });
       setTimeout(viewer_pump, 500);
     };
     var step = function () {
-      var d = document.querySelector('[role="dialog"]');
+      if (full_photos !== job.thread) return finish('the reading ended');
+      var d = dialog();
       var img = d && biggest(d);
-      if (!d || !img) return ++idle > 20 ? finish(d ? 'no picture in the viewer' : 'no viewer opened') : setTimeout(step, 250);
+      if (!d || !img) return ++idle > 20 ? finish(d ? 'no picture in the viewer: ' + instead() : 'no viewer opened') : setTimeout(step, 250);
       var src = img.currentSrc || img.src;
       if (seen[src] || !img.complete) return ++idle > 20 ? finish('nothing new came') : setTimeout(step, 250);
       seen[src] = 1;
@@ -891,7 +918,8 @@ const char k_capture[] = R"JS(
     // when the hit test found nothing, for an element as large as half the log.
     var tries = (backdrop_tries[thread] || 0) + 1;
     backdrop_tries[thread] = tries;
-    if (!background && walked_bg[thread]) background = walked_bg[thread];
+    if (background) walked_bg[thread] = background;
+    else if (walked_bg[thread]) background = walked_bg[thread];
     if (!background && area > 0 && tries <= 3) {
       var tw = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
         acceptNode: function (n) { return n === log ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }
@@ -1585,6 +1613,23 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 			l.background = bg;
 		const QString thread = field(record, "thread");
 		const QString seen = field(record, "seen", 300);
+		// **Found once is found** (the 0.72-038 trial: forty-one looks at one
+		// conversation, "none" and the picture in turn). A look before the
+		// theme is drawn, or after the page was loaded anew, does not take
+		// back what another one found.
+		const looks before = m_looks.value(thread);
+		if (bg.isEmpty() && !before.background.isEmpty()) {
+			l.background = before.background;
+			m_looks.insert(thread, l);
+			emit looks_changed(thread);
+			return;
+		}
+		if (!bg.isEmpty() && l.background == before.background && m_looks.contains(thread) &&
+		    !l.background.isEmpty()) {
+			m_looks.insert(thread, l);
+			emit looks_changed(thread);
+			return;   // said when it was found
+		}
 		if (bg.isEmpty() && !seen.isEmpty())
 			qInfo("messenger: looks of %s: no background picture; behind the log, by kind: %s",
 			      qPrintable(thread), qPrintable(seen));

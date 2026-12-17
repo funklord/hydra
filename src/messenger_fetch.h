@@ -1,5 +1,7 @@
 #pragma once
 
+#include "messenger_pace.h"
+
 #include <QObject>
 #include <QSet>
 #include <QString>
@@ -31,38 +33,54 @@ public:
 	// written beside the conversation's photos, as structure.jsonl.
 	// `asker` names who wants it, for the log: "on request" (another
 	// program, --read) or "in the background" (messenger_download).
+	// **Only what is not kept yet** (2026-12-17: a conversation kept whole
+	// was read from end to end again, some 170 asks of Facebook for
+	// nothing): older lines are asked for until what is shown joins what is
+	// kept, where that runs without a gap to the start. `again` reads on.
 	bool start(const QString &thread, int older, QString *why, bool structure = false,
-	           const QString &asker = QStringLiteral("on request"));
+	           const QString &asker = QStringLiteral("on request"), bool again = false);
 	static constexpr int k_all = -1;
 	// Ended now, as failed, when somebody else needs the page: the window
 	// opened over a reading.
 	void cancel(const QString &why);
-	// "reading N" (N lines kept so far), "done N", "done N start" (read
-	// back to the conversation's start), or "failed: why"; empty before any.
+	// "reading N shown S asks A", with " until HH:MM" while the hour's asks
+	// are used up; "done N"; "done N start", kept back to the conversation's
+	// start; "done N limit", ended by the reading's own limit of asks; or
+	// "failed: why". N is the lines kept. Empty before any.
 	QString status() const { return m_status; }
+	// **Ended when whoever asked has gone** (2026-12-17: the command gave
+	// up, and the page went on asking Facebook for twenty minutes with
+	// nobody waiting). Called after start() and at each question about it:
+	// with none for a minute, the reading is cancelled.
+	void still_wanted();
+	static constexpr int k_wanted_ms = 30000;   // twice, unasked, ends it
+	// Shared by every reading; a suite sets its own figures.
+	messenger_pace &pace() { return m_pace; }
 	QString thread() const { return m_thread; }
 
 	// How long the page may be quiet before a step counts as finished, and
 	// the whole reading's ceiling. Public so a suite can name them.
 	static constexpr int k_quiet_ms = 4000;
 	static constexpr int k_first_ms = 30000;   // the first lines' wait
-	static constexpr int k_ceiling_ms = 180000;   // a reading of N pages
+	// A page that goes on drawing is taken as read after this long, at each
+	// ask. The whole is bounded by the number of asks (messenger_pace).
+	static constexpr int k_ceiling_ms = 180000;
 	// **Back to the start is bounded by nothing new, not by a clock**
 	// (reported 2026-12-13: a long conversation took fifteen minutes to read
 	// whole). This many asks in a row that show no line this reading has
 	// not already been shown, and the start is taken as reached. New to the
 	// reading, not to the store: a conversation read before is scrolled
 	// back through lines the store holds, and counting those as nothing new
-	// stopped one at 156 of 200 calling it the start. The clock is only a
-	// backstop against a page that keeps drawing for ever.
+	// stopped one at 156 of 200 calling it the start.
 	static constexpr int k_dry_steps = 6;
-	static constexpr int k_all_ceiling_ms = 4 * 3600 * 1000;
 
 signals:
 	void finished(const QString &thread);
 
 private:
 	void step();
+	void ask_older();      // after a pause, and when the hour allows
+	void say_reading(const QString &more = QString());
 	void finish(const QString &status);
 	void say_modes();
 	int kept() const;
@@ -78,6 +96,13 @@ private:
 	int m_older_left = 0;
 	bool m_all = false;
 	bool m_structure = false;
+	bool m_again = false;
+	bool m_pausing = false;   // between one ask and the next
+	int m_asks = 0;           // made by this reading
+	messenger_pace m_pace;
+	QTimer *m_pause;
+	QTimer *m_wanted;
+	int m_unasked = 0;        // m_wanted's turns since anybody asked
 	int m_dry = 0;          // asks in a row that showed no line not yet seen
 	QSet<QString> m_seen;   // the lines this reading has been shown
 	int m_seen_before = 0;  // how many before the last ask

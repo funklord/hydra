@@ -391,6 +391,23 @@ void message_store::mark_start(const QString &site, const QString &thread,
 	emit lines_changed(site, thread);
 }
 
+bool message_store::whole_before(const QString &site, const QString &thread,
+                                 const QSet<QString> &seen) const {
+	const auto s = m_sites.constFind(site);
+	if (s == m_sites.constEnd())
+		return false;
+	const auto c = s->constFind(thread);
+	if (c == s->constEnd() || !c->head.start)
+		return false;
+	for (int i = 0; i < c->lines.size(); ++i) {
+		if (i > 0 && c->lines.at(i).after != c->lines.at(i - 1).id)
+			return false;   // a gap before anything seen
+		if (seen.contains(c->lines.at(i).id))
+			return true;
+	}
+	return false;   // none of them is kept
+}
+
 void message_store::set_time_ordered(const QString &site, bool on) {
 	if (on)
 		m_time_ordered.insert(site);

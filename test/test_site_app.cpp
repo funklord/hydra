@@ -5,6 +5,7 @@
 // this browser met (project.md, *Planned: noisy sites as clean apps*): a bare
 // clock for today, "Yesterday", a weekday for this week, a full date with the
 // narrow no-break space Facebook puts before PM, and the feed's "3h".
+#include "messenger_pace.h"
 #include "box_crypto.h"
 #include "credential_store.h"
 #include "feed_app.h"
@@ -13,6 +14,7 @@
 #include "messenger_app.h"
 #include "site_time.h"
 
+#include <QTemporaryDir>
 #include <QLocale>
 #include <QCoreApplication>
 #include <QDir>
@@ -654,6 +656,55 @@ int main(int argc, char **argv) {
 		message_store again;
 		again.from_json(s.to_json());
 		check(!gaps(again, q).contains('|'), "and that, too, survives the file");
+	}
+
+	section("what is kept whole is not asked for again");
+	{
+		message_store s;
+		s.take_lines("messenger", "t", { line("a", "1"), line("b", "2"), line("c", "3") });
+		check(!s.whole_before("messenger", "t", { "c" }), "with the start unknown, it is asked for");
+		s.mark_start("messenger", "t");
+		check(s.whole_before("messenger", "t", { "c" }) && s.whole_before("messenger", "t", { "b", "c" }),
+		      "kept from the start on, nothing before what is shown is asked for");
+		check(!s.whole_before("messenger", "t", { "z" }) && !s.whole_before("messenger", "t", {}) &&
+		          !s.whole_before("messenger", "u", { "a" }),
+		      "nothing kept among what is shown: it is");
+		// Newer lines, sharing none with what was kept.
+		s.take_lines("messenger", "t", { line("x", "8"), line("y", "9") });
+		check(!s.whole_before("messenger", "t", { "x", "y" }), "nor does a gap before what is shown pass for whole");
+		check(s.whole_before("messenger", "t", { "b", "x", "y" }),
+		      "until the reading has gone back over the gap");
+	}
+
+	section("how often Facebook is asked");
+	{
+		QTemporaryDir dir;
+		const QString file = dir.filePath("asks");
+		const QDateTime now = QDateTime::currentDateTimeUtc();
+		messenger_pace p;
+		p.per_hour = 3;
+		p.keep_in(file);
+		check(p.may_ask(now), "a first ask may be made");
+		p.asked(now.addSecs(-1800));
+		p.asked(now.addSecs(-600));
+		check(p.may_ask(now), "two of three in the hour, and a third may");
+		p.asked(now);
+		check(!p.may_ask(now) && p.free_at(now).toSecsSinceEpoch() == now.addSecs(1800).toSecsSinceEpoch(),
+		      QString("a fourth waits until the first is an hour old (%1)").arg(p.free_at(now).toString()));
+		messenger_pace again;
+		again.per_hour = 3;
+		again.keep_in(file);
+		check(!again.may_ask(now) && again.in_the_hour(now) == 3, "and starting again does not start the hour again");
+		check(again.may_ask(now.addSecs(1801)), "an hour after the first, it may");
+		const messenger_pace own;
+		bool within = true, differ = false;
+		const int first = own.delay_ms();
+		for (int i = 0; i < 200; ++i) {
+			const int d = own.delay_ms();
+			within = within && d >= 10000 && d < 25000;
+			differ = differ || d != first;
+		}
+		check(within && differ, "the pause between two asks is ten to twenty-five seconds, never the same");
 	}
 
 	section("what a page sends is bounded");

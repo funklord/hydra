@@ -29,7 +29,7 @@ void usage() {
 	std::fprintf(stderr,
 	  "usage: hydra --messages [--site SITE] [--thread ID] [--since WHEN]\n"
 	  "                        [--threads] [--no-save]\n"
-	  "       hydra --messages --read THREAD [--older N|all] [--structure]\n"
+	  "       hydra --messages --read THREAD [--older N|all] [--again] [--structure]\n"
 	  "       hydra --messages --structure\n");
 }
 
@@ -68,12 +68,16 @@ QString thread_of(const QString &text) {
 // seen on Facebook, as the holder found, so nothing needs forcing. --force
 // is still accepted, and means nothing. Needs a running Hydra: the page and
 // the sign-in are its.
-int read_command(const QString &thread, int older, bool structure) {
+//
+// Whatever it returns, what was read is kept, and printed by the caller.
+int read_command(const QString &thread, int older, bool structure, bool again, bool *started) {
 	single_instance guard(data_dirs::data());
 	QString reply;
 	QString request = QStringLiteral("read-thread\t%1\t%2").arg(thread).arg(older);
 	if (structure)
 		request += QStringLiteral("\tstructure");
+	if (again)
+		request += QStringLiteral("\tagain");
 	if (!guard.ask(request, &reply, 10000)) {
 		std::fprintf(stderr, "hydra: --read needs Hydra running, signed in to Facebook\n");
 		return 1;
@@ -82,6 +86,7 @@ int read_command(const QString &thread, int older, bool structure) {
 		std::fprintf(stderr, "hydra: %s\n", qPrintable(reply));
 		return 1;
 	}
+	*started = true;
 	QElapsedTimer still;
 	still.start();
 	QString last;
@@ -91,6 +96,10 @@ int read_command(const QString &thread, int older, bool structure) {
 	const bool terminal = isatty(fileno(stderr));
 	QElapsedTimer said;
 	said.start();
+	// The reading ends by itself; this is for a Hydra that has stopped
+	// getting anywhere, and then it is told to stop. Its status moves with
+	// every ask and every line shown, kept before or not: on 2026-12-17 only
+	// the lines kept were counted, and this gave up on a reading that went on.
 	while (still.elapsed() < 600000) {
 		QThread::msleep(1000);
 		if (!guard.ask(QStringLiteral("read-status\t%1").arg(thread), &reply, 5000)) {
@@ -99,7 +108,9 @@ int read_command(const QString &thread, int older, bool structure) {
 		}
 		if (reply.startsWith(QLatin1String("done"))) {
 			std::fprintf(stderr, "hydra: %s lines%s\n", qPrintable(reply.section(' ', 1, 1)),
-			             reply.endsWith(QLatin1String(" start")) ? ", back to the start" : "");
+			             reply.endsWith(QLatin1String(" start")) ? ", back to the start"
+			             : reply.endsWith(QLatin1String(" limit"))
+			               ? "; stopped at the most Facebook is asked in one reading" : "");
 			if (structure)
 				std::fprintf(stderr, "hydra: the page's shape is in %s\n",
 				             qPrintable(QDir(messenger_app::photo_dir())
@@ -110,18 +121,27 @@ int read_command(const QString &thread, int older, bool structure) {
 			std::fprintf(stderr, "hydra: %s\n", qPrintable(reply));
 			return 1;
 		}
+		const bool waiting = reply.contains(QLatin1String(" until "));
+		if (waiting)
+			still.restart();   // it said until when
 		if (reply != last) {
 			last = reply;
 			still.restart();
+			if (waiting) {
+				std::fprintf(stderr, "hydra: read %s lines; Facebook is not asked again until %s\n",
+				             qPrintable(reply.section(' ', 3, 3)), qPrintable(reply.section(' ', -1)));
+				continue;
+			}
 			if (terminal) {
-				std::fprintf(stderr, "hydra: read %s lines\r", qPrintable(reply.section(' ', 1, 1)));
+				std::fprintf(stderr, "hydra: read %s lines\r", qPrintable(reply.section(' ', 3, 3)));
 			} else if (said.elapsed() >= 30000) {
 				said.restart();
-				std::fprintf(stderr, "hydra: read %s lines\n", qPrintable(reply.section(' ', 1, 1)));
+				std::fprintf(stderr, "hydra: read %s lines\n", qPrintable(reply.section(' ', 3, 3)));
 			}
 		}
 	}
-	std::fprintf(stderr, "hydra: the reading stopped moving\n");
+	guard.ask(QStringLiteral("read-cancel\t%1").arg(thread), &reply, 5000);
+	std::fprintf(stderr, "hydra: the reading stopped moving, and was ended\n");
 	return 1;
 }
 
@@ -137,6 +157,7 @@ int site_app_command(int argc, char **argv) {
 	QString read_thread;
 	int older = 0;
 	bool structure = false;
+	bool again = false;
 	for (int i = 2; i < args.size(); ++i) {
 		const QString &a = args.at(i);
 		const bool has_value = i + 1 < args.size();
@@ -161,6 +182,8 @@ int site_app_command(int argc, char **argv) {
 			older = n == QLatin1String("all") ? -1 : n.toInt();
 		} else if (a == QLatin1String("--force")) {
 			// Once needed for an unread conversation; nothing now.
+		} else if (a == QLatin1String("--again")) {
+			again = true;
 		} else if (a == QLatin1String("--structure")) {
 			structure = true;
 		} else {
@@ -191,10 +214,14 @@ int site_app_command(int argc, char **argv) {
 		return 0;
 	}
 
-	// Read now, then print that conversation as it was kept.
+	// Read now, then print that conversation as it was kept -- also when the
+	// reading failed part of the way: what came is kept, and the exit status
+	// and the message say it was not all.
+	int read = 0;
 	if (!read_thread.isEmpty()) {
-		const int read = read_command(read_thread, older, structure);
-		if (read != 0)
+		bool started = false;
+		read = read_command(read_thread, older, structure, again, &started);
+		if (!started)
 			return read;
 		query.site = QStringLiteral("messenger");
 		query.thread = read_thread;
@@ -223,5 +250,5 @@ int site_app_command(int argc, char **argv) {
 	query.text_for.insert(QStringLiteral("messenger"), &messenger_cards::exported_text);
 	const QByteArray out = store.export_lines(query);
 	std::fwrite(out.constData(), 1, size_t(out.size()), stdout);
-	return 0;
+	return read;
 }

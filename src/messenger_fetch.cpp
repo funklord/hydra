@@ -10,13 +10,28 @@
 messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
                                  message_store *store, QObject *parent)
     : QObject(parent), m_host(host), m_app(app), m_store(store),
+      m_pause(new QTimer(this)), m_wanted(new QTimer(this)),
       m_quiet(new QTimer(this)), m_ceiling(new QTimer(this)) {
+	m_pause->setSingleShot(true);
+	connect(m_pause, &QTimer::timeout, this, &messenger_fetch::ask_older);
+	// Two turns and not one long one: a Hydra too busy to answer for a
+	// minute must not take its own silence for the asker's.
+	m_wanted->setInterval(k_wanted_ms);
+	connect(m_wanted, &QTimer::timeout, this, [this] {
+		if (reading() && ++m_unasked >= 2)
+			cancel(QStringLiteral("whoever asked for it has gone"));
+	});
 	m_quiet->setSingleShot(true);
 	m_ceiling->setSingleShot(true);
 	m_ceiling->setInterval(k_ceiling_ms);
 	connect(m_quiet, &QTimer::timeout, this, &messenger_fetch::step);
 	connect(m_ceiling, &QTimer::timeout, this, [this] {
-		finish(QStringLiteral("failed: no end to the reading in %1 s").arg(k_ceiling_ms / 1000));
+		if (!reading() || m_pausing)
+			return;
+		qInfo("messenger: reading %s: the page has drawn without a rest for %d s; taken as it is",
+		      qPrintable(m_thread), k_ceiling_ms / 1000);
+		m_quiet->stop();
+		step();
 	});
 	// Each piece the page draws for this conversation puts the end off --
 	// read, not only changed: a conversation already kept whole changes
@@ -28,8 +43,11 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 		for (const QString &id : ids)
 			m_seen.insert(id);
 		m_seen_lines = true;
-		m_status = QStringLiteral("reading %1").arg(kept());
-		m_quiet->start(k_quiet_ms);
+		if (!m_status.contains(QLatin1String(" until ")))
+			say_reading();
+		// What comes during a pause belongs to the ask before it.
+		if (!m_pausing)
+			m_quiet->start(k_quiet_ms);
 	});
 	// **Said again on every page start while reading**: opening a
 	// conversation the list does not show loads its address, and the
@@ -68,14 +86,27 @@ void messenger_fetch::say_modes() {
 }
 
 bool messenger_fetch::start(const QString &thread, int older, QString *why, bool structure,
-                            const QString &asker) {
+                            const QString &asker, bool again) {
 	if (reading()) {
 		if (why)
 			*why = QStringLiteral("already reading %1").arg(m_thread);
 		return false;
 	}
+	if (!m_pace.may_ask()) {
+		const QString at = m_pace.free_at().toLocalTime().toString(QStringLiteral("HH:mm"));
+		qInfo("messenger: reading %s %s not started: Facebook was asked %d times in the last hour; from %s",
+		      qPrintable(thread), qPrintable(asker), m_pace.in_the_hour(), qPrintable(at));
+		if (why)
+			*why = QStringLiteral("Facebook has been asked %1 times in the last hour, which is the "
+			                      "limit; from %2").arg(m_pace.in_the_hour()).arg(at);
+		return false;
+	}
 	m_thread = thread;
 	m_structure = structure;
+	m_again = again;
+	m_asks = 0;
+	m_pausing = false;
+	m_unasked = 0;
 	m_all = older == k_all;
 	m_older_left = m_all ? 0 : qBound(0, older, 50);
 	m_dry = 0;
@@ -84,11 +115,10 @@ bool messenger_fetch::start(const QString &thread, int older, QString *why, bool
 	m_seen_lines = false;
 	m_asked_again = false;
 	m_reached = false;
-	m_status = QStringLiteral("reading 0");
-	qInfo("messenger: reading %s %s, %s older%s (%s)", qPrintable(thread), qPrintable(asker),
+	m_status = QStringLiteral("reading 0 shown 0 asks 0");
+	qInfo("messenger: reading %s %s, %s older%s%s (%s)", qPrintable(thread), qPrintable(asker),
 	      qPrintable(m_all ? QStringLiteral("all") : QString::number(m_older_left)),
-	      structure ? ", shape recorded" : "", qPrintable(m_app->kept_summary(thread)));
-	m_ceiling->setInterval(m_all ? k_all_ceiling_ms : k_ceiling_ms);
+	      structure ? ", shape recorded" : "", again ? ", kept lines read again" : "", qPrintable(m_app->kept_summary(thread)));
 	m_host->start();
 	m_host->retry();
 	// Its photos at full size, to disk, while it is read, and its shape
@@ -100,7 +130,19 @@ bool messenger_fetch::start(const QString &thread, int older, QString *why, bool
 	return true;
 }
 
+void messenger_fetch::still_wanted() {
+	m_unasked = 0;
+	if (reading() && !m_wanted->isActive())
+		m_wanted->start();
+}
+
+void messenger_fetch::say_reading(const QString &more) {
+	m_status = QStringLiteral("reading %1 shown %2 asks %3").arg(kept()).arg(m_seen.size()).arg(m_asks) + more;
+}
+
 void messenger_fetch::ask_open() {
+	m_pace.asked();
+	++m_asks;
 	m_host->command(QStringLiteral("open"),
 	                QJsonObject{ { QStringLiteral("thread"), m_thread },
 	                             { QStringLiteral("e2ee"), m_app->encrypted(m_thread) } });
@@ -128,6 +170,13 @@ void messenger_fetch::step() {
 		finish(QStringLiteral("failed: the conversation drew nothing in %1 s, asked twice").arg(2 * k_first_ms / 1000));
 		return;
 	}
+	// Joined to what was kept before, which runs to the start.
+	if (!m_again && (m_all || m_older_left > 0) && m_store->whole_before(m_app->id(), m_thread, m_seen)) {
+		qInfo("messenger: reading %s: %d lines shown join what is kept, whole to the start; no more asked for",
+		      qPrintable(m_thread), int(m_seen.size()));
+		finish(QStringLiteral("done %1 start").arg(kept()));
+		return;
+	}
 	if (m_all) {
 		// The ask before this one: did it show anything not yet seen?
 		const int seen = int(m_seen.size());
@@ -150,17 +199,42 @@ void messenger_fetch::step() {
 			finish(QStringLiteral("done %1 start").arg(kept()));
 			return;
 		}
-		m_host->command(QStringLiteral("older"));
-		m_quiet->start(k_quiet_ms);
-		return;
-	}
-	if (m_older_left > 0) {
+	} else if (m_older_left > 0) {
 		--m_older_left;
-		m_host->command(QStringLiteral("older"));
-		m_quiet->start(k_quiet_ms);
+	} else {
+		finish(QStringLiteral("done %1").arg(kept()));
 		return;
 	}
-	finish(QStringLiteral("done %1").arg(kept()));
+	if (m_asks >= m_pace.per_reading) {
+		qInfo("messenger: reading %s: stopped at the limit of %d asks in one reading",
+		      qPrintable(m_thread), m_pace.per_reading);
+		finish(QStringLiteral("done %1 limit").arg(kept()));
+		return;
+	}
+	m_pausing = true;
+	m_ceiling->stop();
+	m_pause->start(m_pace.delay_ms());
+}
+
+void messenger_fetch::ask_older() {
+	if (!reading())
+		return;
+	const QDateTime free = m_pace.free_at();
+	if (free.isValid()) {
+		const QString at = free.toLocalTime().toString(QStringLiteral("HH:mm"));
+		qInfo("messenger: reading %s: Facebook was asked %d times in the last hour; waiting until %s",
+		      qPrintable(m_thread), m_pace.in_the_hour(), qPrintable(at));
+		say_reading(QStringLiteral(" until ") + at);
+		m_pause->start(int(qMax<qint64>(1000, QDateTime::currentDateTimeUtc().msecsTo(free))) + m_pace.delay_ms());
+		return;
+	}
+	m_pausing = false;
+	m_pace.asked();
+	++m_asks;
+	say_reading();
+	m_host->command(QStringLiteral("older"));
+	m_quiet->start(k_quiet_ms);
+	m_ceiling->start();
 }
 
 void messenger_fetch::cancel(const QString &why) {
@@ -171,8 +245,11 @@ void messenger_fetch::cancel(const QString &why) {
 void messenger_fetch::finish(const QString &status) {
 	m_quiet->stop();
 	m_ceiling->stop();
+	m_pause->stop();
+	m_wanted->stop();
+	m_pausing = false;
 	m_status = status;
-	qInfo("messenger: reading %s ended: %s (%s)", qPrintable(m_thread), qPrintable(status),
+	qInfo("messenger: reading %s ended: %s, %d asks (%s)", qPrintable(m_thread), qPrintable(status), m_asks,
 	      qPrintable(m_app->kept_summary(m_thread)));
 	say_modes();   // both off: no longer reading
 	// Back to the list, as the background reading leaves it: a page left in

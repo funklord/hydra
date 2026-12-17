@@ -201,11 +201,16 @@ int main(int argc, char *argv[]) {
 		  "                 what was first read at or after WHEN (an ISO time,\n"
 		  "                 or 30m, 6h, 2d). A running Hydra is asked to save\n"
 		  "                 first, unless --no-save\n"
-		  "  --messages --read THREAD [--older N|all] [--structure]\n"
+		  "  --messages --read THREAD [--older N|all] [--again]\n"
+		  "             [--structure]\n"
 		  "                 have the running Hydra open a Messenger\n"
 		  "                 conversation now, and N pages before it or all\n"
 		  "                 of it back to its start, with its photos and\n"
-		  "                 videos, then print it. Nothing is marked seen on\n"
+		  "                 videos, then print it: only what is not kept yet,\n"
+		  "                 unless --again. Facebook is asked slowly, at\n"
+		  "                 most 60 times an hour, so a long conversation\n"
+		  "                 takes hours the first time. It ends when this\n"
+		  "                 command does. Nothing is marked seen on\n"
 		  "                 Facebook by it. With --structure, each\n"
 		  "                 message's shape, its words masked, is written\n"
 		  "                 beside its photos\n"
@@ -860,9 +865,14 @@ int main(int argc, char *argv[]) {
 		// `--read`: any conversation; a "force" word from an older command
 		// is taken and means nothing.
 		const QStringList part = request.split(QLatin1Char('\t'));
-		if (part.value(0) == QLatin1String("read-thread") && part.size() >= 3 && part.size() <= 5)
+		if (part.value(0) == QLatin1String("read-thread") && part.size() >= 3 && part.size() <= 6)
 			return w.read_conversation(part.at(1), part.at(2).toInt(),
-			                           part.mid(3).contains(QLatin1String("structure")));
+			                           part.mid(3).contains(QLatin1String("structure")),
+			                           part.mid(3).contains(QLatin1String("again")));
+		if (part.value(0) == QLatin1String("read-cancel") && part.size() == 2) {
+			w.cancel_reading(part.at(1));
+			return QStringLiteral("cancelled");
+		}
 		if (request == QLatin1String("structure-next"))
 			return w.record_structure_next();
 		if (part.value(0) == QLatin1String("read-status") && part.size() == 2)

@@ -1,5 +1,6 @@
 #include "site_apps.h"
 
+#include "data_dirs.h"
 #include "feed_app.h"
 #include "feed_judge.h"
 #include "feed_window.h"
@@ -128,6 +129,7 @@ void site_apps::make_messenger() {
 	// One reading at a time, whoever asks: another program (`--read`) or
 	// the background download (#messenger-download).
 	m_messenger_fetch = new messenger_fetch(m_messenger_host, m_messenger, m_messages, this);
+	m_messenger_fetch->pace().keep_in(QDir(data_dirs::data()).filePath(QStringLiteral("messenger-asks")));
 	connect(m_messenger_fetch, &messenger_fetch::finished, this, [this] {
 		QString why;
 		m_messages->save_to_disk(&why);
@@ -343,15 +345,20 @@ bool site_apps::save(QString *why) {
 	return m_messages->save_to_disk(why);
 }
 
-QString site_apps::read(const QString &thread, int older, bool structure) {
+QString site_apps::read(const QString &thread, int older, bool structure, bool again) {
 	if (m_messenger_window)
 		return QStringLiteral("refused: the Messenger window is open; read the conversation there");
 	make_messenger();
 	// Not away while reading: a look's plan would throw the page away.
 	m_messenger_host->set_away({});
 	QString why;
-	if (!m_messenger_fetch->start(thread, older, &why, structure))
+	if (!m_messenger_fetch->start(thread, older, &why, structure, QStringLiteral("on request"), again)) {
+		// The page as the settings leave it, unless it is being read.
+		if (!m_messenger_fetch->status().startsWith(QLatin1String("reading")))
+			apply_messenger_background();
 		return QStringLiteral("refused: ") + why;
+	}
+	m_messenger_fetch->still_wanted();
 	return QStringLiteral("reading");
 }
 
@@ -366,7 +373,13 @@ QString site_apps::structure_next() {
 QString site_apps::read_status(const QString &thread) const {
 	if (!m_messenger_fetch || m_messenger_fetch->thread() != thread)
 		return QStringLiteral("failed: not being read");
+	m_messenger_fetch->still_wanted();
 	return m_messenger_fetch->status();
+}
+
+void site_apps::read_cancel(const QString &thread) {
+	if (m_messenger_fetch && m_messenger_fetch->thread() == thread)
+		m_messenger_fetch->cancel(QStringLiteral("whoever asked for it gave up"));
 }
 
 void site_apps::keep_store(const QString &what) {
@@ -434,8 +447,8 @@ bool site_apps_save(site_apps *apps, QString *why) {
 	return !apps || apps->save(why);
 }
 
-QString site_apps_read(site_apps *apps, const QString &thread, int older, bool structure) {
-	return apps ? apps->read(thread, older, structure) : QStringLiteral("refused: no site apps");
+QString site_apps_read(site_apps *apps, const QString &thread, int older, bool structure, bool again) {
+	return apps ? apps->read(thread, older, structure, again) : QStringLiteral("refused: no site apps");
 }
 
 QString site_apps_structure_next(site_apps *apps) {
@@ -523,4 +536,9 @@ QWidget *site_apps_settings_rows(QWidget *page, site_apps_boxes *b) {
 	  "has sent it. Tried against a stand-in and not yet against Facebook."),
 	  b->feed_act, rows));
 	return rows;
+}
+
+void site_apps_read_cancel(site_apps *apps, const QString &thread) {
+	if (apps)
+		apps->read_cancel(thread);
 }

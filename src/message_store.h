@@ -105,6 +105,9 @@ public:
 	void mark_start(const QString &site, const QString &thread,
 	                const QString &by = QStringLiteral("dry"),
 	                const QStringList &opening = QStringList());
+	// Whether everything before the oldest of `seen` is kept, with no gap,
+	// back to the start: then reading further back would bring nothing.
+	bool whole_before(const QString &site, const QString &thread, const QSet<QString> &seen) const;
 	// One field of a line's `extra`, read or set; set refuses past
 	// k_extra_max and for a line not kept. For what this program adds to a
 	// line itself: the photos written for another program.

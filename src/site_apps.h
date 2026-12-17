@@ -48,9 +48,10 @@ void site_apps_notified(site_apps *apps, const QUrl &origin);
 bool site_apps_open_for(site_apps *apps, const QUrl &origin);
 // What `hydra --messages` asks of a running copy (#site-app-export).
 bool site_apps_save(site_apps *apps, QString *why);
-QString site_apps_read(site_apps *apps, const QString &thread, int older, bool structure);
+QString site_apps_read(site_apps *apps, const QString &thread, int older, bool structure, bool again);
 QString site_apps_structure_next(site_apps *apps);
 QString site_apps_read_status(const site_apps *apps, const QString &thread);
+void site_apps_read_cancel(site_apps *apps, const QString &thread);
 // The settings dialog's rows for the site apps, for its Tabs page.
 QWidget *site_apps_settings_rows(QWidget *page, site_apps_boxes *boxes);
 #else
@@ -62,7 +63,7 @@ inline void site_apps_notified(site_apps *, const QUrl &) {}
 inline bool site_apps_open_for(site_apps *, const QUrl &) { return false; }
 // Nothing was read, so the file is as current as it can be.
 inline bool site_apps_save(site_apps *, QString *) { return true; }
-inline QString site_apps_read(site_apps *, const QString &, int, bool) {
+inline QString site_apps_read(site_apps *, const QString &, int, bool, bool) {
 	return QStringLiteral("refused: this build has no site apps (Kconfig SITE_APPS)");
 }
 inline QString site_apps_structure_next(site_apps *) {
@@ -71,5 +72,6 @@ inline QString site_apps_structure_next(site_apps *) {
 inline QString site_apps_read_status(const site_apps *, const QString &) {
 	return QStringLiteral("failed: this build has no site apps (Kconfig SITE_APPS)");
 }
+inline void site_apps_read_cancel(site_apps *, const QString &) {}
 inline QWidget *site_apps_settings_rows(QWidget *, site_apps_boxes *) { return nullptr; }
 #endif

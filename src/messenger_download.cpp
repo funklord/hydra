@@ -20,7 +20,7 @@ messenger_download::messenger_download(site_app_host *host, messenger_app *app, 
 	// stopped redrawing, a round begins. A list that changed says so too.
 	const auto look = [this] {
 		if (m_on && !m_busy && !m_look_done && m_host->current() == site_app_host::state::reading)
-			m_settle->start();
+			m_settle->start(k_settle_ms);
 	};
 	connect(m_app, &messenger_app::page_started, this, look);
 	connect(m_store, &message_store::threads_changed, this, [look, this](const QString &site) {
@@ -44,7 +44,7 @@ void messenger_download::set_on(bool on) {
 	if (!on)
 		m_settle->stop();
 	else if (m_host->current() == site_app_host::state::reading)
-		m_settle->start();
+		m_settle->start(k_settle_ms);
 }
 
 messenger_download::choice messenger_download::next() const {
@@ -95,6 +95,7 @@ void messenger_download::step() {
 	if (!m_fetch->start(c.thread, c.older, &why, false, QStringLiteral("in the background"))) {
 		qInfo("messenger: background download of %s not started: %s", qPrintable(c.thread), qPrintable(why));
 		m_busy = false;
+		m_look_done = true;   // the next look tries again
 		m_reading.clear();
 		emit busy_changed(false);
 	}
@@ -111,5 +112,5 @@ void messenger_download::done(const QString &thread) {
 	m_reading.clear();
 	emit busy_changed(false);
 	if (m_on)
-		m_settle->start();
+		m_settle->start(k_settle_ms + m_fetch->pace().delay_ms());
 }

@@ -5027,13 +5027,14 @@ void main_window::take_off_screen(web_view_backend *view) {
 		m_stack->setCurrentIndex(0);   // back to the placeholder
 		// The other page has the window to itself, unless another tab has come
 		// up here by the time the caller is done.
+		const auto whole = [this] {
+			if (!m_side_view || m_stack->currentIndex() != 0)
+				return;
+			m_side_active = true;
+			close_beside(/*keep_active=*/true);
+		};
 		if (m_side_view)
-			QMetaObject::invokeMethod(this, [this] {
-				if (!m_side_view || m_stack->currentIndex() != 0)
-					return;
-				m_side_active = true;
-				close_beside(/*keep_active=*/true);
-			}, Qt::QueuedConnection);
+			QMetaObject::invokeMethod(this, whole, Qt::QueuedConnection);
 	}
 }
 
@@ -10612,8 +10613,12 @@ bool main_window::save_site_store(QString *why) {
 	return site_apps_save(m_site_apps, why);
 }
 
-QString main_window::read_conversation(const QString &thread, int older, bool structure) {
-	return site_apps_read(m_site_apps, thread, older, structure);
+QString main_window::read_conversation(const QString &thread, int older, bool structure, bool again) {
+	return site_apps_read(m_site_apps, thread, older, structure, again);
+}
+
+void main_window::cancel_reading(const QString &thread) {
+	site_apps_read_cancel(m_site_apps, thread);
 }
 
 QString main_window::record_structure_next() {

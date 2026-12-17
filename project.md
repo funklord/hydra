@@ -30409,7 +30409,8 @@ DevTools scraper's capture. Its eight findings and where each stands:
    known contiguous) and `start` (read back to its first line). The file's
    own order is not a screenful: reading it back records nothing, which
    the suite checks fails when it does.
-2. *The whole history cannot be read on request* -- **done**: `--older
+2. *The whole history cannot be read on request* -- **done**, and since
+   2026-12-17 paced and only for what is not kept (#messenger-pace): `--older
    all` reads back until six asks in a row show no line new *to this
    reading*, then marks the start reached; the clock is only a four-hour
    backstop, and the command prints progress and gives up only when the
@@ -31038,6 +31039,49 @@ screen is asked each time the limit would take it, and one that does not
 answer in four seconds is let go. Its view has no request to close, so there
 a page that warns is still not asked. **Not covered**: Suspend chosen from
 the menu.
+
+### How often Facebook is asked (2026-12-17) {#messenger-pace}
+
+Status:  settled 2026-12-17
+Decides: messenger-pace
+
+**The third trial of `--read` was stopped by the holder**: "we don't wanna
+get banned from facebook". The command had given up after ten minutes, "the
+reading stopped moving", while the page read on for twenty more with nobody
+waiting. It was reading a conversation the store already held whole, some
+170 asks for nothing, each as soon as the last was answered.
+
+- **Why it gave up**: it watched the number of lines kept, which does not
+  move while lines already kept are read again. The status now counts the
+  lines shown and the asks as well.
+- **A reading ends with whoever wanted it.** The command asks after it once
+  a second; with no question for a minute -- killed, closed, gone -- Hydra
+  cancels it. A command that gives up says `read-cancel` first. What was read
+  is printed either way, and the exit status says it was not all.
+- **Only what is new.** Older lines are asked for until what is shown joins
+  what is kept and that runs without a gap to the start
+  (`message_store::whole_before`): for a conversation kept whole, one
+  opening. A gap further back is read down to. `--again` reads it all. A
+  start known only by "dry" counts, so a wrong one is put right by `--again`.
+- **Paced** (`messenger_pace`): ten to twenty-five seconds between asks, at
+  random; sixty in any hour over every reading, the background download's
+  openings included, kept on disk so that a restart does not start the hour
+  again; 240 in one reading. At the hour's limit a reading waits and says
+  until when, and none starts. 2500 lines from nothing are then about three
+  hours.
+- **What rate is safe is assumed, not known.** Facebook publishes none. Sixty
+  an hour is on the slow side of somebody scrolling back by hand; the
+  figures are the holder's to change. The window is not counted: there a
+  person is scrolling.
+- The viewer for the photos past the tiles was opened ten times and showed
+  no picture once. Two failures in a row and this page opens no more, and the
+  log says what its dialogs hold instead, which is what is missing to mend it.
+
+`try_site_app` goes through each against the stand-in, never Facebook.
+
+**For the holder: this is ready for another trial**, which is theirs to
+decide. Still open from the third: the start found by "dry" and not by the
+opening card; the photos past the tiles.
 
 ### The live drivers are silent (2026-12-17) {#silent-drivers}
 

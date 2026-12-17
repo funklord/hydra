@@ -3,6 +3,9 @@ hydra-browser (0.72-039) unstable; urgency=medium
   * Text typed and not sent is not lost: a tab holding some is not put to
     sleep when others are opened, and a page that says it has unsaved changes
     is asked about before its tab is closed or Hydra quit.
+  * hydra --messages --read asks Facebook for far less, and slowly: only what
+    is not kept yet (--again for all of it), with pauses, at most 60 times an
+    hour; and it ends when the command does.
   * View > Side by Side (Ctrl+Shift+B), and Open Beside on a tab: two pages
     at once, the one clicked in being the one in front.
   * The files of a torrent can be chosen, in the downloads window.

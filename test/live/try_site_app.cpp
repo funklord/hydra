@@ -1075,6 +1075,9 @@ int main(int argc, char **argv) {
 		// 500 is a long conversation, 200 lines, that nothing else reads.
 		const int before = int(store.lines("messenger", "500").size());
 		messenger_fetch fetch(&host, &messenger, &store);
+		// The stand-in may be asked as fast as it answers.
+		fetch.pace().min_delay_ms = fetch.pace().max_delay_ms = 0;
+		fetch.pace().per_hour = 100000;
 		QString why;
 		check(fetch.start("500", 6, &why) && fetch.status().startsWith("reading"), "a reading starts");
 		const bool second = fetch.start("100", 0, &why);
@@ -1111,6 +1114,47 @@ int main(int argc, char **argv) {
 		          card.contains(QJsonValue("Messages and calls are secured with end-to-end encryption.")),
 		      QString("the start is the page's opening card, its lines exported (%1, %2 lines)")
 		          .arg(head.value("start_by").toString()).arg(card.size()));
+
+		// **Read again, only what is new** (2026-12-17): kept whole, so one
+		// screen joins it and nothing older is asked for.
+		const auto asks = [&] { return fetch.status().section(' ', 5, 5).toInt(); };
+		int most = 0;
+		check(fetch.start("500", messenger_fetch::k_all, &why), "the same conversation is read again");
+		wait_for([&] { most = qMax(most, asks()); return !fetch.status().startsWith("reading"); }, 90000);
+		check(fetch.status() == "done 200 start" && most == 1,
+		      QString("kept whole, it is opened and no older line asked for (%1, %2 asks)").arg(fetch.status()).arg(most));
+		// **Unless told to**, which is also how one is ended part of the way.
+		const bool reads_on = fetch.start("500", messenger_fetch::k_all, &why, false, "on request", true) &&
+		                      wait_for([&] { return asks() >= 4; }, 90000);
+		check(reads_on,
+		      QString("told to, it reads the kept lines again (%1)").arg(fetch.status()));
+		fetch.cancel("the one who asked gave up");
+		const int at_end = fetch.pace().in_the_hour();
+		spin(8000);
+		check(fetch.status() == "failed: the one who asked gave up" && fetch.pace().in_the_hour() == at_end,
+		      QString("ended, nothing more is asked (%1)").arg(fetch.status()));
+		// **The limit of one reading**, and of the hour.
+		fetch.pace().per_reading = 3;
+		fetch.start("500", messenger_fetch::k_all, &why, false, "on request", true);
+		wait_for([&] { return !fetch.status().startsWith("reading"); }, 90000);
+		check(fetch.status() == "done 200 limit", QString("a reading ends at its limit of asks (%1)").arg(fetch.status()));
+		fetch.pace().per_reading = 240;
+		fetch.pace().per_hour = fetch.pace().in_the_hour() + 2;
+		fetch.start("500", messenger_fetch::k_all, &why, false, "on request", true);
+		const bool waits = wait_for([&] { return fetch.status().contains(" until "); }, 90000);
+		check(waits && !fetch.pace().may_ask(), QString("and waits where the hour's are used up (%1)").arg(fetch.status()));
+		fetch.cancel("enough");
+		const bool none = !fetch.start("500", 0, &why);
+		check(none && why.contains("limit"), QString("with none left, none starts (%1)").arg(why));
+		fetch.pace().per_hour = 100000;
+		// **Nobody asking after it**: the command was killed.
+		fetch.pace().min_delay_ms = fetch.pace().max_delay_ms = 20000;
+		fetch.start("500", messenger_fetch::k_all, &why, false, "on request", true);
+		fetch.still_wanted();
+		wait_for([&] { return !fetch.status().startsWith("reading"); }, 3 * messenger_fetch::k_wanted_ms);
+		check(fetch.status() == "failed: whoever asked for it has gone",
+		      QString("a reading nobody asks after is ended (%1)").arg(fetch.status()));
+		fetch.pace().min_delay_ms = fetch.pace().max_delay_ms = 0;
 
 		// **Its photo, full size, on disk** (reported 2026-12-13): the
 		// stand-in's line 37 holds one, 200 by 150, decrypted into a blob.
@@ -1169,6 +1213,9 @@ int main(int argc, char **argv) {
 	section("conversations fetched in the background, never an unread one");
 	{
 		messenger_fetch fetch(&host, &messenger, &store);
+		// The stand-in may be asked as fast as it answers.
+		fetch.pace().min_delay_ms = fetch.pace().max_delay_ms = 0;
+		fetch.pace().per_hour = 100000;
 		messenger_download download(&host, &messenger, &store, &fetch);
 		host.command("list");
 		wait_for([&] { return !store.threads("messenger").isEmpty(); }, 10000);
@@ -1234,8 +1281,14 @@ int main(int argc, char **argv) {
 		}, 10000);
 		check(behind, QString("a background drawn from outside the log is found (%1)")
 		                  .arg(messenger.looks_of("300").background.toString()));
-		QFile recorded(photo_dir.filePath("300/structure.jsonl"));
-		const QByteArray shape = recorded.open(QIODevice::ReadOnly) ? recorded.readAll() : QByteArray();
+		// The background may be known from an earlier look, so the file is
+		// what is waited for.
+		QByteArray shape;
+		wait_for([&] {
+			QFile recorded(photo_dir.filePath("300/structure.jsonl"));
+			shape = recorded.open(QIODevice::ReadOnly) ? recorded.readAll() : QByteArray();
+			return shape.contains("\"id\":\"backdrop\"");
+		}, 10000);
 		check(shape.contains("\"id\":\"backdrop\"") && shape.contains("\"before\":\"url\""),
 		      "and what lies behind the log is in the recorded shape");
 		w.show_thread("100");
