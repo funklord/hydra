@@ -31052,11 +31052,15 @@ height TDE's are, and so were the tree and the lists. The space between was
 not: nine pixels round every layout and six between, met again in each page
 inside a page, and in Settings eighteen between one row and the next.
 
-`icon_style`, which every window already has, says four and four; Settings
+The style every window already has says four and four -- qtkit's since the
+same day, which took in what Hydra's own did; Settings
 has its own figures beside its includes. A row is now as tall as its words or
 its control, six pixels from the next, and the Privacy page shows half as
 much again. **A phone keeps its sizes**: the figures are per platform, not per
 width. `try_settings_ui` holds the rows to it.
+
+**And the wheel scrolls the page** (`qtkit_wheel`): a list or a number under
+the pointer took it, so scrolling Privacy past a row changed that setting.
 
 ### Facebook is loaded only for somebody who uses it (2026-12-17) {#messenger-quiet}
 
@@ -31124,7 +31128,8 @@ waiting. It was reading a conversation the store already held whole, some
 
 **For the holder: this is ready for another trial**, which is theirs to
 decide. Still open from the third: the start found by "dry" and not by the
-opening card; the photos past the tiles.
+opening card; the photos past the tiles. The export no longer gives "Missed
+audio call" or "X sent 7 photos" as words, since `extra` has them.
 
 ### The live drivers are silent (2026-12-17) {#silent-drivers}
 

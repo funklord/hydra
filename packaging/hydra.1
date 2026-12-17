@@ -89,13 +89,17 @@ keeps what was first read at or after
 holds first, unless
 .BR \-\-no\-save .
 .TP
-.B \-\-messages \-\-read \fITHREAD\fR [\fB\&\-\-older \fIN\fR|\fBall\fR] [\fB\&\-\-structure\fR]
+.B \-\-messages \-\-read \fITHREAD\fR [\fB\&\-\-older \fIN\fR|\fBall\fR] [\fB\&\-\-again\fR] [\fB\&\-\-structure\fR]
 Have the running hydra open a Messenger conversation now, and
 .I N
 pages of older lines before it, or with
 .B all
 every line back to its start, with its photos and videos, then print it
-as above. Nothing is marked seen on Facebook by it. With
+as above. Only what is not kept yet is asked for, unless
+.BR \-\-again .
+Facebook is asked slowly, at most 60 times an hour, so a long conversation
+takes hours the first time; the reading ends when this command does.
+Nothing is marked seen on Facebook by it. With
 .BR \-\-structure ,
 each message's shape \(em its tags, roles and labels, every word but
 Messenger's own masked \(em is written beside the conversation's photos.

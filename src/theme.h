@@ -110,6 +110,9 @@ int color_scheme_from(const QStringList &sources);
 // `QIcon` asks the current style to generate the disabled pixmap, so there is
 // no per-icon place to put it.
 //
+// Hydra's own style until 2026-12-17; qtkit's now (qtkit/qtkit_style.h), which
+// took this in, with the held button, the compact gaps and the phone's menus.
+//
 // Call before any widget is built.
 void install_icon_style();
 

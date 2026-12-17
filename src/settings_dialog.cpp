@@ -1,5 +1,7 @@
 #include "model_tally.h"
 #include "touch_scroll.h"
+
+#include "qtkit/qtkit_wheel.h"
 #include "settings_dialog.h"
 #include "download_manager.h"
 #include "download_route.h"
@@ -993,6 +995,9 @@ settings_dialog::settings_dialog(player_launcher *players,
 		add_page(ai_tab, "AI");
 	}
 	m_categories->setCurrentRow(0);
+	// The wheel scrolls the page, whatever list or number is under it: wheeled
+	// past, "Block" became "Allow" and OK kept it.
+	qtkit_wheel_to_page(this);
 
 	// Indexed after the pages are built, so what is searchable is whatever was
 	// actually put on them.

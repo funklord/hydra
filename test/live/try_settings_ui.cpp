@@ -21,6 +21,7 @@
 #include "download_manager.h"
 
 #include <QApplication>
+#include <QWheelEvent>
 #include <QLayout>
 #include <QCheckBox>
 #include <QClipboard>
@@ -117,6 +118,23 @@ int main(int argc, char **argv) {
 		check(rows > 10 && worst <= 4 && between <= pages->fontMetrics().height() / 2,
 		      QString("%1 rows, at most %2 px more than they hold, %3 px from one to the next")
 		          .arg(rows).arg(worst).arg(between));
+	}
+
+	section("the wheel scrolls the page and changes nothing on it");
+	{
+		QWidget *privacy = dlg.findChild<QWidget *>("page_privacy");
+		QComboBox *pick = privacy->findChild<QComboBox *>();
+		auto *area = qobject_cast<QScrollArea *>(pages->currentWidget());
+		const int was = pick->currentIndex(), top = area ? area->verticalScrollBar()->value() : -1;
+		const QPointF at = pick->rect().center();
+		QWheelEvent down(at, pick->mapToGlobal(at), QPoint(), QPoint(0, -120), Qt::NoButton, Qt::NoModifier,
+		                 Qt::NoScrollPhase, false);
+		QApplication::sendEvent(pick, &down);
+		check(area && pick->currentIndex() == was && area->verticalScrollBar()->value() > top,
+		      QString("wheeled over a list: the setting stands, the page moves (%1 to %2)")
+		          .arg(top).arg(area ? area->verticalScrollBar()->value() : -1));
+		if (area)
+			area->verticalScrollBar()->setValue(0);
 	}
 
 	section("a value longer than its box shows its beginning");
