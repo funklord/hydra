@@ -1,13 +1,45 @@
 #include "vault.h"
 
+#include "data_dirs.h"
+
 #include <QFile>
 #include <QFileInfo>
 #include <QPointer>
 #include <QRandomGenerator>
 #include <QSaveFile>
+#include <QThread>
 #include <QUrl>
 
 #include <algorithm>
+
+// **A document Android's picker gave has an address and no place**: nothing can
+// be put beside it or renamed over it, only written into.
+static bool is_document(const QString &path) { return path.startsWith(QLatin1String("content:")); }
+
+// **To its end, and not to the size it is said to have**: Android goes on
+// giving a document's old size after another program has written it, and
+// `readAll` stops there, which made a good file look cut off (2026-12-17).
+static QByteArray whole(QFile &f) {
+	QByteArray all;
+	for (;;) {
+		const QByteArray piece = f.read(1 << 16);
+		if (piece.isEmpty())
+			return all;
+		all += piece;
+	}
+}
+
+// **Cut to its length by hand.** Qt opens a document with Android's "w", which
+// keeps what was in it, whatever `Truncate` says (6.12.0,
+// androidcontentfileengine.cpp): a shorter file went in and the old one's end
+// stayed behind it (2026-12-17).
+static bool write_document(const QString &path, const QByteArray &bytes, QString *why) {
+	QFile      out(path);
+	const bool ok = out.open(QIODevice::WriteOnly | QIODevice::Truncate) && out.write(bytes) == bytes.size() &&
+	                out.flush() && out.resize(bytes.size());
+	*why = ok ? QString() : out.errorString();
+	return ok;
+}
 
 // What the vault's thread holds, and no other touches once it is made.
 struct vault::open_file {
@@ -18,6 +50,8 @@ struct vault::open_file {
 	qint64     size = -1;
 
 	bool moved_on() const {
+		if (is_document(path))
+			return true;   // what it says of its time and size is the provider's whim: read
 		const QFileInfo i(path);
 		return !i.exists() || i.lastModified() != stamp || i.size() != size;
 	}
@@ -27,26 +61,35 @@ struct vault::open_file {
 		size  = i.size();
 	}
 
+	// **Looked at again where it does not open**: a program that writes over
+	// the file, and does not put a new one in its place, leaves half of it to
+	// be read for a moment.
 	bool read_again(QString *error) {
-		QFile f(path);
-		if (!f.open(QIODevice::ReadOnly)) {
-			*error = vault::tr("The password file could not be read: %1.").arg(f.errorString());
-			return false;
-		}
-		const QByteArray bytes = f.readAll();
-		if (bytes != as_read) {
-			qInfo("vault: another program has changed the file; reading it again");
-			QString why;
-			if (!file.reopen(bytes, &why)) {
-				qWarning("vault: the changed file does not open: %s", qPrintable(why));
-				*error = vault::tr("Another program changed the password file, and it no longer opens with the same "
-				                   "password. Lock it and open it again.");
-				return false;
+		QString why;
+		for (int i = 0; i < 6; ++i) {
+			if (i > 0)
+				QThread::msleep(250);
+			QFile f(path);
+			if (!f.open(QIODevice::ReadOnly)) {
+				*error = vault::tr("The password file could not be read: %1.").arg(f.errorString());
+				continue;
 			}
-			as_read = bytes;
+			const QByteArray bytes = whole(f);
+			if (bytes != as_read) {
+				if (!file.reopen(bytes, &why)) {
+					*error = vault::tr("Another program changed the password file, and it no longer opens with the same "
+					                   "password. Lock it and open it again.");
+					continue;
+				}
+				qInfo("vault: another program had changed the file; read again");
+				as_read = bytes;
+			}
+			stamped();
+			error->clear();
+			return true;
 		}
-		stamped();
-		return true;
+		qWarning("vault: the file could not be read again: %s", qPrintable(why.isEmpty() ? *error : why));
+		return false;
 	}
 
 	// **Written whole or not at all, and the one before is kept beside it**,
@@ -57,13 +100,53 @@ struct vault::open_file {
 		// would be lost, and not in the copy either.
 		*moved = false;
 		QFile now(path);
-		if (as_read.isEmpty() ? now.exists() : !now.open(QIODevice::ReadOnly) || now.readAll() != as_read) {
+		if (as_read.isEmpty() ? now.exists() && !is_document(path) : !now.open(QIODevice::ReadOnly) || whole(now) != as_read) {
 			*moved = true;
 			*error = as_read.isEmpty() ? vault::tr("There is a file of that name already.")
 			                           : vault::tr("Another program keeps changing the password file; nothing was written.");
 			return false;
 		}
 		now.close();
+		if (is_document(path)) {
+			// The copy in Hydra's own storage first: cut off in the middle,
+			// the document itself is neither the old nor the new.
+			const QString kept = data_dirs::data() + QLatin1String("/vault-before.kdbx");
+			if (!as_read.isEmpty()) {
+				QSaveFile before(kept);
+				if (!before.open(QIODevice::WriteOnly) || before.write(as_read) != as_read.size() || !before.commit()) {
+					*error = vault::tr("The copy of the file as it was could not be written, so nothing was changed: %1.")
+					           .arg(before.errorString());
+					return false;
+				}
+			}
+			QString    why;
+			const bool ok = write_document(path, bytes, &why);
+			// **Looked at more than once**: the program behind the document may
+			// be busy with it, or just starting again, and what was written
+			// would be undone for that.
+			QByteArray there;
+			bool       seen = false;
+			for (int i = 0; i < 8 && !(seen && there == bytes); ++i) {
+				if (i > 0)
+					QThread::msleep(400);
+				QFile look(path);
+				seen  = look.open(QIODevice::ReadOnly);
+				there = seen ? whole(look) : QByteArray();
+			}
+			if (there != bytes) {
+				qWarning("vault: the document did not take what was written (%s; %lld bytes there, %lld written); the one before is in %s",
+				         ok ? "no error said" : qPrintable(why), qint64(there.size()), qint64(bytes.size()), qPrintable(kept));
+				bool as_it_was = seen && !as_read.isEmpty() && there == as_read;
+				if (!as_it_was && !as_read.isEmpty())
+					as_it_was = write_document(path, as_read, &why);
+				*error = as_it_was ? vault::tr("The password file could not be written, and is as it was.")
+				                   : vault::tr("The password file could not be written, and may be damaged. The one before is "
+				                               "kept by Hydra: %1.").arg(kept);
+				return false;
+			}
+			as_read = bytes;
+			return true;
+		}
 		if (!as_read.isEmpty()) {
 			const QFileInfo i(path);
 			QSaveFile before(i.path() + QLatin1Char('/') + i.completeBaseName() + QLatin1String(".old.kdbx"));
@@ -149,7 +232,7 @@ void vault::run(std::function<std::function<void(bool)>(open_file &)> job) {
 
 void vault::begin(const QString &path, const QString &password, const QString &key_file, bool make) {
 	lock();
-	m_path  = QFileInfo(path).absoluteFilePath();
+	m_path  = is_document(path) ? path : QFileInfo(path).absoluteFilePath();
 	m_error.clear();
 	m_state = state::busy;
 	m_file  = std::make_shared<open_file>();
@@ -169,7 +252,7 @@ void vault::begin(const QString &path, const QString &password, const QString &k
 				error = tr("That key file is over 16 MB, which no key file is.");
 				ok    = false;
 			} else {
-				ok = with->set_key_file(k.readAll(), &error);
+				ok = with->set_key_file(whole(k), &error);
 			}
 		}
 		if (ok && with->empty()) {
@@ -177,7 +260,8 @@ void vault::begin(const QString &path, const QString &password, const QString &k
 			ok    = false;
 		}
 		if (ok && make) {
-			if (QFileInfo::exists(f.path)) {
+			// The picker makes the document, empty, before it is named here.
+			if (QFileInfo::exists(f.path) && !(is_document(f.path) && QFile(f.path).size() == 0)) {
 				error = tr("There is a file of that name already.");
 				ok    = false;
 			} else {
@@ -192,7 +276,7 @@ void vault::begin(const QString &path, const QString &password, const QString &k
 				error = tr("The password file could not be read: %1.").arg(in.errorString());
 				ok    = false;
 			} else {
-				f.as_read = in.readAll();
+				f.as_read = whole(in);
 				f.stamped();
 				ok = f.file.open(f.as_read, *with, &error);
 			}

@@ -320,6 +320,13 @@ android {
 		warning("openssl: $$HYDRA_SSL_LIB/libssl_3.so is missing -- the package " \
 		        "will have no TLS. Run tool/build-openssl-android.sh.")
 	}
+	# What opening a KeePass file takes (src/kdbx_file.cpp): the OpenSSL above,
+	# and zlib, which the platform has.
+	equals(CONFIG_KEEPASS, y):exists($$HYDRA_SSL_LIB/libcrypto_3.so) {
+		INCLUDEPATH += $$PWD/deps/android/$$ANDROID_TARGET_ARCH/include
+		LIBS        += $$HYDRA_SSL_LIB/libcrypto_3.so -lz
+		DEFINES     += HYDRA_HAVE_CRYPTO HYDRA_HAVE_ZLIB
+	}
 	# **libtorrent, embedded as on the desktop** (architecture sec 19.6: "Build
 	# Android with the engine embedded"). Static, built by
 	# tool/build-libtorrent-android.sh from the same Debian source the desktop

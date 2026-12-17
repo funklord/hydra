@@ -25,6 +25,9 @@
 #include <QTemporaryDir>
 #include <QThread>
 #include <QThreadPool>
+#ifdef HYDRA_HAVE_SODIUM
+#include <sodium.h>
+#endif
 #include <cstdio>
 #include <functional>
 #include <unistd.h>
@@ -211,6 +214,23 @@ static void the_format() {
 		check(old.open(out, pw, &error) && held(old) == blob && old.find(any.uuid).title == "renamed", "is the same bytes after a save " + error);
 	}
 
+#ifdef HYDRA_HAVE_SODIUM
+	{
+		QRandomGenerator rng(0x73616c73);
+		static const uchar nonce[8] = { 0xE8, 0x30, 0x09, 0x4B, 0x97, 0x20, 0x5D, 0x2A };
+		int wrong = 0;
+		for (int i = 0; i < 500; ++i) {
+			QByteArray key(32, '\0'), theirs(64, '\0');
+			rng.generate(key.begin(), key.end());
+			const quint64 block = i % 2 ? rng.generate64() : quint64(i);
+			crypto_stream_salsa20_xor_ic(reinterpret_cast<uchar *>(theirs.data()), reinterpret_cast<uchar *>(theirs.data()), 64,
+			                             nonce, block, reinterpret_cast<const uchar *>(key.constData()));
+			wrong += theirs != kdbx::salsa20(key, block);
+		}
+		check(wrong == 0, "Salsa20 is libsodium's, 500 times");
+	}
+#endif
+
 	section("key files");
 	const QByteArray raw(32, 'k');
 	kdbx::key a, b, c, d;
@@ -313,17 +333,48 @@ static void the_vault(const QString &dir) {
 	v.change(was, e, answer);
 	const bool no = !wait();
 	check(no && said.contains("same part"), "which changed in both is written by neither: " + said);
-	const QByteArray meanwhile = theirs([](kdbx::entry &x) { x.notes = "in the middle"; });
 	kdbx::entry third;
 	third.title = "Third"; third.password = "3";
-	v.add(third, answer);
-	QThread::msleep(60);
-	put(path, meanwhile);
-	check(wait() && titled(v.entries(), "Bank 2").notes == "in the middle" && !titled(v.entries(), "Third").uuid.isEmpty(),
-	      "written in the middle of a save, both are there " + said);
+	{
+		// Over the file itself and in two halves, as a program that takes no
+		// care: what is there when Hydra looks does not open.
+		const QByteArray whole = theirs([](kdbx::entry &x) { x.notes = "in two halves"; });
+		QFile half(path);
+		check(half.open(QIODevice::WriteOnly) && half.write(whole.left(700)) == 700 && half.flush(), "half of a file is there");
+		v.add(third, answer);
+		QThread::msleep(400);
+		half.write(whole.mid(700));
+	}
+	check(wait() && titled(v.entries(), "Bank 2").notes == "in two halves" && !titled(v.entries(), "Third").uuid.isEmpty(),
+	      "looked at again, and nothing lost " + said);
+	{
+		// And in the middle of a save, which at the full price takes a while:
+		// the other program's file replaces the one this save began from.
+		kdbx::cheap_for_test(false);
+		const QString slow = dir + "/slow.kdbx";
+		kdbx::key     k;
+		k.set_password(word);
+		QString       error;
+		kdbx::file    other = kdbx::file::create(k, "Slow", &error);
+		kdbx::cheap_for_test(true);
+		put(slow, other.save(&error));
+		kdbx::entry one;
+		one.title = "One"; one.password = "1";
+		other.add(one);
+		const QByteArray meanwhile = other.save(&error);
+		vault w;
+		w.open(slow, word, {});
+		wait_for([&w] { return w.now() != vault::state::busy; });
+		w.add(third, answer);
+		QThread::msleep(30);
+		put(slow, meanwhile);
+		check(wait() && !titled(w.entries(), "One").uuid.isEmpty() && !titled(w.entries(), "Third").uuid.isEmpty(),
+		      "written in the middle of a save, both are there " + said);
+	}
 
 	QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner);
 	v.add(third, answer);
+	QThread::msleep(5);
 	v.lock();
 	check(wait_for([&] { return done; }) && !ok && !said.isEmpty(), "locked during a save that fails, it is said all the same");
 	done = false;
@@ -490,7 +541,8 @@ int main(int argc, char **argv) {
 		return g_fail ? 1 : 0;
 	}
 	QTemporaryDir dir;
-	the_format();
+	the_format();   // at the full price
+	kdbx::cheap_for_test(true);
 	the_vault(dir.path());
 	a_page(dir.path());
 	keepassxc(dir.path());

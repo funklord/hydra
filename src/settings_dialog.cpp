@@ -2527,7 +2527,9 @@ void settings_dialog::build_filter_page(QWidget *page) {
 		const QByteArray json =
 		  QJsonDocument(m_consent->rules().export_learned())
 		      .toJson(QJsonDocument::Indented);
-		if (f.write(json) != json.size() || !f.flush()) {
+		// And cut to it: on Android a document keeps its old end behind a
+		// shorter one (vault.cpp, write_document).
+		if (f.write(json) != json.size() || !f.flush() || !f.resize(json.size())) {
 			m_rules_note->setText(
 			  QString("Could not write all of that file (%1). What is on disk "
 			           "is incomplete.").arg(f.errorString()));

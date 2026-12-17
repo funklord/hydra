@@ -522,7 +522,8 @@ OBJS_test_autofill = \
 	$(BUILD_DIR)/app/kdbx_file.o \
 	$(BUILD_DIR)/wire/situ.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/policy.o
+	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/app/data_dirs.o
 
 OBJS_test_bookmarks = \
 	$(BUILD_DIR)/app/bookmark_file.o \
@@ -2519,7 +2520,8 @@ OBJS_test_vault = \
 	$(BUILD_DIR)/app/keepass_protocol.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/credential_store.o \
-	$(BUILD_DIR)/app/policy.o
+	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/app/data_dirs.o
 
 OBJS_test_watch = \
 	$(BUILD_DIR)/app/local_proxy.o \

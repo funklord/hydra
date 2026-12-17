@@ -76,6 +76,14 @@ void keepass_window::say(const QString &text, int ms) {
 }
 
 void keepass_window::add_key(QToolBar *bar, const QIcon &icon) {
+#ifdef Q_OS_ANDROID
+	// **No page is filled on a phone**: there the bridge to a page's script
+	// is the page's own to call, where the desktop's is in a world of its
+	// own, and the platform's autofill is the way (#vault-file).
+	Q_UNUSED(bar);
+	Q_UNUSED(icon);
+	return;
+#endif
 	// sec 13.2 asks for a key icon in the field or the toolbar, and now there is
 	// one. This was a *text* action, on the argument that inventing a glyph for
 	// one affordance would make it the odd one out -- true, and answered by not
@@ -153,6 +161,13 @@ void keepass_window::show_vault() {
 void keepass_window::add_menu(QMenu *tools_menu) {
 	// A file opened here first, then everything KeePassXC in the order a
 	// person meets it: pair, use, unpair.
+#ifdef Q_OS_ANDROID
+	// The file alone: KeePassXC itself is a desktop's.
+	QAction *only = tools_menu->addAction(tr("KeePass F&ile..."), this, &keepass_window::show_vault);
+	only->setObjectName("keepass_file");
+	only->setEnabled(vault::supported());
+	return;
+#endif
 	QMenu *pw_menu = tools_menu->addMenu(tr("&Passwords"));
 	QAction *file = pw_menu->addAction(tr("KeePass F&ile..."), this, &keepass_window::show_vault);
 	file->setObjectName("keepass_file");
@@ -226,6 +241,11 @@ void keepass_window::add_menu(QMenu *tools_menu) {
 }
 
 void keepass_window::view_made(web_view_backend *view, const QString &address) {
+#ifdef Q_OS_ANDROID
+	Q_UNUSED(view);
+	Q_UNUSED(address);
+	return;
+#endif
 	// Autofill plumbing (architecture doc sec 13.2): the content script runs
 	// in an isolated world and talks to a bridge object the shell owns.
 	// The page never sets its own origin -- the shell does, on navigation.

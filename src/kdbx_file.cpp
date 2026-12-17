@@ -4,12 +4,12 @@
 
 /// @pkg_optional libcrypto defines HYDRA_HAVE_CRYPTO
 /// @pkg_optional zlib defines HYDRA_HAVE_ZLIB
-// OpenSSL has Argon2 since 3.2; libsodium has Salsa20, and the Argon2 it has is
-// not the one these files use.
+// OpenSSL has Argon2 since 3.2, and all else a file takes but Salsa20, which is
+// here: libsodium has that, and is not on a phone.
 #ifdef HYDRA_HAVE_CRYPTO
 #include <openssl/opensslv.h>
 #endif
-#if defined(HYDRA_HAVE_SODIUM) && defined(HYDRA_HAVE_ZLIB) && defined(HYDRA_HAVE_CRYPTO) && \
+#if defined(HYDRA_HAVE_ZLIB) && defined(HYDRA_HAVE_CRYPTO) && \
     OPENSSL_VERSION_NUMBER >= 0x30200000L
 #define HYDRA_HAVE_KDBX 1
 #endif
@@ -26,7 +26,6 @@
 #include <openssl/params.h>
 #include <openssl/rand.h>
 #include <openssl/thread.h>
-#include <sodium.h>
 #include <zlib.h>
 
 #include <QMutex>
@@ -145,6 +144,47 @@ bool crypt(const QByteArray &cipher, const QByteArray &k, const QByteArray &iv, 
 	return ok;
 }
 
+// Salsa20/20, Bernstein's specification: the block's 64 bytes of keystream.
+// Only for version 3's inner stream, which hides passwords in memory and
+// protects nothing else; test_vault holds it against libsodium's.
+void salsa20_block(const QByteArray &k, const uchar nonce[8], quint64 block, uchar out[64]) {
+	const auto word = [](const uchar *p) { return qFromLittleEndian<quint32>(p); };
+	quint32    in[16];
+	in[0]  = 0x61707865;
+	in[5]  = 0x3320646e;
+	in[10] = 0x79622d32;
+	in[15] = 0x6b206574;
+	for (int i = 0; i < 4; ++i) {
+		in[1 + i]  = word(u(k) + 4 * i);
+		in[11 + i] = word(u(k) + 16 + 4 * i);
+	}
+	in[6] = word(nonce);
+	in[7] = word(nonce + 4);
+	in[8] = quint32(block);
+	in[9] = quint32(block >> 32);
+	quint32 x[16];
+	std::copy(in, in + 16, x);
+	const auto turn = [](quint32 v, int by) { return v << by | v >> (32 - by); };
+	const auto quarter = [&](int a, int b, int c, int d) {
+		x[b] ^= turn(x[a] + x[d], 7);
+		x[c] ^= turn(x[b] + x[a], 9);
+		x[d] ^= turn(x[c] + x[b], 13);
+		x[a] ^= turn(x[d] + x[c], 18);
+	};
+	for (int round = 0; round < 10; ++round) {
+		quarter(0, 4, 8, 12);
+		quarter(5, 9, 13, 1);
+		quarter(10, 14, 2, 6);
+		quarter(15, 3, 7, 11);
+		quarter(0, 1, 2, 3);
+		quarter(5, 6, 7, 4);
+		quarter(10, 11, 8, 9);
+		quarter(15, 12, 13, 14);
+	}
+	for (int i = 0; i < 16; ++i)
+		qToLittleEndian<quint32>(x[i] + in[i], out + 4 * i);
+}
+
 // One keystream from beginning to end of the file, over the protected values
 // in the order they stand in. It keeps a password out of a memory dump of the
 // XML, and protects nothing the file's own encryption does not.
@@ -178,14 +218,13 @@ public:
 			EVP_EncryptUpdate(m_ctx, u(out), &n, u(in), int(in.size()));
 		} else if (m_id == stream_salsa20) {
 			static const uchar nonce[8] = { 0xE8, 0x30, 0x09, 0x4B, 0x97, 0x20, 0x5D, 0x2A };
-			// The library begins at a block; what is left of the last is skipped.
-			const qint64 in_block = m_at % 64;
-			QByteArray   block(int(in_block), '\0');
-			block += in;
-			crypto_stream_salsa20_xor_ic(u(block), u(block), size_t(block.size()), nonce,
-			                             quint64(m_at / 64), u(m_key));
-			out = block.mid(int(in_block));
-			m_at += in.size();
+			uchar stream[64];
+			for (qsizetype i = 0; i < out.size(); ++i, ++m_at) {
+				if (i == 0 || m_at % 64 == 0)
+					salsa20_block(m_key, nonce, quint64(m_at / 64), stream);
+				out[i] = char(uchar(out[i]) ^ stream[m_at % 64]);
+			}
+			OPENSSL_cleanse(stream, sizeof stream);
 		}
 		return out;
 	}
@@ -1335,6 +1374,9 @@ bool file::remove(const QByteArray &uuid) {
 	return true;
 }
 
+static bool cheap = false;
+void cheap_for_test(bool on) { cheap = on; }
+
 file file::create(const key &with, const QString &name, QString *error) {
 	file f;
 	f.m = std::make_unique<state>();
@@ -1346,8 +1388,8 @@ file file::create(const key &with, const QString &name, QString *error) {
 	s.kdf = { { 0x42, "$UUID", argon2id },
 	          { 0x42, "S", random(32) },
 	          { 0x04, "P", little<quint32>(2) },
-	          { 0x05, "M", little<quint64>(64ULL << 20) },
-	          { 0x05, "I", little<quint64>(10) },
+	          { 0x05, "M", little<quint64>(cheap ? 1ULL << 20 : 64ULL << 20) },
+	          { 0x05, "I", little<quint64>(cheap ? 1 : 10) },
 	          { 0x04, "V", little<quint32>(0x13) } };
 	s.public_kdf = written_dictionary(QByteArray("\x00\x01", 2), s.kdf);
 	if (!s.derive(error)) {
@@ -1386,6 +1428,13 @@ file file::create(const key &with, const QString &name, QString *error) {
 
 bool supported() { return true; }
 
+QByteArray salsa20(const QByteArray &key, quint64 block) {
+	static const uchar nonce[8] = { 0xE8, 0x30, 0x09, 0x4B, 0x97, 0x20, 0x5D, 0x2A };
+	QByteArray         out(64, '\0');
+	salsa20_block(key, nonce, block, u(out));
+	return out;
+}
+
 }  // namespace kdbx
 
 #else
@@ -1419,6 +1468,8 @@ QByteArray   file::add(const entry &) { return {}; }
 bool         file::change(const entry &) { return false; }
 bool         file::remove(const QByteArray &) { return false; }
 bool         supported() { return false; }
+void         cheap_for_test(bool) {}
+QByteArray   salsa20(const QByteArray &, quint64) { return {}; }
 
 }  // namespace kdbx
 

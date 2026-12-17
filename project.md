@@ -1273,9 +1273,28 @@ cryptography is OpenSSL's and libsodium's, the bytes are a situ schema
   it, and a copied one leaves the clipboard after half a minute.
 
 **Not here**: Twofish files (said, with what to do), hardware keys, changing a
-file's password or its folders, and showing the bin. Not on a phone: the code
-would do there but for Salsa20, and the holder's word on a phone's passwords is
-"let's wait" (#android-desktop-only).
+file's password or its folders, and showing the bin.
+
+**On a phone too, opened and made and looked up by hand** (holder, 2026-12-17:
+"Yes it can open and create such a file."), under Tools > KeePass File. No page
+is filled there: the bridge to a page's script is the page's own to call on
+Android, where the desktop's is in a world of its own, and the platform's
+autofill is the way. Salsa20 is written here, since libsodium is not on a phone,
+and held against libsodium's. A file comes from Android's own picker and is a
+*document*, with an address and no place, which took three things, each found
+by KeePassXC's command line and the phone changing one file in turn:
+
+- **Nothing can be renamed over it**, so it is written into, the one before kept
+  in Hydra's own storage first, and looked at afterwards, several times before
+  it is undone.
+- **Android goes on giving its old size after another program has written it**,
+  and Qt's `readAll` stops there: a good file looked cut off. Read to its end.
+- **Qt never truncates one**, whatever it is asked (6.12.0: the document is
+  opened with "w"), so a shorter file kept the old one's end behind it. Cut to
+  its length by hand. The export of the learned site rules had the same.
+
+On the emulator (Android 15): made, eight entries added one by one with one of
+KeePassXC's in between, and KeePassXC read all ten.
 
 **Read by somebody who did not write it** before it was first committed, which
 found ten faults, all fixed and seven of them in `test_vault`: a version 3.1
@@ -1560,7 +1579,7 @@ about a full build each, not part of `make test`.
 | `MIRROR` | `depends on !ANDROID` | importing and following another browser's tabs | `mirror`, `session_import`, `session_mirror` |
 | `TORRENT` | `depends on HAVE_LIBTORRENT` | BitTorrent downloads through libtorrent | links libtorrent; `torrent_download_source` keeps its own no-library form |
 | `KIOSK` | -- | View > Kiosk Mode (F11) and its settings page | `kiosk`, `kiosk_controller`; `kiosk_config` and the stored settings stay in every build |
-| `KEEPASS` | `depends on !ANDROID` | passwords from KeePassXC and from KeePass files: the key, Tools > Passwords, autofill and saving | `kdbx_file`, `vault`, `vault_window`, `keepass`, `keepass_bridge`, `keepass_protocol`, `autofill_controller`; the keyring (`credential_store`) and `box_crypto` stay, as the message store uses them |
+| `KEEPASS` | -- (on Android the files alone) | passwords from KeePassXC and from KeePass files: the key, Tools > Passwords, autofill and saving | `kdbx_file`, `vault`, `vault_window`, `keepass`, `keepass_bridge`, `keepass_protocol`, `autofill_controller`; the keyring (`credential_store`) and `box_crypto` stay, as the message store uses them |
 | `SITE_APPS` | -- | Messenger and the Facebook feed, their store, `hydra --messages` | `site_apps`, `site_app*`, `site_pictures`, `site_time`, `message_store`, `messenger_*`, `feed_app`, `feed_cards`, `feed_window`, `feed_filter_dialog`, `feed_judge`; `feed_filter` and `feed_ties` stay, as the notification filter learns with them |
 | `AI` | -- | the backends: Ollama and Claude, which is used, the model check, Settings > AI | `ai`, `ollama_provider`, `claude_provider`, `model_check`, `model_picker_dialog`; the features that ask a model keep their own no-model path and stay |
 
@@ -1635,7 +1654,8 @@ find a solution for this later, same as the scriptlet libraries etc.
 fuzznet? let's wait." So KeePassXC passwords (the browser-integration
 protocol speaks to a desktop KeePassXC) and the scriptlet libraries have
 no phone form, and a phone route -- fuzznet was named -- waits on the
-holder. Nothing is built for it until then.
+holder. Nothing is built for it until then. **KeePass files are on the phone
+since 2026-12-17** (#vault-file), opened there by hand.
 
 ## Build-verification state
 
@@ -30938,7 +30958,8 @@ size and Android version (API 35). Where a row says *checked*, it was.
 | Go: Reload Ignoring Cache | **was a plain reload; works now** (checked: the page's picture fetched again, the cache used again after) |
 | Tools: Downloads, Notifications, Cookie Banners We Missed, Something Got Through Here, Site Controls, Settings | work |
 | Tools: Messenger, Facebook Feed | hidden (desktop only, as before) |
-| Tools: Passwords (KeePassXC); the toolbar key | not built (Kconfig KEEPASS is desktop only, #android-desktop-only) |
+| Tools: KeePass File | opened, made, added to and changed (#vault-file) |
+| Tools: Passwords (KeePassXC); the toolbar key | a desktop's only (#android-desktop-only) |
 | Tools: Follow Other Browsers | **hidden** -- see below |
 | Tools > Media: Find Media | works for what the page plays; the yt-dlp lookup is the desktop's, and now says so instead of "clone with --recurse-submodules" |
 | Tools > Media: Recent Readings | empty: readings come from yt-dlp lookups |

@@ -1,6 +1,7 @@
 #include "vault_window.h"
 
 #include "empty_state.h"
+#include "flow_layout.h"
 #include "list_columns.h"
 #include "settings_ui.h"
 #include "vault.h"
@@ -9,6 +10,8 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFileDialog>
+#include <QFileInfo>
+#include <QFontMetrics>
 #include <QFormLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -66,6 +69,7 @@ QWidget *beside(QWidget *wide, QList<QWidget *> others, QWidget *parent) {
 	h->addWidget(wide, 1);
 	for (QWidget *o : others)
 		h->addWidget(o);
+	w->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);   // a row takes no spare height
 	return w;
 }
 
@@ -102,15 +106,23 @@ QWidget *vault_window::made_lock_page() {
 	why->setWordWrap(true);
 	v->addWidget(why);
 	auto *form = new QFormLayout;
-	m_path = new QLineEdit(last_path(), page);
+	m_path = new QLineEdit(page);
 	m_path->setObjectName("vault_path");
+	set_path(last_path());
+	// Typed over, it is what it says again.
+	connect(m_path, &QLineEdit::textEdited, this, [this] { m_document.clear(); });
 	auto *browse = new QPushButton(tr("&Browse..."), page);
 	browse->setAutoDefault(false);
 	connect(browse, &QPushButton::clicked, this, [this] {
-		const QString p = QFileDialog::getOpenFileName(this, tr("Open a KeePass file"), m_path->text(),
-		                                               tr("KeePass files (*.kdbx);;All files (*)"));
+#ifdef Q_OS_ANDROID
+		// The picker goes by kinds of file and knows none of this one.
+		const QString kinds = tr("All files (*)");
+#else
+		const QString kinds = tr("KeePass files (*.kdbx);;All files (*)");
+#endif
+		const QString p = QFileDialog::getOpenFileName(this, tr("Open a KeePass file"), path(), kinds);
 		if (!p.isEmpty())
-			m_path->setText(p);
+			set_path(p);
 	});
 	form->addRow(tr("&File:"), beside(m_path, { browse }, page));
 	m_password = new QLineEdit(page);
@@ -164,7 +176,14 @@ QWidget *vault_window::made_list_page() {
 	m_list->setHeaderLabels({ tr("Name"), tr("Login"), tr("Address"), tr("Folder"), tr("Changed") });
 	m_list->setSortingEnabled(true);
 	m_list->sortByColumn(0, Qt::AscendingOrder);
+#ifdef Q_OS_ANDROID
+	// The two that find an entry; its editor has the rest.
+	for (int column : { 2, 3, 4 })
+		m_list->setColumnHidden(column, true);
+	list_columns::resizable(m_list, 0);
+#else
 	list_columns::resizable(m_list, 2);
+#endif
 	connect(m_list, &QTreeWidget::itemDoubleClicked, this, [this] { edit(chosen()); });
 	connect(m_list, &QTreeWidget::itemSelectionChanged, this, [this] {
 		const bool one = !chosen().isEmpty() && m_vault->is_open();
@@ -173,7 +192,8 @@ QWidget *vault_window::made_list_page() {
 	});
 	m_empty = new empty_state(m_list, this);
 	v->addWidget(m_list, 1);
-	auto *row  = new QHBoxLayout;
+	// Onto a second line where a phone has no room for five.
+	auto *row  = new flow_layout;
 	const auto button = [&](const QString &text, const char *name, auto act) {
 		auto *b = new QPushButton(text, page);
 		b->setObjectName(name);
@@ -184,7 +204,6 @@ QWidget *vault_window::made_list_page() {
 	};
 	m_copy_login    = button(tr("Copy &Login"), "vault_copy_login", [this] { copy(false); });
 	m_copy_password = button(tr("Copy &Password"), "vault_copy_password", [this] { copy(true); });
-	row->addStretch(1);
 	m_add    = button(tr("&Add..."), "vault_add", [this] { edit({}); });
 	m_edit   = button(tr("&Edit..."), "vault_edit", [this] { edit(chosen()); });
 	m_remove = button(tr("&Delete"), "vault_remove", [this] { remove(); });
@@ -217,20 +236,28 @@ QWidget *vault_window::made_list_page() {
 	return page;
 }
 
+// A document of Android's has an address nobody can read; its name is shown.
+void vault_window::set_path(const QString &path) {
+	m_document = path.startsWith(QLatin1String("content:")) ? path : QString();
+	m_path->setText(m_document.isEmpty() ? path : QFileInfo(path).fileName());
+}
+
+QString vault_window::path() const { return m_document.isEmpty() ? m_path->text().trimmed() : m_document; }
+
 void vault_window::say(const QString &text) {
 	m_said->setText(text);
 	m_said->setVisible(!text.isEmpty());
 }
 
 void vault_window::open_or_create(bool make) {
-	QString path = m_path->text().trimmed();
+	QString path = this->path();
 	QString word = m_password->text();
 	if (make) {
 		path = QFileDialog::getSaveFileName(this, tr("A new KeePass file"), QStringLiteral("passwords.kdbx"),
 		                                    tr("KeePass files (*.kdbx)"), nullptr, QFileDialog::DontConfirmOverwrite);
 		if (path.isEmpty())
 			return;
-		if (!path.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive))
+		if (!path.startsWith(QLatin1String("content:")) && !path.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive))
 			path += QLatin1String(".kdbx");
 		QDialog d(this);
 		d.setObjectName("vault_new_password");
@@ -260,7 +287,7 @@ void vault_window::open_or_create(bool make) {
 		if (d.exec() != QDialog::Accepted)
 			return;
 		word = one->text();
-		m_path->setText(path);
+		set_path(path);
 		m_key_file->clear();
 		m_vault->create(path, word, {});
 	} else {
@@ -282,7 +309,8 @@ void vault_window::follow() {
 		w->setEnabled(!busy);
 	say(busy ? tr("Opening it, which takes a moment by design...") : m_vault->last_error());
 	if (open) {
-		m_about->setText(QStringLiteral("%1  (%2)").arg(m_vault->path(), m_vault->about()));
+		m_about->setText(QStringLiteral("%1  (%2)").arg(m_vault->path().startsWith(QLatin1String("content:"))
+		                                                  ? m_vault->file_name() : m_vault->path(), m_vault->about()));
 		fill();
 	} else {
 		m_list->clear();
@@ -335,10 +363,17 @@ void vault_window::fill() {
 		if (e.uuid == keep)
 			row->setSelected(true);
 	}
+#ifdef Q_OS_ANDROID
+	m_list->setColumnWidth(1, m_list->viewport()->width() * 2 / 5);
+#endif
 	m_list->setSortingEnabled(true);
 	m_empty->set_text(!wanted.isEmpty() ? tr("Nothing matches.")
 	                  : in_bin ? tr("No passwords but deleted ones, which KeePassXC can bring back.")
+#ifdef Q_OS_ANDROID
+	                           : tr("No passwords yet."));
+#else
 	                           : tr("No passwords yet. Add one, or sign in somewhere and let Hydra save it."));
+#endif
 }
 
 void vault_window::copy(bool the_password) {
@@ -373,7 +408,9 @@ void vault_window::edit(const QByteArray &uuid) {
 	QDialog d(this);
 	d.setObjectName("vault_entry");
 	d.setWindowTitle(fresh ? tr("Add a Password") : tr("Edit a Password"));
-	auto *form  = new QFormLayout(&d);
+	auto *outer = new QVBoxLayout(&d);
+	auto *form  = new QFormLayout;
+	outer->addLayout(form, 1);
 	auto *title = new QLineEdit(was.title, &d), *login = new QLineEdit(was.login, &d);
 	auto *word  = new QLineEdit(&d), *url = new QLineEdit(was.url, &d);
 	title->setObjectName("entry_title");
@@ -393,6 +430,10 @@ void vault_window::edit(const QByteArray &uuid) {
 	});
 	auto *notes = new QPlainTextEdit(was.notes, &d);
 	notes->setTabChangesFocus(true);
+#ifdef Q_OS_ANDROID
+	// Or it takes the screen, and Save lies under the keyboard.
+	notes->setMaximumHeight(notes->fontMetrics().lineSpacing() * 4);
+#endif
 	form->addRow(tr("&Name:"), title);
 	form->addRow(tr("&Login:"), login);
 	form->addRow(tr("&Password:"), beside(word, { show, make }, &d));
@@ -406,7 +447,10 @@ void vault_window::edit(const QByteArray &uuid) {
 		if (!m_vault->is_open())
 			d.reject();
 	});
-	form->addRow(bb);
+	outer->addWidget(bb);
+#ifdef Q_OS_ANDROID
+	outer->addStretch(1000);   // all at the top, above the keyboard
+#endif
 	d.resize(460, 320);
 	m_vault->hold();   // what is being written here may be nowhere else
 	const bool keep = d.exec() == QDialog::Accepted;

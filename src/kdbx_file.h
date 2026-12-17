@@ -110,6 +110,12 @@ private:
 enum class whose { nobodys, under, itself };
 whose is_for(const QString &entry_url, const QString &origin);
 
+// New files with a key derivation that costs nothing, for a suite that makes
+// and saves dozens. Never for a file anybody keeps.
+void cheap_for_test(bool on);
+// A block of version 3's inner keystream, for a suite to hold against another's.
+QByteArray salsa20(const QByteArray &key, quint64 block);
+
 // False where this build lacks what reading one takes.
 bool supported();
 

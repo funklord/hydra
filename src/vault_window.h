@@ -41,8 +41,11 @@ private:
 	void     copy(bool the_password);
 	void     say(const QString &text);
 	QByteArray chosen() const;
+	void     set_path(const QString &path);
+	QString  path() const;
 
 	vault          *m_vault;
+	QString         m_document;   // the address behind the name shown, on Android
 	QStackedWidget *m_pages    = nullptr;
 	QLineEdit      *m_path     = nullptr, *m_password = nullptr, *m_key_file = nullptr;
 	QPushButton    *m_open     = nullptr, *m_new = nullptr;
