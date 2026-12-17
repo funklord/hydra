@@ -1479,11 +1479,11 @@ fuzznet-pins: | fuzznet-fetch
 # #session-file-schema): src/wire/session_file.situ is the source, and a build
 # needs no situ. This regenerates with the installed situc and compares;
 # without one it is skipped, saying so. The committed code came from situ
-# 1.03, so an older one is refused by name. A generated file's first line
+# 1.04, so an older one is refused by name. A generated file's first line
 # names the situc that wrote it and is left out. `make schema-write` puts the
 # new code in place.
 SITUC ?= situc
-SITUC_MIN = 1.03
+SITUC_MIN = 1.04
 SCHEMA_DIR = $(BUILD_DIR)/schema
 WIRE_DIR = src/wire
 .PHONY: schema schema-write
