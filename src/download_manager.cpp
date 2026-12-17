@@ -879,6 +879,28 @@ void download_manager::pause(int id) {
 	s->pause(id);
 }
 
+bool download_manager::want_file(int id, const QString &file, bool on) {
+	download_job *j = find(id);
+	download_source *s = j ? source_by_id(j->source_id) : nullptr;
+	if (!s || !s->capabilities().chooses_files || j->terminal() || !m_live.contains(id))
+		return false;
+	download_file *which = nullptr;
+	int wanted = 0;
+	for (download_file &f : j->files) {
+		wanted += f.wanted ? 1 : 0;
+		if (f.path == file)
+			which = &f;
+	}
+	if (!which || (!on && which->wanted && wanted == 1))
+		return false;
+	if (which->wanted == on)
+		return true;
+	which->wanted = on;
+	s->want_file(id, file, on);
+	emit changed();
+	return true;
+}
+
 void download_manager::unpause(int id) {
 	download_job *j = find(id);
 	if (!j)

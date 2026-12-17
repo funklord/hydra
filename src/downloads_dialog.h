@@ -126,6 +126,7 @@ private:
 	// column elastic, so they always add to about the viewport.
 	int  m_natural[5]    = { 0, 0, 0, 0, 0 };
 	int  m_natural_total = 0;
+	bool m_refreshing    = false;   // a box changed by `refresh`, not by a person
 	bool m_cramped       = false;
 
 	void refresh();              // reconcile rows against the job list

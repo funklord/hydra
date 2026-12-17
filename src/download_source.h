@@ -92,6 +92,9 @@ struct source_capabilities {
 	// A job produces several files rather than one.
 	bool multi_file = false;
 
+	// Each of a job's files can be fetched or left: `want_file`.
+	bool chooses_files = false;
+
 	// Participation is visible to third parties. This is the sec 11.4 privacy
 	// decision made structural: Hydra ships no VPN, so the obligation that
 	// replaces it -- explain before the first one, mark the rows, never start
@@ -117,6 +120,7 @@ struct source_capabilities {
 struct download_file {
 	QString path;         // relative to the download directory
 	qint64  size = -1;    // -1 when the source does not know
+	bool    wanted = true;   // fetched; see `source_capabilities::chooses_files`
 };
 
 struct download_request {
@@ -241,6 +245,15 @@ public:
 	// `file` is one of the job's `files` entries, or empty for a single-file
 	// job. Named explicitly rather than remembered, so two callers cannot
 	// silently disagree about which file the answer below refers to.
+	// **Fetch one file of a job, or leave it** (project.md #torrent-files).
+	// What is there of it already stays. Reported back as `wanted` on the
+	// job's files.
+	virtual void want_file(int id, const QString &file, bool on) {
+		Q_UNUSED(id)
+		Q_UNUSED(file)
+		Q_UNUSED(on)
+	}
+
 	virtual void prioritize_streaming(int id, const QString &file, bool on) {
 		Q_UNUSED(id) Q_UNUSED(file) Q_UNUSED(on)
 	}

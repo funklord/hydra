@@ -30917,6 +30917,19 @@ Found by asking which of the engine's signals nothing here listened to.
 What a tab keeps while it sleeps: its history and place by the blob, its
 zoom, and since 2026-12-17 that it is muted, which it lost (`try_sleep`).
 
+### Which files of a torrent (2026-12-17) {#torrent-files}
+
+Status:  settled 2026-12-17
+Decides: torrent-files
+
+Section 11.4 names per-file selection among what a torrent forces, and a
+torrent came whole. Its files have a box each in the downloads window, once
+they are known: at once for a `.torrent`, with the metadata for a magnet,
+which has started by then. Unticked is not fetched, ticked afterwards is,
+and the choice is in the resume data. The last one wanted cannot be
+unticked, since a torrent with none is one to cancel. The size shown is what
+is wanted. A source says it can with `chooses_files`.
+
 ### A download that ends unseen (2026-12-17) {#download-notice}
 
 Status:  settled 2026-12-17

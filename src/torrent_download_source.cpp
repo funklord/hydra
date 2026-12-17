@@ -198,6 +198,7 @@ source_capabilities torrent_download_source::capabilities() const {
 	c.pausable             = true;
 	c.seeds                = true;
 	c.multi_file           = true;
+	c.chooses_files        = true;
 	c.public_participation = true;
 	// Several swarms at once is the normal case; serializing torrents would
 	// mean a swarm that is not connected, which is a swarm not downloading.
@@ -734,6 +735,31 @@ qint64 torrent_download_source::contiguous_bytes(int id, const QString &file) co
 #endif
 }
 
+void torrent_download_source::want_file(int id, const QString &file, bool on) {
+#ifdef CONFIG_TORRENT
+	const lt::torrent_handle h = m_d->handle_of_job.value(id);
+	if (!h.is_valid())
+		return;
+	const std::shared_ptr<const lt::torrent_info> ti = h.torrent_file();
+	if (!ti)
+		return;
+	const lt::file_index_t idx = file_index_for(ti->files(), file);
+	if (idx < lt::file_index_t(0) || idx >= ti->files().end_file())
+		return;
+	qInfo("torrent: job %d %s one of its files", id, on ? "fetches" : "leaves");
+	h.file_priority(idx, on ? lt::default_priority : lt::dont_download);
+	// One asked for after the rest had come: it is under way again, and ends
+	// with the same alert as the first time.
+	if (on)
+		m_d->completed.remove(id);
+	// Sent again with the next status, and kept for the next start.
+	m_d->files_sent.remove(id);
+	h.save_resume_data(lt::torrent_handle::save_info_dict);
+#else
+	Q_UNUSED(id) Q_UNUSED(file) Q_UNUSED(on)
+#endif
+}
+
 void torrent_download_source::save_all_resume_data() {
 #ifdef CONFIG_TORRENT
 	for (auto it = m_d->handle_of_job.cbegin(); it != m_d->handle_of_job.cend(); ++it) {
@@ -749,6 +775,22 @@ void torrent_download_source::save_all_resume_data() {
 // ---------------------------------------------------------------------------
 
 #ifdef CONFIG_TORRENT
+// The torrent's files, without padding: libtorrent inserts zero-content files
+// to align pieces in hybrid torrents, an encoding detail that would otherwise
+// be listed as ".pad/98304". Empty while a magnet has no metadata.
+static QList<download_file> files_of(const lt::torrent_handle &h) {
+	QList<download_file> out;
+	const std::shared_ptr<const lt::torrent_info> ti = h.torrent_file();
+	if (!ti)
+		return out;
+	const lt::file_storage &fs = ti->files();
+	for (lt::file_index_t i : fs.file_range())
+		if (!fs.pad_file_at(i))
+			out << download_file{ QString::fromStdString(fs.file_path(i)), fs.file_size(i),
+			                      h.file_priority(i) != lt::dont_download };
+	return out;
+}
+
 // The last word on a job: every byte accounted for, with the path and file
 // list, so a completed row is fully populated no matter when it completed
 // relative to the status poll.
@@ -762,15 +804,7 @@ download_progress torrent_download_source::final_progress(int job,
 	if (!st.name.empty())
 		p.path = QDir(m_d->save_path.value(job))
 		              .filePath(QString::fromStdString(st.name));
-	if (auto ti = h.torrent_file()) {
-		const lt::file_storage &fs = ti->files();
-		for (lt::file_index_t i : fs.file_range()) {
-			if (fs.pad_file_at(i))
-				continue;          // alignment padding, not content
-			p.files << download_file{ QString::fromStdString(fs.file_path(i)),
-				                         fs.file_size(i) };
-		}
-	}
+	p.files = files_of(h);
 	return p;
 }
 #endif
@@ -827,22 +861,9 @@ void torrent_download_source::poll_alerts() {
 				// fires when metadata arrived from a *peer*. Sent once: the
 				// list does not change and walking it every poll is waste.
 				if (st.has_metadata && !m_d->files_sent.contains(job)) {
-					if (auto ti = st.handle.torrent_file()) {
-						const lt::file_storage &fs = ti->files();
-						for (lt::file_index_t i : fs.file_range()) {
-							// Skip padding. libtorrent inserts zero-content pad
-							// files to align pieces in hybrid torrents; they are
-							// an encoding detail, and listing them would put
-							// entries like ".pad/98304" in front of the user as
-							// though they were part of the download.
-							if (fs.pad_file_at(i))
-								continue;
-							p.files << download_file{
-								QString::fromStdString(fs.file_path(i)),
-								fs.file_size(i) };
-						}
+					p.files = files_of(st.handle);
+					if (!p.files.isEmpty())
 						m_d->files_sent.insert(job);
-					}
 				}
 
 				if (st.state == lt::torrent_status::downloading_metadata) {
@@ -941,13 +962,7 @@ void torrent_download_source::poll_alerts() {
 			p.total    = st.total_wanted;
 			p.detail   = "metadata received";
 			if (auto ti = md->handle.torrent_file()) {
-				const lt::file_storage &fs = ti->files();
-				for (lt::file_index_t i : fs.file_range()) {
-					if (fs.pad_file_at(i))
-						continue;      // alignment padding, not content
-					p.files << download_file{
-						QString::fromStdString(fs.file_path(i)), fs.file_size(i) };
-				}
+				p.files = files_of(md->handle);
 				p.path = QDir(m_d->save_path.value(job))
 				              .filePath(QString::fromStdString(ti->name()));
 			}

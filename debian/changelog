@@ -3,6 +3,7 @@ hydra-browser (0.72-039) unstable; urgency=medium
   * Text typed and not sent is not lost: a tab holding some is not put to
     sleep when others are opened, and a page that says it has unsaved changes
     is asked about before its tab is closed or Hydra quit.
+  * The files of a torrent can be chosen, in the downloads window.
   * The desktop says when a long download has ended and Hydra is not in front.
   * Watch in Player no longer waits for the AI model to read the title.
   * A muted tab is still muted after it was put to sleep.

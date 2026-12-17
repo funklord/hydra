@@ -2,10 +2,13 @@
 // a seeder session inside this process, and the source downloading from it over
 // loopback. No tracker, no DHT -- the seeder connects to us directly.
 #include "download_manager.h"
+#include "downloads_dialog.h"
 #include "http_download_source.h"
 #include "torrent_download_source.h"
 #include "scratch_home.h"
 
+#include <QApplication>
+#include <QTreeWidget>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -306,6 +309,81 @@ static void test_multi_file_and_seeding() {
 	spin(300);
 	check(job_by_id(m, id)->status == download_state::cancelled,
 	      "cancelling a seeding job stops it");
+}
+
+// The files of a torrent, fetched or left one by one (project.md #torrent-files).
+static void test_choosing_files() {
+	section("only the files asked for");
+	const int our_port = 6903, seed_port = 6902;
+	fixture fx = build_fixture("chosen", {"a.bin", "b.bin", "sub/c.bin"}, seed_port, 1024 * 1024);
+	const auto here = [&](const char *rel) { return QDir(fx.dest).filePath(QString("chosen-payload/") + rel); };
+	const auto same = [&](const char *rel) {
+		const QString got = sha(here(rel));
+		return !got.isEmpty() && got == sha(QDir(fx.data_root).filePath(QString("chosen-payload/") + rel));
+	};
+	download_manager m;
+	auto *tor = new torrent_download_source;
+	tor->set_listen_interfaces("127.0.0.1:" + QString::number(our_port));
+	tor->set_state_directory(QDir(g_tmp).filePath("state-chosen"));
+	tor->set_seed_ratio(5.0);
+	m.add_source(tor);
+	m.set_directory(fx.dest);
+	m.set_consent("torrent", true);
+	QString err;
+	const int id = m.enqueue(QUrl::fromLocalFile(fx.mt.torrent_path), QString(), &err);
+	const auto job = [&] { return job_by_id(m, id); };
+	const auto wanted = [&](const char *file) {
+		for (const download_file &f : job()->files)
+			if (f.path.endsWith(file))
+				return f.wanted;
+		return false;
+	};
+	const auto path_of = [&](const char *file) {
+		for (const download_file &f : job()->files)
+			if (f.path.endsWith(file))
+				return f.path;
+		return QString();
+	};
+	// Listed before a peer is met, so the choice comes before the bytes.
+	for (int i = 0; i < 100 && job()->files.isEmpty(); ++i)
+		spin(100);
+	check(job()->files.size() == 3 && wanted("a.bin") && wanted("c.bin"), "all three are listed, and all wanted");
+	downloads_dialog dlg(&m, nullptr, nullptr);
+	dlg.show();
+	auto *list = dlg.findChild<QTreeWidget *>();
+	QTreeWidgetItem *row = list->topLevelItem(0);
+	const auto box = [&](const char *file) -> QTreeWidgetItem * {
+		for (int i = 0; row && i < row->childCount(); ++i)
+			if (row->child(i)->text(0).endsWith(file))
+				return row->child(i);
+		return nullptr;
+	};
+	check(box("a.bin") && box("a.bin")->checkState(0) == Qt::Checked && (box("a.bin")->flags() & Qt::ItemIsUserCheckable),
+	      "each with a box in the window, ticked");
+	for (const char *leave : { "a.bin", "c.bin" })
+		if (box(leave))
+			box(leave)->setCheckState(0, Qt::Unchecked);
+	spin(300);
+	check(!wanted("a.bin") && !wanted("c.bin") && wanted("b.bin"), "unticked, a file is left");
+	if (box("b.bin"))
+		box("b.bin")->setCheckState(0, Qt::Unchecked);
+	spin(300);
+	check(wanted("b.bin") && box("b.bin") && box("b.bin")->checkState(0) == Qt::Checked,
+	      "but not the last one, whose box goes back");
+
+	const bool one = pump_until([&] { return job()->status == download_state::seeding; }, fx, our_port, 60000);
+	check(one && same("b.bin"), "complete with the one that was asked for");
+	check(!same("a.bin") && !same("sub/c.bin"), "and the others were not fetched");
+	check(job()->total > 0 && job()->total < 2 * 1024 * 1024, QString("its size is what was asked for: %1").arg(job()->total));
+
+	if (box("a.bin"))
+		box("a.bin")->setCheckState(0, Qt::Checked);
+	spin(300);
+	check(job()->status != download_state::seeding || wanted("a.bin"), "ticked afterwards, it is under way again");
+	const bool two = pump_until([&] { return job()->status == download_state::seeding && same("a.bin"); }, fx, our_port, 60000);
+	check(two && !same("sub/c.bin"), "until that one is there too, and still not the third");
+	m.cancel(id);
+	spin(300);
 }
 
 static void test_magnet_and_errors() {
@@ -788,7 +866,7 @@ static void test_named_torrent() {
 int main(int argc, char **argv) {
 	scratch_home();
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
-	QCoreApplication app(argc, argv);
+	QApplication app(argc, argv);
 
 	check(torrent_download_source::available(),
 	      "built with libtorrent support");
@@ -830,6 +908,7 @@ int main(int argc, char **argv) {
 	test_consent_with_real_source();
 	test_single_file_download();
 	test_multi_file_and_seeding();
+	test_choosing_files();
 	test_magnet_and_errors();
 	test_resume_data();
 	test_listen_refused();

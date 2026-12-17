@@ -133,6 +133,9 @@ public:
 	void cancel(int id);
 	void pause(int id);
 	void unpause(int id);
+	// Fetch one of a job's files or leave it, where its source can. False and
+	// nothing done for the last one wanted: a job with none is one to cancel.
+	bool want_file(int id, const QString &file, bool on);
 	// Drop a finished, failed or cancelled job from the list. Refuses a job
 	// still going -- a running download must not vanish from view. Returns
 	// whether a job was removed.

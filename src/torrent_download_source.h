@@ -81,6 +81,7 @@ public:
 	void cancel(int id) override;
 	void pause(int id) override;
 	void unpause(int id) override;
+	void want_file(int id, const QString &file, bool on) override;
 	void prioritize_streaming(int id, const QString &file, bool on) override;
 	qint64 contiguous_bytes(int id, const QString &file) const override;
 

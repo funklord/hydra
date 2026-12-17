@@ -23,6 +23,7 @@
 #include <QPushButton>
 #include <QStyledItemDelegate>
 #include <QTimer>
+#include <QScopedValueRollback>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -33,6 +34,7 @@ enum column { col_name = 0, col_source, col_progress, col_size, col_status };
 // Percent for the bar, and the text drawn over it.
 constexpr int role_percent = Qt::UserRole + 1;
 constexpr int role_job_id  = Qt::UserRole + 2;
+constexpr int role_file    = Qt::UserRole + 3;   // on a file's row, its path in the job
 
 QString human_bytes(qint64 n) {
 	if (n < 0)
@@ -161,6 +163,22 @@ downloads_dialog::downloads_dialog(download_manager *downloads,
 	m_list->setAlternatingRowColors(true);
 	m_list->setSelectionBehavior(QAbstractItemView::SelectRows);
 
+	// A file's box, ticked or not by the person: `refresh` sets them with
+	// this held off.
+	connect(m_list, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item, int column) {
+		if (m_refreshing || column != col_name || !item->parent())
+			return;
+		const QString file = item->data(col_name, role_file).toString();
+		const int id = item->parent()->data(0, role_job_id).toInt();
+		if (file.isEmpty())
+			return;
+		const bool on = item->checkState(col_name) == Qt::Checked;
+		// Queued: it redraws the rows this is being told of.
+		QMetaObject::invokeMethod(this, [this, id, file, on] {
+			if (!m_downloads->want_file(id, file, on))
+				refresh();   // the box goes back to what is so
+		}, Qt::QueuedConnection);
+	});
 	m_empty = new empty_state(m_list, this);
 	m_empty->set_text("No downloads yet.\n\nAnything you save, or hand to the "
 	                   "player, appears here.");
@@ -387,6 +405,7 @@ void downloads_dialog::resizeEvent(QResizeEvent *event) {
 }
 
 void downloads_dialog::refresh() {
+	const QScopedValueRollback<bool> held(m_refreshing, true);
 	bool any_public = false;
 
 	for (const download_job &j : m_downloads->jobs()) {
@@ -478,6 +497,7 @@ void downloads_dialog::refresh() {
 			for (const download_file &f : j.files) {
 				auto *kid = new QTreeWidgetItem(row);
 				kid->setText(col_name, f.path);
+				kid->setData(col_name, role_file, f.path);
 				kid->setText(col_size, human_bytes(f.size));
 				// Mark the one Watch would play, so the choice is visible
 				// rather than something the user has to infer.
@@ -488,6 +508,22 @@ void downloads_dialog::refresh() {
 					kid->setFont(col_name, bold);
 				}
 			}
+		}
+		// **Ticked is fetched** (project.md #torrent-files), and can be
+		// changed while the job is under way.
+		const download_source *from = m_downloads->source_by_id(j.source_id);
+		const bool choose = from && from->capabilities().chooses_files && !j.terminal() && j.files.size() > 1;
+		for (int i = 0; i < row->childCount() && i < j.files.size(); ++i) {
+			QTreeWidgetItem *kid = row->child(i);
+			const download_file &f = j.files.at(i);
+			const Qt::ItemFlags plain = kid->flags() & ~Qt::ItemIsUserCheckable;
+			kid->setFlags(choose ? plain | Qt::ItemIsUserCheckable : plain);
+			if (choose || !f.wanted)
+				kid->setCheckState(col_name, f.wanted ? Qt::Checked : Qt::Unchecked);
+			if (!f.wanted)
+				kid->setText(col_status, tr("not fetched"));
+			else if (kid->text(col_status) == tr("not fetched"))
+				kid->setText(col_status, QString());
 		}
 	}
 
@@ -593,7 +629,7 @@ bool downloads_dialog::find_playable(const download_job &j, QString *rel) const 
 	// is the best available answer rather than a wrong one.
 	const download_file *best = nullptr;
 	for (const download_file &f : j.files) {
-		if (!is_playable(f.path))
+		if (!f.wanted || !is_playable(f.path))
 			continue;
 		if (!best || f.size > best->size)
 			best = &f;
