@@ -1124,6 +1124,14 @@ const char k_capture[] = R"JS(
           s2.scrollTop = s2.scrollHeight;
           return 'scrolled';
         }
+        // What is there to see, for the log when nothing is read.
+        case 'shows': {
+          var l = document.querySelector('[role="log"]');
+          send({ kind: 'shows', ready: document.readyState, hidden: document.hidden, log: !!l,
+                 rows: l ? l.querySelectorAll('[data-message-id]').length : 0,
+                 busy: document.querySelectorAll('[role="progressbar"], [aria-busy="true"]').length });
+          return 'said';
+        }
         case 'scan':
           last = {};
           said_writable = '';
@@ -1177,8 +1185,34 @@ messenger_app::messenger_app(message_store *store, const QUrl &base, QObject *pa
   : site_app(store, parent), m_base(base) {
 	// A conversation is in the order its lines were written, so stretches
 	// read apart are put in order by their times (message_store).
-	if (store)
+	if (store) {
 		store->set_time_ordered(id(), true);
+		store->set_id_times(id(), &messenger_app::time_of);
+	}
+}
+
+message_store::id_time messenger_app::time_of(const site_line &line) {
+	static const QRegularExpression gone(QStringLiteral("\\b(?:deleted|unsent|removed) a message\\b"),
+	                                     QRegularExpression::CaseInsensitiveOption);
+	if (line.text.size() < 120 && gone.match(line.text).hasMatch())
+		return {};
+	return sent_at(line.id);
+}
+
+message_store::id_time messenger_app::sent_at(const QString &id) {
+	qsizetype from = id.size();
+	while (from > 0 && id.at(from - 1) >= QLatin1Char('0') && id.at(from - 1) <= QLatin1Char('9'))
+		--from;
+	const qsizetype digits = id.size() - from;
+	if ((digits != 19 && digits != 16) || (from > 0 && id.at(from - 1) != QLatin1Char('.')))
+		return {};
+	const quint64 number = QStringView(id).mid(from).toULongLong() * (digits == 16 ? 1000 : 1);
+	// To the second, as it is kept and told.
+	const qint64 seconds = qint64(number >> 22) / 1000;
+	// Facebook's chat is from 2008, and nothing has been sent tomorrow.
+	if (seconds < 1199145600 || seconds > QDateTime::currentSecsSinceEpoch() + 86400)
+		return {};
+	return { QDateTime::fromSecsSinceEpoch(seconds), digits == 16 };
 }
 
 QString messenger_app::kept_summary(const QString &thread) const {
@@ -1564,6 +1598,15 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 				list_photo(thread, l.id, entry);
 		}
 		emit lines_read(thread, ids);
+	} else if (kind == QLatin1String("shows")) {
+		// Counts and states: never a word of the page's.
+		qInfo("messenger: the page is %s%s, with %s; %d things loading",
+		      qPrintable(record.value(QLatin1String("ready")).toString().left(20)),
+		      record.value(QLatin1String("hidden")).toBool() ? " and hidden" : "",
+		      record.value(QLatin1String("log")).toBool()
+		        ? qPrintable(QStringLiteral("a message list of %1").arg(record.value(QLatin1String("rows")).toInt()))
+		        : "no message list",
+		      record.value(QLatin1String("busy")).toInt());
 	} else if (kind == QLatin1String("opening")) {
 		// The conversation's opening card, drawn above its first message:
 		// the page's own word that the history starts here.

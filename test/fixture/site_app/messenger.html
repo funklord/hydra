@@ -55,6 +55,14 @@ var load = function (as) {
   var m = /\/messages\/(?:e2ee\/)?t\/([^\/]+)/.exec(location.pathname);
   if (!m && !as) return;
   var thread = as || m[1];
+  // 700 is slow as an encrypted one can be: nothing for longer than the
+  // first wait for lines, and then only on a page that is drawing frames.
+  if (thread === '700' && !window.slow_done) {
+    setTimeout(function () {
+      requestAnimationFrame(function () { window.slow_done = true; load(as); });
+    }, 35000);
+    return;
+  }
   // How the conversation looks (#messenger-pictures): its header says who is
   // active, and a theme sets one's own bubbles' colour as the real page does,
   // by a CSS variable; conversation 200 has the default theme.

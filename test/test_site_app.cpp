@@ -656,6 +656,74 @@ int main(int argc, char **argv) {
 		message_store again;
 		again.from_json(s.to_json());
 		check(!gaps(again, q).contains('|'), "and that, too, survives the file");
+
+		// A message missing from a later screenful: not drawn yet, or deleted.
+		message_store whole;
+		whole.take_lines("messenger", "t", { line("a", "1"), line("b", "2"), line("c", "3"), line("d", "4") });
+		whole.mark_start("messenger", "t");
+		whole.take_lines("messenger", "t", { line("a", "1"), line("d", "4") });
+		check(!gaps(whole, q).contains('|') && whole.whole_before("messenger", "t", { "d" }),
+		      QString("a screenful without two lines known to be there makes no hole (%1)").arg(gaps(whole, q)));
+		// What an earlier build wrote for the same.
+		QByteArray marked = whole.to_json();
+		marked.replace("\"after\":\"c\"", "\"after\":\"a\"");
+		message_store old;
+		old.from_json(marked);
+		check(marked.contains("\"after\":\"a\"") && !gaps(old, q).contains('|'),
+		      QString("nor does one kept with that mark (%1)").arg(gaps(old, q)));
+		// And a real one is still one: the line before it unknown.
+		whole.take_lines("messenger", "t", { line("y", "8"), line("z", "9") });
+		check(gaps(whole, q).count('|') == 1, QString("lines sharing nothing still have one (%1)").arg(gaps(whole, q)));
+	}
+
+	section("when a message was sent, from its id");
+	{
+		const qint64 ms = 1765888610123;   // 2025-12-16 12:36:50 UTC
+		const QString sent = QStringLiteral("msgr.%1").arg(quint64(ms) << 22 | 0x2aaaaa);
+		const QString call = QStringLiteral("msgr.%1").arg((quint64(ms) << 22) / 1000 + 1);
+		check(sent.size() == 24 && call.size() == 21, "a message's has 19 digits and a call's 16");
+		const auto at = [](const QString &id) { return messenger_app::sent_at(id); };
+		check(at(sent).when.toSecsSinceEpoch() == ms / 1000 && !at(sent).began, "read to the second");
+		check(qAbs(at(call).when.toSecsSinceEpoch() - ms / 1000) <= 1 && at(call).began, "a call's is when it began");
+		check(!at("mid.100.37").when.isValid() && !at("").when.isValid() && !at("1051464897494441").when.isValid() &&
+		      !at("msgr.9223372036854775807").when.isValid() && !at("xmsgr1" + sent.mid(5)).when.isValid(),
+		      "any other id, and one that says a time no message has, says nothing");
+
+		// Over what the page prints, in what is kept already, and out again.
+		message_store s;
+		s.set_time_ordered("messenger", true);
+		site_line l = line(qPrintable(sent), "hi");
+		l.when = { QDateTime::fromMSecsSinceEpoch(ms + 3 * 60000), site_time::precision::rough };
+		s.take_lines("messenger", "t", { l });
+		messenger_app app(&s, QUrl("https://www.facebook.com/messages/"));
+		check(s.lines("messenger", "t").first().when.when.toSecsSinceEpoch() == ms / 1000, "a kept line takes it");
+		message_store::export_query q;
+		QJsonObject o = QJsonDocument::fromJson(s.export_lines(q).split('\n').value(0)).object();
+		check(o.value("when_precision") == "exact" && o.value("when") == "2025-12-16T12:36:50Z", "told as exact: " + o.value("when").toString());
+		l.when = { QDateTime::fromMSecsSinceEpoch(ms + 60000), site_time::precision::minute };
+		s.take_lines("messenger", "t", { l });
+		check(s.lines("messenger", "t").first().when.when.toSecsSinceEpoch() == ms / 1000, "and a minute read later does not move it");
+		site_line gone = line(qPrintable(QStringLiteral("msgr.%1").arg(quint64(ms + 600000) << 22)), "Ben deleted a message");
+		gone.when = { QDateTime::fromMSecsSinceEpoch(ms - 60000), site_time::precision::minute };
+		message_store del;
+		messenger_app its(&del, QUrl("https://www.facebook.com/messages/"));
+		del.take_lines("messenger", "t", { gone });
+		check(del.lines("messenger", "t").first().when.when == gone.when.when,
+		      "a deleted message's id says when it was deleted, and its time stays the sending's");
+		s.take_lines("messenger", "t", { line(qPrintable(call), "call") });
+		const QList<QByteArray> rows = s.export_lines(q).split('\n');
+		check(rows.value(0).contains("\"when_is\":\"began\"") || rows.value(1).contains("\"when_is\":\"began\""),
+		      "a call says its time is when it began");
+		// Two stretches read in the wrong order, with only rough times printed.
+		const auto id_at = [](qint64 t) { return QStringLiteral("msgr.%1").arg(quint64(t) << 22); };
+		message_store two;
+		messenger_app over(&two, QUrl("https://www.facebook.com/messages/"));
+		two.take_lines("messenger", "t", { line(qPrintable(id_at(ms + 3600000)), "late"), line(qPrintable(id_at(ms + 3660000)), "later") });
+		two.take_lines("messenger", "t", { line(qPrintable(id_at(ms)), "early"), line(qPrintable(id_at(ms + 60000)), "next") });
+		QStringList words;
+		for (const site_line &k : two.lines("messenger", "t"))
+			words << k.text;
+		check(words == QStringList({ "early", "next", "late", "later" }), "and stretches stand in the order they were sent: " + words.join(','));
 	}
 
 	section("what is kept whole is not asked for again");

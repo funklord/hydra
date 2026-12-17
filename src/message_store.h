@@ -140,6 +140,18 @@ public:
 	// in order by their times as they arrive (order_stretches).
 	void set_time_ordered(const QString &site, bool on);
 
+	// **A site whose line ids say when each was sent** (Messenger's,
+	// messenger_app::time_of): better than anything the page prints, so it
+	// replaces what was read, in what is kept already as well. `began` is for
+	// a line whose id tells when it began and which the site lists by when it
+	// ended, a call; its time is not one to put stretches in order by.
+	struct id_time {
+		QDateTime when;        // invalid: the id does not say
+		bool      began = false;
+	};
+	using id_time_fn = std::function<id_time(const site_line &line)>;
+	void set_id_times(const QString &site, id_time_fn fn);
+
 	// Let a conversation's oldest lines go, by time, past `keep`: a feed is
 	// read for what is new, and every save writes all of it.
 	void keep_newest(const QString &site, const QString &thread, int keep);
@@ -235,7 +247,10 @@ private:
 	QHash<QString, QJsonObject> m_aux;   // site -> { key: object }
 
 	void reindex(conversation &c);
-	bool order_stretches(conversation &c);
+	bool order_stretches(const QString &site, conversation &c);
+	// Whether lines nobody has seen may stand before line `i`.
+	static bool gap_before(const conversation &c, int i);
+	bool take_id_time(const QString &site, site_line &l) const;
 	// The store's key, once the keyring has given it: a save every minute
 	// must not be a bus call every minute. Dropped by forget_all().
 	QByteArray m_key;
@@ -244,4 +259,5 @@ private:
 	bool m_migration_pending = false; // a sealed file exists but could not be read
 	QSet<QString> m_time_ordered;    // sites ordered by time (above)
 	QSet<QString> m_keep_replaced;   // sites that keep replaced text (above)
+	QHash<QString, id_time_fn> m_id_times;   // sites whose ids say when (above)
 };

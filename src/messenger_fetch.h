@@ -2,6 +2,7 @@
 
 #include "messenger_pace.h"
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QSet>
 #include <QString>
@@ -57,11 +58,17 @@ public:
 	// Shared by every reading; a suite sets its own figures.
 	messenger_pace &pace() { return m_pace; }
 	QString thread() const { return m_thread; }
+	int seconds() const { return m_opened.isValid() ? int(m_opened.elapsed() / 1000) : 0; }   // since its open
 
 	// How long the page may be quiet before a step counts as finished, and
 	// the whole reading's ceiling. Public so a suite can name them.
 	static constexpr int k_quiet_ms = 4000;
 	static constexpr int k_first_ms = 30000;   // the first lines' wait
+	// **And for a page already at the conversation**, which is loading it: an
+	// encrypted one took half a minute in an ordinary tab, and asking for it
+	// again loads the page from the beginning (2026-12-17: 62 of 148
+	// readings "drew nothing in 60 s").
+	static constexpr int k_patience_ms = 180000;
 	// A page that goes on drawing is taken as read after this long, at each
 	// ask. The whole is bounded by the number of asks (messenger_pace).
 	static constexpr int k_ceiling_ms = 180000;
@@ -109,5 +116,8 @@ private:
 	bool m_seen_lines = false;
 	bool m_reached = false;   // the page drew the opening card
 	bool m_asked_again = false;   // the open asked a second time
+	bool m_open_live = false;     // asked of a page that was up, and not queued for one loading
+	QElapsedTimer m_opened;       // since the last open
 	void ask_open();
+	void say_open();
 };

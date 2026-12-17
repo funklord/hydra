@@ -241,6 +241,7 @@ int site_app_command(int argc, char **argv) {
 
 	message_store store;
 	store.set_time_ordered(QStringLiteral("messenger"), true);
+	store.set_id_times(QStringLiteral("messenger"), &messenger_app::time_of);
 	QString why;
 	if (!store.load_from_disk(&why)) {
 		std::fprintf(stderr, "hydra: %s\n", qPrintable(why));

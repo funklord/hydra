@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -37,7 +38,7 @@ public:
 	QString read(const QString &thread, int older, bool structure, bool again);
 	void read_cancel(const QString &thread);
 	QString structure_next();
-	QString read_status(const QString &thread) const;
+	QString read_status(const QString &thread);
 
 	void open_messenger();
 	void open_feed();
@@ -62,6 +63,15 @@ private:
 	site_app_host      *m_messenger_host     = nullptr;
 	messenger_fetch    *m_messenger_fetch    = nullptr;
 	messenger_download *m_messenger_download = nullptr;
+	// A reading asked for while the background reads another conversation:
+	// begun when that ends, if somebody still asks about it.
+	struct {
+		QString thread, failed;
+		int     older = 0;
+		bool    structure = false, again = false;
+		QElapsedTimer asked;
+	} m_next_read;
+	void begin_next_read();
 	messenger_watch    *m_messenger_watch    = nullptr;
 	qtkit_desktop_notifier *m_messenger_notifier = nullptr;
 	QPointer<messenger_window> m_messenger_window;

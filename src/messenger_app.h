@@ -1,5 +1,6 @@
 #pragma once
 
+#include "message_store.h"
 #include "site_app.h"
 
 #include <QColor>
@@ -57,6 +58,19 @@ public:
 	void take(const QJsonObject &record, const QDateTime &read_at) override;
 
 	// The time and the sender out of a message's aria-label, e.g.
+	// **When a message was sent, from its id** (the 0.72-040 trial,
+	// 2026-12-17, against 1576 times read by hovering: 1562 to the minute,
+	// 1572 within one). The 19 digits that end it, shifted right by 22 bits,
+	// are milliseconds since 1970. A call's has 16, the same number without
+	// its last three, and says when the call began, where the page says when
+	// it ended. Invalid for any other id, and for one that gives a time no
+	// message has.
+	static message_store::id_time sent_at(const QString &id);
+	// The same for a line as it is kept: nothing for one that says a message
+	// was deleted, whose id is new and tells when that was done, while its
+	// place and the page's own time stay those of the sending.
+	static message_store::id_time time_of(const site_line &line);
+
 	// "Enter, Message sent 7:36 AM by You: hello" -> "7:36 AM", "You". Empty
 	// fields when the label does not say.
 	struct label_reading {

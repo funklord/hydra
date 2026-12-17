@@ -1115,6 +1115,19 @@ int main(int argc, char **argv) {
 		      QString("the start is the page's opening card, its lines exported (%1, %2 lines)")
 		          .arg(head.value("start_by").toString()).arg(card.size()));
 
+		// **One that takes longer to come than the first wait** (the
+		// 0.72-040 trial: "drew nothing in 60 s, asked twice", both times).
+		{
+			const int loads = count_asked(site, "/messages/t/700/");
+			QElapsedTimer took;
+			took.start();
+			check(fetch.start("700", 0, &why), "a slow conversation is opened");
+			wait_for([&] { return !fetch.status().startsWith("reading"); }, 200000);
+			check(fetch.status().startsWith("done") && !store.lines("messenger", "700").isEmpty(),
+			      QString("it is waited for, awake, and read (%1, after %2 s)").arg(fetch.status()).arg(took.elapsed() / 1000));
+			check(count_asked(site, "/messages/t/700/") == loads + 1, "and loaded once, not begun again");
+		}
+
 		// **Read again, only what is new** (2026-12-17): kept whole, so one
 		// screen joins it and nothing older is asked for.
 		const auto asks = [&] { return fetch.status().section(' ', 5, 5).toInt(); };

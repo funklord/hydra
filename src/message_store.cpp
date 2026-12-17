@@ -74,7 +74,8 @@ void message_store::reindex(conversation &c) {
 // which nothing here changes; the stretches are ordered by the first time in
 // each that is a clock time on a known day. One with no such time stays
 // behind the stretch before it, as it was placed. True when anything moved.
-bool message_store::order_stretches(conversation &c) {
+bool message_store::order_stretches(const QString &site, conversation &c) {
+	const id_time_fn ids = m_id_times.value(site);
 	struct stretch {
 		int from = 0, to = 0;   // [from, to)
 		QDateTime key;
@@ -86,7 +87,8 @@ bool message_store::order_stretches(conversation &c) {
 			parts.append(stretch{ i, i, {} });
 		stretch &p = parts.last();
 		p.to = i + 1;
-		if (!p.key.isValid() && l.when.valid() && l.when.how == site_time::precision::minute)
+		if (!p.key.isValid() && l.when.valid() && l.when.how == site_time::precision::minute &&
+		    !(ids && ids(l).began))
 			p.key = l.when.when;
 	}
 	// One with no clock time rides with the one before it; at the very
@@ -174,7 +176,7 @@ int message_store::take_lines(const QString &site, const QString &thread,
 
 	int added = 0;
 	bool edited = false;
-	const auto clean = [](const site_line &in) {
+	const auto clean = [&](const site_line &in) {
 		site_line l = in;
 		l.id     = capped(l.id, k_field_max);
 		l.sender = capped(l.sender, k_field_max);
@@ -182,6 +184,7 @@ int message_store::take_lines(const QString &site, const QString &thread,
 		l.link   = capped(l.link, k_link_max);
 		if (!l.extra.isEmpty() && page_extra_size(l.extra) > k_extra_max)
 			l.extra = QJsonObject();
+		take_id_time(sid, l);
 		return l;
 	};
 	const auto insert_at = [&](int pos, const site_line &l) {
@@ -273,7 +276,7 @@ int message_store::take_lines(const QString &site, const QString &thread,
 			}
 			const site_time::precision was = have.when.how;
 			have.when = site_time::better(have.when, l.when);
-			if (have.when.how != was)
+			if (have.when.how != was || take_id_time(sid, have))
 				edited = true;
 			for (const site_line &w : std::as_const(waiting))
 				if (insert_at(at, w))
@@ -321,7 +324,13 @@ int message_store::take_lines(const QString &site, const QString &thread,
 			const auto at = c.index.constFind(id);
 			if (!before.isEmpty() && at != c.index.cend()) {
 				site_line &l = c.lines[*at];
-				if (l.after != before) {
+				// **What was once seen side by side stays so.** The page draws
+				// part of its list, and a message it has not drawn yet, or one
+				// since deleted, is missing from a screenful without a sign:
+				// the line after it then seemed to follow the one before it,
+				// and a conversation kept whole was said to have holes.
+				const bool joined = *at > 0 && !l.after.isEmpty() && l.after == c.lines.at(*at - 1).id;
+				if (l.after != before && !(joined && c.index.value(before, -1) < *at)) {
 					l.after = before;
 					edited = true;
 				}
@@ -329,7 +338,7 @@ int message_store::take_lines(const QString &site, const QString &thread,
 			before = at != c.index.cend() ? id : QString();
 		}
 	}
-	if ((added || edited) && m_time_ordered.contains(sid) && order_stretches(c))
+	if ((added || edited) && m_time_ordered.contains(sid) && order_stretches(sid, c))
 		edited = true;
 	if (added || edited)
 		emit lines_changed(sid, tid);
@@ -391,6 +400,57 @@ void message_store::mark_start(const QString &site, const QString &thread,
 	emit lines_changed(site, thread);
 }
 
+bool message_store::take_id_time(const QString &site, site_line &l) const {
+	const auto fn = m_id_times.constFind(site);
+	if (fn == m_id_times.constEnd())
+		return false;
+	const id_time t = (*fn)(l);
+	if (!t.when.isValid() || (l.when.how == site_time::precision::minute && l.when.when == t.when))
+		return false;
+	l.when.when = t.when;
+	l.when.how  = site_time::precision::minute;
+	return true;
+}
+
+void message_store::set_id_times(const QString &site, id_time_fn fn) {
+	m_id_times.insert(site, std::move(fn));
+	// What is kept was read before this was known.
+	const auto s = m_sites.find(site);
+	if (s == m_sites.end())
+		return;
+	int timed = 0;
+	for (conversation &c : *s) {
+		int here = 0;
+		for (site_line &l : c.lines)
+			here += take_id_time(site, l);
+		if (here > 0 && m_time_ordered.contains(site))
+			order_stretches(site, c);
+		timed += here;
+	}
+	if (timed > 0)
+		qInfo("messages: %d kept lines of %s took the time their ids say", timed, qPrintable(site));
+}
+
+// A line follows the one kept before it where some screenful showed the two
+// together. **It does too where a screenful showed it after an earlier one
+// and all between them is joined to that**: the page had not drawn those, or
+// they have been deleted from it since (2026-12-17: fourteen such marks in a
+// conversation read twice from end to end).
+bool message_store::gap_before(const conversation &c, int i) {
+	if (i == 0)
+		return !c.head.start;
+	const QString &after = c.lines.at(i).after;
+	if (after == c.lines.at(i - 1).id)
+		return false;
+	const int from = after.isEmpty() ? -1 : c.index.value(after, -1);
+	if (from < 0 || from >= i)
+		return true;
+	for (int k = from + 1; k < i; ++k)
+		if (c.lines.at(k).after != c.lines.at(k - 1).id)
+			return true;
+	return false;
+}
+
 bool message_store::whole_before(const QString &site, const QString &thread,
                                  const QSet<QString> &seen) const {
 	const auto s = m_sites.constFind(site);
@@ -400,8 +460,8 @@ bool message_store::whole_before(const QString &site, const QString &thread,
 	if (c == s->constEnd() || !c->head.start)
 		return false;
 	for (int i = 0; i < c->lines.size(); ++i) {
-		if (i > 0 && c->lines.at(i).after != c->lines.at(i - 1).id)
-			return false;   // a gap before anything seen
+		if (gap_before(*c, i))
+			return false;   // before anything seen
 		if (seen.contains(c->lines.at(i).id))
 			return true;
 	}
@@ -628,14 +688,10 @@ QByteArray message_store::export_lines(const export_query &query) const {
 			// **What has not been seen** (reported 2026-12-13): a line
 			// whose `after` is not the line kept before it has a gap above
 			// it, and the first has one unless the start was reached.
-			const auto gap_before = [c](int i) {
-				return i == 0 ? !c->head.start
-				              : c->lines.at(i).after != c->lines.at(i - 1).id;
-			};
 			if (query.threads_only) {
 				int spans = 0;
 				for (int i = 0; i < c->lines.size(); ++i)
-					if (i == 0 || gap_before(i))
+					if (i == 0 || gap_before(*c, i))
 						++spans;
 				QJsonObject o{ { "site", site }, { "thread", c->head.id },
 				               { "title", c->head.title }, { "snippet", c->head.snippet },
@@ -668,7 +724,15 @@ QByteArray message_store::export_lines(const export_query &query) const {
 				               { "out", l.outgoing }, { "from", l.sender },
 				               { "text", text }, { "seen", seen } };
 				put_stamp(o, "when", l.when);
-				o.insert("gap_before", gap_before(i));
+				// Better than the minute the page prints; and for a call, when
+				// it began, where the page says when it ended.
+				if (const auto fn = m_id_times.constFind(site); fn != m_id_times.constEnd())
+					if (const id_time t = (*fn)(l); t.when.isValid()) {
+						o.insert("when_precision", "exact");
+						if (t.began)
+							o.insert("when_is", "began");
+					}
+				o.insert("gap_before", gap_before(*c, i));
 				// The photos written for another program, by their full path.
 				QJsonArray files;
 				for (const QJsonValue &pv : l.extra.value(QLatin1String("photos")).toArray()) {

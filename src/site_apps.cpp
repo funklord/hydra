@@ -157,6 +157,9 @@ void site_apps::make_messenger() {
 		// The page as the settings leave it: on the list and away when
 		// read in the background, stopped otherwise.
 		apply_messenger_background();
+		// Before the background's next, which takes a rest first.
+		if (!m_next_read.thread.isEmpty())
+			QTimer::singleShot(0, this, &site_apps::begin_next_read);
 	});
 	m_messenger_download = new messenger_download(m_messenger_host, m_messenger, m_messages,
 	                                              m_messenger_fetch, this);
@@ -381,9 +384,22 @@ bool site_apps::save(QString *why) {
 
 QString site_apps::read(const QString &thread, int older, bool structure, bool again) {
 	if (m_messenger_window)
-		return QStringLiteral("refused: the Messenger window is open; read the conversation there");
+		return QStringLiteral("refused: the Messenger window is open, and its page is the person's. What it shows is "
+		                      "kept as it is shown: scroll the conversation back there over what is missing, or close "
+		                      "the window and ask again");
 	make_messenger();
 	m_signed_out = false;   // asked for: it will find out
+	m_next_read.failed.clear();
+	if (m_messenger_download->busy()) {
+		qInfo("messenger: reading %s waits for the background's %s to end", qPrintable(thread),
+		      qPrintable(m_messenger_fetch->thread()));
+		m_next_read.thread    = thread;
+		m_next_read.older     = older;
+		m_next_read.structure = structure;
+		m_next_read.again     = again;
+		m_next_read.asked.start();
+		return QStringLiteral("reading");
+	}
 	// Not away while reading: a look's plan would throw the page away.
 	m_messenger_host->set_away({});
 	QString why;
@@ -405,7 +421,32 @@ QString site_apps::structure_next() {
 	return QStringLiteral("armed");
 }
 
-QString site_apps::read_status(const QString &thread) const {
+void site_apps::begin_next_read() {
+	const auto next = m_next_read;
+	m_next_read.thread.clear();
+	if (next.thread.isEmpty())
+		return;
+	if (next.asked.elapsed() > 2 * messenger_fetch::k_wanted_ms) {
+		qInfo("messenger: reading %s not begun: nobody asks about it any more", qPrintable(next.thread));
+		return;
+	}
+	const QString said = read(next.thread, next.older, next.structure, next.again);
+	if (said != QLatin1String("reading")) {
+		m_next_read.failed = said;
+		m_next_read.asked.start();
+	}
+}
+
+QString site_apps::read_status(const QString &thread) {
+	if (m_next_read.thread == thread && !thread.isEmpty()) {
+		m_next_read.asked.start();
+		return QStringLiteral("reading 0 shown 0 asks 0 after %1 s of the background's").arg(m_messenger_fetch->seconds());
+	}
+	if (!m_next_read.failed.isEmpty()) {
+		const QString why = m_next_read.failed;
+		m_next_read.failed.clear();
+		return why;
+	}
 	if (!m_messenger_fetch || m_messenger_fetch->thread() != thread)
 		return QStringLiteral("failed: not being read");
 	m_messenger_fetch->still_wanted();
@@ -413,6 +454,8 @@ QString site_apps::read_status(const QString &thread) const {
 }
 
 void site_apps::read_cancel(const QString &thread) {
+	if (m_next_read.thread == thread)
+		m_next_read.thread.clear();
 	if (m_messenger_fetch && m_messenger_fetch->thread() == thread)
 		m_messenger_fetch->cancel(QStringLiteral("whoever asked for it gave up"));
 }
@@ -490,7 +533,7 @@ QString site_apps_structure_next(site_apps *apps) {
 	return apps ? apps->structure_next() : QStringLiteral("refused: no site apps");
 }
 
-QString site_apps_read_status(const site_apps *apps, const QString &thread) {
+QString site_apps_read_status(site_apps *apps, const QString &thread) {
 	return apps ? apps->read_status(thread) : QStringLiteral("failed: no site apps");
 }
 

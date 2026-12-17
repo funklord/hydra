@@ -50,7 +50,7 @@ bool site_apps_open_for(site_apps *apps, const QUrl &origin);
 bool site_apps_save(site_apps *apps, QString *why);
 QString site_apps_read(site_apps *apps, const QString &thread, int older, bool structure, bool again);
 QString site_apps_structure_next(site_apps *apps);
-QString site_apps_read_status(const site_apps *apps, const QString &thread);
+QString site_apps_read_status(site_apps *apps, const QString &thread);
 void site_apps_read_cancel(site_apps *apps, const QString &thread);
 // The settings dialog's rows for the site apps, for its Tabs page.
 QWidget *site_apps_settings_rows(QWidget *page, site_apps_boxes *boxes);
@@ -69,7 +69,7 @@ inline QString site_apps_read(site_apps *, const QString &, int, bool, bool) {
 inline QString site_apps_structure_next(site_apps *) {
 	return QStringLiteral("refused: this build has no site apps (Kconfig SITE_APPS)");
 }
-inline QString site_apps_read_status(const site_apps *, const QString &) {
+inline QString site_apps_read_status(site_apps *, const QString &) {
 	return QStringLiteral("failed: this build has no site apps (Kconfig SITE_APPS)");
 }
 inline void site_apps_read_cancel(site_apps *, const QString &) {}

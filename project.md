@@ -30500,9 +30500,30 @@ reads only the list, by design: opening a conversation would mark it seen.
 A line's own time is as exact as Facebook printed it -- a minute, a day,
 or "3h" counted back from the reading (`site_time::precision`).
 
+**A Messenger line's id says when it was sent, to the millisecond**
+(the 0.72-040 trial, 2026-12-17): the 19 digits that end
+it, shifted right by 22 bits, are milliseconds since 1970. Held by the trial
+against 1576 times read by hovering, 1562 agree to the minute and 1572 within
+one. It replaces whatever the page printed, in lines kept earlier too, so the
+order of stretches read apart no longer rests on a rough time. **A call's id
+has 16 digits**, the same number without its last three, and says when the call
+*began*; the page says when it ended, so a call's time is not used to put
+stretches in order. **A deleted message's line has a new id, which says when it
+was deleted**; its place and the page's own time are the sending's and stay.
+
+**`gap_before` was also set where nothing is missing**: fourteen times in a
+conversation read twice from end to end, which would have sent `--older all`
+months back. The page draws part of its list, and a message not drawn yet, or
+deleted since, is simply absent from a screenful; the line after it was then
+recorded as following the one before. Two lines once seen side by side stay so
+now, and a line recorded as following an earlier one has no gap where all
+between them is joined to that. What this gives up: two messages missing from
+one screenful, of which only the first is ever seen, look like no gap.
+
 **`hydra --messages`** prints it as JSON lines, one message an object:
 `site`, `thread`, `title`, `id`, `out`, `from`, `text`, `when` (UTC ISO) with
-`when_precision` (`minute`, `day`, `rough`, or empty), `seen` (when Hydra
+`when_precision` (`exact`, `minute`, `day`, `rough`, or empty; a call's has
+`when_is` `began`), `seen` (when Hydra
 first read it), and `link`/`extra` where a feed story has them.
 `--threads` prints one object per conversation instead, with how many lines
 are kept, how many runs they make (`spans`) and whether the conversation was
@@ -30547,7 +30568,7 @@ conversation's number, or an address ending `/t/<number>/`.
 `messenger_fetch` does the reading: a step is finished when the page has
 drawn nothing new for four seconds (no signal says a conversation is
 drawn), the first lines may take thirty, the whole three minutes. Refused
-while the Messenger window is open, which has the page and would see its
+while the Messenger window is open (saying what to do instead), which has the page and would see its
 conversation switched under it; a page sent to a sign-in fails at once,
 saying so. Afterwards the page is left as the settings leave it: on the
 list and away when read in the background, stopped otherwise. The command
@@ -31220,6 +31241,33 @@ width. `try_settings_ui` holds the rows to it.
 
 **And the wheel scrolls the page** (`qtkit_wheel`): a list or a number under
 the pointer took it, so scrolling Privacy past a row changed that setting.
+
+### A conversation that takes long to come (2026-12-17) {#messenger-slow-open}
+
+Status:  settled 2026-12-17
+Decides: messenger-slow-open
+
+The 0.72-040 trial: `--read` ended "drew nothing in 60 s, asked twice", both
+times it ran, and so had 62 of 148 of the background's readings. Two causes,
+each enough by itself:
+
+- **The hidden page was asleep.** A command wakes it for five seconds, and a
+  page that is not drawing frames draws no message list, however long it is
+  waited for; the feed had met the same (`site_app_host::stay_awake`). It is
+  kept awake now until the first lines come.
+- **It was asked again after 30 seconds, which loads the page from the
+  beginning.** A page already at the conversation's address is on its way, and
+  is waited for, three minutes at most; one that never went there is asked once
+  more.
+
+An open sent to a page that was just leaving for its list is told again as soon
+as the page has begun anew, which took 30 s and a second ask before. Each wait
+logs what the page has to show -- its state, whether there is a message list
+and how long -- and never a word of it. **A request from another program waits
+for the background's reading to end** rather than being refused while it runs.
+
+The stand-in's conversation 700 comes after 35 s, and only to a page drawing
+frames. Not tried against Facebook.
 
 ### Facebook is loaded only for somebody who uses it (2026-12-17) {#messenger-quiet}
 
