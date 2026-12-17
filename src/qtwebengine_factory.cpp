@@ -303,6 +303,8 @@ qtwebengine_factory::qtwebengine_factory(request_filter *filter, bool off_the_re
 			e.total    = d && d->totalBytes() > 0 ? d->totalBytes() : -1;
 			e.finished = finished;
 			e.ok       = ok;
+			e.lost     = !finished && d && d->state() == QWebEngineDownloadRequest::DownloadInterrupted;
+			e.paused   = e.lost || (!finished && d && d->isPaused());
 			e.why      = why;
 			m_download_note(e);
 		};
@@ -314,6 +316,18 @@ qtwebengine_factory::qtwebengine_factory(request_filter *filter, bool off_the_re
 		// from a stalled one.
 		QObject::connect(d, &QWebEngineDownloadRequest::receivedBytesChanged, d,
 		                  [note] { note(false, false, QString()); });
+		QObject::connect(d, &QWebEngineDownloadRequest::isPausedChanged, d, [note] { note(false, false, QString()); });
+		// **A connection lost for good is not "finished" to Qt**, as it can be
+		// gone on with, so nothing said that the bytes had stopped: after the
+		// engine's five tries the row said "Downloading" for ever.
+		QObject::connect(d, &QWebEngineDownloadRequest::stateChanged, d,
+		                  [note, url](QWebEngineDownloadRequest::DownloadState state) {
+			if (state != QWebEngineDownloadRequest::DownloadInterrupted)
+				return;
+			qInfo("downloads: the engine lost the connection for a file of %s and has stopped trying",
+			      qPrintable(url.host()));
+			note(false, false, QString());
+		});
 		// Reported when it ends as well, either way: this feature exists
 		// because a download that fails without saying so looks exactly like
 		// one that was never started.
@@ -415,6 +429,14 @@ void qtwebengine_factory::set_download_handler(download_note fn) {
 
 void qtwebengine_factory::set_download_divert(download_divert fn) {
 	m_download_divert = std::move(fn);
+}
+
+bool qtwebengine_factory::pause_engine_download(quint64 id, bool pause) {
+	const auto it = m_engine_downloads.constFind(id);
+	if (it == m_engine_downloads.cend() || !*it)
+		return false;
+	pause ? (*it)->pause() : (*it)->resume();
+	return true;
 }
 
 bool qtwebengine_factory::cancel_engine_download(quint64 id) {

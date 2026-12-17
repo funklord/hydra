@@ -111,6 +111,7 @@ OBJSETS_SOURCES = \
 	test/live/try_cookie_restart.cpp \
 	test/live/try_cookies.cpp \
 	test/live/try_delete.cpp \
+	test/live/try_download_lost.cpp \
 	test/live/try_downloads.cpp \
 	test/live/try_encrypted.cpp \
 	test/live/try_evolve_confirm.cpp \
@@ -173,6 +174,7 @@ OBJSETS_SOURCES = \
 	test/live/try_tabswitch.cpp \
 	test/live/try_tap.cpp \
 	test/live/try_taprow.cpp \
+	test/live/try_unsent.cpp \
 	test/live/try_video_grid_cost.cpp \
 	test/live/try_watch.cpp \
 	test/live/try_webrtc.cpp \
@@ -322,6 +324,7 @@ OBJS_test_ai_job = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -391,7 +394,6 @@ OBJS_test_ai_job = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -704,6 +706,7 @@ OBJS_test_feed_filter = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -773,7 +776,6 @@ OBJS_test_feed_filter = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -1147,6 +1149,7 @@ OBJS_test_private_session = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -1219,7 +1222,6 @@ OBJS_test_private_session = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -1384,6 +1386,7 @@ OBJS_test_probe_ui = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -1456,7 +1459,6 @@ OBJS_test_probe_ui = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -1532,6 +1534,7 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/moc/moc_consent_blocker.o \
 	$(BUILD_DIR)/moc/moc_download_source.o \
 	$(BUILD_DIR)/app/memory_pressure.o \
+	$(BUILD_DIR)/app/player_launcher.o \
 	$(BUILD_DIR)/moc/moc_settings_dialog.o \
 	$(BUILD_DIR)/app/tree_sort_proxy.o \
 	$(BUILD_DIR)/app/cosmetic_filters.o \
@@ -1589,7 +1592,6 @@ OBJS_test_rotation = \
 	$(BUILD_DIR)/app/flow_layout.o \
 	$(BUILD_DIR)/app/model_tally.o \
 	$(BUILD_DIR)/app/ytdlp_resolver.o \
-	$(BUILD_DIR)/app/player_launcher.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/app/filter_subscription.o \
 	$(BUILD_DIR)/moc/moc_subscription_updater.o \
@@ -1924,6 +1926,7 @@ OBJS_test_settings = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
 	$(BUILD_DIR)/app/site_extractor.o \
@@ -1992,7 +1995,6 @@ OBJS_test_settings = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -2177,6 +2179,7 @@ OBJS_test_spelling = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -2250,7 +2253,6 @@ OBJS_test_spelling = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -2480,6 +2482,7 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -2576,7 +2579,6 @@ OBJS_try_adblock_fix = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -2740,6 +2742,7 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -2836,7 +2839,6 @@ OBJS_try_annoyed = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -3065,6 +3067,7 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -3128,7 +3131,6 @@ OBJS_try_autofill = \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -3216,6 +3218,7 @@ OBJS_try_back_forward = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -3310,7 +3313,6 @@ OBJS_try_back_forward = \
 	$(BUILD_DIR)/app/phone_link_page.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/app/spelling.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -3539,6 +3541,7 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -3602,7 +3605,6 @@ OBJS_try_blob_cost = \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -3696,6 +3698,7 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -3784,7 +3787,6 @@ OBJS_try_cancel = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -3933,6 +3935,7 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -4021,7 +4024,6 @@ OBJS_try_capture = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -4184,6 +4186,7 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -4280,7 +4283,6 @@ OBJS_try_challenge = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -4511,6 +4513,7 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -4572,7 +4575,6 @@ OBJS_try_chrome = \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -4663,6 +4665,7 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -4754,7 +4757,6 @@ OBJS_try_confirm = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -4901,6 +4903,7 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -4992,7 +4995,6 @@ OBJS_try_consent = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -5154,6 +5156,7 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -5250,7 +5253,6 @@ OBJS_try_cookies = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -5481,6 +5483,7 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -5542,7 +5545,6 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -5552,6 +5554,243 @@ OBJS_try_delete = \
 	$(BUILD_DIR)/moc/moc_session_mirror.o \
 	$(BUILD_DIR)/app/session_mirror.o \
 	$(BUILD_DIR)/wire/situ.o
+
+OBJS_try_download_lost = \
+	$(BUILD_DIR)/app/main_window.o \
+	$(BUILD_DIR)/app/policy_engine.o \
+	$(BUILD_DIR)/app/request_filter.o \
+	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/app/download_manager.o \
+	$(BUILD_DIR)/app/qtwebengine_factory.o \
+	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/app/stored_cookies.o \
+	$(BUILD_DIR)/app/qtwebengine_view.o \
+	$(BUILD_DIR)/app/network_rules.o \
+	$(BUILD_DIR)/app/qtwebengine_interceptor.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_interceptor.o \
+	$(BUILD_DIR)/app/filter_list.o \
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/site_rules.o \
+	$(BUILD_DIR)/app/scheme_rules.o \
+	$(BUILD_DIR)/app/console_log.o \
+	$(BUILD_DIR)/app/webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_view.o \
+	$(BUILD_DIR)/moc/moc_web_view_backend.o \
+	$(BUILD_DIR)/app/fingerprint_noise.o \
+	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/app/media_remux.o \
+	$(BUILD_DIR)/moc/moc_media_remux.o \
+	$(BUILD_DIR)/app/media_sheet.o \
+	$(BUILD_DIR)/moc/moc_download_source.o \
+	$(BUILD_DIR)/app/ai.o \
+	$(BUILD_DIR)/app/kiosk.o \
+	$(BUILD_DIR)/app/address_input.o \
+	$(BUILD_DIR)/app/mirror.o \
+	$(BUILD_DIR)/app/keepass.o \
+	$(BUILD_DIR)/app/site_apps.o \
+	$(BUILD_DIR)/app/media_detector.o \
+	$(BUILD_DIR)/app/phone_link.o \
+	$(BUILD_DIR)/moc/moc_phone_link.o \
+	$(BUILD_DIR)/app/site_icons.o \
+	$(BUILD_DIR)/app/agent_fetch.o \
+	$(BUILD_DIR)/app/auth_dialog.o \
+	$(BUILD_DIR)/app/cert_dialog.o \
+	$(BUILD_DIR)/app/empty_state.o \
+	$(BUILD_DIR)/app/extractor_helpers.o \
+	$(BUILD_DIR)/app/local_proxy.o \
+	$(BUILD_DIR)/moc/moc_local_proxy.o \
+	$(BUILD_DIR)/moc/moc_main_window.o \
+	$(BUILD_DIR)/app/model_tally.o \
+	$(BUILD_DIR)/app/reader_page.o \
+	$(BUILD_DIR)/app/reading_log.o \
+	$(BUILD_DIR)/app/state_store.o \
+	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
+	$(BUILD_DIR)/app/blocked_page.o \
+	$(BUILD_DIR)/app/media_dialog.o \
+	$(BUILD_DIR)/moc/moc_media_dialog.o \
+	$(BUILD_DIR)/app/sponsor_skip.o \
+	$(BUILD_DIR)/app/annoyance_log.o \
+	$(BUILD_DIR)/app/channel_rules.o \
+	$(BUILD_DIR)/app/filter_dialog.o \
+	$(BUILD_DIR)/moc/moc_investigation.o \
+	$(BUILD_DIR)/app/investigation.o \
+	$(BUILD_DIR)/app/media_lookup.o \
+	$(BUILD_DIR)/app/media_interpretation.o \
+	$(BUILD_DIR)/app/screen_picker.o \
+	$(BUILD_DIR)/app/tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
+	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/annoyed_dialog.o \
+	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
+	$(BUILD_DIR)/app/capture_source.o \
+	$(BUILD_DIR)/moc/moc_capture_source.o \
+	$(BUILD_DIR)/app/consent_dialog.o \
+	$(BUILD_DIR)/app/download_route.o \
+	$(BUILD_DIR)/moc/moc_element_picker.o \
+	$(BUILD_DIR)/app/element_picker.o \
+	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
+	$(BUILD_DIR)/moc/moc_media_detector.o \
+	$(BUILD_DIR)/app/media_evidence.o \
+	$(BUILD_DIR)/app/reader_extract.o \
+	$(BUILD_DIR)/app/settings_dialog.o \
+	$(BUILD_DIR)/app/site_extractor.o \
+	$(BUILD_DIR)/app/tab_tree_model.o \
+	$(BUILD_DIR)/moc/moc_tab_tree_model.o \
+	$(BUILD_DIR)/app/ytdlp_resolver.o \
+	$(BUILD_DIR)/moc/moc_ytdlp_resolver.o \
+	$(BUILD_DIR)/app/address_suggest.o \
+	$(BUILD_DIR)/app/consent_blocker.o \
+	$(BUILD_DIR)/moc/moc_consent_blocker.o \
+	$(BUILD_DIR)/app/memory_pressure.o \
+	$(BUILD_DIR)/app/network_fetcher.o \
+	$(BUILD_DIR)/app/player_launcher.o \
+	$(BUILD_DIR)/app/private_session.o \
+	$(BUILD_DIR)/moc/moc_readings_dialog.o \
+	$(BUILD_DIR)/app/readings_dialog.o \
+	$(BUILD_DIR)/moc/moc_settings_dialog.o \
+	$(BUILD_DIR)/moc/moc_stream_assembly.o \
+	$(BUILD_DIR)/app/stream_assembly.o \
+	$(BUILD_DIR)/app/tree_flat_proxy.o \
+	$(BUILD_DIR)/app/tree_sort_proxy.o \
+	$(BUILD_DIR)/app/cosmetic_filters.o \
+	$(BUILD_DIR)/moc/moc_downloads_dialog.o \
+	$(BUILD_DIR)/app/downloads_dialog.o \
+	$(BUILD_DIR)/app/extractor_dialog.o \
+	$(BUILD_DIR)/moc/moc_shutdown_signals.o \
+	$(BUILD_DIR)/app/shutdown_signals.o \
+	$(BUILD_DIR)/moc/moc_antiadblock_watch.o \
+	$(BUILD_DIR)/app/antiadblock_watch.o \
+	$(BUILD_DIR)/app/extractor_signals.o \
+	$(BUILD_DIR)/app/permission_dialog.o \
+	$(BUILD_DIR)/app/reorganize_dialog.o \
+	$(BUILD_DIR)/app/tab_history.o \
+	$(BUILD_DIR)/moc/moc_tab_investigation.o \
+	$(BUILD_DIR)/app/tab_investigation.o \
+	$(BUILD_DIR)/app/notification_filter.o \
+	$(BUILD_DIR)/moc/moc_site_policy_dialog.o \
+	$(BUILD_DIR)/app/site_policy_dialog.o \
+	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/notification_window.o \
+	$(BUILD_DIR)/app/http_download_source.o \
+	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/moc/moc_subscription_updater.o \
+	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/app/torrent_download_source.o \
+	$(BUILD_DIR)/app/mse_tap.o \
+	$(BUILD_DIR)/moc/moc_mse_tap.o \
+	$(BUILD_DIR)/app/ad_probe.o \
+	$(BUILD_DIR)/app/find_bar.o \
+	$(BUILD_DIR)/moc/moc_find_bar.o \
+	$(BUILD_DIR)/app/data_dirs.o \
+	$(BUILD_DIR)/moc/moc_auth_dialog.o \
+	$(BUILD_DIR)/moc/moc_cert_dialog.o \
+	$(BUILD_DIR)/moc/moc_agent_fetch.o \
+	$(BUILD_DIR)/moc/moc_screen_picker.o \
+	$(BUILD_DIR)/moc/moc_consent_dialog.o \
+	$(BUILD_DIR)/moc/moc_cosmetic_filters.o \
+	$(BUILD_DIR)/moc/moc_permission_dialog.o \
+	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_http_download_source.o \
+	$(BUILD_DIR)/app/flow_layout.o \
+	$(BUILD_DIR)/moc/moc_notification_window.o \
+	$(BUILD_DIR)/moc/moc_flow_layout.o \
+	$(BUILD_DIR)/app/procedural_cosmetic.o \
+	$(BUILD_DIR)/app/feed_filter.o \
+	$(BUILD_DIR)/app/feed_ties.o \
+	$(BUILD_DIR)/moc/moc_feed_ties.o \
+	$(BUILD_DIR)/moc/moc_ai_provider.o \
+	$(BUILD_DIR)/app/tree_serializer.o \
+	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
+	$(BUILD_DIR)/app/tree_diff.o \
+	$(BUILD_DIR)/app/tree_outline.o \
+	$(BUILD_DIR)/moc/moc_extractor_signals.o \
+	$(BUILD_DIR)/app/stream_probe.o \
+	$(BUILD_DIR)/moc/moc_extractor_dialog.o \
+	$(BUILD_DIR)/moc/moc_stream_probe.o \
+	$(BUILD_DIR)/moc/moc_tree_sort_proxy.o \
+	$(BUILD_DIR)/moc/moc_tree_flat_proxy.o \
+	$(BUILD_DIR)/moc/moc_hls_assembler.o \
+	$(BUILD_DIR)/app/hls_assembler.o \
+	$(BUILD_DIR)/app/hls_playlist.o \
+	$(BUILD_DIR)/app/dash_manifest.o \
+	$(BUILD_DIR)/moc/moc_network_fetcher.o \
+	$(BUILD_DIR)/app/tree_invariants.o \
+	$(BUILD_DIR)/app/phone_link_page.o \
+	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/app/spelling.o \
+	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_filter_dialog.o \
+	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
+	$(BUILD_DIR)/app/sponsor_segments.o \
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/moc/moc_empty_state.o \
+	$(BUILD_DIR)/moc/moc_feed_window.o \
+	$(BUILD_DIR)/app/feed_window.o \
+	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
+	$(BUILD_DIR)/app/messenger_app.o \
+	$(BUILD_DIR)/app/site_app.o \
+	$(BUILD_DIR)/app/site_pictures.o \
+	$(BUILD_DIR)/app/messenger_cards.o \
+	$(BUILD_DIR)/moc/moc_messenger_fetch.o \
+	$(BUILD_DIR)/app/messenger_fetch.o \
+	$(BUILD_DIR)/moc/moc_messenger_watch.o \
+	$(BUILD_DIR)/app/messenger_watch.o \
+	$(BUILD_DIR)/moc/moc_messenger_window.o \
+	$(BUILD_DIR)/app/messenger_window.o \
+	$(BUILD_DIR)/moc/moc_messenger_download.o \
+	$(BUILD_DIR)/app/messenger_download.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/app/feed_app.o \
+	$(BUILD_DIR)/moc/moc_site_apps_window.o \
+	$(BUILD_DIR)/moc/moc_feed_app.o \
+	$(BUILD_DIR)/moc/moc_site_app.o \
+	$(BUILD_DIR)/moc/moc_messenger_app.o \
+	$(BUILD_DIR)/moc/moc_site_pictures.o \
+	$(BUILD_DIR)/app/messenger_lines.o \
+	$(BUILD_DIR)/app/site_time.o \
+	$(BUILD_DIR)/moc/moc_messenger_cards.o \
+	$(BUILD_DIR)/moc/moc_messenger_lines.o \
+	$(BUILD_DIR)/app/box_crypto.o \
+	$(BUILD_DIR)/app/credential_store.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o \
+	$(BUILD_DIR)/app/feed_filter_dialog.o \
+	$(BUILD_DIR)/moc/moc_feed_filter_dialog.o \
+	$(BUILD_DIR)/app/keepass_bridge.o \
+	$(BUILD_DIR)/moc/moc_keepass_bridge.o \
+	$(BUILD_DIR)/moc/moc_keepass_window.o \
+	$(BUILD_DIR)/app/autofill_controller.o \
+	$(BUILD_DIR)/moc/moc_autofill_controller.o \
+	$(BUILD_DIR)/app/keepass_protocol.o \
+	$(BUILD_DIR)/app/session_import.o \
+	$(BUILD_DIR)/moc/moc_session_mirror.o \
+	$(BUILD_DIR)/app/session_mirror.o \
+	$(BUILD_DIR)/wire/situ.o \
+	$(BUILD_DIR)/moc/moc_kiosk_mode.o \
+	$(BUILD_DIR)/app/kiosk_controller.o \
+	$(BUILD_DIR)/moc/moc_kiosk_controller.o \
+	$(BUILD_DIR)/app/model_check.o \
+	$(BUILD_DIR)/app/claude_provider.o \
+	$(BUILD_DIR)/moc/moc_ollama_provider.o \
+	$(BUILD_DIR)/app/ollama_provider.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_claude_provider.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_check.o
 
 OBJS_try_downloads = \
 	$(BUILD_DIR)/app/main_window.o \
@@ -5636,6 +5875,7 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -5724,7 +5964,6 @@ OBJS_try_downloads = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -5865,6 +6104,7 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -5961,7 +6201,6 @@ OBJS_try_encrypted = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -6354,6 +6593,7 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -6436,7 +6676,6 @@ OBJS_try_extract = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -6650,6 +6889,7 @@ OBJS_try_feed_app = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -6718,7 +6958,6 @@ OBJS_try_feed_app = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -6886,6 +7125,7 @@ OBJS_try_files = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -6982,7 +7222,6 @@ OBJS_try_files = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -7137,6 +7376,7 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -7231,7 +7471,6 @@ OBJS_try_filters = \
 	$(BUILD_DIR)/app/phone_link_page.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/app/spelling.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -7477,6 +7716,7 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -7545,7 +7785,6 @@ OBJS_try_flicker = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -7870,6 +8109,7 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -7966,7 +8206,6 @@ OBJS_try_fullscreen_keys = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -8107,6 +8346,7 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -8203,7 +8443,6 @@ OBJS_try_handoff = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -8434,6 +8673,7 @@ OBJS_try_import = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -8495,7 +8735,6 @@ OBJS_try_import = \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -8604,6 +8843,7 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -8699,7 +8939,6 @@ OBJS_try_investigate = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -8974,6 +9213,7 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -9035,7 +9275,6 @@ OBJS_try_lock = \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -9220,6 +9459,7 @@ OBJS_try_look = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -9273,7 +9513,6 @@ OBJS_try_look = \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -9363,6 +9602,7 @@ OBJS_try_media = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
 	$(BUILD_DIR)/app/settings_dialog.o \
@@ -9454,7 +9694,6 @@ OBJS_try_media = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -9596,6 +9835,7 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
 	$(BUILD_DIR)/app/settings_dialog.o \
@@ -9691,7 +9931,6 @@ OBJS_try_media_lookup = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -9846,6 +10085,7 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -9937,7 +10177,6 @@ OBJS_try_media_reading = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -10087,6 +10326,7 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -10174,7 +10414,6 @@ OBJS_try_menus = \
 	$(BUILD_DIR)/app/phone_link_page.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/app/spelling.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -10413,6 +10652,7 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -10476,7 +10716,6 @@ OBJS_try_navigate = \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -10566,6 +10805,7 @@ OBJS_try_notify = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -10662,7 +10902,6 @@ OBJS_try_notify = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -10889,6 +11128,7 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -10952,7 +11192,6 @@ OBJS_try_pagetools = \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -11060,6 +11299,7 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -11156,7 +11396,6 @@ OBJS_try_permissions = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -11609,6 +11848,7 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -11703,7 +11943,6 @@ OBJS_try_readme = \
 	$(BUILD_DIR)/app/phone_link_page.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/app/spelling.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -11851,6 +12090,7 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -11940,7 +12180,6 @@ OBJS_try_rename = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -12164,6 +12403,7 @@ OBJS_try_route = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -12232,7 +12472,6 @@ OBJS_try_route = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -12318,6 +12557,7 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -12414,7 +12654,6 @@ OBJS_try_scriptlet_cost = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -12557,6 +12796,7 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -12651,7 +12891,6 @@ OBJS_try_scriptlets = \
 	$(BUILD_DIR)/app/phone_link_page.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/app/spelling.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -12848,6 +13087,7 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -12940,7 +13180,6 @@ OBJS_try_settings = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -13127,6 +13366,7 @@ OBJS_try_settings_ui = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -13198,7 +13438,6 @@ OBJS_try_settings_ui = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -13392,6 +13631,7 @@ OBJS_try_share = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -13460,7 +13700,6 @@ OBJS_try_share = \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
 	$(BUILD_DIR)/app/tree_invariants.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -13689,6 +13928,7 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -13780,7 +14020,6 @@ OBJS_try_store_view = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -13923,6 +14162,7 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -14017,7 +14257,6 @@ OBJS_try_subframe = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -14164,6 +14403,7 @@ OBJS_try_tab_use = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -14254,7 +14494,6 @@ OBJS_try_tab_use = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -14483,6 +14722,7 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -14546,7 +14786,6 @@ OBJS_try_tabswitch = \
 	$(BUILD_DIR)/app/hls_playlist.o \
 	$(BUILD_DIR)/app/dash_manifest.o \
 	$(BUILD_DIR)/moc/moc_network_fetcher.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -14639,6 +14878,7 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
 	$(BUILD_DIR)/app/settings_dialog.o \
@@ -14728,7 +14968,6 @@ OBJS_try_tap = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -14876,6 +15115,7 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
 	$(BUILD_DIR)/app/settings_dialog.o \
@@ -14965,7 +15205,243 @@ OBJS_try_taprow = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
+	$(BUILD_DIR)/moc/moc_filter_dialog.o \
+	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
+	$(BUILD_DIR)/app/sponsor_segments.o \
+	$(BUILD_DIR)/moc/moc_extractor_helpers.o \
+	$(BUILD_DIR)/moc/moc_empty_state.o \
+	$(BUILD_DIR)/moc/moc_feed_window.o \
+	$(BUILD_DIR)/app/feed_window.o \
+	$(BUILD_DIR)/app/message_store.o \
+	$(BUILD_DIR)/moc/moc_message_store.o \
+	$(BUILD_DIR)/app/messenger_app.o \
+	$(BUILD_DIR)/app/site_app.o \
+	$(BUILD_DIR)/app/site_pictures.o \
+	$(BUILD_DIR)/app/messenger_cards.o \
+	$(BUILD_DIR)/moc/moc_messenger_fetch.o \
+	$(BUILD_DIR)/app/messenger_fetch.o \
+	$(BUILD_DIR)/moc/moc_messenger_watch.o \
+	$(BUILD_DIR)/app/messenger_watch.o \
+	$(BUILD_DIR)/moc/moc_messenger_window.o \
+	$(BUILD_DIR)/app/messenger_window.o \
+	$(BUILD_DIR)/moc/moc_messenger_download.o \
+	$(BUILD_DIR)/app/messenger_download.o \
+	$(BUILD_DIR)/qtkit/qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/qtkit/moc_qtkit_desktop_notifier.o \
+	$(BUILD_DIR)/app/feed_app.o \
+	$(BUILD_DIR)/moc/moc_site_apps_window.o \
+	$(BUILD_DIR)/moc/moc_feed_app.o \
+	$(BUILD_DIR)/moc/moc_site_app.o \
+	$(BUILD_DIR)/moc/moc_messenger_app.o \
+	$(BUILD_DIR)/moc/moc_site_pictures.o \
+	$(BUILD_DIR)/app/messenger_lines.o \
+	$(BUILD_DIR)/app/site_time.o \
+	$(BUILD_DIR)/moc/moc_messenger_cards.o \
+	$(BUILD_DIR)/moc/moc_messenger_lines.o \
+	$(BUILD_DIR)/app/box_crypto.o \
+	$(BUILD_DIR)/app/credential_store.o \
+	$(BUILD_DIR)/app/feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_cards.o \
+	$(BUILD_DIR)/moc/moc_feed_judge.o \
+	$(BUILD_DIR)/app/feed_judge.o \
+	$(BUILD_DIR)/moc/moc_remote_images.o \
+	$(BUILD_DIR)/app/remote_images.o \
+	$(BUILD_DIR)/app/feed_filter_dialog.o \
+	$(BUILD_DIR)/moc/moc_feed_filter_dialog.o \
+	$(BUILD_DIR)/app/keepass_bridge.o \
+	$(BUILD_DIR)/moc/moc_keepass_bridge.o \
+	$(BUILD_DIR)/moc/moc_keepass_window.o \
+	$(BUILD_DIR)/app/autofill_controller.o \
+	$(BUILD_DIR)/moc/moc_autofill_controller.o \
+	$(BUILD_DIR)/app/keepass_protocol.o \
+	$(BUILD_DIR)/app/session_import.o \
+	$(BUILD_DIR)/moc/moc_session_mirror.o \
+	$(BUILD_DIR)/app/session_mirror.o \
+	$(BUILD_DIR)/wire/situ.o \
+	$(BUILD_DIR)/moc/moc_kiosk_mode.o \
+	$(BUILD_DIR)/app/kiosk_controller.o \
+	$(BUILD_DIR)/moc/moc_kiosk_controller.o \
+	$(BUILD_DIR)/app/model_check.o \
+	$(BUILD_DIR)/app/claude_provider.o \
+	$(BUILD_DIR)/moc/moc_ollama_provider.o \
+	$(BUILD_DIR)/app/ollama_provider.o \
+	$(BUILD_DIR)/app/model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_claude_provider.o \
+	$(BUILD_DIR)/moc/moc_model_picker_dialog.o \
+	$(BUILD_DIR)/moc/moc_model_check.o
+
+OBJS_try_unsent = \
+	$(BUILD_DIR)/app/site_icons.o \
+	$(BUILD_DIR)/app/main_window.o \
+	$(BUILD_DIR)/app/policy_engine.o \
+	$(BUILD_DIR)/moc/moc_tab_tree_view.o \
+	$(BUILD_DIR)/app/tab_tree_view.o \
+	$(BUILD_DIR)/app/request_filter.o \
+	$(BUILD_DIR)/moc/moc_tab_tree_model.o \
+	$(BUILD_DIR)/app/qtwebengine_factory.o \
+	$(BUILD_DIR)/app/data_dirs.o \
+	$(BUILD_DIR)/app/tab_tree_model.o \
+	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/app/address_input.o \
+	$(BUILD_DIR)/app/tree_outline.o \
+	$(BUILD_DIR)/app/tree_invariants.o \
+	$(BUILD_DIR)/app/tree_diff.o \
+	$(BUILD_DIR)/app/stored_cookies.o \
+	$(BUILD_DIR)/app/qtwebengine_view.o \
+	$(BUILD_DIR)/app/network_rules.o \
+	$(BUILD_DIR)/app/qtwebengine_interceptor.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_interceptor.o \
+	$(BUILD_DIR)/app/filter_list.o \
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/site_rules.o \
+	$(BUILD_DIR)/app/scheme_rules.o \
+	$(BUILD_DIR)/app/console_log.o \
+	$(BUILD_DIR)/app/webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_view.o \
+	$(BUILD_DIR)/moc/moc_web_view_backend.o \
+	$(BUILD_DIR)/app/fingerprint_noise.o \
+	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/moc/moc_tree_sort_proxy.o \
+	$(BUILD_DIR)/app/tree_sort_proxy.o \
+	$(BUILD_DIR)/app/ai.o \
+	$(BUILD_DIR)/app/kiosk.o \
+	$(BUILD_DIR)/app/mirror.o \
+	$(BUILD_DIR)/app/keepass.o \
+	$(BUILD_DIR)/app/site_apps.o \
+	$(BUILD_DIR)/app/media_detector.o \
+	$(BUILD_DIR)/app/phone_link.o \
+	$(BUILD_DIR)/moc/moc_phone_link.o \
+	$(BUILD_DIR)/app/agent_fetch.o \
+	$(BUILD_DIR)/app/auth_dialog.o \
+	$(BUILD_DIR)/app/cert_dialog.o \
+	$(BUILD_DIR)/app/empty_state.o \
+	$(BUILD_DIR)/app/extractor_helpers.o \
+	$(BUILD_DIR)/app/local_proxy.o \
+	$(BUILD_DIR)/moc/moc_local_proxy.o \
+	$(BUILD_DIR)/moc/moc_main_window.o \
+	$(BUILD_DIR)/app/media_sheet.o \
+	$(BUILD_DIR)/app/model_tally.o \
+	$(BUILD_DIR)/app/reader_page.o \
+	$(BUILD_DIR)/app/reading_log.o \
+	$(BUILD_DIR)/app/state_store.o \
+	$(BUILD_DIR)/moc/moc_address_input.o \
+	$(BUILD_DIR)/moc/moc_ai_job.o \
+	$(BUILD_DIR)/app/ai_job.o \
+	$(BUILD_DIR)/app/blocked_page.o \
+	$(BUILD_DIR)/app/media_dialog.o \
+	$(BUILD_DIR)/moc/moc_media_dialog.o \
+	$(BUILD_DIR)/app/sponsor_skip.o \
+	$(BUILD_DIR)/app/annoyance_log.o \
+	$(BUILD_DIR)/app/channel_rules.o \
+	$(BUILD_DIR)/app/filter_dialog.o \
+	$(BUILD_DIR)/moc/moc_investigation.o \
+	$(BUILD_DIR)/app/investigation.o \
+	$(BUILD_DIR)/app/media_lookup.o \
+	$(BUILD_DIR)/app/media_interpretation.o \
+	$(BUILD_DIR)/app/screen_picker.o \
+	$(BUILD_DIR)/moc/moc_ytdlp_updater.o \
+	$(BUILD_DIR)/app/ytdlp_updater.o \
+	$(BUILD_DIR)/moc/moc_ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/ai_jobs_dialog.o \
+	$(BUILD_DIR)/app/annoyed_dialog.o \
+	$(BUILD_DIR)/moc/moc_annoyed_dialog.o \
+	$(BUILD_DIR)/app/capture_source.o \
+	$(BUILD_DIR)/moc/moc_capture_source.o \
+	$(BUILD_DIR)/app/consent_dialog.o \
+	$(BUILD_DIR)/app/download_route.o \
+	$(BUILD_DIR)/moc/moc_element_picker.o \
+	$(BUILD_DIR)/app/element_picker.o \
+	$(BUILD_DIR)/app/filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_signals.o \
+	$(BUILD_DIR)/moc/moc_media_detector.o \
+	$(BUILD_DIR)/app/media_evidence.o \
+	$(BUILD_DIR)/app/reader_extract.o \
+	$(BUILD_DIR)/app/settings_dialog.o \
+	$(BUILD_DIR)/app/site_extractor.o \
+	$(BUILD_DIR)/app/ytdlp_resolver.o \
+	$(BUILD_DIR)/moc/moc_ytdlp_resolver.o \
+	$(BUILD_DIR)/app/address_suggest.o \
+	$(BUILD_DIR)/app/consent_blocker.o \
+	$(BUILD_DIR)/moc/moc_consent_blocker.o \
+	$(BUILD_DIR)/moc/moc_download_source.o \
+	$(BUILD_DIR)/app/memory_pressure.o \
+	$(BUILD_DIR)/app/network_fetcher.o \
+	$(BUILD_DIR)/app/player_launcher.o \
+	$(BUILD_DIR)/app/private_session.o \
+	$(BUILD_DIR)/moc/moc_readings_dialog.o \
+	$(BUILD_DIR)/app/readings_dialog.o \
+	$(BUILD_DIR)/moc/moc_settings_dialog.o \
+	$(BUILD_DIR)/moc/moc_stream_assembly.o \
+	$(BUILD_DIR)/app/stream_assembly.o \
+	$(BUILD_DIR)/app/tree_flat_proxy.o \
+	$(BUILD_DIR)/app/cosmetic_filters.o \
+	$(BUILD_DIR)/app/download_manager.o \
+	$(BUILD_DIR)/moc/moc_download_manager.o \
+	$(BUILD_DIR)/moc/moc_downloads_dialog.o \
+	$(BUILD_DIR)/app/downloads_dialog.o \
+	$(BUILD_DIR)/app/extractor_dialog.o \
+	$(BUILD_DIR)/moc/moc_shutdown_signals.o \
+	$(BUILD_DIR)/app/shutdown_signals.o \
+	$(BUILD_DIR)/moc/moc_antiadblock_watch.o \
+	$(BUILD_DIR)/app/antiadblock_watch.o \
+	$(BUILD_DIR)/app/extractor_signals.o \
+	$(BUILD_DIR)/app/permission_dialog.o \
+	$(BUILD_DIR)/app/reorganize_dialog.o \
+	$(BUILD_DIR)/app/tab_history.o \
+	$(BUILD_DIR)/moc/moc_tab_investigation.o \
+	$(BUILD_DIR)/app/tab_investigation.o \
+	$(BUILD_DIR)/app/notification_filter.o \
+	$(BUILD_DIR)/moc/moc_site_policy_dialog.o \
+	$(BUILD_DIR)/app/site_policy_dialog.o \
+	$(BUILD_DIR)/app/filter_subscription.o \
+	$(BUILD_DIR)/app/notification_window.o \
+	$(BUILD_DIR)/app/http_download_source.o \
+	$(BUILD_DIR)/moc/moc_media_interpretation.o \
+	$(BUILD_DIR)/moc/moc_subscription_updater.o \
+	$(BUILD_DIR)/app/subscription_updater.o \
+	$(BUILD_DIR)/app/torrent_download_source.o \
+	$(BUILD_DIR)/app/mse_tap.o \
+	$(BUILD_DIR)/moc/moc_mse_tap.o \
+	$(BUILD_DIR)/app/ad_probe.o \
+	$(BUILD_DIR)/app/find_bar.o \
+	$(BUILD_DIR)/moc/moc_find_bar.o \
+	$(BUILD_DIR)/moc/moc_auth_dialog.o \
+	$(BUILD_DIR)/moc/moc_cert_dialog.o \
+	$(BUILD_DIR)/moc/moc_agent_fetch.o \
+	$(BUILD_DIR)/moc/moc_screen_picker.o \
+	$(BUILD_DIR)/moc/moc_consent_dialog.o \
+	$(BUILD_DIR)/moc/moc_cosmetic_filters.o \
+	$(BUILD_DIR)/moc/moc_permission_dialog.o \
+	$(BUILD_DIR)/moc/moc_torrent_download_source.o \
+	$(BUILD_DIR)/moc/moc_http_download_source.o \
+	$(BUILD_DIR)/app/flow_layout.o \
+	$(BUILD_DIR)/moc/moc_notification_window.o \
+	$(BUILD_DIR)/moc/moc_flow_layout.o \
+	$(BUILD_DIR)/app/procedural_cosmetic.o \
+	$(BUILD_DIR)/app/feed_filter.o \
+	$(BUILD_DIR)/app/feed_ties.o \
+	$(BUILD_DIR)/moc/moc_feed_ties.o \
+	$(BUILD_DIR)/moc/moc_ai_provider.o \
+	$(BUILD_DIR)/app/tree_serializer.o \
+	$(BUILD_DIR)/moc/moc_reorganize_dialog.o \
+	$(BUILD_DIR)/moc/moc_extractor_signals.o \
+	$(BUILD_DIR)/app/stream_probe.o \
+	$(BUILD_DIR)/moc/moc_extractor_dialog.o \
+	$(BUILD_DIR)/moc/moc_stream_probe.o \
+	$(BUILD_DIR)/app/media_remux.o \
+	$(BUILD_DIR)/moc/moc_media_remux.o \
+	$(BUILD_DIR)/moc/moc_tree_flat_proxy.o \
+	$(BUILD_DIR)/moc/moc_hls_assembler.o \
+	$(BUILD_DIR)/app/hls_assembler.o \
+	$(BUILD_DIR)/app/hls_playlist.o \
+	$(BUILD_DIR)/app/dash_manifest.o \
+	$(BUILD_DIR)/moc/moc_network_fetcher.o \
+	$(BUILD_DIR)/app/phone_link_page.o \
+	$(BUILD_DIR)/app/settings_bundle.o \
+	$(BUILD_DIR)/app/theme.o \
+	$(BUILD_DIR)/app/spelling.o \
+	$(BUILD_DIR)/moc/moc_theme.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -15106,6 +15582,7 @@ OBJS_try_video_grid_cost = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -15202,7 +15679,6 @@ OBJS_try_video_grid_cost = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -15351,6 +15827,7 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -15439,7 +15916,6 @@ OBJS_try_watch = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -15580,6 +16056,7 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -15676,7 +16153,6 @@ OBJS_try_webrtc = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -15819,6 +16295,7 @@ OBJS_try_youtube_play = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -15913,7 +16390,6 @@ OBJS_try_youtube_play = \
 	$(BUILD_DIR)/app/phone_link_page.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/app/spelling.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -16056,6 +16532,7 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_media_detector.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
@@ -16150,7 +16627,6 @@ OBJS_try_youtube_wall = \
 	$(BUILD_DIR)/app/phone_link_page.o \
 	$(BUILD_DIR)/app/settings_bundle.o \
 	$(BUILD_DIR)/app/spelling.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \
@@ -16296,6 +16772,7 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/moc/moc_element_picker.o \
 	$(BUILD_DIR)/app/element_picker.o \
 	$(BUILD_DIR)/app/filter_signals.o \
+	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/app/media_evidence.o \
 	$(BUILD_DIR)/app/reader_extract.o \
 	$(BUILD_DIR)/app/settings_dialog.o \
@@ -16387,7 +16864,6 @@ OBJS_try_ytdlp = \
 	$(BUILD_DIR)/app/theme.o \
 	$(BUILD_DIR)/app/spelling.o \
 	$(BUILD_DIR)/moc/moc_theme.o \
-	$(BUILD_DIR)/moc/moc_filter_signals.o \
 	$(BUILD_DIR)/moc/moc_filter_dialog.o \
 	$(BUILD_DIR)/moc/moc_sponsor_skip.o \
 	$(BUILD_DIR)/app/sponsor_segments.o \

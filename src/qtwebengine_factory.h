@@ -36,6 +36,8 @@ public:
 	void set_download_handler(download_note fn) override;
 	void set_download_divert(download_divert fn) override;
 	bool cancel_engine_download(quint64 id) override;
+	bool pause_engine_download(quint64 id, bool pause) override;
+	bool can_pause_engine_downloads() const override { return true; }
 	void set_push_enabled(bool on) override;
 	void set_spelling(const QStringList &dictionaries) override;
 	bool push_enabled() const override;

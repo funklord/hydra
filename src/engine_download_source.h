@@ -3,6 +3,7 @@
 #include "download_source.h"
 #include "web_view_factory.h"
 
+#include <QCoreApplication>
 #include <QHash>
 
 // A source standing for a download the ENGINE is running.
@@ -36,11 +37,15 @@ public:
 	QString id() const override { return QStringLiteral("engine"); }
 	QString display_name() const override { return QStringLiteral("Page"); }
 
-	// Defaults, deliberately: the engine resumes nothing across a restart and
-	// exposes no pause, so claiming either would offer the downloads window a
-	// button that calls an empty body -- the fault `pausable` was added to
-	// stop. Cancel is not a capability; it is the override below.
-	source_capabilities capabilities() const override { return {}; }
+	// Nothing across a restart. Paused and gone on with where the backend can,
+	// and not claimed where it cannot: the downloads window would offer a
+	// button that calls an empty body, the fault `pausable` was added to stop.
+	// Cancel is not a capability; it is the override below.
+	source_capabilities capabilities() const override {
+		source_capabilities c;
+		c.pausable = m_factory && m_factory->can_pause_engine_downloads();
+		return c;
+	}
 
 	// **Never accepts a url.** Nothing may be routed here, because there is
 	// nothing to start: a job arrives only through `adopt`, already running.
@@ -71,6 +76,9 @@ public:
 			m_factory->cancel_engine_download(eid);
 	}
 
+	void pause(int job_id) override { ask(job_id, true); }
+	void unpause(int job_id) override { ask(job_id, false); }
+
 	// Told by the shell once, when it adopts the job the first note produced.
 	void adopted(int job_id, quint64 engine_id) {
 		m_engine_ids.insert(job_id, engine_id);
@@ -84,6 +92,11 @@ public:
 			p.received = d.received;
 			p.total    = d.total;
 			p.path     = d.path;
+			if (d.paused)
+				p.state = download_state::paused;
+			if (d.lost)
+				p.detail = QCoreApplication::translate("engine_download_source",
+				                                       "The connection was lost; Resume goes on from here");
 			emit progressed(job_id, p);
 			return;
 		}
@@ -103,6 +116,11 @@ public:
 	}
 
 private:
+	void ask(int job_id, bool pause) {
+		if (const quint64 eid = m_engine_ids.value(job_id, 0); eid && m_factory)
+			m_factory->pause_engine_download(eid, pause);
+	}
+
 	web_view_factory   *m_factory = nullptr;
 	QHash<int, quint64> m_engine_ids;
 };

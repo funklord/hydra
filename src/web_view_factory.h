@@ -145,6 +145,11 @@ public:
 		qint64  total    = -1;   // -1 while unknown, and it may stay unknown
 		bool    finished = false;
 		bool    ok       = false;
+		// Stopped, and able to go on from where it is: by the person, or,
+		// `lost`, by a connection the engine gave up on after its own retries
+		// (project.md #download-lost).
+		bool    paused   = false;
+		bool    lost     = false;
 		// Only when finished and not ok. Empty where a backend cannot say,
 		// which is how it says so rather than inventing a sentence.
 		QString why;
@@ -176,6 +181,14 @@ public:
 	// False when the id is unknown, which is the ordinary answer for a
 	// download that has already finished. A backend with no page downloads to
 	// cancel inherits that answer rather than being made to pretend.
+	// Pause one, or go on with it. False where there is nothing to do it to.
+	virtual bool pause_engine_download(quint64 id, bool pause) {
+		Q_UNUSED(id)
+		Q_UNUSED(pause)
+		return false;
+	}
+	virtual bool can_pause_engine_downloads() const { return false; }
+
 	virtual bool cancel_engine_download(quint64 id) {
 		Q_UNUSED(id)
 		return false;

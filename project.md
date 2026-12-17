@@ -30941,6 +30941,48 @@ page in `filter_signals`, afresh as the page is left or loaded again; two
 tabs on one address share a count. Told to the window once per burst, since
 a page can have hundreds refused in a second.
 
+### A page's download whose connection is lost (2026-12-17) {#download-lost}
+
+Status:  settled 2026-12-17
+Decides: download-lost
+
+Chromium goes on with a dropped download by itself, five times (measured),
+and then stops in a state Qt does not call finished, since it can still be
+gone on with. Hydra listened only for finished, so the row said
+"Downloading" for ever. It is paused now, saying why, and Resume goes on
+from the byte it stopped at. The engine has had pause all along, so a page's
+download has both buttons, where it was said here that it exposed none.
+Across a restart nothing of it is kept: the address is started again by the
+source that takes it, as before. `try_download_lost` has a server that hangs
+up more often than the engine tries.
+
+### Work in a page that is nowhere else yet (2026-12-17) {#unsent-work}
+
+Status:  settled 2026-12-17
+Decides: unsent-work
+
+Two ways to lose what somebody had typed, both measured on the real engine:
+
+- **The limit on loaded tabs put the page to sleep.** A plain form came back
+  with its text; a box a script makes -- a mail, an issue comment, a chat --
+  came back empty. A page with text typed into it is in use now
+  (#tabs-in-use). When the limit next looks, the page is asked whether the
+  text is still there, and one that has sent it goes to sleep as any other.
+  A search box does not count, nor a page's own keys.
+- **A page that warns of unsaved changes was never asked.** Closing its tab,
+  deleting its row or quitting now runs its `beforeunload` by the engine's own
+  `RequestClose`, and asks, naming it; Keep Open is the default. Only a page
+  somebody has touched is asked, as in every browser; one that does not answer
+  in two seconds may be closed. Not at a signal: a logout has nobody to answer.
+
+**Asked again while nothing answers**, every 300 ms: straight after one
+question the engine drops the next, and silence closes the page.
+**On Android** nothing says that somebody typed, so a page that has been on
+screen is asked each time the limit would take it, and one that does not
+answer in four seconds is let go. Its view has no request to close, so there
+a page that warns is still not asked. **Not covered**: Suspend chosen from
+the menu.
+
 ### A site's own icon in the tree (2026-12-16) {#site-icons}
 
 Status:  settled 2026-12-16

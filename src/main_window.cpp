@@ -650,8 +650,14 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 			// And the status line stays, because the downloads window is not
 			// open while somebody is reading a page.
 			const QString name = QFileInfo(d.path).fileName();
+			if (d.lost) {
+				m_status->showMessage(tr("Download of %1 stopped: the connection was lost. Resume it in Tools > Downloads.")
+				                        .arg(name), 20000);
+				return;
+			}
 			if (!d.finished) {
-				m_status->showMessage(QString("Downloading %1…").arg(name), 6000);
+				if (!d.paused)
+					m_status->showMessage(QString("Downloading %1…").arg(name), 6000);
 				return;
 			}
 			// **A .torrent the page handed over is a torrent to start**, not
