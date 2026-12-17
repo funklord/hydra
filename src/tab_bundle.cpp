@@ -20,6 +20,20 @@ constexpr int k_url_max     = 100000;   // a data: address is a tab's as well
 constexpr int k_history_max = 200;
 constexpr int k_nodes_max   = 200000;
 
+const QString k_tag = QStringLiteral("tabs-from:");
+
+// Another Hydra's, brought here: not this one's to send on. Sent, each would
+// get its own back inside the other's, and more at every turn.
+bool is_brought(const node *n) {
+	return n->is_folder() && std::any_of(n->tags.cbegin(), n->tags.cend(), [](const QString &t) { return t.startsWith(k_tag); });
+}
+
+// A new tab nobody has gone anywhere in. It has nothing to be known by the
+// second time, and nothing to lose.
+bool is_blank(const node *n) {
+	return !n->is_folder() && n->children.isEmpty() && (n->url.isEmpty() || n->url == QLatin1String("about:blank"));
+}
+
 QJsonObject object_of(const node *n, int *tabs) {
 	QJsonObject o{ { "kind", n->is_folder() ? "folder" : "tab" }, { "title", n->title } };
 	if (!n->url.isEmpty())
@@ -43,7 +57,7 @@ QJsonObject object_of(const node *n, int *tabs) {
 	}
 	QJsonArray under;
 	for (const node *k : n->children)
-		if (k->mirror.isEmpty())
+		if (k->mirror.isEmpty() && !is_brought(k) && !is_blank(k))
 			under.append(object_of(k, tabs));
 	if (!under.isEmpty())
 		o.insert("children", under);
@@ -65,7 +79,7 @@ node *node_of(const QJsonObject &o, int depth, int *made, int *tabs) {
 	if (!n->last_seen.isValid())
 		n->last_seen = n->created;
 	for (const QJsonValue &t : o.value("tags").toArray())
-		if (n->tags.size() < 100 && !t.toString().trimmed().isEmpty())
+		if (n->tags.size() < 100 && !t.toString().trimmed().isEmpty() && !t.toString().trimmed().startsWith(k_tag))
 			n->tags << t.toString().trimmed().left(200);
 	n->renamed = o.value("named").toBool();
 	n->locked  = o.value("locked").toBool();
@@ -83,6 +97,11 @@ node *node_of(const QJsonObject &o, int depth, int *made, int *tabs) {
 		node *kid = node_of(k.toObject(), depth + 1, made, tabs);
 		if (!kid)
 			break;
+		if (is_blank(kid)) {
+			--*tabs;
+			delete kid;
+			continue;
+		}
 		node *in   = n;
 		kid->parent = in;
 		kid->order  = int(in->children.size());
@@ -134,6 +153,26 @@ void bring_up_to_date(tab_tree_model *model, node *have, const node *now) {
 	model->refresh_node(have);
 }
 
+node *copied(const node *from, int *tabs) {
+	auto *n = new node(*from);
+	n->children.clear();
+	n->parent = nullptr;
+	*tabs += is_tab(n);
+	for (const node *k : from->children) {
+		node *kid   = copied(k, tabs);
+		kid->parent = n;
+		kid->order  = int(n->children.size());
+		n->children << kid;
+	}
+	return n;
+}
+
+bool any_known(const node *n, const QHash<QString, QList<node *>> &by_url) {
+	if (is_tab(n) && !by_url.value(n->url).isEmpty())
+		return true;
+	return std::any_of(n->children.cbegin(), n->children.cend(), [&](const node *k) { return any_known(k, by_url); });
+}
+
 void merge_under(tab_tree_model *model, node *into, const node *from, QHash<QString, QList<node *>> *by_url, merged *out) {
 	for (const node *k : from->children) {
 		node *there = nullptr;
@@ -147,6 +186,12 @@ void merge_under(tab_tree_model *model, node *into, const node *from, QHash<QStr
 			there = at->takeFirst();
 			bring_up_to_date(model, there, k);
 			++out->known;
+		}
+		if (!there && !any_known(k, *by_url)) {
+			// All of it new: in one go, since each addition looks over the
+			// whole tree.
+			model->adopt_subtree(copied(k, &out->added), into);
+			continue;
 		}
 		if (!there) {
 			auto *n = new node(*k);
@@ -171,13 +216,13 @@ node *tagged(node *under, const QString &tag) {
 
 }  // namespace
 
-QString tag_for(const QString &from) { return QStringLiteral("from ") + from; }
+QString tag_for(const QString &from) { return k_tag + from; }
 
 QByteArray write(const node *root, const QString &from, int *tabs) {
 	int        count = 0;
 	QJsonArray all;
 	for (const node *n : root ? root->children : QList<node *>())
-		if (n->mirror.isEmpty())
+		if (n->mirror.isEmpty() && !is_brought(n) && !is_blank(n))
 			all.append(object_of(n, &count));
 	if (tabs)
 		*tabs = count;
@@ -207,6 +252,11 @@ contents read(const QByteArray &bytes) {
 	int made = 0;
 	for (const QJsonValue &v : o.value("nodes").toArray()) {
 		node *n = node_of(v.toObject(), 1, &made, &out.tabs);
+		if (n && is_blank(n)) {
+			--out.tabs;
+			delete n;
+			continue;
+		}
 		if (!n) {
 			qWarning("tabs: the file holds more than %d; the rest is left out", k_nodes_max);
 			break;
@@ -237,7 +287,16 @@ merged merge(tab_tree_model *model, const contents &c) {
 		f->tags      = QStringList{ tag };
 		f->created   = QDateTime::currentDateTime();
 		f->last_seen = f->created;
-		out.folder   = model->adopt_subtree(f);
+		// Nothing to compare with: all of it at once.
+		for (const node *k : c.top->children) {
+			node *kid   = copied(k, &out.added);
+			kid->parent = f;
+			kid->order  = int(f->children.size());
+			f->children << kid;
+		}
+		out.folder = model->adopt_subtree(f);
+		qInfo("tabs: those of another Hydra are here for the first time: %d", out.added);
+		return out;
 	}
 	QHash<QString, QList<node *>> by_url;
 	gather(out.folder, &by_url);

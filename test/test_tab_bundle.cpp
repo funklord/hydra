@@ -103,6 +103,28 @@ int main(int argc, char **argv) {
 	check(tab_bundle::merge(&desk, tablet).folder != done.folder, "another Hydra's get a folder of their own");
 	check(tree_invariants::check(desk.root()).ok, "and the tree is sound");
 
+	section("both ways, and by way of a third");
+	{
+		tab_tree_model a, b, d;
+		a.add_tab(nullptr, "A", "https://a.example/");
+		b.add_tab(nullptr, "B", "https://b.example/");
+		b.add_tab(nullptr, "New Tab", "");
+		const auto send = [](tab_tree_model &from, const QString &name, tab_tree_model &to) {
+			tab_bundle::contents c = tab_bundle::read(tab_bundle::write(from.root(), name));
+			std::unique_ptr<node> own(c.top);
+			return tab_bundle::merge(&to, c);
+		};
+		for (int i = 0; i < 4; ++i) {
+			send(a, "a", b);
+			send(b, "b", a);
+		}
+		check(shape(a.root()) == "A,Tabs from b[B]" && shape(b.root()) == "B,New Tab,Tabs from a[A]",
+		      "four times to and fro leaves one of each: " + shape(a.root()) + "  " + shape(b.root()));
+		send(a, "a", d);
+		send(b, "b", d);
+		check(shape(d.root()) == "Tabs from a[A],Tabs from b[B]", "and a third has a folder for each: " + shape(d.root()));
+	}
+
 	section("what a file may hold");
 	for (const char *bad : { "", "hello", "{}", "[1,2]", "{\"hydra_tabs\":2,\"nodes\":[]}", "{\"hydra_tabs\":1,\"nodes\":[]}" })
 		check(!tab_bundle::read(bad).top && !tab_bundle::read(bad).error.isEmpty(), tab_bundle::read(bad).error);

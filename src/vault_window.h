@@ -48,7 +48,7 @@ private:
 	QString         m_document;   // the address behind the name shown, on Android
 	QStackedWidget *m_pages    = nullptr;
 	QLineEdit      *m_path     = nullptr, *m_password = nullptr, *m_key_file = nullptr;
-	QPushButton    *m_open     = nullptr, *m_new = nullptr;
+	QPushButton    *m_open     = nullptr, *m_new = nullptr, *m_earlier = nullptr;
 	QLabel         *m_said     = nullptr;
 	QLabel         *m_about    = nullptr;
 	QLineEdit      *m_find     = nullptr;

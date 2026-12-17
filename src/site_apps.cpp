@@ -303,15 +303,22 @@ void site_apps::open_messenger() {
 	m_messenger_host->retry();
 	auto *w = new messenger_window(m_messenger_host, m_messenger, m_messages, m_window);
 	w->setAttribute(Qt::WA_DeleteOnClose);
-	connect(w, &messenger_window::open_in_tab, this, [this](const QUrl &url) { m_window->open_url(url); });
+	connect(w, &messenger_window::open_in_tab, this, [this](const QUrl &url) {
+		page_wanted();
+		m_window->open_url(url);
+	});
 	connect(w, &messenger_window::open_link, this, [this](const QUrl &url) {
+		page_wanted();
 		m_window->open_url(url);
 		// A Facebook video: Find Media opens over its tab and looks it up
 		// with yt-dlp, which is where it is watched (#messenger-links).
 		if (messenger_cards::facebook_video(url))
 			m_window->open_media();
 	});
-	connect(w, &messenger_window::turn_on_push, this, [this] { m_window->turn_on_facebook_push(); });
+	connect(w, &messenger_window::turn_on_push, this, [this] {
+		page_wanted();
+		m_window->turn_on_facebook_push();
+	});
 	keep_store_with(w, QStringLiteral("Messenger"));
 	m_messenger_window = w;
 	// Queued, so the window is gone -- `m_messenger_window` null -- by the
@@ -326,6 +333,13 @@ void site_apps::open_messenger() {
 	}
 	connect(w, &messenger_window::seen, m_messenger_notifier, &qtkit_desktop_notifier::withdraw_all);
 	w->show();
+}
+
+// A page asked for in one of these windows opens in Hydra's, which may be away
+// in the tray (#tray): there it would load, and play, with nothing to see.
+void site_apps::page_wanted() {
+	if (m_window->in_tray())
+		m_window->come_back();
 }
 
 // **The feed, natively** (project.md, *Site apps*, #site-app-feed-live): the
@@ -348,6 +362,7 @@ void site_apps::open_feed() {
 	w->judge()->set_queue(m_window->m_ai_jobs);
 	w->setAttribute(Qt::WA_DeleteOnClose);
 	connect(w, &feed_window::open_in_tab, this, [this](const QUrl &url) {
+		page_wanted();
 		m_window->open_url(url);
 		// A post's link to a Facebook video: watched through Find Media.
 		if (messenger_cards::facebook_video(url))

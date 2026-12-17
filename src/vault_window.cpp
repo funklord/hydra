@@ -18,6 +18,7 @@
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPlainTextEdit>
@@ -151,6 +152,23 @@ QWidget *vault_window::made_lock_page() {
 	m_open->setDefault(true);
 	connect(m_open, &QPushButton::clicked, this, [this] { open_or_create(false); });
 	buttons->addWidget(m_new);
+	m_earlier = new QPushButton(tr("Save the Earlier &Copy..."), page);
+	m_earlier->setObjectName("vault_earlier");
+	m_earlier->setAutoDefault(false);
+	m_earlier->hide();
+	connect(m_earlier, &QPushButton::clicked, this, [this] {
+		const QString to = QFileDialog::getSaveFileName(this, tr("Save the earlier copy"),
+		                                                QStringLiteral("passwords-earlier.kdbx"), tr("All files (*)"));
+		if (to.isEmpty())
+			return;
+		QString why;
+		if (m_vault->save_earlier(to, &why)) {
+			set_path(to);
+			say(tr("Saved. Its password is the one the file had then."));
+		} else {
+			say(tr("The earlier copy could not be saved: %1.").arg(why));
+		}
+	});
 	buttons->addStretch(1);
 	buttons->addWidget(m_open);
 	v->addLayout(buttons);
@@ -308,6 +326,11 @@ void vault_window::follow() {
 	for (QWidget *w : std::initializer_list<QWidget *>{ m_open, m_new, m_path, m_password, m_key_file })
 		w->setEnabled(!busy);
 	say(busy ? tr("Opening it, which takes a moment by design...") : m_vault->last_error());
+	m_earlier->setVisible(!busy && m_vault->has_earlier());
+	if (m_vault->has_earlier())
+		say(m_vault->last_error() + QLatin1Char(' ') +
+		    tr("If the password is right, the file may be damaged: Hydra has a copy of it from before its last change, %1.")
+		      .arg(QLocale().toString(m_vault->earlier_from(), QLocale::ShortFormat)));
 	if (open) {
 		m_about->setText(QStringLiteral("%1  (%2)").arg(m_vault->path().startsWith(QLatin1String("content:"))
 		                                                  ? m_vault->file_name() : m_vault->path(), m_vault->about()));

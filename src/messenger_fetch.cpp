@@ -62,11 +62,16 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 			return;
 		say_modes();
 		// **The open went to a page that was leaving**: the one before this,
-		// on its way back to the list. Nothing was asked of Facebook by it,
-		// and this page is told instead of waited for in vain.
-		if (m_open_live && !m_seen_lines && messenger_app::thread_of(m_host->page_url()) != m_thread) {
+		// on its way back to the list, and this page is told instead of
+		// waited for in vain. **Once a reading, and counted**: it may as well
+		// be where Facebook sent the open, a conversation that is gone, and
+		// then this loads it again.
+		if (m_open_live && !m_seen_lines && !m_told_again && m_pace.may_ask() && messenger_app::thread_of(m_host->page_url()) != m_thread) {
 			qInfo("messenger: reading %s: the page began anew and is not there; told again", qPrintable(m_thread));
 			m_open_live = false;
+			m_told_again = true;
+			m_pace.asked();
+			++m_asks;
 			say_open();
 			m_quiet->start(k_first_ms);
 		}
@@ -129,6 +134,7 @@ bool messenger_fetch::start(const QString &thread, int older, QString *why, bool
 	m_seen_before = 0;
 	m_seen_lines = false;
 	m_asked_again = false;
+	m_told_again = false;
 	m_reached = false;
 	m_status = QStringLiteral("reading 0 shown 0 asks 0");
 	qInfo("messenger: reading %s %s, %s older%s%s (%s)", qPrintable(thread), qPrintable(asker),
@@ -197,7 +203,7 @@ void messenger_fetch::step() {
 			m_ceiling->start();
 			return;
 		}
-		if (!there && !m_asked_again) {
+		if (!there && !m_asked_again && !m_told_again && m_pace.may_ask()) {
 			qInfo("messenger: reading %s: the page never went there (it is at %s); asked again",
 			      qPrintable(m_thread), qPrintable(m_host->page_url().path()));
 			m_asked_again = true;
@@ -206,7 +212,7 @@ void messenger_fetch::step() {
 			return;
 		}
 		finish(there ? QStringLiteral("failed: the conversation drew nothing in %1 s").arg(m_opened.elapsed() / 1000)
-		             : QStringLiteral("failed: the page would not go to the conversation, asked twice"));
+		             : QStringLiteral("failed: the page would not go to the conversation, asked %1 times").arg(m_asks));
 		return;
 	}
 	// Joined to what was kept before, which runs to the start.

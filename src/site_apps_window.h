@@ -54,6 +54,7 @@ private:
 	void keep_store(const QString &what);
 	// Kept as it is read while a site app's window is open, and on close.
 	void keep_store_with(QWidget *w, const QString &what);
+	void page_wanted();   // Hydra's window back from the tray, for a page
 
 	main_window   *m_window;
 	message_store *m_messages = nullptr;

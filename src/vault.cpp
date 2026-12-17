@@ -3,6 +3,7 @@
 #include "data_dirs.h"
 #include "document_file.h"
 
+#include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QPointer>
@@ -15,6 +16,13 @@
 
 using document_file::is_document;
 using document_file::whole;
+
+// The one before of a document, in Hydra's own storage: one for each, so that
+// another's does not take its place.
+static QString kept_of(const QString &document) {
+	const QByteArray name = QCryptographicHash::hash(document.toUtf8(), QCryptographicHash::Sha256).toHex().left(16);
+	return data_dirs::data() + QLatin1String("/vault-before-") + QString::fromLatin1(name) + QLatin1String(".kdbx");
+}
 
 // What the vault's thread holds, and no other touches once it is made.
 struct vault::open_file {
@@ -85,7 +93,7 @@ struct vault::open_file {
 		if (is_document(path)) {
 			// The copy in Hydra's own storage first: cut off in the middle,
 			// the document itself is neither the old nor the new.
-			const QString kept = data_dirs::data() + QLatin1String("/vault-before.kdbx");
+			const QString kept = kept_of(path);
 			if (!as_read.isEmpty()) {
 				QSaveFile before(kept);
 				if (!before.open(QIODevice::WriteOnly) || before.write(as_read) != as_read.size() || !before.commit()) {
@@ -101,22 +109,26 @@ struct vault::open_file {
 			// would be undone for that.
 			QByteArray there;
 			bool       seen = false;
-			for (int i = 0; i < 8 && !(seen && there == bytes); ++i) {
-				if (i > 0)
-					QThread::msleep(400);
-				QFile look(path);
-				seen  = look.open(QIODevice::ReadOnly);
-				there = seen ? whole(look) : QByteArray();
-			}
-			if (there != bytes) {
+			const auto holds = [&](const QByteArray &wanted) {
+				seen = false;
+				for (int i = 0; i < 8 && !(seen && there == wanted); ++i) {
+					if (i > 0)
+						QThread::msleep(400);
+					QFile look(path);
+					seen  = look.open(QIODevice::ReadOnly);
+					there = seen ? whole(look) : QByteArray();
+				}
+				return seen && there == wanted;
+			};
+			if (!holds(bytes)) {
 				qWarning("vault: the document did not take what was written (%s; %lld bytes there, %lld written); the one before is in %s",
 				         ok ? "no error said" : qPrintable(why), qint64(there.size()), qint64(bytes.size()), qPrintable(kept));
 				bool as_it_was = seen && !as_read.isEmpty() && there == as_read;
 				if (!as_it_was && !as_read.isEmpty())
-					as_it_was = document_file::write(path, as_read, &why);
+					as_it_was = document_file::write(path, as_read, &why) && holds(as_read);
 				*error = as_it_was ? vault::tr("The password file could not be written, and is as it was.")
 				                   : vault::tr("The password file could not be written, and may be damaged. The one before is "
-				                               "kept by Hydra: %1.").arg(kept);
+				                               "kept by Hydra: lock it, open it again, and save the earlier copy.");
 				return false;
 			}
 			as_read = bytes;
@@ -209,6 +221,7 @@ void vault::begin(const QString &path, const QString &password, const QString &k
 	lock();
 	m_path  = is_document(path) ? path : QFileInfo(path).absoluteFilePath();
 	m_error.clear();
+	m_earlier.clear();
 	m_state = state::busy;
 	m_file  = std::make_shared<open_file>();
 	m_file->path = m_path;
@@ -240,6 +253,16 @@ void vault::begin(const QString &path, const QString &password, const QString &k
 				error = tr("There is a file of that name already.");
 				ok    = false;
 			} else {
+				// A new file in the place of one that was lost: what is kept of
+				// that is the last there is, and the first change here would
+				// take its place.
+				if (const QString kept = kept_of(f.path); is_document(f.path) && QFile::exists(kept)) {
+					QString aside = kept;
+					aside.chop(5);
+					aside += QLatin1Char('-') + QString::number(QDateTime::currentMSecsSinceEpoch()) + QLatin1String(".kdbx");
+					qInfo("vault: a new file where one was; the copy of that one is %s: %s",
+					      QFile::rename(kept, aside) ? "put aside" : "not to be moved", qPrintable(aside));
+				}
 				f.file = kdbx::file::create(*with, QFileInfo(f.path).completeBaseName(), &error);
 				const QByteArray bytes = error.isEmpty() ? f.file.save(&error) : QByteArray();
 				bool moved = false;
@@ -270,8 +293,11 @@ void vault::begin(const QString &path, const QString &password, const QString &k
 				used();
 			} else {
 				qInfo("vault: not opened: %s", qPrintable(error));
+				const QString kept = kept_of(m_path);
+				const bool    had  = is_document(m_path) && QFile::exists(kept);
 				lock();
-				m_error = error;
+				m_error   = error;
+				m_earlier = had ? kept : QString();
 			}
 			emit changed();
 		};
@@ -285,6 +311,23 @@ void vault::create(const QString &path, const QString &password, const QString &
 	begin(path, password, key_file, true);
 }
 
+QDateTime vault::earlier_from() const { return QFileInfo(m_earlier).lastModified(); }
+
+bool vault::save_earlier(const QString &path, QString *why) const {
+	QFile kept(m_earlier);
+	if (m_earlier.isEmpty() || !kept.open(QIODevice::ReadOnly)) {
+		*why = kept.errorString();
+		return false;
+	}
+	if (path == m_path) {
+		*why = tr("that is the file that does not open; choose another name");
+		return false;
+	}
+	const bool ok = document_file::write(path, whole(kept), why);
+	qInfo("vault: the earlier copy was %s", ok ? "saved" : qPrintable("not saved: " + *why));
+	return ok;
+}
+
 void vault::lock() {
 	if (m_state == state::closed)
 		return;
@@ -294,6 +337,7 @@ void vault::lock() {
 	m_entries.clear();
 	m_about.clear();
 	m_error.clear();
+	m_earlier.clear();
 	m_state = state::closed;
 	emit changed();
 }

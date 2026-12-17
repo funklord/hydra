@@ -47,6 +47,14 @@ public:
 	void open(const QString &path, const QString &password, const QString &key_file);
 	// A new file, where there must be none.
 	void create(const QString &path, const QString &password, const QString &key_file);
+	// **A document that does not open may have been cut off while it was
+	// written**, and Hydra keeps the one before of each (Android; project.md,
+	// #vault-file). Where there is one after `open` has failed, and a place to
+	// put it: the document itself is left alone, since what failed may be the
+	// password.
+	bool has_earlier() const { return !m_earlier.isEmpty(); }
+	QDateTime earlier_from() const;
+	bool save_earlier(const QString &path, QString *why) const;
 	void lock();
 	// After this long without use; 0 is never.
 	void set_lock_after(int minutes);
@@ -93,7 +101,7 @@ private:
 	void run(std::function<std::function<void(bool)>(open_file &)> job);
 
 	state                      m_state = state::closed;
-	QString                    m_path, m_about, m_error;
+	QString                    m_path, m_about, m_error, m_earlier;
 	QList<kdbx::entry>         m_entries;
 	std::shared_ptr<open_file> m_file;
 	int                        m_turn = 0;   // moves on at each lock

@@ -1293,6 +1293,12 @@ by KeePassXC's command line and the phone changing one file in turn:
   opened with "w"), so a shorter file kept the old one's end behind it. Cut to
   its length by hand. The export of the learned site rules had the same.
 
+**The one before is kept for each document apart**, and reached from the window:
+where one does not open and there is a copy, *Save the Earlier Copy...* writes it
+to another file through the picker. Never over the document, since what failed
+may be the password; and a new file made in a lost one's place puts that one's
+copy aside first. "Is as it was" is said only after reading it back.
+
 The three are in `document_file`, for the tabs (#tab-bundle) and the settings
 file as well: QSettings makes a file of its own beside the one it writes, which
 a document has no place for, so the settings went by a file of Hydra's own.
@@ -1366,6 +1372,9 @@ picker; *Tabs from Another Hydra...* merges them.
   taken, and what was closed on the phone is here still. Two of one address
   there are two here.
 - The desktop's own tabs are never touched, even at the same address.
+- **What was brought is not sent on**, and a blank tab is not sent at all. Sent,
+  each Hydra got its own tabs back inside the other's folder, two more at every
+  turn, and a blank tab, with nothing to be known by, came again each time.
 
 Still to come is following: which side a closed tab is closed on, and how often,
 are questions this did not have to answer.

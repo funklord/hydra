@@ -104,6 +104,9 @@ protected:
 				s->write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
 				         "Content-Length: " + QByteArray::number(picture.size()) +
 				         "\r\nConnection: close\r\n\r\n" + picture);
+			else if (path.startsWith("/messages/t/999"))   // a conversation that is gone
+				s->write("HTTP/1.1 302 Found\r\nLocation: /messages/t/\r\nCache-Control: no-store\r\n"
+				         "Content-Length: 0\r\nConnection: close\r\n\r\n");
 			else if (path.startsWith("/messages/"))
 				// no-store, as Facebook's own pages say: a page loaded
 				// again is fetched again, not taken from the cache.
@@ -1128,6 +1131,17 @@ int main(int argc, char **argv) {
 			check(count_asked(site, "/messages/t/700/") == loads + 1, "and loaded once, not begun again");
 		}
 
+		// **One that is gone**, which Facebook sends back to the list: every
+		// time it is asked for is in the tally, and that is twice.
+		{
+			const int before = fetch.pace().in_the_hour();
+			check(fetch.start("999", 0, &why), "a conversation that is gone is opened");
+			wait_for([&] { return !fetch.status().startsWith("reading"); }, 200000);
+			const int counted = fetch.pace().in_the_hour() - before, loads = count_asked(site, "/messages/t/999");
+			check(fetch.status().startsWith("failed") && loads >= 1 && loads <= counted && counted <= 2,
+			      QString("given up on, loaded %1 times and %2 counted (%3)").arg(loads).arg(counted).arg(fetch.status()));
+		}
+
 		// **Read again, only what is new** (2026-12-17): kept whole, so one
 		// screen joins it and nothing older is asked for.
 		const auto asks = [&] { return fetch.status().section(' ', 5, 5).toInt(); };
@@ -1225,6 +1239,27 @@ int main(int argc, char **argv) {
 	// conversation with nothing unread is opened and read; one unread never.
 	section("conversations fetched in the background, never an unread one");
 	{
+		// A call is kept by when it began and listed by when it ended.
+		const QDateTime began = QDateTime::fromSecsSinceEpoch(QDateTime::currentSecsSinceEpoch() - 7200);
+		const auto      row   = [&](int minutes) {
+			site_thread t;
+			t.id   = "1";
+			t.last = { began.addSecs(minutes * 60), site_time::precision::minute };
+			return t;
+		};
+		site_line call;
+		call.id   = QStringLiteral("msgr.%1").arg((quint64(began.toMSecsSinceEpoch()) << 22) / 1000 + 1);
+		call.when = { began, site_time::precision::minute };
+		site_line said = call;
+		said.id = "mid.1";
+		using seen = messenger_download::last_read;
+		const auto newer = &messenger_download::has_newer;
+		check(newer(row(70), { call }, seen{}) && !newer(row(70), { call }, seen{ row(70).last.when, 0 }),
+		      "a long call read once is not read again for having ended later than it began");
+		check(newer(row(75), { call }, seen{ row(70).last.when, 1 }), "a line after it is");
+		check(!newer(row(70), { said }, seen{ row(70).last.when, 1 }) && newer(row(75), { said }, seen{ row(70).last.when, 1 }),
+		      "one that brought nothing is left until it moves");
+		check(!newer(row(75), { said }, seen{ row(70).last.when, 3 }), "and for the run after three");
 		messenger_fetch fetch(&host, &messenger, &store);
 		// The stand-in may be asked as fast as it answers.
 		fetch.pace().min_delay_ms = fetch.pace().max_delay_ms = 0;

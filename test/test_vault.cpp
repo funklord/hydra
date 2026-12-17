@@ -8,6 +8,7 @@
 #include "autofill_controller.h"
 #include "kdbx_file.h"
 #include "policy_engine.h"
+#include "data_dirs.h"
 #include "vault.h"
 
 #include <QCoreApplication>
@@ -532,6 +533,71 @@ static void keepassxc(const QString &dir) {
 	      "what it writes after us opens here " + error);
 }
 
+// What Android's picker gives is an address, "content:...", and here that is a
+// file's name as well as any: the same way through, without the system's faults.
+static void a_document(const QString &dir) {
+	section("a document, which is written into");
+	const QString was = QDir::currentPath();
+	QDir::setCurrent(dir);
+	QDir().mkpath(dir + "/data");
+	data_dirs::redirect(dir + "/data", dir + "/cache");
+	const QString doc = "content:mine";
+	const auto put_there = [&doc](const QByteArray &bytes) {
+		QFile f(doc);
+		return f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(bytes) == bytes.size();
+	};
+	check(put_there({}), "the picker makes it, empty");
+	QString said, why;
+	bool    ok = false, done = false;
+	const auto answer = [&](bool good, const QString &w) { ok = good; said = w; done = true; };
+	const auto wait   = [&] { const bool in_time = wait_for([&] { return done; }); done = false; return in_time && ok; };
+	const auto kept   = [&dir] { return QDir(dir + "/data").entryList({ "vault-before-*.kdbx" }, QDir::Files); };
+	kdbx::entry e;
+	e.title = "First"; e.password = "one";
+	{
+		vault v;
+		v.create(doc, word, {});
+		check(wait_for([&v] { return v.now() != vault::state::busy; }) && v.is_open(), "a new one " + v.last_error());
+		v.add(e, answer);
+		check(wait(), "one entry " + said);
+		e.title = "Second";
+		v.add(e, answer);
+		check(wait() && kept().size() == 1, "and another, the one before kept " + said);
+	}
+	const QByteArray all = bytes_of(doc);
+	check(put_there(all.left(all.size() / 2)), "cut off in the middle of a write");
+	vault v;
+	const auto settled = [&v] { return v.now() != vault::state::busy; };
+	v.open(doc, word, {});
+	check(wait_for(settled) && !v.is_open() && v.has_earlier(), "it does not open, and there is a copy: " + v.last_error());
+	check(!v.save_earlier(doc, &why), "which does not go over it: " + why);
+	const QString out = dir + "/earlier.kdbx";
+	check(v.save_earlier(out, &why), "and is saved elsewhere " + why);
+	v.open(out, word, {});
+	check(wait_for(settled) && v.is_open() && !v.has_earlier() && v.entries().size() == 1 &&
+	      v.entries().first().title == "First", "where it opens, with what was there before the last change");
+	// A new one in its place must not take the last copy there is.
+	check(put_there({}), "emptied");
+	v.create(doc, "another", {});
+	check(wait_for(settled) && v.is_open(), "and made anew " + v.last_error());
+	v.add(e, answer);
+	check(wait(), "with an entry " + said);
+	v.add(e, answer);
+	check(wait() && kept().size() == 2, "and another " + said);
+	bool there = false;
+	for (const QString &name : kept()) {
+		kdbx::file f;
+		kdbx::key  k;
+		k.set_password(word);
+		QString    error;
+		there = there || (f.open(bytes_of(dir + "/data/" + name), k, &error) && f.entries().size() == 1);
+	}
+	check(there, "the old one's copy is there still");
+	v.lock();
+	data_dirs::redirect({}, {});
+	QDir::setCurrent(was);
+}
+
 int main(int argc, char **argv) {
 	std::setvbuf(stdout, nullptr, _IOLBF, 0);
 	QCoreApplication app(argc, argv);
@@ -544,6 +610,7 @@ int main(int argc, char **argv) {
 	the_format();   // at the full price
 	kdbx::cheap_for_test(true);
 	the_vault(dir.path());
+	a_document(dir.path());
 	a_page(dir.path());
 	keepassxc(dir.path());
 	std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

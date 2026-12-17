@@ -1,5 +1,7 @@
 #pragma once
 
+#include "message_store.h"
+
 #include <QHash>
 #include <QObject>
 #include <QSet>
@@ -55,6 +57,15 @@ public:
 
 	static constexpr int k_settle_ms = 8000;   // the list loading and redrawing, after a look
 
+	// The list's time for each as it was read last. Not read again before
+	// that has moved, where nothing came of it, or where the newest line is a
+	// call: kept by when it began, and listed by when it ended.
+	struct last_read {
+		QDateTime listed;
+		int       dry = 0;   // readings in a row that brought nothing
+	};
+	static bool has_newer(const site_thread &t, const QList<site_line> &lines, const last_read &before);
+
 signals:
 	// A reading started or the round ended: the page must not be let go
 	// while one runs (site_app_host::set_away).
@@ -77,5 +88,5 @@ private:
 	                                  // looks moved after it is read ends
 	QString m_reading;
 	int m_kept_before = 0;
-	QHash<QString, bool> m_dry;            // read back and nothing came: left this run
+	QHash<QString, last_read> m_last_read;
 };
