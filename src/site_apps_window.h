@@ -67,6 +67,8 @@ private:
 	QPointer<messenger_window> m_messenger_window;
 	// `hydra --messages --structure` alone, kept until the window exists.
 	bool           m_structure_next = false;
+	// Facebook wanted a sign-in, and Messenger has not been opened since.
+	bool           m_signed_out = false;
 	feed_app      *m_feed      = nullptr;
 	site_app_host *m_feed_host = nullptr;
 	QPointer<feed_window> m_feed_window;

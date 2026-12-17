@@ -43,9 +43,16 @@ using namespace settings_ui;
 
 site_apps::site_apps(main_window *window) : QObject(window), m_window(window) {
 	m_messages  = new message_store(this);
-	m_messenger = new messenger_app(m_messages, QUrl(QStringLiteral("https://www.facebook.com/")),
-	                                this);
-	m_feed      = new feed_app(m_messages, QUrl(QStringLiteral("https://www.facebook.com/")), this);
+	// **A test never reaches Facebook** (project.md #messenger-quiet): this
+	// machine can be named instead, and nothing else can.
+	QUrl base(QStringLiteral("https://www.facebook.com/"));
+	const QUrl instead(qEnvironmentVariable("HYDRA_SITE_APPS_BASE"));
+	if (instead.host() == QLatin1String("127.0.0.1")) {
+		qInfo("site apps: reading %s in place of Facebook", qPrintable(instead.toString()));
+		base = instead;
+	}
+	m_messenger = new messenger_app(m_messages, base, this);
+	m_feed      = new feed_app(m_messages, base, this);
 	// Messenger read with its window closed, when chosen
 	// (#site-app-background): after the first window is up and its tabs have
 	// started, so Facebook's page is not what the start waits on.
@@ -126,6 +133,20 @@ void site_apps::make_messenger() {
 	m_messenger_watch->set_looking([this] {
 		return m_messenger_window && m_messenger_window->isActiveWindow();
 	});
+	// **A sign-in is the person's, and is not waited for by loading the page
+	// again and again** (#messenger-quiet).
+	connect(m_messenger_host, &site_app_host::state_changed, this, [this](site_app_host::state s) {
+		if (s != site_app_host::state::needs_you || m_messenger_window)
+			return;
+		qInfo("messenger: Facebook wants a sign-in or a check; not read in the background "
+		      "until Messenger has been opened");
+		m_signed_out = true;
+		// Not from inside the host's own signal.
+		QMetaObject::invokeMethod(this, [this] {
+			if (m_signed_out && !m_messenger_window)
+				m_messenger_host->stop();
+		}, Qt::QueuedConnection);
+	});
 	// One reading at a time, whoever asks: another program (`--read`) or
 	// the background download (#messenger-download).
 	m_messenger_fetch = new messenger_fetch(m_messenger_host, m_messenger, m_messages, this);
@@ -205,6 +226,17 @@ void site_apps::apply_messenger_background() {
 		return;
 	}
 	make_messenger();
+	// **Only for somebody who uses it** (#messenger-quiet): with no
+	// conversation ever read, Messenger has not been opened here, and the
+	// page would be Facebook's sign-in, loaded every few minutes for nobody.
+	if (m_messages->threads(m_messenger->id()).isEmpty()) {
+		qInfo("messenger: not read in the background: no conversation has been read yet; "
+		      "opening Messenger once starts it");
+		return;
+	}
+	// Signed out: not asked again until the person has been there.
+	if (m_signed_out)
+		return;
 	m_messenger_host->start();
 	// On the list, never in a conversation: opening one marks it seen for
 	// the sender (#site-app-unread), and nobody is reading.
@@ -235,6 +267,7 @@ void site_apps::notified(const QUrl &origin) {
 		return;
 	}
 	qInfo("messenger: Facebook's notification arrived; looking now");
+	m_signed_out = false;   // it comes only to a browser that is signed in
 	if (m_messenger_download)
 		m_messenger_download->new_look();
 	m_messenger_host->start();
@@ -249,6 +282,7 @@ void site_apps::open_messenger() {
 		return;
 	}
 	make_messenger();
+	m_signed_out = false;
 	// The window takes the page: a background reading ends here, so the
 	// conversation is not switched under the person.
 	m_messenger_download->set_on(false);
@@ -349,6 +383,7 @@ QString site_apps::read(const QString &thread, int older, bool structure, bool a
 	if (m_messenger_window)
 		return QStringLiteral("refused: the Messenger window is open; read the conversation there");
 	make_messenger();
+	m_signed_out = false;   // asked for: it will find out
 	// Not away while reading: a look's plan would throw the page away.
 	m_messenger_host->set_away({});
 	QString why;

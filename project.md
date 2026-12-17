@@ -31040,6 +31040,31 @@ answer in four seconds is let go. Its view has no request to close, so there
 a page that warns is still not asked. **Not covered**: Suspend chosen from
 the menu.
 
+### Facebook is loaded only for somebody who uses it (2026-12-17) {#messenger-quiet}
+
+Status:  settled 2026-12-17
+Decides: messenger-quiet
+
+Reading Messenger in the background is on by default (2026-12-14), and it
+started whoever had it: somebody with no Facebook account had its sign-in
+page loaded every five minutes for as long as Hydra ran. **So did the live
+drivers here**: from 2026-12-14 to 17, each one that kept a main window up
+for ten seconds loaded facebook.com from the holder's address, signed out and
+with no cookie of theirs. Nothing said so; a picture of every window, taken
+for another reason, showed the cookie notice.
+
+- With no conversation ever read, nothing is loaded. Opening Messenger once,
+  signed in, is what starts it. For the holder nothing changes.
+- A page that turns out to be a sign-in or a check is let go, and not loaded
+  again until Messenger is opened, `--read` asks, or Facebook's own
+  notification arrives, which only a signed-in browser gets.
+- `live_paths.cpp` gives every driver a port nobody answers on in Facebook's
+  place (`HYDRA_SITE_APPS_BASE`, which takes 127.0.0.1 and nothing else).
+  `try_site_live` and `try_feed_live`, which read the real site, name it
+  themselves and are run only when asked for.
+
+`try_messenger_quiet` counts the requests.
+
 ### How often Facebook is asked (2026-12-17) {#messenger-pace}
 
 Status:  settled 2026-12-17

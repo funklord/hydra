@@ -113,6 +113,15 @@ struct test_paths {
 			qputenv("PIPEWIRE_REMOTE", "none");
 		}
 
+		// **And none of them reaches Facebook** (2026-12-17). Background
+		// reading of Messenger is on unless turned off, so from 2026-12-14
+		// every driver that kept a main window up for ten seconds loaded
+		// facebook.com, signed out, and nothing said so until a picture of
+		// the windows showed its cookie notice. A port nobody answers on; a
+		// driver with a stand-in of its own names that.
+		if (!qEnvironmentVariableIsSet("HYDRA_SITE_APPS_BASE"))
+			qputenv("HYDRA_SITE_APPS_BASE", "http://127.0.0.1:9/");
+
 		// An explicit choice is left alone; the sweep sets one of its own.
 		if (qEnvironmentVariableIsSet("HYDRA_TEST_OUT"))
 			return;

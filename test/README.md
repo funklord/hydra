@@ -455,6 +455,7 @@ site nobody controls.
 | `try_cookies` | nothing | the cookie filter, first- and third-party, over HTTP and TLS |
 | `try_spelling` | an English dictionary (Debian: hunspell-en-us) | a misspelled word typed into the real engine is offered the right one, and none with checking off |
 | `try_download_lost` | nothing | a page's download whose connection is lost for good is paused, says why, and goes on to a whole file; paused by hand it stands still |
+| `try_messenger_quiet` | nothing | Facebook is not loaded where Messenger was never used, and a sign-in page is let go: a stand-in counts the requests |
 | `try_beside` | nothing | two pages side by side: the side clicked in is the one in front, links and tabs open there, and closing, fullscreen, the limit and a narrow window each leave what they should |
 | `try_sleep` | nothing | a tab put to sleep by the limit comes back at its place on the page, and muted if it was |
 | `try_unsent` | nothing | a tab with text typed into it outlives the limit on loaded tabs until the text is sent, and a page that warns of unsaved changes is asked about on close, delete and quit |
