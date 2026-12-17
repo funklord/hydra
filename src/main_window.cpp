@@ -1,4 +1,5 @@
 #include "main_window.h"
+#include "qtkit/qtkit_desktop_notifier.h"
 #include "data_dirs.h"
 #include "address_suggest.h"
 #include "blocked_page.h"
@@ -497,6 +498,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	});
 	m_players   = new player_launcher;
 	m_downloads = new download_manager(this);
+	connect(m_downloads, &download_manager::changed, this, &main_window::note_ended_downloads);
 #ifdef Q_OS_ANDROID
 	// A download nobody can find afterwards has not really been downloaded: Qt's
 	// download location on Android is app-private and invisible to every file
@@ -9045,6 +9047,49 @@ void main_window::use_ytdlp_updater(ytdlp_updater *updater) {
 	});
 }
 
+void main_window::note_ended_downloads() {
+#ifndef Q_OS_ANDROID
+	constexpr qint64 k_worth_saying_ms = 10000;   // less, and they are still here
+	for (const download_job &j : m_downloads->jobs()) {
+		const bool ended = j.terminal() || j.complete();
+		const auto known = m_followed_jobs.find(j.id);
+		if (known == m_followed_jobs.end()) {
+			// One that had ended when first seen is last time's.
+			m_followed_jobs.insert(j.id, { ended, m_clock.elapsed() });
+			continue;
+		}
+		const bool just_ended = ended && !known->ended;
+		const qint64 took = m_clock.elapsed() - known->since;
+		known->ended = ended;
+		// A sound fetched for a picture is part of that one.
+		if (!just_ended || j.picture_job || j.status == download_state::cancelled)
+			continue;
+		if (took < k_worth_saying_ms || QApplication::activeWindow())
+			continue;
+		if (!m_download_notifier) {
+			m_download_notifier = new qtkit_desktop_notifier(QStringLiteral("Hydra"), QStringLiteral("se.vibes.hydra"), this);
+			connect(m_download_notifier, &qtkit_desktop_notifier::acted, this, [this] {
+				m_download_notifier->withdraw_all();
+				setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+				raise();
+				activateWindow();
+				open_downloads();
+			});
+		}
+		const bool failed = j.status == download_state::failed;
+		// **No name from a private window**: the desktop keeps its
+		// notifications, and this window is to leave nothing.
+		const QString name = private_session::active() ? QString()
+		                     : !j.path.isEmpty()       ? QFileInfo(j.path).fileName()
+		                                               : j.url.fileName();
+		qInfo("downloads: job %d ended unseen after %lld s, and the desktop is told", j.id, took / 1000);
+		m_download_notifier->show(QString::number(j.id), failed ? tr("Download failed") : tr("Download finished"),
+		                          failed && !j.error.isEmpty() && !name.isEmpty() ? name + QLatin1Char('\n') + j.error : name,
+		                          { QStringLiteral("default"), tr("Show") });
+	}
+#endif
+}
+
 void main_window::watch_in_player() {
 	m_watch_page = current_page();
 	open_media();   // which starts a lookup where one is due
@@ -9146,6 +9191,16 @@ void main_window::look_up_media(bool forced, bool with_login, bool updated) {
 	m_ytdlp->disconnect(this);
 	connect(m_ytdlp, &ytdlp_resolver::resolved, this,
 	         [this, host, page](const resolved_media &m) {
+		// **Wanted in the player, it is played now**: the stream is known, and
+		// a model reading what the title says can take most of a minute.
+		if (m_watch_page == page) {
+			m_watch_page = QUrl();
+			media_interpretation by_rules(nullptr, media_evidence::from_json(m.json), nullptr);
+			connect(&by_rules, &media_interpretation::finished, this, [&](const media_reading &r) {
+				list_resolved_media(host, page, m, r, nullptr, QString(), /*provisional=*/true);
+			});
+			by_rules.start();
+		}
 		// **What it is, read before anything is listed**: the evidence from
 		// yt-dlp's whole answer, a model's reading of it checked against
 		// that evidence, the rules where there is no model or a part fails.
@@ -9328,7 +9383,7 @@ static QString model_id(ai_provider *ai) {
 void main_window::list_resolved_media(const QString &host, const QUrl &page,
                                       const resolved_media &m,
                                       const media_reading &r, ai_provider *ai,
-                                      const QString &ruled) {
+                                      const QString &ruled, bool provisional) {
 	// Counted against the model, task by task, so the browser can say which
 	// tasks it is too weak for rather than leaving the person to notice.
 	QStringList warnings;
@@ -9352,7 +9407,7 @@ void main_window::list_resolved_media(const QString &host, const QUrl &page,
 	const QString kind = media_reading::name_of(r.what);
 	// **Kept**, so what was decided outlives the status line: the person can
 	// look it up, and corrections per channel will be checked against it.
-	if (m_readings) {
+	if (m_readings && !provisional) {
 		reading_record rec;
 		rec.when       = QDateTime::currentDateTimeUtc();
 		rec.page       = m.webpage_url.toString();
@@ -9586,6 +9641,13 @@ void main_window::list_resolved_media(const QString &host, const QUrl &page,
 		// front: an answer arriving after somebody moved on waits in the
 		// cache for the next time they open Find Media there.
 		media_detector::name_apart(&rows, media_dialog::k_save_max_height);
+		if (provisional) {
+			if (media_lookups::key(current_page()) == media_lookups::key(page) && m_media_ui) {
+				m_media->replace_vouched(host, rows);
+				m_media_ui->watch_best();
+			}
+			return;
+		}
 		m_lookups.finish(page, rows, said, QDateTime::currentDateTimeUtc());
 		save_lookups();
 		if (media_lookups::key(m_lookup_page) == media_lookups::key(page))

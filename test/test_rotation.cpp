@@ -43,6 +43,9 @@
 #include "ytdlp_updater.h"
 #include "media_dialog.h"
 #include "player_launcher.h"
+#include "engine_download_source.h"
+#include "downloads_dialog.h"
+#include "qtkit/qtkit_desktop_notifier.h"
 #include "memory_pressure.h"
 #include "torrent_download_source.h"
 #include "session_mirror.h"
@@ -7315,6 +7318,44 @@ int main(int argc, char **argv) {
 		qunsetenv("HYDRA_YTDLP_RETRY_MS");
 	}
 
+	// The design's "same completion notification" (sec 11.4; #download-notice).
+	section("a download that ends while nobody is looking is said by the desktop");
+	{
+		main_window w(&factory, &policy, &filter);
+		w.hide();
+		QStringList told;
+		const auto run = [&](qint64 took_ms, bool ok, bool cancel = false) {
+			const int id = w.m_downloads->adopt(w.m_engine_src, QUrl("https://a.example/some-file.iso"), QString(), QUrl());
+			w.m_followed_jobs[id].since -= took_ms;
+			if (cancel)
+				w.m_downloads->cancel(id);
+			emit w.m_engine_src->finished(id, ok, ok ? QString() : QString("disk full"));
+			QTest::qWait(50);
+			if (w.m_download_notifier && told.isEmpty())
+				QObject::connect(w.m_download_notifier, &qtkit_desktop_notifier::asked, &w,
+				                 [&told](const QString &, const QString &summary, const QStringList &) { told << summary; });
+		};
+		check(QApplication::activeWindow() == nullptr, "(no window is in front)");
+		run(60000, true);
+		check(w.m_download_notifier != nullptr, "a long one that ended is said");
+		run(60000, true);
+		run(60000, false);
+		check(told == QStringList({ "Download finished", "Download failed" }), "each by how it ended: " + told.join(", "));
+		run(100, true);
+		run(60000, false, true);
+		check(told.size() == 2, "a short one is not, nor one the person cancelled");
+		w.show();
+		w.activateWindow();
+		QTest::qWait(100);
+		if (QApplication::activeWindow()) {
+			run(60000, true);
+			check(told.size() == 2, "nor one ending in front of them");
+		}
+		emit w.m_download_notifier->acted("1", "default");
+		QTest::qWait(50);
+		check(w.m_downloads_ui && w.m_downloads_ui->isVisible(), "a click on it shows the downloads");
+	}
+
 	// The default action of the design (sec 11.3), a key for it (#watch-key).
 	section("Watch in Player: the page's best stream, once its lookup ends");
 	{
@@ -7364,6 +7405,11 @@ int main(int argc, char **argv) {
 		const bool one = until(15000, [&] { return played() == 1; });
 		QTest::qWait(500);
 		check(one && played() == 1, QString("then the player is, once (%1)").arg(played()));
+		const bool listed = until(60000, [&] {
+			const media_lookup *e = w.m_lookups.find(QUrl("https://video.example/watch?v=one"), QDateTime::currentDateTimeUtc());
+			return e && e->st == media_lookup::state::done;
+		});
+		check(listed && played() == 1, "without waiting for a model, whose reading still comes, and plays nothing more");
 		press();
 		const bool two = until(3000, [&] { return played() == 2; });
 		check(two, "asked again with the answer at hand, at once");

@@ -30917,6 +30917,18 @@ Found by asking which of the engine's signals nothing here listened to.
 What a tab keeps while it sleeps: its history and place by the blob, its
 zoom, and since 2026-12-17 that it is muted, which it lost (`try_sleep`).
 
+### A download that ends unseen (2026-12-17) {#download-notice}
+
+Status:  settled 2026-12-17
+Decides: download-notice
+
+Section 11.4 promises a torrent "the same completion notification" as a
+file, and there was none for either: a line in the status bar, read by
+whoever was looking. The desktop says it now, finished or failed, when no
+window of Hydra's is in front and it took ten seconds or more; a click shows
+the downloads. Not for one the person cancelled, nor for last time's list.
+**A private window's says no file name**, as desktops keep what they showed.
+
 ### Watch, by a key (2026-12-17) {#watch-key}
 
 Status:  settled 2026-12-17
@@ -30927,7 +30939,9 @@ Media > Watch in Player, Ctrl+Shift+W. It opens Find Media, waits for a
 lookup of the page where one is running, and hands the player the best
 picture up to the height a save takes, or else what detection puts first;
 the window says what was opened or why nothing was. `primary_for` had been
-written for this and was called by nothing. **Not built**: a site set to
+written for this and was called by nothing. **It does not wait for a model
+to read the title**, which took most of a minute on this machine: the stream
+is known when yt-dlp has answered, and the reading follows it. **Not built**: a site set to
 always open the player by itself, which the design also names; a window
 appearing unasked is worse than a key.
 

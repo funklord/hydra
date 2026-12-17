@@ -328,6 +328,10 @@ private slots:
 	// YouTube refused a guest (project.md, #youtube-bot-check).
 	// `updated`: asked again because a failure brought a newer yt-dlp, so
 	// a failure now is the answer (project.md, #ytdlp-update-on-failure).
+	// **A download that ended while nobody was looking** is said by the desktop
+	// (project.md #download-notice). Followed here by each job's state, as a
+	// torrent, a page's file and a pair of streams each end their own way.
+	void note_ended_downloads();
 	// **Watch in Player**: the page's best stream, once any lookup of it is
 	// done (project.md #watch-key). `settle_watch` is the second half.
 	void watch_in_player();
@@ -395,10 +399,12 @@ private slots:
 	// yt-dlp's streams listed once what they are has been read: named from
 	// the reading, and the reading and its weaknesses said.
 	// `ruled`: the channel rule that decided the artist and title, in words.
+	// `provisional`: by the rules alone, to be played now; the reading that
+	// is kept follows.
 	void list_resolved_media(const QString &host, const QUrl &page,
 	                         const resolved_media &m,
 	                         const media_reading &r, ai_provider *ai,
-	                         const QString &ruled = QString());
+	                         const QString &ruled = QString(), bool provisional = false);
 	// The other half: did the rules just applied break this page? Reachable
 	// only while there is something to confirm. See main_window.cpp.
 	void confirm_rules();
@@ -521,6 +527,12 @@ public:
 	// did is to read it. A view's own `zoom_factor()` cannot answer -- the
 	// widget survives a rename, so it reports the right number whether or not
 	// the map followed the id.
+	struct followed_job {
+		bool   ended = true;
+		qint64 since = 0;   // by m_clock
+	};
+	QHash<int, followed_job>    m_followed_jobs;
+	class qtkit_desktop_notifier *m_download_notifier = nullptr;
 	QSet<QString>          m_muted_tabs;    // node ids asleep muted; for this run only
 	QHash<QString, double> m_zoom;          // node id -> factor, 1.0 omitted
 	QString m_zoom_path;                    // where m_zoom is persisted
