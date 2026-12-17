@@ -105,6 +105,7 @@
 #ifdef Q_OS_ANDROID
 #include "android_intents.h"
 #endif
+#include "bookmark_file.h"
 #include "mirror.h"
 #include "consent_blocker.h"
 #include "consent_dialog.h"
@@ -2069,8 +2070,30 @@ QMenuBar *main_window::build_menu_bar() {
 	m_save_page_action->setEnabled(false);
 	file_menu->addSeparator();
 
-	// Both importers together, which is the one thing the flat list made
-	// impossible: they were separated by an unrelated action and a sync toggle.
+	// What comes from other browsers and goes to them, in one place. Their
+	// open tabs join it below, where this build reads them (Kconfig MIRROR).
+	QMenu *import_menu = file_menu->addMenu(tr("&Import and Export"));
+#ifndef Q_OS_ANDROID
+	QAction *marks_in = import_menu->addAction(tr("&Bookmarks from a File..."), this, [this] {
+		const QString path = QFileDialog::getOpenFileName(
+		  this, tr("Bookmarks exported by a browser"), QString(),
+		  tr("Bookmarks (*.html *.htm);;All files (*)"));
+		if (!path.isEmpty())
+			import_bookmarks(path);
+	});
+	marks_in->setObjectName("import_bookmarks");
+	marks_in->setStatusTip(tr("Put the bookmarks another browser exported in a folder of their own"));
+	QAction *marks_out = import_menu->addAction(tr("&Tree as Bookmarks..."), this, [this] {
+		const QString path = QFileDialog::getSaveFileName(
+		  this, tr("Save the tree as bookmarks"), QStringLiteral("hydra-bookmarks.html"),
+		  tr("Bookmarks (*.html *.htm);;All files (*)"));
+		if (!path.isEmpty())
+			export_bookmarks(path);
+	});
+	marks_out->setObjectName("export_bookmarks");
+	marks_out->setStatusTip(tr("Write every tab and folder to a file any browser imports as bookmarks"));
+	import_menu->addSeparator();
+#endif
 
 	QAction *save_act = file_menu->addAction("&Save Tree", QKeySequence::Save,
 	                                         this, &main_window::flush_tree);
@@ -2462,7 +2485,9 @@ QMenuBar *main_window::build_menu_bar() {
 	QAction *ai_section = tools_menu->addSeparator();
 	// Following and importing other browsers' tabs, where this build has it
 	// (Kconfig MIRROR): before Save Tree, and before this section.
-	mirror_attach(this, file_menu, save_act, tools_menu, ai_section);
+	mirror_attach(this, import_menu, tools_menu, ai_section);
+	// A build with neither, as a phone's may be, shows no empty list.
+	import_menu->menuAction()->setVisible(!import_menu->isEmpty());
 	QAction *reorg = tools_menu->addAction("&Reorganize Tree with AI…", this,
 	                                        &main_window::open_reorganizer);
 	reorg->setStatusTip("Propose a new tree layout; nothing changes until you accept");
@@ -8344,6 +8369,42 @@ void main_window::new_folder() {
 
 void main_window::show_message(const QString &text, int timeout_ms) {
 	m_status->showMessage(text, timeout_ms);
+}
+
+bool main_window::import_bookmarks(const QString &path) {
+	QFile file(path);
+	if (!file.open(QIODevice::ReadOnly)) {
+		show_message(tr("Could not read %1: %2").arg(path, file.errorString()), 12000);
+		return false;
+	}
+	const QString name = QFileInfo(path).fileName();
+	const bookmark_file::result got =
+	  bookmark_file::read(file.readAll(), tr("Bookmarks from %1").arg(name));
+	if (!got.top) {
+		show_message(QStringLiteral("%1: %2").arg(name, got.error), 12000);
+		return false;
+	}
+	node *top = m_model->adopt_subtree(got.top);
+	m_tree->reveal_ids({ top->id });
+	m_tree->show_node(top);
+	QString said = tr("%n bookmark(s) from %1, in a folder of their own.", nullptr, got.tabs).arg(name);
+	if (got.left_out)
+		said += QLatin1Char(' ') + tr("%n left out: scripts and other browsers' own pages.", nullptr, got.left_out);
+	show_message(said, 12000);
+	return true;
+}
+
+bool main_window::export_bookmarks(const QString &path) {
+	int              written = 0;
+	const QByteArray html    = bookmark_file::write(m_model->root(), &written);
+	// Whole or not at all: what is there may be the last export.
+	QSaveFile file(path);
+	if (!file.open(QIODevice::WriteOnly) || file.write(html) != html.size() || !file.commit()) {
+		show_message(tr("Could not write %1: %2").arg(path, file.errorString()), 12000);
+		return false;
+	}
+	show_message(tr("%n bookmark(s) written to %1.", nullptr, written).arg(path), 12000);
+	return true;
 }
 
 void main_window::show_mirror_tabs(const QString &source, const QString &label,

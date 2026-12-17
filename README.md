@@ -104,6 +104,8 @@ not do them, or does something adjacent that is not the same thing.
 - **`unopened` is a real state.** A node with a url that has never been loaded,
   kept for ever at no cost. It fills the role a bookmark does, which is why
   there is no separate bookmark store to keep in step with the tabs.
+  Bookmarks exported by another browser come in as a folder, and the tree goes
+  out as a bookmarks file any browser imports.
 - **Suspended tabs keep their history.** Not just the url: the back/forward
   stack is a state blob keyed by node id, so waking a tab lands where you left
   it.

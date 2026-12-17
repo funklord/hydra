@@ -13,8 +13,9 @@
 
 // Following and importing another browser's tabs, built only with Kconfig
 // MIRROR (src/mirror.h). Everything it adds to the window is made here: the
-// two followers, File > Import and Tools > Follow Other Browsers. What it
-// reads goes into the tree through `show_mirror_tabs`, the tree's own.
+// two followers, their entries in File > Import and Export, and Tools >
+// Follow Other Browsers. What it reads goes into the tree through
+// `show_mirror_tabs`, the tree's own.
 
 namespace {
 
@@ -44,8 +45,8 @@ void import_now(main_window *w, const QString &source, const QString &label,
 
 }  // namespace
 
-void mirror_attach(main_window *w, QMenu *file_menu, QAction *file_before,
-                   QMenu *tools_menu, QAction *tools_before) {
+void mirror_attach(main_window *w, QMenu *import_menu, QMenu *tools_menu,
+                   QAction *tools_before) {
 	// Following Firefox, when asked to. The mirror only reports when the *tabs*
 	// differ, so this connection does not fire every time Firefox saves a
 	// scroll position.
@@ -69,10 +70,8 @@ void mirror_attach(main_window *w, QMenu *file_menu, QAction *file_before,
 	QObject::connect(fx, &session_mirror::failed, w,
 	                 [w](const QString &why) { w->show_message(why, 8000); });
 
-	// File > Import. Together under one submenu: the two were separated by an
+	// Together in File > Import and Export: the two were separated by an
 	// unrelated action and a sync toggle before.
-	auto *import_menu = new QMenu("&Import", file_menu);
-	file_menu->insertMenu(file_before, import_menu);
 	QAction *imp = import_menu->addAction("Tabs from &Firefox", w, [w] {
 		const QString profile = session_import::firefox_profile();
 		import_now(w, "firefox", "Firefox", profile, session_import::firefox_session_path(profile),

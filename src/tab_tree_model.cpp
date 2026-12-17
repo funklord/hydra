@@ -882,6 +882,32 @@ node *tab_tree_model::add_tab(node *parent, const QString &title,
 	return t;
 }
 
+node *tab_tree_model::adopt_subtree(node *top) {
+	if (!top)
+		return nullptr;
+	// One count for all of them rather than `unused_id` for each, which looks
+	// from the beginning every time: a file holds thousands.
+	int           next = 1;
+	QList<node *> waiting{ top };
+	while (!waiting.isEmpty()) {
+		node *n = waiting.takeLast();
+		const QString letter = n->is_folder() ? QStringLiteral("f") : QStringLiteral("t");
+		do
+			n->id = letter + QLatin1Char('-') + QString::number(++next);
+		while (m_id_index.contains(n->id));
+		waiting << n->children;
+	}
+	const int at = int(m_root->children.size());
+	beginInsertRows(QModelIndex(), at, at);
+	top->parent = m_root;
+	m_root->children << top;
+	renumber(m_root);
+	reindex();
+	endInsertRows();
+	emit structure_changed();
+	return top;
+}
+
 bool tab_tree_model::remove_node(node *n, bool remember) {
 	// A new user delete starts a new undo group; an internal one leaves the
 	// last group alone, since it stashes nothing.

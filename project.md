@@ -852,9 +852,9 @@ lock actually holds on a phone needs a phone.
 
 ## Another browser's tabs, in a folder of their own (§4)
 
-Tabs rather than bookmarks, because a bookmark is something filed once and the
-thing worth bringing across is the working set someone actually has in front of
-them. **Tools ▸ Import Tabs from Firefox** reads what Firefox last wrote and
+Tabs rather than bookmarks here, because the working set someone has in front of
+them is what is worth following; bookmarks come in by their own way, once
+(#bookmark-file, below). **File ▸ Import and Export ▸ Tabs from Firefox** reads what Firefox last wrote and
 shows it; it never attaches to a running browser, needs no extension installed,
 and cannot disturb what it reads.
 
@@ -1214,6 +1214,40 @@ WebEngine history. Neither is a thing to adopt while reading the function.
   neighbouring check -- that the position points at the address the tab
   imported as -- passed throughout, because entry 0 happens to hold the same
   url. Only the explicit `== 2` catches it.
+
+## A bookmarks file, in and out (2026-12-17) {#bookmark-file}
+
+Status:  settled 2026-12-17
+Decides: bookmark-file
+
+**The tree is where bookmarks live, and nobody who had bookmarks could put them
+there**, nor take the tree to another browser. Both are one file: the HTML that
+Netscape began, which every browser calls *export* and *import*. File ▸ Import
+and Export ▸ *Bookmarks from a File...* puts what is in it in one folder of its
+own, last in the tree, so a wrong file is one row to delete; *Tree as
+Bookmarks...* writes every folder and address. In every desktop build, with or
+without MIRROR, whose two entries share the list.
+
+- **A file and not the other browser's database.** Firefox's is a live SQLite
+  file and Chromium's a JSON of its own; the export is the one form all of them
+  and the bookmark services promise to keep, and a person chooses when.
+- **Only pages are taken.** A `javascript:` bookmark is a script that would run
+  in whatever page is in front; `place:` and `chrome:` mean something to one
+  browser only. They are counted and said, not dropped quietly.
+- **A tab with sub-tabs goes out as a folder that begins with the tab**, the
+  format having no bookmark that holds others. It comes back as that folder.
+- **Other browsers' mirrored tabs are not written**, as they are not saved.
+- Folder, name, address, date and tags cross. Notes (`<DD>`), keywords and
+  icons do not: the tree has no place for the first two.
+
+Held against Firefox 153 itself, not only this reading of the format: an
+offline Firefox with a throwaway profile imported a file Hydra wrote, with its
+folders, dates, tags, quotes and emoji. `test_bookmarks` has the rest, 50,000
+bookmarks and 3000 damaged files among it.
+
+**Tools had fourteen entries against its own twelve**, so the three for what the
+blocking missed are together in *Ad Blocking* since the same day, which shows
+the count of banners waiting as its entry does.
 
 ## The icon
 
@@ -1720,6 +1754,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | Page tools | `find_bar.{h,cpp}`, `element_picker.{h,cpp}`, `picker_script.h`, `cosmetic_filters.{h,cpp}` | find in page, pick an element to block, and the rules that hide it |
 | Site extractors | `site_extractor.{h,cpp}`, `extractor_signals.{h,cpp}`, `extractor_dialog.{h,cpp}`, `extractor_helpers.{h,cpp}`, `stream_probe.{h,cpp}` | a per-site script that names the stream, the evidence it is written from, and the budgeted fetch a helper may make |
 | Media assembly | `hls_playlist.{h,cpp}`, `hls_assembler.{h,cpp}`, `stream_assembly.{h,cpp}`, `network_fetcher.{h,cpp}`, `local_proxy.{h,cpp}`, `capture_source.{h,cpp}` | segments to one file, and a recording in progress presented as a download |
+| Bookmarks file | `bookmark_file.{h,cpp}` | the HTML file every browser exports and imports, into the tree and out of it |
 | Session import | `session_import.{h,cpp}`, `session_mirror.{h,cpp}` | another browser's open tabs, read and then followed |
 | Settings file | `settings_bundle.{h,cpp}` | everything on the settings pages plus site exceptions and accepted rules, in one INI you can read and carry |
 | Scheme rules | `scheme_rules.{h,cpp}` | which urls the engine renders itself and which are somebody else's to open |

@@ -808,6 +808,10 @@ public:
 	void show_mirror_tabs(const QString &source, const QString &label,
 	                       const QList<mirrored_tab> &tabs,
 	                       bool from_poll);
+	// File > Import and Export, past choosing the file (bookmark_file.h). Each
+	// says in the status bar what came of it.
+	bool import_bookmarks(const QString &path);
+	bool export_bookmarks(const QString &path);
 	// A line in the status bar, for `timeout_ms` (0: until replaced). For a
 	// component that adds to the window (mirror.h).
 	void show_message(const QString &text, int timeout_ms);

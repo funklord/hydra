@@ -29,6 +29,8 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QMenu>
+#include <QStatusBar>
+#include <QTemporaryDir>
 #include <QMenuBar>
 #include <QContextMenuEvent>
 #include <QHash>
@@ -211,7 +213,7 @@ int main(int argc, char *argv[]) {
 		                   .arg(a->text().remove('&')).arg(n));
 	}
 
-	section("the two importers are together");
+	section("what other browsers have is in one place");
 	{
 		QMenu *f = menu_named(bar, "File");
 		QMenu *imp = nullptr;
@@ -222,11 +224,33 @@ int main(int argc, char *argv[]) {
 		check(imp != nullptr, "File has an Import submenu");
 		if (imp) {
 			const QStringList it = items_of(imp);
-			check(it.size() == 2 &&
-			      !it.filter(QRegularExpression("Firefox")).isEmpty() &&
-			      !it.filter(QRegularExpression("Chromium")).isEmpty(),
-			      "holding Firefox and Chromium and nothing between them");
+			check(!it.filter("Bookmarks from a File").isEmpty() && !it.filter("Tree as Bookmarks").isEmpty(),
+			      "holding a bookmarks file, in and out");
+			check(!it.filter("Firefox").isEmpty() && !it.filter("Chromium").isEmpty(),
+			      "and Firefox's and Chromium's tabs");
 		}
+	}
+
+	section("a bookmarks file, in and out");
+	{
+		QTemporaryDir dir;
+		const QString in = dir.filePath("bookmarks.html"), out = dir.filePath("out.html");
+		QFile f(in);
+		if (f.open(QIODevice::WriteOnly))
+			f.write("<DL><DT><H3>Kept</H3><DL><DT><A HREF=\"https://kept.example/\">A page</A>"
+			        "<DT><A HREF=\"javascript:1\">A script</A></DL></DL>");
+		f.close();
+		check(w.import_bookmarks(in), "it is read");
+		const QString said = w.findChild<QStatusBar *>()->currentMessage();
+		check(said.contains("bookmarks.html") && said.contains("1 left out"), "and says so: " + said);
+		check(w.export_bookmarks(out), "the tree is written");
+		QFile g(out);
+		const QByteArray html = g.open(QIODevice::ReadOnly) ? g.readAll() : QByteArray();
+		check(html.contains("Bookmarks from bookmarks.html</H3>") && html.contains("HREF=\"https://kept.example/\""),
+		      "with what was read in it");
+		const bool    read_nothing = !w.import_bookmarks(dir.filePath("none.html"));
+		const QString why          = w.findChild<QStatusBar *>()->currentMessage();
+		check(read_nothing && why.contains("none.html"), "a file that is not there says so: " + why);
 	}
 
 	section("Tools groups rather than lists");

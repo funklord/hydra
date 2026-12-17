@@ -72,6 +72,7 @@ the suites below are worth more than their pass counts suggest.
 | `test_bundle` | every setting through one INI file and back, and the refusals — an import that quietly applies nothing looks exactly like one that worked |
 | `test_theme` | which colour scheme the desktop is in: `decide()` over what each source said, including the combination this machine produces, where Qt's own answer is `Unknown` |
 | `test_session` | reading another browser's open tabs off disk: the mozlz4 container, both LZ4 decoders against a *reference implementation* on this machine's real Firefox session, and the profiles.ini trap where `Default=1` names a stub; the poller, driven against a real file rewritten underneath it; and the Chromium SNSS replay, against both a live session and a log the suite builds itself, its bytes read by what situ generated from `src/wire/session_file.situ` |
+| `test_bookmarks` | a browser's bookmarks file in and out of the tree: folders, names, dates and tags, what is left out, and damaged and very deep files |
 | `test_spelling` | which dictionaries are used for the system's languages, and the choice as it is kept: following writes nothing |
 | `test_private_session` | a private window's directory: what comes along and what does not, a protection that cannot be copied refusing the window, and the sweep taking a killed one's and no open one's |
 | `test_phone_link` | the link to a phone: what is a number to call, whose key an offer carries, and with `hydra-link` built a whole pairing and call over loopback, the suite playing the phone |
