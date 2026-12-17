@@ -1,5 +1,7 @@
 #include "page_pane.h"
 
+#include "qtkit/qtkit_plain.h"
+
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QStyle>
@@ -16,6 +18,8 @@ page_pane::page_pane(bool closable, QWidget *parent) : QWidget(parent) {
 	auto *row = new QHBoxLayout(m_strip);
 	row->setContentsMargins(8, 2, 2, 2);
 	m_title = new QLabel(m_strip);
+	// The page names itself: "<h1>..." is words, not a heading for Qt to draw.
+	m_title->setTextFormat(Qt::PlainText);
 	m_title->setObjectName("pane_title");
 	m_title->setTextFormat(Qt::PlainText);   // it is the page's
 	// A long title does not widen the pane.
@@ -58,7 +62,7 @@ void page_pane::set_strip(bool shown) { m_strip->setVisible(shown); }
 
 void page_pane::set_title(const QString &title) {
 	m_title->setText(title);
-	m_title->setToolTip(title);
+	m_title->setToolTip(qtkit_plain_tip(title));
 }
 
 void page_pane::set_active(bool on) {

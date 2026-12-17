@@ -3,6 +3,7 @@
 // are about, and neither is put to sleep, lost or left behind by what closes,
 // deletes or fills the screen.
 #include "node.h"
+#include "page_pane.h"
 #include "shell_fixture.h"
 #include "tab_tree_model.h"
 
@@ -97,6 +98,15 @@ int main(int argc, char **argv) {
 	check(shown() == "two | one", "the tab seen before comes beside this one: " + shown());
 	check(qAbs(in_main()->width() - in_side()->width()) < 40, QString("at half the width each: %1, %2").arg(in_main()->width()).arg(in_side()->width()));
 	check(address->text().endsWith("/one"), "and is in front: " + address->text());
+	{
+		// A page's title is the page's words: one like markup is shown as it is.
+		page_pane *pane = w.findChildren<page_pane *>().value(0);
+		QLabel    *label = pane ? pane->findChild<QLabel *>() : nullptr;
+		if (pane)
+			pane->set_title("<h1>Big</h1><img src=x>");
+		check(label && label->textFormat() == Qt::PlainText && label->text() == "<h1>Big</h1><img src=x>",
+		      "a title like markup is words: " + (label ? label->text() : QString("no label")));
+	}
 	if (const QString keep = qEnvironmentVariable("HYDRA_TRY_SHOT"); !keep.isEmpty())
 		w.grab().save(keep);
 

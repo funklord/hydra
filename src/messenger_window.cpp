@@ -210,6 +210,8 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	rv->setContentsMargins(0, 0, 0, 0);
 	auto *head = new QHBoxLayout;
 	m_title = new QLabel(right);
+	// A group is named by its members, and a name like markup stays words.
+	m_title->setTextFormat(Qt::PlainText);
 	QFont bold = m_title->font();
 	bold.setBold(true);
 	if (bold.pointSizeF() > 0)
