@@ -1924,6 +1924,7 @@ void android_view::reload() {
 // reason to block the Qt thread on Android's UI thread -- the deadlock this
 // file already met once.
 void android_view::apply_settings(const view_settings &s) {
+	m_applied = s;
 	if (!m_native)
 		return;
 	QJniObject::callStaticMethod<void>(

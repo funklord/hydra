@@ -132,6 +132,7 @@ OBJSETS_SOURCES = \
 	test/live/try_inspect.cpp \
 	test/live/try_investigate.cpp \
 	test/live/try_keepass.cpp \
+	test/live/try_kiosk.cpp \
 	test/live/try_list_read.cpp \
 	test/live/try_lock.cpp \
 	test/live/try_look.cpp \
@@ -8770,6 +8771,30 @@ OBJS_try_keepass = \
 	$(BUILD_DIR)/app/credential_store.o \
 	$(BUILD_DIR)/app/box_crypto.o \
 	$(BUILD_DIR)/app/keepass_protocol.o
+
+OBJS_try_kiosk = \
+	$(BUILD_DIR)/app/policy_engine.o \
+	$(BUILD_DIR)/app/request_filter.o \
+	$(BUILD_DIR)/app/kiosk_controller.o \
+	$(BUILD_DIR)/app/qtwebengine_factory.o \
+	$(BUILD_DIR)/moc/moc_policy_engine.o \
+	$(BUILD_DIR)/app/stored_cookies.o \
+	$(BUILD_DIR)/app/qtwebengine_view.o \
+	$(BUILD_DIR)/app/network_rules.o \
+	$(BUILD_DIR)/app/qtwebengine_interceptor.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_interceptor.o \
+	$(BUILD_DIR)/app/filter_list.o \
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/site_rules.o \
+	$(BUILD_DIR)/app/scheme_rules.o \
+	$(BUILD_DIR)/app/console_log.o \
+	$(BUILD_DIR)/app/webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_webauth_dialog.o \
+	$(BUILD_DIR)/moc/moc_qtwebengine_view.o \
+	$(BUILD_DIR)/moc/moc_web_view_backend.o \
+	$(BUILD_DIR)/app/fingerprint_noise.o \
+	$(BUILD_DIR)/app/policy.o \
+	$(BUILD_DIR)/moc/moc_kiosk_controller.o
 
 OBJS_try_list_read = \
 	$(BUILD_DIR)/app/policy_engine.o \

@@ -18,6 +18,12 @@ hydra-browser (0.72-038) unstable; urgency=medium
   * A tab playing sound, or in a call, is not put to sleep when others are
     opened, and its row shows a speaker.
   * The tree shows each site's own icon.
+  * Tools > Media > Watch in Player (Ctrl+Shift+W): the page's best stream.
+  * The shield says how many requests were blocked on the page.
+  * Kiosk mode: it no longer goes home while somebody is using it, starts at
+    its home page, keeps the site's own settings, opens links to new windows,
+    hides the pointer over the page, and fills a screen with no window
+    manager. New: "Only to look at", where nothing reaches the page.
 
  -- Nabeel Sowan <nabeel@vibes.se>  Wed, 16 Dec 2026 03:38:31 +0100
 

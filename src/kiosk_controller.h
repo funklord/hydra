@@ -89,6 +89,7 @@ private:
 	void relayout();
 	void reset_idle_timer();
 	void set_cursor_hidden(bool hidden);
+	bool on_stage(const QWidget *w) const;
 	void teardown_geometric();
 	// `why` names the moment -- entering, idle, leaving -- so a log line from
 	// an unattended screen says which of the three fired.
@@ -105,6 +106,7 @@ private:
 	QTimer                    *m_idle_timer = nullptr;
 	// Whether this session pinned the screen, so leaving unpins only then.
 	bool m_pinned = false;
+	bool m_cursor_hidden = false;   // ours to give back, and only then
 
 	// Geometric-scale path only.
 	QGraphicsScene       *m_scene = nullptr;

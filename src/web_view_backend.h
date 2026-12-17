@@ -183,6 +183,9 @@ public:
 	virtual bool can_show_html() const { return false; }
 
 	virtual void apply_settings(const view_settings &s) = 0;
+	// What was last applied, for changing one of them and leaving the site's
+	// own choices as they are.
+	virtual view_settings applied_settings() const { return {}; }
 	virtual void set_permission_decider(permission_decider fn) = 0;
 
 	// Which screen or window a page may capture, chosen by the person.

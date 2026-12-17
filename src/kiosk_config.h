@@ -29,6 +29,9 @@ struct kiosk_config {
 	int  idle_reset_seconds = 0;      // 0 = off
 	bool watchdog = true;             // reload if the render process dies
 	bool allow_escape = true;         // false = locked down; Esc will not exit
+	// **Nothing a visitor does reaches the page**: a sign, not a terminal.
+	// Esc still leaves where that is allowed.
+	bool disable_input = false;
 	// F leaves too, as in mplayer and most players, when the page did not
 	// use the key. Set only by a page's fullscreen while that went through
 	// the stage; since 2026-12-15 it never does (#page-fullscreen-in-place),

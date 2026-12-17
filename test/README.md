@@ -454,6 +454,7 @@ site nobody controls.
 |---|---|---|
 | `try_cookies` | nothing | the cookie filter, first- and third-party, over HTTP and TLS |
 | `try_spelling` | an English dictionary (Debian: hunspell-en-us) | a misspelled word typed into the real engine is offered the right one, and none with checking off |
+| `try_kiosk` | nothing | a kiosk with somebody at it: using the page puts off the return home, its home and the site's settings on entering, new-window links, the pointer, input turned off |
 | `try_tab_use` | nothing | a tab playing sound outlives the limit on loaded tabs and shows a speaker, a site's icon is on its rows, a page's Copy button copies and a page by itself does not |
 | `try_inspect` | nothing | Inspect on a page's element opens the developer tools on it, one window a tab, gone with the tab |
 | `private_window.py` | Xvfb | a private window leaves nothing: the real program in a home of its own, every file there compared before and after, an ordinary run as the control |

@@ -1211,6 +1211,7 @@ void qtwebengine_view::apply_script_setting() {
 }
 
 void qtwebengine_view::apply_settings(const view_settings &s) {
+	m_applied = s;
 	m_settings = s;
 	apply_script_setting();
 	QWebEngineSettings *set = m_page->settings();

@@ -236,6 +236,7 @@ private:
 	QCheckBox *m_dog    = nullptr;
 	QCheckBox *m_escape = nullptr;
 	QCheckBox *m_clear  = nullptr;
+	QCheckBox *m_no_input = nullptr;
 };
 
 kiosk_page::kiosk_page() {
@@ -391,6 +392,14 @@ kiosk_page::kiosk_page() {
 	  "it — not because it is a normal thing to switch on."),
 	  m_escape, this));
 
+	m_no_input = new QCheckBox(this);
+	m_no_input->setObjectName("kiosk_no_input");
+	v->addWidget(settings_row(
+	  tr("Only to look at"),
+	  tr("Clicks, touches, keys and scrolling do not reach the page: for a sign or a departure board, where a passing "
+	     "hand should change nothing. Esc still leaves, unless that is turned off above."),
+	  m_no_input, this));
+
 	m_clear = new QCheckBox(this);
 	m_clear->setObjectName("kiosk_clear");
 	v->addWidget(settings_row(
@@ -424,6 +433,7 @@ void kiosk_page::load(const kiosk_config &c) {
 	m_idle->setValue(c.idle_reset_seconds);
 	m_dog->setChecked(c.watchdog);
 	m_escape->setChecked(c.allow_escape);
+	m_no_input->setChecked(c.disable_input);
 	m_clear->setChecked(c.clear_between_sessions);
 }
 
@@ -444,6 +454,7 @@ kiosk_config kiosk_page::chosen() const {
 	c.idle_reset_seconds = m_idle->value();
 	c.watchdog = m_dog->isChecked();
 	c.allow_escape = m_escape->isChecked();
+	c.disable_input = m_no_input->isChecked();
 	c.clear_between_sessions = m_clear->isChecked();
 	return c;
 }

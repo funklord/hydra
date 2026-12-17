@@ -1829,13 +1829,38 @@ while getting there, both now handled:
   kiosk while its children still exist.
 
 **The off-the-record profile** of §8 is a private window's (#private-window):
-kiosk mode entered from one leaves no trace. **Not done from §8:**
-`disableInput`, and an escape *gesture* as opposed to the flag. ~~And any
+kiosk mode entered from one leaves no trace. **`disableInput`** is Settings >
+Kiosk > *Only to look at* (#kiosk-in-use). **Not done from §8:** an escape *gesture* as opposed to the flag. ~~And any
 settings UI — `kiosk_config` is currently code-level defaults with no way to
 edit it from the app.~~ **That one was built** — see "Kiosk, which nobody could
 configure" below. This line went on claiming otherwise for as long as the
 section describing the fix sat a thousand lines further down, which is the third
 time this file has contradicted itself about work it records elsewhere.
+
+### A kiosk with somebody at it (2026-12-17) {#kiosk-in-use}
+
+Status:  settled 2026-12-17
+Decides: kiosk-in-use
+
+Every check of kiosk mode had used a view that stands in for the engine. The
+first on the real one, `try_kiosk`, found six things a person would meet:
+
+- **The return home fired while the page was being used.** The timer
+  restarted on what reached the stage, and the engine's widget keeps the
+  clicks and the scrolling it is given. Anything done in the stage counts now.
+- **It did not start at its home page**, which Settings says it does, but at
+  whatever tab was open; and as the return is off by default, it stayed there.
+- **The site's own settings were replaced by the built-in ones** on entering:
+  scripts on where the shield has them off. Only the scrollbars change now.
+- **A link to a window of its own did nothing.** It opens in the one there is.
+- **The pointer was hidden over the stage and not over the page**, which sets
+  its own.
+- **With no window manager, as a bare kiosk runs, the page was 100 by 30
+  pixels.** The stage is given the screen's size as well as asking for it.
+
+And what the design had and the code did not: a screen only to look at
+(`disable_input`), where nothing a hand does reaches the page. Such a hand
+does not put off the return home either; Esc leaves if it may.
 
 ### A page's fullscreen, in its own window (2026-12-11) {#page-fullscreen-in-place}
 
@@ -30889,6 +30914,32 @@ a machine short of memory has lowered the limit, as Chromium has it. Suspend
 on the tab's menu still does it. The row sound comes from shows a speaker.
 
 Found by asking which of the engine's signals nothing here listened to.
+
+### Watch, by a key (2026-12-17) {#watch-key}
+
+Status:  settled 2026-12-17
+Decides: watch-key
+
+The design's default action (sec 11.3) had no way to it but the list: Tools >
+Media > Watch in Player, Ctrl+Shift+W. It opens Find Media, waits for a
+lookup of the page where one is running, and hands the player the best
+picture up to the height a save takes, or else what detection puts first;
+the window says what was opened or why nothing was. `primary_for` had been
+written for this and was called by nothing. **Not built**: a site set to
+always open the player by itself, which the design also names; a window
+appearing unasked is worse than a key.
+
+### How much was blocked on this page (2026-12-17) {#blocked-count}
+
+Status:  settled 2026-12-17
+Decides: blocked-count
+
+The design's count badge (sec 7.4), on the shield and in its tooltip: how
+many requests were stopped on the page in front, stand-ins among them. It is
+the one sign, on a page that looks right, that blocking works. Counted by
+page in `filter_signals`, afresh as the page is left or loaded again; two
+tabs on one address share a count. Told to the window once per burst, since
+a page can have hundreds refused in a second.
 
 ### A site's own icon in the tree (2026-12-16) {#site-icons}
 

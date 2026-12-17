@@ -279,6 +279,7 @@ public:
 	// written down beside the definitions and in `HydraWebView.applySettings`
 	// -- including the one that is deliberately still not honoured.
 	void apply_settings(const view_settings &s) override;
+	view_settings applied_settings() const override { return m_applied; }
 	QString page_title() const override { return m_title; }
 	void stop() override;
 	void exit_fullscreen() override;
@@ -468,6 +469,7 @@ private:
 	// with a top-frame relay, so on the phone the whole mechanism existed and
 	// was never in the frame it was written for.
 	QList<bool>    m_script_frames;
+	view_settings m_applied;
 };
 
 // The factory half. Same shape as the desktop one, so `main()` differs by two

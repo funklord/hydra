@@ -62,6 +62,7 @@ public:
 	void show_html(const QString &html, const QUrl &base) override;
 	bool can_show_html() const override { return m_view != nullptr; }
 	void apply_settings(const view_settings &s) override;
+	view_settings applied_settings() const override { return m_applied; }
 	void apply_script_setting();
 	void set_permission_decider(permission_decider fn) override;
 	void set_capture_chooser(capture_chooser fn) override;
@@ -178,4 +179,5 @@ private:
 	// likes over a window nobody can reach. Same guard, same reason, as
 	// `m_printing` above.
 	bool m_prompting = false;
+	view_settings m_applied;
 };

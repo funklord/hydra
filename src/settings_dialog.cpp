@@ -197,6 +197,7 @@ kiosk_config kiosk() {
 	// It deletes the browser's cookies -- see `kiosk_config` for why that is
 	// asked for rather than assumed.
 	c.clear_between_sessions = st.value("clearBetweenSessions", false).toBool();
+	c.disable_input = st.value("disableInput", false).toBool();
 	st.endGroup();
 	return c;
 }
@@ -220,6 +221,7 @@ void set_kiosk(const kiosk_config &c) {
 	store_choice(st, "idleReset", c.idle_reset_seconds, d.idle_reset_seconds);
 	store_choice(st, "watchdog", c.watchdog, d.watchdog);
 	store_choice(st, "allowEscape", c.allow_escape, d.allow_escape);
+	store_choice(st, "disableInput", c.disable_input, d.disable_input);
 	store_choice(st, "clearBetweenSessions", c.clear_between_sessions,
 	             d.clear_between_sessions);
 	store_choice(st, "alignH", axis_h(c.alignment), axis_h(d.alignment));

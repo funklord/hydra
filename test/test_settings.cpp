@@ -2999,6 +2999,7 @@ int main(int argc, char **argv) {
 		c.watchdog = false;
 		c.allow_escape = false;
 		c.clear_between_sessions = true;
+		c.disable_input = true;
 		settings_store::set_kiosk(c);
 
 		const kiosk_config back = settings_store::kiosk();
@@ -3013,6 +3014,7 @@ int main(int argc, char **argv) {
 		check(back.idle_reset_seconds == c.idle_reset_seconds, "the idle reset");
 		check(back.watchdog == c.watchdog, "the watchdog");
 		check(back.allow_escape == c.allow_escape, "whether Esc leaves");
+		check(back.disable_input, "a screen only to look at stays one");
 		check(back.clear_between_sessions == c.clear_between_sessions,
 		      "clearing between sessions");
 
@@ -3029,7 +3031,7 @@ int main(int argc, char **argv) {
 		// is precisely how `alignment` went nine years' worth of settings
 		// without being stored. This fails to compile when the struct grows,
 		// and says what to do.
-		static_assert(sizeof(kiosk_config) == 40,
+		static_assert(sizeof(kiosk_config) == 48,
 		               "kiosk_config gained or lost a field: store it in "
 		               "kiosk()/set_kiosk, offer it on the kiosk page, and "
 		               "add it to the round trip above");

@@ -102,8 +102,10 @@ bool kiosk_controller::enter(web_view_backend *view, QWidget *restore_to) {
 	w->setContextMenuPolicy(Qt::NoContextMenu);
 	w->show();
 
-	// Scrollbars off; the rest of the page policy is untouched.
-	view_settings s;
+	// Scrollbars off; the rest of the page policy is untouched. From what the
+	// view has: a fresh set here turned scripts on for a site they are off for
+	// and popups off for one allowed them.
+	view_settings s = view->applied_settings();
 	s.scrollbars = false;
 	view->apply_settings(s);
 
@@ -115,8 +117,25 @@ bool kiosk_controller::enter(web_view_backend *view, QWidget *restore_to) {
 		});
 	}
 
+	// **A link that opens a window of its own opens here**, since the visitor
+	// has no other: the shell makes tabs, and is hidden, so it did nothing.
+	// Only a click's; a page opening windows by itself still gets none.
+	connect(view, &web_view_backend::new_window_requested, this,
+	        [this](const QUrl &url, bool user_initiated, bool, web_view_backend **adopt) {
+		if (!user_initiated || !m_view || (adopt && *adopt) || !url.isValid())
+			return;
+		qInfo("kiosk: a link to a new window opens in the one there is");
+		// After the engine is done asking.
+		QMetaObject::invokeMethod(this, [this, url] {
+			if (m_view)
+				m_view->load(url);
+		}, Qt::QueuedConnection);
+	});
+
 	if (m_config.home.isEmpty())
 		m_config.home = view->url();
+	else if (m_config.home != view->url())
+		view->load(m_config.home);   // where it starts, as Settings says
 
 	// **Before the screen goes public, not after.** Whoever set the kiosk up
 	// was signed in to their own accounts a moment ago, in the same profile
@@ -124,6 +143,12 @@ bool kiosk_controller::enter(web_view_backend *view, QWidget *restore_to) {
 	// is the same leak as leaving the last visitor's session for the next one.
 	forget_session("entering");
 
+	// The screen's size given, and not only asked for: filling the screen is
+	// the window manager's to do, and a bare kiosk runs without one, where the
+	// page was 100 by 30 pixels in a corner.
+	if (const QScreen *on = restore_to && restore_to->window()->screen() ? restore_to->window()->screen()
+	                                                                     : QGuiApplication::primaryScreen())
+		m_stage->setGeometry(on->geometry());
 	m_stage->showFullScreen();
 #ifdef Q_OS_ANDROID
 	// **A locked kiosk is pinned** (sec 19.5): Esc and Back already cannot
@@ -220,9 +245,11 @@ void kiosk_controller::exit() {
 
 	if (m_view) {
 		disconnect(m_view, &web_view_backend::render_process_gone, this, nullptr);
+		disconnect(m_view, &web_view_backend::new_window_requested, this, nullptr);
 		m_view->set_zoom_factor(1.0);
 
-		view_settings s;   // defaults restore scrollbars
+		view_settings s = m_view->applied_settings();
+		s.scrollbars = true;
 		m_view->apply_settings(s);
 
 		// Ask for the widget *after* the scene has let go of it rather than
@@ -366,26 +393,62 @@ void kiosk_controller::reset_idle_timer() {
 }
 
 void kiosk_controller::set_cursor_hidden(bool hidden) {
-	if (!m_stage)
+	// **Over everything, not on the stage.** The engine sets the pointer its
+	// page asks for on a widget of its own, above the stage's, so a hidden one
+	// was back as soon as it moved over the page.
+	if (hidden == m_cursor_hidden)
 		return;
+	m_cursor_hidden = hidden;
 	if (hidden)
-		m_stage->setCursor(Qt::BlankCursor);
+		QGuiApplication::setOverrideCursor(Qt::BlankCursor);
 	else
-		m_stage->unsetCursor();
+		QGuiApplication::restoreOverrideCursor();
+}
+
+static bool is_input(QEvent::Type t) {
+	switch (t) {
+		case QEvent::KeyPress: case QEvent::KeyRelease: case QEvent::ShortcutOverride:
+		case QEvent::InputMethod:
+		case QEvent::MouseButtonPress: case QEvent::MouseButtonRelease: case QEvent::MouseButtonDblClick:
+		case QEvent::MouseMove: case QEvent::Wheel: case QEvent::ContextMenu:
+		case QEvent::TouchBegin: case QEvent::TouchUpdate: case QEvent::TouchEnd: case QEvent::NativeGesture:
+		case QEvent::TabletPress: case QEvent::TabletMove: case QEvent::TabletRelease:
+		case QEvent::DragEnter: case QEvent::DragMove: case QEvent::Drop:
+			return true;
+		default:
+			return false;
+	}
+}
+
+// In the stage, or in a window opened from it: a page's list of choices is one.
+bool kiosk_controller::on_stage(const QWidget *w) const {
+	for (; w; w = w->parentWidget())
+		if (w == m_stage)
+			return true;
+	return false;
 }
 
 bool kiosk_controller::eventFilter(QObject *obj, QEvent *e) {
 	// The application-wide half: Esc and F11, for anything in the stage, before
 	// whatever has the focus can keep them.
 	if (obj != m_stage) {
-		if (e->type() == QEvent::KeyPress && m_stage && m_config.allow_escape) {
-			auto *w = qobject_cast<QWidget *>(obj);
+		const bool act = is_input(e->type());
+		if (!act || !m_stage || !on_stage(qobject_cast<QWidget *>(obj)))
+			return QObject::eventFilter(obj, e);
+		if (e->type() == QEvent::KeyPress && m_config.allow_escape) {
 			const int k = static_cast<QKeyEvent *>(e)->key();
-			if (w && w->window() == m_stage && (k == Qt::Key_Escape || k == Qt::Key_F11)) {
+			if (k == Qt::Key_Escape || k == Qt::Key_F11) {
 				exit();
 				return true;
 			}
 		}
+		// **Somebody is at the page.** The engine's own widget takes what it
+		// is given, so none of this reached the stage, and a visitor who was
+		// clicking and scrolling was sent home in the middle of it (measured,
+		// 2026-12-17). Not counted where input is off: it is not used then.
+		if (m_config.disable_input)
+			return true;
+		reset_idle_timer();
 		return QObject::eventFilter(obj, e);
 	}
 
@@ -411,12 +474,14 @@ bool kiosk_controller::eventFilter(QObject *obj, QEvent *e) {
 				exit();
 				return true;
 			}
-			reset_idle_timer();
+			if (!m_config.disable_input)
+				reset_idle_timer();
 			break;
 		}
 		case QEvent::MouseMove:
 		case QEvent::MouseButtonPress:
-			reset_idle_timer();
+			if (!m_config.disable_input)
+				reset_idle_timer();
 			break;
 		// Back in front: the keys go to the page again, so Esc reaches the
 		// application's filter above from a widget in the stage.
