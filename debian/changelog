@@ -1,3 +1,14 @@
+hydra-browser (0.72-040) unstable; urgency=medium
+
+  * Bookmarks: File > Import and Export reads the file any browser exports
+    into a folder of its own, and writes the tree as one any browser imports.
+  * The local AI model may be llama.cpp's server, or another with OpenAI's
+    API, as well as Ollama.
+  * Tools > Ad Blocking holds the tools for what the blocking missed.
+  * What the VPN route for downloads is sent is read by a checked schema.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Thu, 17 Dec 2026 15:01:57 +0100
+
 hydra-browser (0.72-039) unstable; urgency=medium
 
   * Text typed and not sent is not lost: a tab holding some is not put to
