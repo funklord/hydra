@@ -21,6 +21,7 @@
 #include "download_manager.h"
 
 #include <QApplication>
+#include <QLayout>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QFile>
@@ -62,6 +63,7 @@ static void spin(int ms) {
 int main(int argc, char **argv) {
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	QApplication app(argc, argv);
+	theme::install_icon_style();   // as main() does: it holds the margins
 
 	// Never the user's real configuration.
 	QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -89,6 +91,33 @@ int main(int argc, char **argv) {
 	check(cats->item(0)->text().startsWith("Privacy"),
 	      "privacy comes first — it is the page about what the browser refuses "
 	      "to do on your behalf; the rest are conveniences");
+
+	section("a row is no taller than what is in it");
+	{
+		// The holder, 2026-12-17: windows "much taller than they'd normally
+		// be" (project.md #compact). A row is as tall as its words or its
+		// control, and the space to the next is under a third of a line.
+		QWidget *privacy = dlg.findChild<QWidget *>("page_privacy");
+		const QList<QComboBox *> picks = privacy ? privacy->findChildren<QComboBox *>() : QList<QComboBox *>();
+		int rows = 0, worst = 0, above = 0;
+		for (QComboBox *pick : picks) {
+			QWidget *row = pick->parentWidget();
+			if (!row->layout())
+				continue;
+			int inside = pick->height();
+			int words = 0;
+			for (QLabel *l : row->findChildren<QLabel *>(QString(), Qt::FindDirectChildrenOnly))
+				words += l->heightForWidth(l->width()) > 0 ? l->heightForWidth(l->width()) : l->height();
+			inside = qMax(inside, words + 2);
+			++rows;
+			worst = qMax(worst, row->height() - inside);
+			above = qMax(above, row->layout()->contentsMargins().top() + row->layout()->contentsMargins().bottom());
+		}
+		const int between = above + privacy->layout()->spacing();
+		check(rows > 10 && worst <= 4 && between <= pages->fontMetrics().height() / 2,
+		      QString("%1 rows, at most %2 px more than they hold, %3 px from one to the next")
+		          .arg(rows).arg(worst).arg(between));
+	}
 
 	section("a value longer than its box shows its beginning");
 	{

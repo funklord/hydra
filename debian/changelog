@@ -3,6 +3,8 @@ hydra-browser (0.72-039) unstable; urgency=medium
   * Text typed and not sent is not lost: a tab holding some is not put to
     sleep when others are opened, and a page that says it has unsaved changes
     is asked about before its tab is closed or Hydra quit.
+  * Less empty space between and around what is in the windows, Settings
+    most of all.
   * Facebook is not loaded in the background for somebody who has not used
     Messenger in Hydra, nor again and again once signed out.
   * hydra --messages --read asks Facebook for far less, and slowly: only what

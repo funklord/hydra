@@ -74,6 +74,21 @@
 #include <QVBoxLayout>
 
 namespace {
+// The room round a page, a heading and a row (project.md #compact): a
+// finger's on a phone, a mouse's elsewhere. The right side of a page is wider,
+// as the scroll bar is there.
+#ifdef Q_OS_ANDROID
+constexpr QMargins k_page_margins(16, 12, 22, 16);
+constexpr int k_heading_above = 14;
+constexpr int k_row_around = 6;
+#else
+constexpr QMargins k_page_margins(8, 4, 12, 4);
+constexpr int k_heading_above = 6;
+constexpr int k_row_around = 1;
+#endif
+}  // namespace
+
+namespace {
 
 QSettings open_settings() {
 	// Explicit scope rather than relying on application metadata, so where this
@@ -935,7 +950,7 @@ settings_dialog::settings_dialog(player_launcher *players,
 		// mistaken for clipping here, and the difference is a margin rather
 		// than a layout fault.
 		if (QLayout *lay = page->layout())
-			lay->setContentsMargins(16, 12, 22, 16);
+			lay->setContentsMargins(k_page_margins);
 		return area;
 	};
 	// Privacy first, because it is the one page that is about what the browser
@@ -1189,8 +1204,8 @@ QLabel *dim_label(const QString &text, QWidget *parent) {
 QWidget *section_heading(const QString &text, QWidget *parent) {
 	auto *holder = new QWidget(parent);
 	auto *v = new QVBoxLayout(holder);
-	v->setContentsMargins(0, 14, 0, 4);
-	v->setSpacing(4);
+	v->setContentsMargins(0, k_heading_above, 0, 2);
+	v->setSpacing(2);
 	auto *title = new QLabel(text, holder);
 	QFont f = title->font();
 	f.setBold(true);
@@ -1238,7 +1253,7 @@ QWidget *settings_row(const QString &title, const QString &help,
                        QWidget *control, QWidget *parent, bool wide) {
 	auto *row = new QWidget(parent);
 	auto *h = new QHBoxLayout(row);
-	h->setContentsMargins(0, 6, 0, 6);
+	h->setContentsMargins(0, k_row_around, 0, k_row_around);
 	h->setSpacing(12);
 
 	auto *text_col = new QVBoxLayout;

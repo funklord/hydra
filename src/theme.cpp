@@ -613,6 +613,27 @@ public:
 	}
 #endif
 
+#ifndef Q_OS_ANDROID
+	// **As compact as the desktop's own programs** (holder, 2026-12-17: "all
+	// the widgets are much taller than they'd normally be"; project.md
+	// #compact). The controls are the height TDE's are; what was not is the
+	// nine pixels round every layout and six between, met again in each page
+	// inside a page. A phone keeps its own.
+	int pixelMetric(PixelMetric metric, const QStyleOption *opt, const QWidget *w) const override {
+		switch (metric) {
+		case PM_LayoutLeftMargin:
+		case PM_LayoutTopMargin:
+		case PM_LayoutRightMargin:
+		case PM_LayoutBottomMargin:
+		case PM_LayoutHorizontalSpacing:
+		case PM_LayoutVerticalSpacing:
+			return 4;
+		default:
+			return QProxyStyle::pixelMetric(metric, opt, w);
+		}
+	}
+#endif
+
 	QPixmap generatedIconPixmap(QIcon::Mode mode, const QPixmap &pixmap,
 	                               const QStyleOption *opt) const override {
 		if (mode != QIcon::Disabled || pixmap.isNull())

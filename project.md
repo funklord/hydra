@@ -31040,6 +31040,24 @@ answer in four seconds is let go. Its view has no request to close, so there
 a page that warns is still not asked. **Not covered**: Suspend chosen from
 the menu.
 
+### Windows as compact as the desktop's own (2026-12-17) {#compact}
+
+Status:  settled 2026-12-17
+Decides: compact
+
+The holder: "all the widgets are much taller than they'd normally be, wasting
+space and decreasing readability", with TDE's programs as the model. Rendered
+beside kcontrol and ksysguard at their font, the controls were already the
+height TDE's are, and so were the tree and the lists. The space between was
+not: nine pixels round every layout and six between, met again in each page
+inside a page, and in Settings eighteen between one row and the next.
+
+`icon_style`, which every window already has, says four and four; Settings
+has its own figures beside its includes. A row is now as tall as its words or
+its control, six pixels from the next, and the Privacy page shows half as
+much again. **A phone keeps its sizes**: the figures are per platform, not per
+width. `try_settings_ui` holds the rows to it.
+
 ### Facebook is loaded only for somebody who uses it (2026-12-17) {#messenger-quiet}
 
 Status:  settled 2026-12-17
