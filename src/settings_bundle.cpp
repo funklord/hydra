@@ -1,11 +1,15 @@
 #include "settings_bundle.h"
+
+#include "document_file.h"
 #include "filter_list.h"
 #include "policy.h"
 #include "policy_engine.h"
 
 #include <QFile>
 #include <QFileInfo>
+#include <QFile>
 #include <QSettings>
+#include <QTemporaryDir>
 #include <QStringList>
 #include <QVariant>
 
@@ -47,6 +51,20 @@ QString summary::describe() const {
 summary write(const QString &path, const policy_engine *policy_in,
                const filter_list *filters) {
 	summary out;
+	// **QSettings makes a file of its own beside the one it writes**, and what
+	// Android's picker gives has no beside: neither way worked on a phone
+	// (2026-12-17). So by a file of ours, and that given or taken whole.
+	if (document_file::is_document(path)) {
+		QTemporaryDir dir;
+		const QString here = dir.filePath(QStringLiteral("settings.ini"));
+		out = write(here, policy_in, filters);
+		QFile   made(here);
+		QString why;
+		if (out.ok() && (!made.open(QIODevice::ReadOnly) ||
+		                 !document_file::write(path, document_file::whole(made), &why)))
+			out.error = "Could not write the file: " + why;
+		return out;
+	}
 	if (path.isEmpty()) {
 		out.error = "No file name given.";
 		return out;
@@ -128,6 +146,17 @@ summary write(const QString &path, const policy_engine *policy_in,
 
 summary read(const QString &path, policy_engine *policy_out, filter_list *filters) {
 	summary out;
+	if (document_file::is_document(path)) {
+		QTemporaryDir dir;
+		const QString here = dir.filePath(QStringLiteral("settings.ini"));
+		QFile         given(path);
+		QString       why;
+		if (!given.open(QIODevice::ReadOnly) || !document_file::write(here, document_file::whole(given), &why)) {
+			out.error = "Could not read that file: " + (why.isEmpty() ? given.errorString() : why);
+			return out;
+		}
+		return read(here, policy_out, filters);
+	}
 	if (!QFileInfo::exists(path)) {
 		out.error = "No such file: " + path;
 		return out;

@@ -1293,6 +1293,10 @@ by KeePassXC's command line and the phone changing one file in turn:
   opened with "w"), so a shorter file kept the old one's end behind it. Cut to
   its length by hand. The export of the learned site rules had the same.
 
+The three are in `document_file`, for the tabs (#tab-bundle) and the settings
+file as well: QSettings makes a file of its own beside the one it writes, which
+a document has no place for, so the settings went by a file of Hydra's own.
+
 On the emulator (Android 15): made, eight entries added one by one with one of
 KeePassXC's in between, and KeePassXC read all ten.
 

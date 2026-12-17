@@ -3,6 +3,7 @@
 
 #include "qtkit/qtkit_wheel.h"
 #include "settings_dialog.h"
+#include "document_file.h"
 #include "download_manager.h"
 #include "download_route.h"
 #include "flow_layout.h"
@@ -2048,10 +2049,17 @@ void settings_dialog::restore_page_defaults(int page) {
 	update_custom_state();
 }
 
+// Android's picker goes by kinds of file and knows none of this one.
+#ifdef Q_OS_ANDROID
+static const char k_settings_files[] = "All files (*)";
+#else
+static const char k_settings_files[] = "Settings files (*.ini)";
+#endif
+
 void settings_dialog::export_settings() {
 	const QString path = QFileDialog::getSaveFileName(
 	  this, "Export settings", QDir::homePath() + "/hydra-settings.ini",
-	  "Settings files (*.ini)");
+	  k_settings_files);
 	if (path.isEmpty())
 		return;
 
@@ -2063,13 +2071,14 @@ void settings_dialog::export_settings() {
 	const settings_bundle::summary s =
 	  settings_bundle::write(path, m_policy, m_filters);
 	m_bundle_note->setText(
-	  s.ok() ? QString("Wrote %1 to %2.").arg(s.describe(), path)
+	  s.ok() ? QString("Wrote %1 to %2.")
+	             .arg(s.describe(), document_file::is_document(path) ? QFileInfo(path).fileName() : path)
 	         : QString("<b>%1</b>").arg(s.error.toHtmlEscaped()));
 }
 
 void settings_dialog::import_settings() {
 	const QString path = QFileDialog::getOpenFileName(
-	  this, "Import settings", QDir::homePath(), "Settings files (*.ini)");
+	  this, "Import settings", QDir::homePath(), k_settings_files);
 	if (path.isEmpty())
 		return;
 

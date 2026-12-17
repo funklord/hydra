@@ -550,7 +550,8 @@ OBJS_test_bundle = \
 	$(BUILD_DIR)/moc/moc_policy_engine.o \
 	$(BUILD_DIR)/moc/moc_cosmetic_filters.o \
 	$(BUILD_DIR)/app/policy.o \
-	$(BUILD_DIR)/app/scriptlets.o
+	$(BUILD_DIR)/app/scriptlets.o \
+	$(BUILD_DIR)/app/document_file.o
 
 OBJS_test_credstore = \
 	$(BUILD_DIR)/app/credential_store.o
