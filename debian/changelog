@@ -1,3 +1,12 @@
+hydra-browser (0.72-041) unstable; urgency=medium
+
+  * Passwords: Tools > Passwords > KeePass File opens a .kdbx file in Hydra
+    itself, without KeePassXC, or makes one: entries are found, copied, added,
+    changed and deleted, and pages filled from it. Try it on a copy first.
+  * The AI reorganizer leaves what was opened from a pinned tab under it.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Thu, 17 Dec 2026 17:50:15 +0100
+
 hydra-browser (0.72-040) unstable; urgency=medium
 
   * Bookmarks: File > Import and Export reads the file any browser exports
