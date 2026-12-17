@@ -100,7 +100,7 @@ int main(int argc, char **argv) {
 		const char *which = kind == ollama_stub::kind::chat ? "as llama.cpp's" : "with Ollama's list as well";
 		ollama_stub other;
 		other.is          = kind;
-		other.models      = { "qwen3-4b.gguf" };
+		other.models      = { "/models/qwen3-4b.gguf" };
 		other.chat_answer = QJsonDocument::fromJson(
 		  R"({"choices":[{"message":{"role":"assistant","reasoning_content":"hm","content":"four"}}]})").object();
 		const QUrl at(other.start());
@@ -116,21 +116,21 @@ int main(int argc, char **argv) {
 		};
 		ollama_provider p;
 		p.set_endpoint(at);
-		check(p.probe_now() && !p.is_ollama() && p.ready() && p.model() == "qwen3-4b.gguf",
+		check(p.probe_now() && !p.is_ollama() && p.ready() && p.model() == "/models/qwen3-4b.gguf",
 		      QString("%1: found, and its one model taken").arg(which));
-		check(p.name() == "Local model (qwen3-4b.gguf)" && !p.is_external(), "called what it is: " + p.name());
+		check(p.name() == "Local model (qwen3-4b.gguf)" && !p.is_external(), "called what it is, by its file's name: " + p.name());
 		p.set_sampling(0, 7);
 		const QString said = ask(p);
 		const QJsonArray turns = other.asked.value("messages").toArray();
 		check(said == "+four" && other.seen.last() == "/v1/chat/completions", "asked there, and answered: " + said);
 		check(turns.size() == 2 && turns[0].toObject().value("role") == "system" &&
 		      turns[0].toObject().value("content") == "be brief" && turns[1].toObject().value("content") == "2+2?" &&
-		      other.asked.value("model") == "qwen3-4b.gguf" && other.asked.value("stream") == false &&
+		      other.asked.value("model") == "/models/qwen3-4b.gguf" && other.asked.value("stream") == false &&
 		      other.asked.value("seed") == 7, "with both prompts, the model and the seed");
 
 		ollama_provider blind;   // the model check asks without probing
 		blind.set_endpoint(at);
-		blind.set_model("qwen3-4b.gguf");
+		blind.set_model("/models/qwen3-4b.gguf");
 		check(ask(blind) == "+four" && !blind.is_ollama(), "asked without a probe first, it finds its way");
 
 		other.chat_answer = QJsonDocument::fromJson(R"({"error":{"code":500,"message":"context is full"}})").object();
@@ -151,6 +151,24 @@ int main(int argc, char **argv) {
 		p.set_endpoint(QUrl(up));
 		check(p.probe_now() && p.is_ollama(), "and Ollama is still Ollama");
 		stub.generate_status = 404;
+	}
+
+	// **A real one**, where its address is given: llama.cpp's llama-server, say.
+	if (const QString real = qEnvironmentVariable("HYDRA_TRY_MODEL_SERVER"); !real.isEmpty()) {
+		section("a real server of OpenAI's API");
+		ollama_provider p;
+		p.set_endpoint(QUrl(real));
+		p.set_probe_timeout(10000);
+		const bool found = p.probe_now();
+		check(found && !p.is_ollama() && p.ready() && !p.model().isEmpty(), "found, with its model: " + p.name());
+		QString said;
+		QEventLoop loop;
+		QObject::connect(&p, &ai_provider::finished, &loop, [&](const QString &t) { said = "+" + t; loop.quit(); });
+		QObject::connect(&p, &ai_provider::failed, &loop, [&](const QString &t) { said = "-" + t; loop.quit(); });
+		QTimer::singleShot(300000, &loop, &QEventLoop::quit);
+		p.send("Answer with one word.", "What colour is a clear sky by day?");
+		loop.exec();
+		check(said.startsWith("+") && said.size() > 1, "and it answers: " + said.left(200));
 	}
 
 	section("at low load a smaller model of the same family answers");

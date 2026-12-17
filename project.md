@@ -1344,8 +1344,12 @@ which: nobody is asked to know.
 
 Held against a real model: Ollama has this API beside its own, and through a
 relay that hid Ollama's own paths, `llama3.2:3b` was found, named and answered.
-llama.cpp's server itself is not on this machine and has not been tried; the
-404 that `test_probe`'s stand-in gives is the one in its source.
+**And against llama.cpp's own server** (2026-12-17), built from the NAS's
+checkout (`~/nas/ai/llama.cpp`, its web page off) and started with Ollama's
+`llama3.2:3b` file: found, its model taken, and the question answered ("Blue.").
+It calls a model by the path it was started with, so the window shows the file's
+name and the server is asked by all of it. `HYDRA_TRY_MODEL_SERVER=<address>`
+runs that section of `test_probe` against any such server.
 
 ## One Hydra's tabs merged into another's (2026-12-17) {#tab-bundle}
 

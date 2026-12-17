@@ -62,10 +62,15 @@ QString ollama_provider::name() const {
 	// which the Settings page invites, and whose own timeout row talks about
 	// exactly that case four lines below the field.
 	// A lighter model answering at low load is named, with why.
+	// llama.cpp's server calls a model by the file it was started with, which
+	// is a path: the file's name says which, and the server is asked by all of it.
+	const auto shown = [](const QString &model) {
+		return model.contains(QLatin1Char('/')) ? model.section(QLatin1Char('/'), -1) : model;
+	};
 	const QString answering = answering_model();
 	const QString which = answering == m_model
-	  ? m_model
-	  : QString("%1, lighter than %2 at %3% load").arg(answering, m_model).arg(m_load);
+	  ? shown(m_model)
+	  : QString("%1, lighter than %2 at %3% load").arg(shown(answering), shown(m_model)).arg(m_load);
 	const QString what = endpoint_is_local(m_endpoint)
 	  ? QString(m_chat_api ? "Local model (%1" : "Local model (Ollama, %1").arg(which)
 	  : QString(m_chat_api ? "Model server on %1 (%2" : "Ollama on %1 (%2").arg(m_endpoint.host(), which);
