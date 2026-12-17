@@ -407,18 +407,18 @@ int main(int argc, char **argv) {
 					}
 				const auto text = [&](const char *id) { return row.value(id).value("text").toString(); };
 				const auto extra = [&](const char *id) { return row.value(id).value("extra").toObject(); };
-				check(text("c1") == "Anna sent 7 photos" && extra("c1").value("photo_count").toInt() == 7 &&
+				check(text("c1").isEmpty() && extra("c1").value("photo_count").toInt() == 7 &&
 				          text("c6").isEmpty(),
-				      QString("the photo buttons are not words, and the count is said (%1)").arg(text("c1")));
+				      QString("the photo buttons and their heading are not words, and the count is said (%1)").arg(text("c1")));
 				check(text("c2") == "Words of the line" && text("c3") == "Anna deleted a message" &&
 				          text("c7").isEmpty(),
 				      QString("a name heading on its own line is not the words (%1 / %2)")
 				          .arg(text("c2"), text("c3")));
 				const QJsonObject missed = extra("c4").value("call").toObject();
 				const QJsonObject held = extra("c5").value("call").toObject();
-				check(text("c4") == "Missed audio call" && missed.value("missed").toBool() &&
+				check(text("c4").isEmpty() && missed.value("missed").toBool() &&
 				          missed.value("kind").toString() == "audio" && !missed.contains("seconds"),
-				      QString("a missed call is fields, its clock and button gone (%1)").arg(text("c4")));
+				      QString("a missed call is fields and no words (%1)").arg(text("c4")));
 				// **And the window says the same** (holder, 2026-12-14: "weird
 				// 'Open photo' rows" -- the window cleaned its words apart from
 				// the export, and had not learned these).
@@ -448,7 +448,7 @@ int main(int argc, char **argv) {
 				          !messenger_cards::facebook_video(found.at(1)) &&
 				          !messenger_cards::facebook_video(QUrl("https://www.facebook.com/photo.php?fbid=1")),
 				      "and a Facebook video's page told from other links");
-				check(text("c5") == "Audio call" && !held.value("missed").toBool() &&
+				check(text("c5").isEmpty() && !held.value("missed").toBool() &&
 				          held.value("seconds").toInt() == 5340,
 				      QString("and a call held says how long (%1, %2 s)").arg(text("c5"))
 				          .arg(held.value("seconds").toInt()));

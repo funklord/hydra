@@ -479,7 +479,8 @@ QString exported_text(const site_thread &head, const QList<site_line> &lines, co
 		if (length > 0)
 			c.insert(QStringLiteral("seconds"), length);
 		extra->insert(QStringLiteral("call"), c);
-		text = call.what;
+		// What was said is nothing: the fields have it (the third trial).
+		text.clear();
 	}
 	// "<name> sent 7 photos": how many the message holds, which the page
 	// may draw fewer of.
@@ -487,6 +488,12 @@ QString exported_text(const site_thread &head, const QList<site_line> &lines, co
 	const QRegularExpressionMatch n = sent_photos.match(text);
 	if (n.hasMatch() && extra)
 		extra->insert(QStringLiteral("photo_count"), n.captured(1).toInt());
+	// Nor is the page's own heading over them anybody's words.
+	static const QRegularExpression heading(
+	  QStringLiteral("^.{1,80} sent (?:\\d{1,3}|an?) (?:photos?|videos?|attachments?|pictures?)\\.?$"));
+	if (extra && !text.contains(QLatin1Char('\n')) && heading.match(text).hasMatch() &&
+	    (n.hasMatch() || line.extra.contains(QLatin1String("photos")) || line.extra.contains(QLatin1String("videos"))))
+		text.clear();
 	if (extra && !context.isEmpty())
 		extra->insert(QStringLiteral("context"), context);
 	if (extra && edited)
