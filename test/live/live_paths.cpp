@@ -74,9 +74,11 @@
 // about the profile -- and it works through the environment variable they all
 // already read, so no driver has to be edited to be covered.
 #include <QDir>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 #include <cstdio>
+#include <cstdlib>
 #include <unistd.h>
 
 namespace {
@@ -87,6 +89,29 @@ namespace {
 struct test_paths {
 	test_paths() {
 		QStandardPaths::setTestModeEnabled(true);
+		// **And they are silent** (holder, 2026-12-17). The sound card here is the
+		// holder's amplifier, and `try_tab_use` played a tone into it a dozen times
+		// in one night. The engine still knows which page is playing. Both that and
+		// ALSA's own switch, for what is not the engine. HYDRA_TEST_SOUND=1 is for
+		// somebody who wants to hear it.
+		//
+		// ALSA given a configuration of its own, in which the one device is
+		// null and no card can be named. Not the engine's `--mute-audio`:
+		// with it no page is ever playing, which is what is to be tested.
+		if (!qEnvironmentVariableIsSet("HYDRA_TEST_SOUND")) {
+			const QString silent = QStringLiteral("/tmp/hydra-silent-%1.conf").arg(::getuid());
+			QSaveFile conf(silent);
+			if (!conf.open(QIODevice::WriteOnly) ||
+			    conf.write("pcm.!default { type null }\nctl.!default { type null }\n") < 0 || !conf.commit()) {
+				// Not run at all rather than run aloud.
+				std::fprintf(stderr, "live: cannot write %s, so this driver could be heard; not run\n", qUtf8Printable(silent));
+				std::exit(3);
+			}
+			qputenv("ALSA_CONFIG_PATH", silent.toUtf8());
+			qputenv("SDL_AUDIODRIVER", "dummy");
+			qputenv("PULSE_SERVER", "/nonexistent");
+			qputenv("PIPEWIRE_REMOTE", "none");
+		}
 
 		// An explicit choice is left alone; the sweep sets one of its own.
 		if (qEnvironmentVariableIsSet("HYDRA_TEST_OUT"))

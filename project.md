@@ -31039,6 +31039,21 @@ answer in four seconds is let go. Its view has no request to close, so there
 a page that warns is still not asked. **Not covered**: Suspend chosen from
 the menu.
 
+### The live drivers are silent (2026-12-17) {#silent-drivers}
+
+Status:  settled 2026-12-17
+Decides: silent-drivers
+
+`try_tab_use` proves that a playing tab stays awake by playing one, and the
+ml350's sound card is the holder's amplifier: between about 23:00 and 04:00
+on 2026-12-16 and 17 its tone went to the real device a dozen times or so.
+Nobody had thought of it, as Xvfb hides the picture and reads as hiding
+everything. `live_paths.cpp`, in every driver, gives ALSA a configuration
+whose one device is null, and a driver that cannot write it does not run.
+Not the engine's `--mute-audio`, with which no page is ever playing.
+Checked by the open files of the engine's processes while a page played: no
+sound device. `HYDRA_TEST_SOUND=1` lets one be heard.
+
 ### A site's own icon in the tree (2026-12-16) {#site-icons}
 
 Status:  settled 2026-12-16
