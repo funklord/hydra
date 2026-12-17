@@ -246,6 +246,8 @@ not do them, or does something adjacent that is not the same thing.
 
 ### The rest
 
+- **Two pages side by side**, and the one you click in is the one the address
+  bar, Back and the tree are about.
 - **Private windows**, each a separate Hydra with its files in memory. It starts
   with your settings, site rules and filter lists, and no tabs or logins, and
   nothing of it is on disk afterwards but what you downloaded. Cookies are not

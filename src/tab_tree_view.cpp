@@ -519,9 +519,12 @@ void tab_tree_view::show_menu_for(node *n, const QPoint &global) {
 		return;
 
 	QMenu menu(this);
-	QAction *open_a = nullptr, *sus_a = nullptr;
+	QAction *open_a = nullptr, *sus_a = nullptr, *beside_a = nullptr;
 	if (n && !n->is_folder()) {
 		open_a = menu.addAction("&Open");
+#ifndef Q_OS_ANDROID
+		beside_a = menu.addAction(tr("Open &Beside"));
+#endif
 		sus_a  = menu.addAction("&Suspend");
 		// **Asked of the node, not of the shell.** This used to test the
 		// shell's map of live views, which is a second record of a fact the
@@ -621,6 +624,7 @@ void tab_tree_view::show_menu_for(node *n, const QPoint &global) {
 		return;
 	if (chosen == open_a)           emit open_requested(n);
 	else if (chosen == sus_a)       emit suspend_requested(n);
+	else if (chosen == beside_a)    emit open_beside_requested(n);
 	else if (chosen == copy_url_a)  QGuiApplication::clipboard()->setText(n->url);
 	else if (chosen == external_a)  emit open_externally_requested(n);
 	else if (chosen == private_a)   emit open_privately_requested(n);

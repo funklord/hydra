@@ -215,6 +215,8 @@ signals:
 	void open_externally_requested(node *n);
 	// The address in a private window of its own (project.md #private-window).
 	void open_privately_requested(node *n);
+	// Beside the page in front (project.md #side-by-side).
+	void open_beside_requested(node *n);
 	void suspend_requested(node *n);
 	// Pin or unpin, and it goes to the shell for one reason: locking means
 	// "keep *this* page", the one showing right now, and only the shell can see

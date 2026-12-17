@@ -139,6 +139,7 @@ void kiosk_mode::toggle() {
 		return;
 	}
 
+	w->close_beside(/*keep_active=*/true);   // one page fills the screen
 	web_view_backend *v = w->current_view();
 	if (!v) {
 		qInfo("kiosk: not entered, no open tab to show");

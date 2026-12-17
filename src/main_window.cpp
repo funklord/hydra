@@ -54,6 +54,7 @@
 #include "media_dialog.h"
 #include "sponsor_skip.h"
 #include "stream_assembly.h"
+#include "page_pane.h"
 #include "player_launcher.h"
 #include "remote_images.h"
 #include "download_manager.h"
@@ -143,6 +144,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QDialog>
+#include <QScopedValueRollback>
 #include <QScreen>
 #include <QTreeWidget>
 #include <QStatusBar>
@@ -1496,6 +1498,7 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// another application the page somebody came in at, while the window shows
 	// the one they are on, is the same wrongness one step further away -- it
 	// opens in a different program, where it is harder to notice.
+	connect(m_tree, &tab_tree_view::open_beside_requested, this, &main_window::open_beside);
 	connect(m_tree, &tab_tree_view::open_privately_requested, this, [this](node *n) {
 		open_private_window(QUrl(address_of(n)));
 	});
@@ -1709,7 +1712,24 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	QSplitter *splitter = new QSplitter(Qt::Horizontal, this);
 	m_splitter = splitter;
 	splitter->addWidget(sidebar);
+#ifdef Q_OS_ANDROID
 	splitter->addWidget(m_stack);
+#else
+	// A splitter in the splitter, as the design has it, so that the tree's
+	// width is a matter of two parts as before.
+	m_panes = new QSplitter(Qt::Horizontal, this);
+	m_panes->setChildrenCollapsible(false);
+	m_main_pane = new page_pane(/*closable=*/false, m_panes);
+	m_main_pane->hold(m_stack);
+	m_side_pane = new page_pane(/*closable=*/true, m_panes);
+	m_side_pane->setObjectName("side_pane");
+	m_side_pane->hide();
+	connect(m_side_pane, &page_pane::close_asked, this, [this] { close_beside(); });
+	m_panes->addWidget(m_main_pane);
+	m_panes->addWidget(m_side_pane);
+	splitter->addWidget(m_panes);
+	connect(qApp, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) { follow_focus(now); });
+#endif
 	splitter->setStretchFactor(0, 0);
 	splitter->setStretchFactor(1, 1);
 	splitter->setSizes({280, 900});
@@ -2263,15 +2283,23 @@ QMenuBar *main_window::build_menu_bar() {
 	// to 100% then depends on how you got there. These are the steps every
 	// browser uses, and Actual Size is an absolute rather than an undo.
 	view_menu->addSeparator();
-	QAction *zin  = view_menu->addAction("Zoom &In", QKeySequence::ZoomIn, this,
+	QMenu *zoom_menu = view_menu->addMenu(tr("&Zoom"));
+	QAction *zin  = zoom_menu->addAction("Zoom &In", QKeySequence::ZoomIn, this,
 	                                      [this] { step_zoom(+1); });
-	QAction *zout = view_menu->addAction("Zoom &Out", QKeySequence::ZoomOut, this,
+	QAction *zout = zoom_menu->addAction("Zoom &Out", QKeySequence::ZoomOut, this,
 	                                      [this] { step_zoom(-1); });
-	QAction *zoff = view_menu->addAction("&Actual Size", QKeySequence("Ctrl+0"),
+	QAction *zoff = zoom_menu->addAction("&Actual Size", QKeySequence("Ctrl+0"),
 	                                      this, [this] { step_zoom(0); });
 	zin->setStatusTip("Make this page larger");
 	zout->setStatusTip("Make this page smaller");
 	zoff->setStatusTip("Back to 100%");
+#ifndef Q_OS_ANDROID
+	m_beside_action = view_menu->addAction(tr("Side &by Side"), QKeySequence("Ctrl+Shift+B"), this,
+	                                       &main_window::toggle_beside);
+	m_beside_action->setObjectName("side_by_side");
+	m_beside_action->setCheckable(true);
+	m_beside_action->setStatusTip(tr("Show a second tab beside this one; the one clicked in is the one in front"));
+#endif
 
 	// Reader mode beside the zoom, which sets its text size.
 	m_reader_action = view_menu->addAction("&Reader View", QKeySequence("Ctrl+Alt+R"),
@@ -2536,6 +2564,9 @@ void main_window::present_fullscreen(web_view_backend *view, bool on) {
 		}
 		return;
 	}
+	if (view != current_view() && is_on_screen(view) && !kiosk_active(m_kiosk))
+		if (node *n = m_model->node_by_id(m_views_by_id.key(view)))
+			open_node(n);   // the other side's: it comes to the front first
 	if (view != current_view()) {
 		qInfo("fullscreen: refused for a tab not in front");
 		view->exit_fullscreen();
@@ -4261,6 +4292,8 @@ void main_window::update_layout_mode() {
 	const bool narrow = width() < k_drawer_threshold;
 	if (narrow == m_drawer_mode || !m_sidebar || !m_splitter)
 		return;
+	if (narrow)
+		close_beside(/*keep_active=*/true);   // no room for two
 	m_drawer_mode = narrow;
 
 	// **The empty page told people to use something that was not on screen.**
@@ -4878,11 +4911,177 @@ void main_window::set_drawer_open(bool open, bool animate) {
 web_view_backend *main_window::current_view() const {
 	// Linear over at most `live_view_cap()` entries, which beats keeping a
 	// second piece of state in sync with the stack.
+	if (m_side_view && m_side_active)
+		return m_side_view;
 	QWidget *w = m_stack->currentWidget();
 	for (web_view_backend *v : m_views_by_id)
 		if (v->widget() == w)
 			return v;
 	return nullptr;
+}
+
+bool main_window::is_on_screen(web_view_backend *view) const {
+	return view && (view == m_side_view || view->widget() == m_stack->currentWidget());
+}
+
+void main_window::bring_up(web_view_backend *view) {
+	const QScopedValueRollback<bool> moving(m_moving_page, true);
+	QWidget *w = view->widget();
+	if (!m_side_view) {
+		m_stack->setCurrentWidget(w);
+	} else if (view == m_side_view) {
+		m_side_active = true;
+	} else if (w == m_stack->currentWidget()) {
+		m_side_active = false;
+	} else if (m_side_active) {
+		QWidget *was = m_side_view->widget();
+		m_stack->removeWidget(w);
+		m_side_pane->hold(w);
+		m_stack->addWidget(was);
+		m_side_view = view;
+	} else {
+		m_stack->setCurrentWidget(w);
+	}
+	refresh_panes();
+}
+
+void main_window::open_beside(node *n) {
+	if (!n || n->is_folder() || !m_side_pane || m_drawer_mode)
+		return;
+	web_view_backend *view = ensure_view(n, true);
+	if (!view)
+		return;
+	if (!m_side_view) {
+		const QScopedValueRollback<bool> moving(m_moving_page, true);
+		// The page in front going to the side leaves the one seen before it.
+		if (view->widget() == m_stack->currentWidget()) {
+			m_stack->setCurrentIndex(0);
+			for (const QString &id : std::as_const(m_lru))
+				if (web_view_backend *other = m_views_by_id.value(id); other && other != view) {
+					m_stack->setCurrentWidget(other->widget());
+					break;
+				}
+		}
+		m_stack->removeWidget(view->widget());
+		m_side_pane->hold(view->widget());
+		m_side_pane->show();
+		const int half = m_panes->width() / 2;
+		m_panes->setSizes({ half, half });
+		m_side_view = view;
+		qInfo("panes: two pages are shown side by side");
+	}
+	m_side_active = true;
+	open_node(n);
+}
+
+void main_window::close_beside(bool keep_active) {
+	if (!m_side_view)
+		return;
+	{
+		const QScopedValueRollback<bool> moving(m_moving_page, true);
+		QWidget *w = m_side_view->widget();
+		m_side_pane->let_go();
+		m_side_pane->hide();
+		m_stack->addWidget(w);
+		if (keep_active && m_side_active)
+			m_stack->setCurrentWidget(w);
+		m_side_view = nullptr;
+		m_side_active = false;
+	}
+	qInfo("panes: one page again");
+	show_active_side();
+}
+
+void main_window::toggle_beside() {
+	if (m_side_view) {
+		close_beside();
+		return;
+	}
+	// The tab seen before this one, or an empty one to go somewhere in.
+	web_view_backend *front = current_view();
+	node *other = nullptr;
+	for (const QString &id : std::as_const(m_lru))
+		if (web_view_backend *v = m_views_by_id.value(id); v && v != front) {
+			other = m_model->node_by_id(id);
+			break;
+		}
+	if (!other) {
+		other = m_model->add_tab(selected_parent(), QString(), QString());
+		save_tree_soon();
+	}
+	open_beside(other);
+	refresh_panes();
+}
+
+void main_window::take_off_screen(web_view_backend *view) {
+	if (view == m_side_view) {
+		const bool was_in_front = m_side_active;
+		m_side_pane->let_go();
+		m_side_pane->hide();
+		m_side_view = nullptr;
+		m_side_active = false;
+		if (was_in_front)   // after the caller is done with the tab
+			QMetaObject::invokeMethod(this, &main_window::show_active_side, Qt::QueuedConnection);
+		refresh_panes();
+	} else if (view->widget() == m_stack->currentWidget()) {
+		m_stack->setCurrentIndex(0);   // back to the placeholder
+		// The other page has the window to itself, unless another tab has come
+		// up here by the time the caller is done.
+		if (m_side_view)
+			QMetaObject::invokeMethod(this, [this] {
+				if (!m_side_view || m_stack->currentIndex() != 0)
+					return;
+				m_side_active = true;
+				close_beside(/*keep_active=*/true);
+			}, Qt::QueuedConnection);
+	}
+}
+
+void main_window::show_active_side() {
+	web_view_backend *v = current_view();
+	node *n = v ? m_model->node_by_id(m_views_by_id.key(v)) : nullptr;
+	if (n) {
+		open_node(n);
+		return;
+	}
+	refresh_panes();
+	update_address(QString(), /*force=*/true);
+	page_changed();
+}
+
+// The side clicked in, or come to by the keys, is the one in front.
+void main_window::follow_focus(QWidget *now) {
+	if (!m_side_view || m_moving_page || !now || m_fs_in_place)
+		return;
+	const bool side = m_side_pane->isAncestorOf(now);
+	if (side == m_side_active || (!side && !m_stack->isAncestorOf(now)))
+		return;
+	m_side_active = side;
+	show_active_side();
+}
+
+void main_window::refresh_panes() {
+	if (!m_side_pane)
+		return;
+	const bool two = m_side_view;
+	m_main_pane->set_strip(two);
+	m_side_pane->set_strip(two);
+	if (m_beside_action)
+		m_beside_action->setChecked(two);
+	if (!two)
+		return;
+	const auto title = [this](web_view_backend *v) {
+		const node *n = v ? m_model->node_by_id(m_views_by_id.key(v)) : nullptr;
+		return !n ? tr("No page") : n->title.isEmpty() ? tr("New tab") : n->title;
+	};
+	web_view_backend *main_view = nullptr;
+	for (web_view_backend *v : std::as_const(m_views_by_id))
+		if (v->widget() == m_stack->currentWidget())
+			main_view = v;
+	m_main_pane->set_title(title(main_view));
+	m_side_pane->set_title(title(m_side_view));
+	m_main_pane->set_active(!m_side_active);
+	m_side_pane->set_active(m_side_active);
 }
 
 // **A folder has no page; an empty tab does.** This used to refuse any node
@@ -4918,7 +5117,7 @@ void main_window::open_node(node *n, bool load_now) {
 	n->type = node_type::open_tab;
 	m_model->refresh_node(n);
 	apply_zoom(view, n->id);
-	m_stack->setCurrentWidget(view->widget());
+	bring_up(view);
 	// A page brought up under an open drawer stays covered: on Android it is
 	// composited above the drawer, which would otherwise vanish behind it.
 	if (m_drawer_mode && m_drawer_open)
@@ -5223,8 +5422,10 @@ web_view_backend *main_window::ensure_view(node *n, bool load_now) {
 				update_window_title();
 			const QString id = m_views_by_id.key(view);
 			if (node *n = id.isEmpty() ? nullptr : m_model->node_by_id(id))
-				if (m_model->set_page_title(n, t))
+				if (m_model->set_page_title(n, t)) {
 					save_tree_soon();
+					refresh_panes();
+				}
 		});
 		connect(view, &web_view_backend::url_changed, this,
 		         [this, view, cosmetic, consent, sponsor](const QUrl &u) {
@@ -7035,8 +7236,7 @@ void main_window::suspend_node(node *n) {
 	// really does leave the zoom in this session only.
 	saved_or_said(save_zoom(), "the zoom for this tab");
 
-	if (view == current_view())
-		m_stack->setCurrentIndex(0);  // back to placeholder
+	take_off_screen(view);
 	QWidget *w = view->widget();
 	m_stack->removeWidget(w);
 	m_views_by_id.remove(n->id);
@@ -7122,7 +7322,8 @@ void main_window::enforce_live_cap(const QString &keep_id) {
 	while (m_views_by_id.size() > live_view_cap()) {
 		QString victim;
 		for (auto it = m_lru.crbegin(); it != m_lru.crend(); ++it) {
-			if (*it == keep_id || refused.contains(*it) || !m_views_by_id.contains(*it))
+			if (*it == keep_id || refused.contains(*it) || !m_views_by_id.contains(*it) ||
+			    is_on_screen(m_views_by_id.value(*it)))
 				continue;
 			// **Nor one somebody is using without looking at it**: the music
 			// stopped, and a call ended, when enough other tabs were opened
@@ -7871,8 +8072,7 @@ void main_window::forget_view(const QString &id) {
 	if (!view)
 		return;
 	m_model->set_audible(m_model->node_by_id(id), false);
-	if (view == current_view())
-		m_stack->setCurrentIndex(0);   // back to the placeholder
+	take_off_screen(view);
 	QWidget *w = view->widget();
 	m_stack->removeWidget(w);
 	w->deleteLater();

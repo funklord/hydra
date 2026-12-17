@@ -1694,6 +1694,7 @@ Linux-conditional before a Windows or macOS build is meaningful.
 | Kiosk | `kiosk_controller.{h,cpp}` | fullscreen stage, 3 scale paths, fit modes, idle-reset, watchdog |
 | Private window | `private_session.{h,cpp}`, `data_dirs.{h,cpp}` | a Hydra of its own whose files go when it closes; where everything is kept, asked in one place |
 | Site icons | `site_icons.{h,cpp}` | each site's own icon for its rows in the tree, kept in the cache directory |
+| Panes | `page_pane.{h,cpp}` | one of the two sides a page can be on, with the strip that names it |
 | Spelling | `spelling.{h,cpp}` | which installed dictionaries what is typed into a page is checked with |
 | AI provider | `ai_provider.h`, `ollama_provider.{h,cpp}`, `claude_provider.{h,cpp}` | local-first seam; Ollama local, Claude external |
 | AI reorganizer | `tree_serializer.{h,cpp}`, `tree_diff.{h,cpp}`, `reorganize_dialog.{h,cpp}` | metadata-only payload, invariant check, diff/accept |
@@ -30916,6 +30917,32 @@ on the tab's menu still does it. The row sound comes from shows a speaker.
 Found by asking which of the engine's signals nothing here listened to.
 What a tab keeps while it sleeps: its history and place by the blob, its
 zoom, and since 2026-12-17 that it is muted, which it lost (`try_sleep`).
+
+### Two pages side by side (2026-12-17) {#side-by-side}
+
+Status:  settled 2026-12-17
+Decides: side-by-side
+
+Section 6 has the right pane as a nested splitter with two live views "for
+true side-by-side viewing", and there was one. View > Side by Side
+(Ctrl+Shift+B) puts the tab seen before this one beside it, and *Open Beside*
+on a tab's row that tab.
+
+- **The side clicked in is the one in front**, as in Edge and Vivaldi, and
+  everything follows it: the address bar, Back, find, zoom, a tab opened from
+  the tree, a link to a new tab. The shell asks one function which page is in
+  front, `current_view`, so the side is known there and nowhere else. A strip
+  over each names its page, and the one in front wears the selection's colour.
+- **Rejected: a second page that only shows**, with the address bar always
+  about the first. It is less code, and whoever clicks a link there and then
+  presses Back sends the wrong page back.
+- Neither page is put to sleep by the limit. Closing either leaves the other
+  the window; the cross on the strip closes the side and no tab. Kiosk mode,
+  and a window too narrow for two, keep the one in front.
+- Not kept across a restart, and not on a phone.
+- Zoom went into a submenu: View holds twelve entries (`try_menus`).
+
+`try_beside` goes through it on the real engine.
 
 ### Which files of a torrent (2026-12-17) {#torrent-files}
 

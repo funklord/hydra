@@ -459,6 +459,19 @@ private:
 
 	// Put the page in the window title, so a task switcher says which one.
 	void update_window_title();
+	// **Two pages side by side** (architecture sec 6; project.md
+	// #side-by-side). The one clicked in is the one in front: everything that
+	// asks `current_view` is about that side.
+	void open_beside(node *n);
+	// `keep_active`: the side in front is the one that stays, whichever it is.
+	void close_beside(bool keep_active = false);
+	void toggle_beside();
+	void bring_up(web_view_backend *view);        // on the side in front
+	void take_off_screen(web_view_backend *view); // about to be destroyed
+	bool is_on_screen(web_view_backend *view) const;
+	void follow_focus(QWidget *now);
+	void show_active_side();                      // the chrome, for that page
+	void refresh_panes();
 
 	// Show or hide the loading bar, and say so when a page does not arrive.
 	void open_find();
@@ -533,6 +546,12 @@ public:
 	};
 	QHash<int, followed_job>    m_followed_jobs;
 	class qtkit_desktop_notifier *m_download_notifier = nullptr;
+	class page_pane           *m_main_pane = nullptr;
+	class page_pane           *m_side_pane = nullptr;   // absent on Android
+	QPointer<web_view_backend> m_side_view;             // null with one page shown
+	bool                       m_side_active = false;
+	bool                       m_moving_page = false;   // the focus goes where it likes meanwhile
+	QAction                   *m_beside_action = nullptr;
 	QSet<QString>          m_muted_tabs;    // node ids asleep muted; for this run only
 	QHash<QString, double> m_zoom;          // node id -> factor, 1.0 omitted
 	QString m_zoom_path;                    // where m_zoom is persisted
@@ -852,6 +871,7 @@ public:
 	tab_tree_view   *m_tree  = nullptr;
 	QWidget         *m_sidebar = nullptr;      // tree + search + sort
 	QSplitter       *m_splitter = nullptr;
+	QSplitter       *m_panes    = nullptr;   // the pages, one or two; absent on Android
 	QAction         *m_drawer_action = nullptr;
 	class QPropertyAnimation *m_drawer_anim = nullptr;
 	bool             m_drawer_mode = false;    // narrow: sidebar is an overlay
