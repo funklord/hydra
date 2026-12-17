@@ -2470,7 +2470,7 @@ The label is escaped before it becomes a pattern. A banner reading `(.*)` must
 not compile into a rule that matches every button on every site afterwards —
 least of all one built to be shared.
 
-**Tools → Cookie Banners We Missed…** is where one becomes a rule, and it is the
+**Tools → Ad Blocking → Cookie Banners We Missed…** is where one becomes a rule, and it is the
 simplest of the three review loops in this project because there is no model in
 it: the evidence *is* the proposal. The banner was recorded with the labels it
 offered; all that is missing is which of them means refuse and which means
@@ -2691,7 +2691,7 @@ fix and passes with all three (49 of 49).
 
 ## The element picker (§12.1, done)
 
-**Tools → Zap an Element…**  This is the half of filter-evolution signal
+**Tools → Ad Blocking → Zap an Element…**  This is the half of filter-evolution signal
 collection deferred from step 6 for a structural reason — capturing a leaked
 ad's selector needs script injection and a channel into the page, which is the
 plumbing the password manager introduced. Same seam, second purpose.

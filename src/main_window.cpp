@@ -2467,14 +2467,19 @@ QMenuBar *main_window::build_menu_bar() {
 	                                        &main_window::open_reorganizer);
 	reorg->setStatusTip("Propose a new tree layout; nothing changes until you accept");
 	ai_only(reorg);   // nothing to offer in a build without AI (Kconfig AI)
-	QAction *eva = tools_menu->addAction("Evolve Ad &Filters…", this,
+	// The tools for what the blocking missed, together. "Something Got Through
+	// Here" stays out of it: it is the one a person goes looking for, and it
+	// offers these.
+	QMenu *blocking_menu = tools_menu->addMenu(tr("Ad B&locking"));
+	m_blocking_action = blocking_menu->menuAction();
+	QAction *eva = blocking_menu->addAction("Evolve Ad &Filters…", this,
 	                                      &main_window::open_filter_evolution);
 	eva->setStatusTip("Propose filter rules for ads that slipped through here");
 	ai_only(eva);   // nothing to offer in a build without AI (Kconfig AI)
-	QAction *zap = tools_menu->addAction("&Zap an Element…", this,
+	QAction *zap = blocking_menu->addAction("&Zap an Element…", this,
 	                                      &main_window::start_element_picker);
 	zap->setStatusTip("Click a leaked ad; Escape cancels");
-	m_banners_action = tools_menu->addAction("&Cookie Banners We Missed…", this,
+	m_banners_action = blocking_menu->addAction("&Cookie Banners We Missed…", this,
 	                                          &main_window::open_site_rules);
 	m_banners_action->setStatusTip(
 	    "Teach a rule from a consent banner nothing matched");
@@ -3579,6 +3584,9 @@ void main_window::refresh_banner_affordance() {
 	                            ? QString("&Cookie Banners We Missed (%1)…")
 	                                  .arg(waiting)
 	                            : QStringLiteral("&Cookie Banners We Missed…"));
+	// And on the list it is in, or nobody would know to open that.
+	m_blocking_action->setText(waiting > 0 ? tr("Ad B&locking (%1)").arg(waiting)
+	                                       : tr("Ad B&locking"));
 }
 
 void main_window::open_site_rules() {

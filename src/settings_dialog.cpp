@@ -2211,7 +2211,7 @@ void settings_dialog::rebuild_subscriptions() {
 void settings_dialog::build_filter_page(QWidget *page) {
 	auto *v = new QVBoxLayout(page);
 	auto *intro = new QLabel(
-	  "Rules accepted from the filter-evolution loop (Tools → Evolve Ad "
+	  "Rules accepted from the filter-evolution loop (Tools → Ad Blocking → Evolve Ad "
 	  "Filters). Until now a rule could be accepted but never taken back "
 	  "except by editing the file by hand — which is a poor answer for a list "
 	  "built by accepting proposals one at a time, since the design assumes "
@@ -2692,7 +2692,7 @@ void settings_dialog::rebuild_filter_list() {
 	m_filter_note->setText(
 	  m_filters->rules().isEmpty()
 	    ? QString("No rules yet. They arrive by accepting proposals in Tools → "
-	               "Evolve Ad Filters.")
+	               "Ad Blocking → Evolve Ad Filters.")
 	    : QString("%1 rule(s), stored in %2")
 	          .arg(m_filters->rules().size())
 	          .arg(m_filters_path.isEmpty() ? QString("memory only")

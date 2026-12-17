@@ -1067,6 +1067,7 @@ public:
 	QString              m_site_rules_path;
 	QAction            *m_media_action  = nullptr;
 	QAction            *m_banners_action = nullptr;
+	QAction            *m_blocking_action = nullptr;   // the Tools list that is in
 	QAction            *m_back_action   = nullptr;
 	QAction            *m_fwd_action    = nullptr;
 	QAction            *m_reload_action = nullptr;
