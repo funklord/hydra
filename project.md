@@ -48739,6 +48739,19 @@ under `~/.qttest`: every count it makes is of views it opened itself.
 
 ### A finger could not scroll Settings on a phone
 
+**Since 2026-12-18 it is qtkit's** (`qtkit_finger.h`, pin 7c89e1a), which
+took this file's list filter and combo-on-release and does the rest without
+`QScroller`'s replayed press: the one Fold3 crash on record came from such a
+press in the tree. `touch_scroll.h` is gone, and the tree's own half-second
+hold timer with it: qtkit times a hold by the touches, where this program's
+clock, busy, heard a quick tap late and took it for a hold. On the emulator a
+swipe of 400 pixels over Settings moved it 314 (old: 386), begun on a
+drop-down 376 (old: 0, the box kept the finger), and as a flick 420 (old:
+128); a hold on a tree row opened its menu, a quick tap opened the tab, Sort
+opened on a tap, and a swipe over the rows moved none, though the row under
+the finger is left highlighted.
+
+
 On the emulator, a swipe up the Settings page left it exactly where it
 was. Qt Widgets delivers a touch as a mouse drag, and a mouse drag over
 a scroll area's contents scrolls nothing, so the only way down was a

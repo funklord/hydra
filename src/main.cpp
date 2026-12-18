@@ -52,7 +52,7 @@
 #include "private_session.h"
 #include "media_detector.h"   // play_edition
 #include "notification_filter.h"
-#include "touch_scroll.h"
+#include "qtkit/qtkit_finger.h"
 #include "settings_dialog.h"   // settings_store
 #include "still_lists.h"
 #include "theme.h"
@@ -617,7 +617,9 @@ int main(int argc, char *argv[]) {
 	// they are unavailable more often than not.
 	theme::install_icon_style();
 	// Before any widget, so every list is polished with it in place.
-	install_touch_scroll_for_lists();
+	// A finger scrolls every list and read-only text as it is shown, presses
+	// nothing it was put down on, and opens a drop-down as it lifts (qtkit).
+	qtkit_scroll_lists_by_finger(app);
 
 	if (const QString icons = theme::apply_icon_theme(
 	        theme::resolve(settings_store::appearance()));

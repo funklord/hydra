@@ -1,5 +1,5 @@
 #include "tab_tree_view.h"
-#include "touch_scroll.h"
+#include "qtkit/qtkit_finger.h"
 #include <QMouseEvent>
 #include <QHelpEvent>
 #include <QToolTip>
@@ -50,7 +50,7 @@ tab_tree_view::tab_tree_view(QWidget *parent) : QTreeView(parent) {
 	// own hold-then-drag no longer moves a row either, so on a phone a tab
 	// is moved from the menu.
 	setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-	enable_touch_scroll(this);
+	qtkit_scroll_by_finger(this);
 #endif
 	setSelectionMode(QAbstractItemView::ExtendedSelection);
 	// **Rows, not cells.** The default is `SelectItems`, which is invisible
@@ -106,17 +106,10 @@ tab_tree_view::tab_tree_view(QWidget *parent) : QTreeView(parent) {
 	connect(this, &QWidget::customContextMenuRequested,
 	        this, &tab_tree_view::show_menu);
 
-#ifdef Q_OS_ANDROID
-	// Half a second, which is Android's own long-press threshold, so the
-	// gesture feels like every other hold on the device rather than like a
-	// setting somebody picked here.
-	m_hold = new QTimer(this);
-	m_hold->setSingleShot(true);
-	m_hold->setInterval(500);
-	connect(m_hold, &QTimer::timeout, this, [this] {
-		emit customContextMenuRequested(m_hold_at);
-	});
-#endif
+	// A finger held half a second, Android's own long press, asks for the
+	// menu as a right click does. Timed by the touches themselves: a busy
+	// program's own clock heard a quick tap late and took it for a hold.
+	qtkit_menu_on_hold(viewport());
 }
 
 QString tab_tree_view::empty_text(bool has_tabs, bool by_kind, bool by_text) {
@@ -180,37 +173,6 @@ bool tab_tree_view::eventFilter(QObject *o, QEvent *e) {
 	    m_empty->isVisible())
 		m_empty->setGeometry(viewport()->rect());
 
-#ifdef Q_OS_ANDROID
-	if (o == viewport() && m_hold) {
-		switch (e->type()) {
-			case QEvent::MouseButtonPress: {
-				const auto *me = static_cast<QMouseEvent *>(e);
-				if (me->button() == Qt::LeftButton) {
-					m_hold_at = me->pos();
-					m_hold->start();
-				}
-				break;
-			}
-			case QEvent::MouseMove: {
-				// Past a few pixels this is a drag, and the tree's own
-				// drag-and-drop should have it. Qt's start distance is the
-				// right threshold to borrow: below it nothing else treats the
-				// gesture as movement either.
-				const auto *me = static_cast<QMouseEvent *>(e);
-				const int moved = (me->pos() - m_hold_at).manhattanLength();
-				if (moved > QApplication::startDragDistance())
-					m_hold->stop();
-				break;
-			}
-			case QEvent::MouseButtonRelease:
-			case QEvent::TouchCancel:
-				m_hold->stop();
-				break;
-			default:
-				break;
-		}
-	}
-#endif
 	return QTreeView::eventFilter(o, e);
 }
 

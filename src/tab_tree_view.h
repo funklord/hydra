@@ -177,8 +177,6 @@ protected:
 	// cancelled on movement rather than only on release -- the tree's
 	// drag-and-drop has to keep working, and it is the same gesture up to the
 	// point where a finger travels.
-	QTimer *m_hold = nullptr;
-	QPoint  m_hold_at;
 #endif
 	bool m_ask_before_delete = false;
 	// The gap the drag in progress is over, set by `dragMoveEvent` from
