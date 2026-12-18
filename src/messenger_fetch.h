@@ -116,6 +116,7 @@ private:
 	bool m_seen_lines = false;
 	bool m_reached = false;   // the page drew the opening card
 	bool m_asked_again = false;   // the open asked a second time
+	QString m_page_path;          // as the last page that began said
 	bool m_told_again = false;    // a page that began anew told once more
 	bool m_open_live = false;     // asked of a page that was up, and not queued for one loading
 	QElapsedTimer m_opened;       // since the last open

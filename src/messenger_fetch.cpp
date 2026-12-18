@@ -66,6 +66,7 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 		// waited for in vain. **Once a reading, and counted**: it may as well
 		// be where Facebook sent the open, a conversation that is gone, and
 		// then this loads it again.
+		m_page_path = path;
 		QUrl here = m_host->page_url();
 		here.setPath(path);
 		if (m_open_live && !m_seen_lines && !m_told_again && m_pace.may_ask() && messenger_app::thread_of(here) != m_thread) {
@@ -196,7 +197,12 @@ void messenger_fetch::step() {
 	// **Not while it is on its way**: a page already at the conversation's
 	// address is loading it, and a second open would begin that again.
 	if (!m_seen_lines) {
-		const bool there = messenger_app::thread_of(m_host->page_url()) == m_thread;
+		// Where the last page that began said it was; the view's own address
+		// lags a navigation.
+		QUrl at = m_host->page_url();
+		if (!m_page_path.isEmpty())
+			at.setPath(m_page_path);
+		const bool there = messenger_app::thread_of(at) == m_thread;
 		m_host->command(QStringLiteral("shows"));
 		if (there && m_opened.elapsed() < k_patience_ms) {
 			qInfo("messenger: reading %s: nothing drawn after %d s, and the page is there; waiting",
@@ -207,7 +213,7 @@ void messenger_fetch::step() {
 		}
 		if (!there && !m_asked_again && !m_told_again && m_pace.may_ask()) {
 			qInfo("messenger: reading %s: the page never went there (it is at %s); asked again",
-			      qPrintable(m_thread), qPrintable(m_host->page_url().path()));
+			      qPrintable(m_thread), qPrintable(at.path()));
 			m_asked_again = true;
 			ask_open();
 			m_quiet->start(k_first_ms);
