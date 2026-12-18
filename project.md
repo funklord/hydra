@@ -48751,6 +48751,23 @@ drop-down 376 (old: 0, the box kept the finger), and as a flick 420 (old:
 opened on a tap, and a swipe over the rows moved none, though the row under
 the finger is left highlighted.
 
+**Every list with a row menu has a hold for it** (2026-12-18): the flat list of
+every tab had the tree's row menu on a right click and so none on a phone, where
+a held finger now opens it (seen on the emulator, the tab underneath not
+opened); Messenger's and the feed's windows have it too, for a touchscreen.
+
+**Labels plain by default (qtkit's `qtkit_show_words_as_written`) is not
+taken**, decided 2026-12-18. What outside text reaches -- a page's title in the
+pane beside, a Messenger group's name -- is plain since 93eea88; the tooltips
+outside text reaches are built from addresses, which carry no `<`, after fixed
+words. Taking it would mean marking some 50 labels that do mean markup as rich,
+and a forced rich label joins the lines of the plain text it is also given.
+
+**Notifications as a build option waits, as the other splits do**, until a
+build wants one without it: the store edition was the only candidate, and
+Play does not forbid a notification listener. Its cost is a manifest and a set
+of Java classes per configuration (the sorter, the loud frame, the call prompt).
+
 
 On the emulator, a swipe up the Settings page left it exactly where it
 was. Qt Widgets delivers a touch as a mouse drag, and a mouse drag over

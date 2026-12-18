@@ -1,5 +1,6 @@
 #include "main_window.h"
 #include "qtkit/qtkit_desktop_notifier.h"
+#include "qtkit/qtkit_finger.h"
 #include "data_dirs.h"
 #include "address_suggest.h"
 #include "blocked_page.h"
@@ -1709,6 +1710,8 @@ main_window::main_window(web_view_factory *factory, policy_engine *policy,
 	// again, which is what the list was for. Rows only -- empty space in a
 	// list of every tab is no place in the tree to make something.
 	m_flat->setContextMenuPolicy(Qt::CustomContextMenu);
+	// And on a held finger, a phone having no right button.
+	qtkit_menu_on_hold(m_flat->viewport());
 	connect(m_flat, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
 		const QModelIndex at = m_flat->indexAt(pos);
 		if (!at.isValid() || !m_flat_sort || !m_flat_proxy)

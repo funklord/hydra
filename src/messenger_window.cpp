@@ -1,5 +1,6 @@
 #include "messenger_window.h"
 
+#include "qtkit/qtkit_finger.h"
 #include "message_store.h"
 #include "messenger_app.h"
 #include "messenger_cards.h"
@@ -269,6 +270,7 @@ messenger_window::messenger_window(site_app_host *host, messenger_app *app,
 	// to watch them"): a line with photos opens them large, a video plays
 	// in a tab; where a line has more than one of these, a menu.
 	m_lines->setContextMenuPolicy(Qt::CustomContextMenu);
+	qtkit_menu_on_hold(m_lines->viewport());   // a touchscreen's right click
 	const auto line_menu = [this](const QModelIndex &index, const QPoint &at, bool one_opens) {
 		if (!index.isValid())
 			return;

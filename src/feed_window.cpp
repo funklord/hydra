@@ -1,5 +1,6 @@
 #include "feed_window.h"
 
+#include "qtkit/qtkit_finger.h"
 #include "feed_app.h"
 #include "feed_cards.h"
 #include "feed_filter_dialog.h"
@@ -88,6 +89,7 @@ feed_window::feed_window(site_app_host *host, feed_app *app, message_store *stor
 	m_stories->setUniformItemSizes(false);
 	m_stories->viewport()->installEventFilter(this);
 	m_stories->setContextMenuPolicy(Qt::CustomContextMenu);
+	qtkit_menu_on_hold(m_stories->viewport());   // a touchscreen's right click
 	connect(m_stories, &QWidget::customContextMenuRequested, this, &feed_window::story_menu);
 	connect(m_filters, &QPushButton::clicked, this, &feed_window::edit_filters);
 	// Kept with the store (message_store::aux): it names friends.
