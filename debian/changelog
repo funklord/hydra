@@ -1,3 +1,14 @@
+hydra-browser (0.72-043) unstable; urgency=medium
+
+  * Phone: a finger scrolls lists and settings by qtkit's way, also when the
+    swipe begins on a drop-down, and a held finger opens a row's menu in the
+    list of every tab as in the tree; a quick tap on a busy phone is no
+    longer taken for a hold.
+  * Messenger: a slow conversation is no longer loaded twice when the page
+    has not yet said where it is.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 18 Dec 2026 11:27:31 +0100
+
 hydra-browser (0.72-042) unstable; urgency=medium
 
   * Window: closing it can leave Hydra in the tray, watching Messenger;
