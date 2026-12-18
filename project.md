@@ -32057,6 +32057,13 @@ interceptor, script run in the page and a reader view -- but a store of
 somebody's private messages is the most sensitive thing this browser would
 keep, which is one more reason the shape is the holder's to choose.
 
+
+**"Is the page there" is asked of the page that began, not of the view**
+(2026-12-18). The view's address can still be the page it is leaving when the
+new one says hello, so try_site_app, run beside the full suite, saw a slow
+conversation told to open again, and loaded twice, for a page that was already
+at it. The page's hello now carries its own path, which is what is compared.
+One failure in four runs before; two runs after, both with one load.
 ## Deferred: after a menu closes, the browser's controls leave the accessibility tree
 
 **Deferred by the holder, 2026-10-29: accessibility work waits until the

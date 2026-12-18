@@ -57,7 +57,7 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 	// **Said again on every page start while reading**: opening a
 	// conversation the list does not show loads its address, and the
 	// reloaded capture forgets that this one's photos go at full size.
-	connect(m_app, &messenger_app::page_started, this, [this] {
+	connect(m_app, &messenger_app::page_started, this, [this](const QString &path) {
 		if (!reading())
 			return;
 		say_modes();
@@ -66,7 +66,9 @@ messenger_fetch::messenger_fetch(site_app_host *host, messenger_app *app,
 		// waited for in vain. **Once a reading, and counted**: it may as well
 		// be where Facebook sent the open, a conversation that is gone, and
 		// then this loads it again.
-		if (m_open_live && !m_seen_lines && !m_told_again && m_pace.may_ask() && messenger_app::thread_of(m_host->page_url()) != m_thread) {
+		QUrl here = m_host->page_url();
+		here.setPath(path);
+		if (m_open_live && !m_seen_lines && !m_told_again && m_pace.may_ask() && messenger_app::thread_of(here) != m_thread) {
 			qInfo("messenger: reading %s: the page began anew and is not there; told again", qPrintable(m_thread));
 			m_open_live = false;
 			m_told_again = true;

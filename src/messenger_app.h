@@ -118,7 +118,7 @@ signals:
 	void picture(const QUrl &url, const QImage &image);
 	// The page's capture has started, on every load: what it should know
 	// from the window (the pictures kept) is told again.
-	void page_started();
+	void page_started(const QString &path);   // the new page's own
 	// The page drew `thread`'s opening card: its history starts here
 	// (message_store::mark_start, "page").
 	void opening_seen(const QString &thread);

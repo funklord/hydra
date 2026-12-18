@@ -1158,7 +1158,7 @@ const char k_capture[] = R"JS(
     if (!window.hydraChannel) return setTimeout(start, 50);
     window.hydraChannel(function (objs) {
       bridge = objs.hydraSiteApp;
-      send({ kind: 'hello' });
+      send({ kind: 'hello', at: location.pathname });
       flush();
       soon();
     });
@@ -1631,7 +1631,10 @@ void messenger_app::take(const QJsonObject &record, const QDateTime &read_at) {
 		      qPrintable(thread), qlonglong(said.size()));
 		emit opening_seen(thread);
 	} else if (kind == QLatin1String("hello")) {
-		emit page_started();
+		// Where the page that began is: the view's own address may still be
+		// the one it is leaving (try_site_app, at load 50: a conversation told
+		// to open again, and loaded twice, for a page that was already there).
+		emit page_started(QStringLiteral("/") + field(record, "at", 2000).section(QLatin1Char('/'), 1));
 	} else if (kind == QLatin1String("picture")) {
 		// A picture the page fetched with its own session: one on the
 		// site's own host, which answers no ask without it.
